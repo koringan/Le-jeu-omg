@@ -1,6 +1,6 @@
 extends Node3D
 
-# V10.42: improve biome silhouettes, atmosphere and progression interface readability.
+# V10.43: refine Sisyphus with layered clothing, facial details and animated accessories.
 
 # V10.41: add repeatable divine trials and polish permanent ascension progression.
 
@@ -53,6 +53,7 @@ var sisyphus_left_arm: MeshInstance3D
 var sisyphus_right_arm: MeshInstance3D
 var sisyphus_left_leg: MeshInstance3D
 var sisyphus_right_leg: MeshInstance3D
+var sisyphus_sash: MeshInstance3D
 var boulder: RigidBody3D
 var dust_particles: CPUParticles3D
 var last_boulder_z := -1.15
@@ -502,6 +503,98 @@ func _build_sisyphus() -> void:
 	buckle.position = Vector3(0.0, 0.82, -0.405)
 	buckle.material_override = _material(Color("c29a58"))
 	sisyphus.add_child(buckle)
+	# Écharpe diagonale et broche.
+	sisyphus_sash = MeshInstance3D.new()
+	var sash_mesh := CapsuleMesh.new()
+	sash_mesh.radius = 0.095
+	sash_mesh.height = 1.12
+	sisyphus_sash.mesh = sash_mesh
+	sisyphus_sash.position = Vector3(0.0, 1.18, -0.365)
+	sisyphus_sash.rotation.z = deg_to_rad(-31.0)
+	sisyphus_sash.material_override = _material(Color("8c4939"))
+	sisyphus.add_child(sisyphus_sash)
+	var sash_pin := MeshInstance3D.new()
+	var pin_mesh := SphereMesh.new()
+	pin_mesh.radius = 0.105
+	pin_mesh.height = 0.12
+	sash_pin.mesh = pin_mesh
+	sash_pin.position = Vector3(0.0, 1.48, -0.43)
+	sash_pin.material_override = _material(Color("d4b16f"))
+	sisyphus.add_child(sash_pin)
+	# Visage orienté vers le rocher.
+	var eye_mat := _material(Color("302a27"))
+	var brow_mat := _material(Color("604333"))
+	var eye_mesh := SphereMesh.new()
+	eye_mesh.radius = 0.035
+	eye_mesh.height = 0.045
+	for side in [-1.0, 1.0]:
+		var eye := MeshInstance3D.new()
+		eye.mesh = eye_mesh
+		eye.position = Vector3(side * 0.105, 1.99, -0.269)
+		eye.material_override = eye_mat
+		sisyphus.add_child(eye)
+		var brow := MeshInstance3D.new()
+		var brow_mesh := BoxMesh.new()
+		brow_mesh.size = Vector3(0.11, 0.035, 0.035)
+		brow.mesh = brow_mesh
+		brow.position = Vector3(side * 0.105, 2.055, -0.27)
+		brow.rotation.z = deg_to_rad(-side * 9.0)
+		brow.material_override = brow_mat
+		sisyphus.add_child(brow)
+		var ear := MeshInstance3D.new()
+		var ear_mesh := SphereMesh.new()
+		ear_mesh.radius = 0.075
+		ear_mesh.height = 0.12
+		ear.mesh = ear_mesh
+		ear.position = Vector3(side * 0.275, 1.93, -0.015)
+		ear.material_override = skin_mat
+		sisyphus.add_child(ear)
+	var nose := MeshInstance3D.new()
+	var nose_mesh := SphereMesh.new()
+	nose_mesh.radius = 0.055
+	nose_mesh.height = 0.12
+	nose.mesh = nose_mesh
+	nose.position = Vector3(0.0, 1.94, -0.29)
+	nose.material_override = skin_mat
+	sisyphus.add_child(nose)
+	# Protections en cuir patiné et rivets de bronze.
+	var leather_mat := _material(Color("59402f"))
+	var bronze_mat := _material(Color("ad8955"))
+	for side in [-1.0, 1.0]:
+		var shoulder := MeshInstance3D.new()
+		var shoulder_mesh := SphereMesh.new()
+		shoulder_mesh.radius = 0.19
+		shoulder_mesh.height = 0.22
+		shoulder.mesh = shoulder_mesh
+		shoulder.position = Vector3(side * 0.39, 1.55, -0.28)
+		shoulder.material_override = leather_mat
+		sisyphus.add_child(shoulder)
+		var bracer := MeshInstance3D.new()
+		var bracer_mesh := CylinderMesh.new()
+		bracer_mesh.top_radius = 0.12
+		bracer_mesh.bottom_radius = 0.145
+		bracer_mesh.height = 0.24
+		bracer.mesh = bracer_mesh
+		bracer.position = Vector3(side * 0.68, 1.12, -0.79)
+		bracer.rotation.z = deg_to_rad(side * 28.0)
+		bracer.material_override = bronze_mat
+		sisyphus.add_child(bracer)
+		var knee_guard := MeshInstance3D.new()
+		var knee_mesh := SphereMesh.new()
+		knee_mesh.radius = 0.18
+		knee_mesh.height = 0.13
+		knee_guard.mesh = knee_mesh
+		knee_guard.position = Vector3(side * 0.22, 0.48, -0.005)
+		knee_guard.material_override = leather_mat
+		sisyphus.add_child(knee_guard)
+		var knee_rivet := MeshInstance3D.new()
+		var rivet_mesh := SphereMesh.new()
+		rivet_mesh.radius = 0.035
+		rivet_mesh.height = 0.04
+		knee_rivet.mesh = rivet_mesh
+		knee_rivet.position = Vector3(side * 0.22, 0.49, -0.15)
+		knee_rivet.material_override = bronze_mat
+		sisyphus.add_child(knee_rivet)
 	var hem := MeshInstance3D.new()
 	var hem_mesh := TorusMesh.new()
 	hem_mesh.inner_radius = 0.405
@@ -763,6 +856,8 @@ func _animate_climb(delta: float, speed: float) -> void:
 		sisyphus.rotation.z = deg_to_rad(gait * 2.0) if pushing else 0.0
 		if is_instance_valid(sisyphus_body):
 			sisyphus_body.rotation.x = deg_to_rad(-8.0 if pushing else 0.0)
+		if is_instance_valid(sisyphus_sash):
+			sisyphus_sash.rotation.z = deg_to_rad(-31.0 + (gait * 2.2 if pushing else sin(Time.get_ticks_msec() * 0.002) * 0.6))
 		if is_instance_valid(sisyphus_left_arm):
 			sisyphus_left_arm.rotation_degrees = Vector3(-48.0 + (gait * 5.0 if pushing else 0.0), 0.0, 35.0 + (gait * 4.0 if pushing else 0.0))
 		if is_instance_valid(sisyphus_right_arm):

@@ -1,3 +1,8 @@
+## V10.43 — Silhouette et détails de Sisyphe
+- Refonte légère du personnage procédural : écharpe diagonale, broche, épaulières, brassards, genouillères et rivets en matériaux réutilisés.
+- Ajout de détails faciaux lisibles (yeux, sourcils, nez et oreilles) pour mieux identifier son orientation vers le rocher.
+- L’écharpe accompagne le cycle de poussée avec une oscillation discrète ; aucune ressource externe ni squelette coûteux ajouté.
+
 ## V10.42 — Identité visuelle des biomes et lisibilité de l’arbre
 - Renforcement des silhouettes propres à chaque région : obélisques et sigils dans les Marches des Exilés, veines incandescentes dans les Marches de Cendre et arches de colonnes au Seuil des Dieux.
 - Ajout d’accents émissifs réutilisant les matériaux partagés du biome pour limiter les allocations et conserver un coût de rendu maîtrisé.
