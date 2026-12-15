@@ -16,7 +16,7 @@ var active_push := false
 var push_power := 2.4
 var passive_power := 0.18
 var stamina_recovery := 7.0
-var upgrade_levels := {"arms": 0, "method": 0, "rest": 0}
+var upgrade_levels := {"arms": 0, "method": 0, "rest": 0, "stonework": 0}
 var last_zone := -1
 var sisyphus: Node3D
 var boulder: Node3D
@@ -206,6 +206,7 @@ func _build_ui() -> void:
 	_add_upgrade_button("arms", "Bras endurcis")
 	_add_upgrade_button("method", "Méthode de poussée")
 	_add_upgrade_button("rest", "Récupération")
+	_add_upgrade_button("stonework", "Atelier de pierre")
 	event_panel = PanelContainer.new()
 	event_panel.visible = false
 	event_panel.set_anchors_preset(Control.PRESET_CENTER)
@@ -231,17 +232,27 @@ func _add_upgrade_button(key: String, title: String) -> void:
 
 func _buy_upgrade(key: String) -> void:
 	var level: int = int(upgrade_levels[key])
-	var cost := _upgrade_cost(key, level)
-	if effort < cost:
-		return
-	effort -= cost
+	if key == "stonework":
+		var fragment_cost := _stonework_cost(level)
+		if stone_fragments < fragment_cost:
+			return
+		stone_fragments -= fragment_cost
+		passive_power += 0.18
+	else:
+		var cost := _upgrade_cost(key, level)
+		if effort < cost:
+			return
+		effort -= cost
+		match key:
+			"arms": push_power += 0.75
+			"method": passive_power += 0.12
+			"rest": stamina_recovery += 2.5
 	upgrade_levels[key] = level + 1
-	match key:
-		"arms": push_power += 0.75
-		"method": passive_power += 0.12
-		"rest": stamina_recovery += 2.5
 	_update_ui()
 	_save_game()
+
+func _stonework_cost(level: int) -> int:
+	return int(ceil(3.0 * pow(1.8, level)))
 
 func _upgrade_cost(key: String, level: int) -> float:
 	var base := 25.0
@@ -261,11 +272,16 @@ func _update_ui() -> void:
 			if child.text.begins_with("Bras endurcis"): key = "arms"
 			elif child.text.begins_with("Méthode"): key = "method"
 			elif child.text.begins_with("Récupération"): key = "rest"
+			elif child.text.begins_with("Atelier de pierre"): key = "stonework"
 			if key != "":
 				var level: int = int(upgrade_levels[key])
-				child.disabled = effort < _upgrade_cost(key, level)
-				var names := {"arms":"Bras endurcis", "method":"Méthode de poussée", "rest":"Récupération"}
-				child.text = "%s Nv.%d — coût %.0f" % [names[key], level, _upgrade_cost(key, level)]
+				if key == "stonework":
+					child.disabled = stone_fragments < _stonework_cost(level)
+					child.text = "Atelier de pierre Nv.%d — %d éclats" % [level, _stonework_cost(level)]
+				else:
+					child.disabled = effort < _upgrade_cost(key, level)
+					var names := {"arms":"Bras endurcis", "method":"Méthode de poussée", "rest":"Récupération"}
+					child.text = "%s Nv.%d — coût %.0f" % [names[key], level, _upgrade_cost(key, level)]
 
 func _show_event(data: Dictionary) -> void:
 	event_title.text = str(data.get("title", "Un événement"))
@@ -325,6 +341,7 @@ func _load_game() -> void:
 	push_power += float(upgrade_levels["arms"]) * 0.75
 	passive_power += float(upgrade_levels["method"]) * 0.12
 	stamina_recovery += float(upgrade_levels["rest"]) * 2.5
+	passive_power += float(upgrade_levels["stonework"]) * 0.18
 	last_zone = int(distance_m / 500.0)
 	if is_instance_valid(events):
 		events.seen = parsed.get("seen_events", {})
