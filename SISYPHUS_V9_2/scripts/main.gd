@@ -76,6 +76,7 @@ var biome_bar: ProgressBar
 var guardian_status_label: Label
 var guardian_progress_bar: ProgressBar
 var guardian_trials_claimed: Array[String] = []
+var guardian_trial_baselines: Dictionary = {}
 var prestige_button: Button
 var pause_button: Button
 var event_panel: PanelContainer
@@ -2399,11 +2400,30 @@ func _sync_guardian_visuals() -> void:
 func _process_guardian_trials() -> void:
 	var engineering_levels := int(upgrade_levels["stonework"]) + int(upgrade_levels["assistant"]) + int(upgrade_levels["winch"])
 	var blessing_count := int(divine_blessings["zeus"]) + int(divine_blessings["athena"]) + int(divine_blessings["hephaestus"])
+	# Chaque épreuve démarre au moment où le gardien devient accessible.
+	var unlock_specs := [
+		{"key":"atlas", "unlocked":distance_m >= 3000.0, "baseline":{"active":lifetime_active_push_seconds}},
+		{"key":"cerberus", "unlocked":distance_m >= 6000.0, "baseline":{"momentum":lifetime_high_momentum_seconds}},
+		{"key":"athena", "unlocked":distance_m >= 9000.0, "baseline":{"infrastructure":engineering_levels, "scribe":int(upgrade_levels["scribe"])}},
+		{"key":"hades", "unlocked":distance_m >= 12000.0, "baseline":{"blessings":blessing_count}}
+	]
+	for spec in unlock_specs:
+		var spec_key := str(spec.key)
+		if bool(spec.unlocked) and not guardian_trial_baselines.has(spec_key):
+			guardian_trial_baselines[spec_key] = spec.baseline
+	var atlas_base: Dictionary = guardian_trial_baselines.get("atlas", {"active":lifetime_active_push_seconds})
+	var cerberus_base: Dictionary = guardian_trial_baselines.get("cerberus", {"momentum":lifetime_high_momentum_seconds})
+	var athena_base: Dictionary = guardian_trial_baselines.get("athena", {"infrastructure":engineering_levels, "scribe":int(upgrade_levels["scribe"])})
+	var hades_base: Dictionary = guardian_trial_baselines.get("hades", {"blessings":blessing_count})
+	var atlas_progress := maxf(0.0, lifetime_active_push_seconds - float(atlas_base.get("active", lifetime_active_push_seconds)))
+	var cerberus_progress := maxf(0.0, lifetime_high_momentum_seconds - float(cerberus_base.get("momentum", lifetime_high_momentum_seconds)))
+	var athena_progress := engineering_levels - int(athena_base.get("infrastructure", engineering_levels)) >= 2 and int(upgrade_levels["scribe"]) - int(athena_base.get("scribe", int(upgrade_levels["scribe"]))) >= 1
+	var hades_progress := blessing_count - int(hades_base.get("blessings", blessing_count)) >= 2 and divine_pact != ""
 	var trials := [
-		{"key":"atlas", "name":"Atlas", "unlocked":distance_m >= 3000.0, "done":lifetime_active_push_seconds >= 180.0, "reward":3},
-		{"key":"cerberus", "name":"Cerbère", "unlocked":distance_m >= 6000.0, "done":lifetime_high_momentum_seconds >= 60.0, "reward":4},
-		{"key":"athena", "name":"Sentinelle d’Athéna", "unlocked":distance_m >= 9000.0, "done":engineering_levels >= 8 and int(upgrade_levels["scribe"]) >= 3, "reward":5},
-		{"key":"hades", "name":"Gardien du Tartare", "unlocked":distance_m >= 12000.0, "done":blessing_count >= 3 and divine_pact != "", "reward":6}
+		{"key":"atlas", "name":"Atlas", "unlocked":distance_m >= 3000.0, "done":atlas_progress >= 90.0, "reward":3},
+		{"key":"cerberus", "name":"Cerbère", "unlocked":distance_m >= 6000.0, "done":cerberus_progress >= 30.0, "reward":4},
+		{"key":"athena", "name":"Sentinelle d’Athéna", "unlocked":distance_m >= 9000.0, "done":athena_progress, "reward":5},
+		{"key":"hades", "name":"Gardien du Tartare", "unlocked":distance_m >= 12000.0, "done":hades_progress, "reward":6}
 	]
 	for trial in trials:
 		var key := str(trial.key)
@@ -2437,19 +2457,24 @@ func _guardian_trial_status() -> Dictionary:
 			return {"text":"PROCHAIN GARDIEN : %s à %.0f m" % [str(trial.name), float(trial.distance)], "progress":approach}
 		match key:
 			"atlas":
-				var p := clampf(lifetime_active_push_seconds / 180.0, 0.0, 1.0)
-				return {"text":"ATLAS — Poussée active : %.0f / 180 s" % minf(lifetime_active_push_seconds, 180.0), "progress":p * 100.0}
+				var baseline: Dictionary = guardian_trial_baselines.get("atlas", {"active":lifetime_active_push_seconds})
+				var active_progress := maxf(0.0, lifetime_active_push_seconds - float(baseline.get("active", lifetime_active_push_seconds)))
+				return {"text":"ATLAS — Poussée active : %.0f / 90 s" % minf(active_progress, 90.0), "progress":clampf(active_progress / 90.0, 0.0, 1.0) * 100.0}
 			"cerberus":
-				var p := clampf(lifetime_high_momentum_seconds / 60.0, 0.0, 1.0)
-				return {"text":"CERBÈRE — Élan élevé : %.0f / 60 s" % minf(lifetime_high_momentum_seconds, 60.0), "progress":p * 100.0}
+				var baseline: Dictionary = guardian_trial_baselines.get("cerberus", {"momentum":lifetime_high_momentum_seconds})
+				var momentum_progress := maxf(0.0, lifetime_high_momentum_seconds - float(baseline.get("momentum", lifetime_high_momentum_seconds)))
+				return {"text":"CERBÈRE — Élan élevé : %.0f / 30 s" % minf(momentum_progress, 30.0), "progress":clampf(momentum_progress / 30.0, 0.0, 1.0) * 100.0}
 			"athena":
-				var infra_progress := clampf(float(engineering_levels) / 8.0, 0.0, 1.0)
-				var scribe_progress := clampf(float(upgrade_levels["scribe"]) / 3.0, 0.0, 1.0)
-				var p := (infra_progress * 0.7 + scribe_progress * 0.3) * 100.0
-				return {"text":"SENTINELLE — Infrastructure %d/8 · Scribe %d/3" % [mini(engineering_levels, 8), mini(int(upgrade_levels["scribe"]), 3)], "progress":p}
+				var baseline: Dictionary = guardian_trial_baselines.get("athena", {"infrastructure":engineering_levels, "scribe":int(upgrade_levels["scribe"])})
+				var infra_delta := maxi(0, engineering_levels - int(baseline.get("infrastructure", engineering_levels)))
+				var scribe_delta := maxi(0, int(upgrade_levels["scribe"]) - int(baseline.get("scribe", int(upgrade_levels["scribe"]))))
+				var athena_progress := (clampf(float(infra_delta) / 2.0, 0.0, 1.0) * 0.7 + clampf(float(scribe_delta), 0.0, 1.0) * 0.3) * 100.0
+				return {"text":"SENTINELLE — +%d / 2 infrastructure · +%d scribe" % [mini(infra_delta, 2), mini(scribe_delta, 1)], "progress":athena_progress}
 			"hades":
-				var p := (clampf(float(blessing_count) / 3.0, 0.0, 1.0) * 0.75 + (0.25 if divine_pact != "" else 0.0)) * 100.0
-				return {"text":"TARTARE — Bénédictions %d/3 · Pacte %s" % [mini(blessing_count, 3), "lié" if divine_pact != "" else "requis"], "progress":p}
+				var baseline: Dictionary = guardian_trial_baselines.get("hades", {"blessings":blessing_count})
+				var blessing_delta := maxi(0, blessing_count - int(baseline.get("blessings", blessing_count)))
+				var hades_progress := (clampf(float(blessing_delta) / 2.0, 0.0, 1.0) * 0.75 + (0.25 if divine_pact != "" else 0.0)) * 100.0
+				return {"text":"TARTARE — +%d / 2 bénédictions · Pacte %s" % [mini(blessing_delta, 2), "lié" if divine_pact != "" else "requis"], "progress":hades_progress}
 	return {"text":"GARDIENS : tous vaincus pour cette ascension", "progress":100.0}
 
 func _activate_heroic_burst() -> void:
@@ -2735,6 +2760,7 @@ func _perform_prestige() -> void:
 	divine_trials_claimed.clear()
 	mountain_trials_claimed.clear()
 	guardian_trials_claimed.clear()
+	guardian_trial_baselines.clear()
 	lifetime_active_push_seconds = 0.0
 	lifetime_stamina_recovered = 0.0
 	lifetime_high_momentum_seconds = 0.0
@@ -3001,7 +3027,7 @@ func _choose_event(event_id: int, choice_index: int) -> void:
 	_save_game()
 
 func _save_game() -> void:
-	var data := {"divine_pact": divine_pact, "ascension_count": ascension_count, "ascension_legacy": ascension_legacy, "ascension_records": ascension_records, "divine_relics": divine_relics, "divine_trials_claimed": divine_trials_claimed, "mountain_trials_claimed": mountain_trials_claimed, "guardian_trials_claimed": guardian_trials_claimed, "lifetime_active_push_seconds": lifetime_active_push_seconds, "lifetime_stamina_recovered": lifetime_stamina_recovered, "lifetime_high_momentum_seconds": lifetime_high_momentum_seconds, "tutorial_seen": tutorial_seen, "shadows_enabled": shadows_enabled, "fullscreen_enabled": fullscreen_enabled, "audio_volume_step": audio_volume_step, "heroic_burst_cooldown": heroic_burst_cooldown, "specialization": specialization, "specialization_mastery": specialization_mastery, "automation_doctrine": automation_doctrine, "distance_m": distance_m, "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "divine_favor_spent": divine_favor_spent, "divine_blessings": divine_blessings, "stone_fragments": stone_fragments, "stamina": stamina, "push_momentum": push_momentum, "upgrade_levels": upgrade_levels, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "milestones_claimed": milestone_claimed, "chronicle_entries": chronicle_entries, "saved_at": int(Time.get_unix_time_from_system())}
+	var data := {"divine_pact": divine_pact, "ascension_count": ascension_count, "ascension_legacy": ascension_legacy, "ascension_records": ascension_records, "divine_relics": divine_relics, "divine_trials_claimed": divine_trials_claimed, "mountain_trials_claimed": mountain_trials_claimed, "guardian_trials_claimed": guardian_trials_claimed, "guardian_trial_baselines": guardian_trial_baselines, "lifetime_active_push_seconds": lifetime_active_push_seconds, "lifetime_stamina_recovered": lifetime_stamina_recovered, "lifetime_high_momentum_seconds": lifetime_high_momentum_seconds, "tutorial_seen": tutorial_seen, "shadows_enabled": shadows_enabled, "fullscreen_enabled": fullscreen_enabled, "audio_volume_step": audio_volume_step, "heroic_burst_cooldown": heroic_burst_cooldown, "specialization": specialization, "specialization_mastery": specialization_mastery, "automation_doctrine": automation_doctrine, "distance_m": distance_m, "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "divine_favor_spent": divine_favor_spent, "divine_blessings": divine_blessings, "stone_fragments": stone_fragments, "stamina": stamina, "push_momentum": push_momentum, "upgrade_levels": upgrade_levels, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "milestones_claimed": milestone_claimed, "chronicle_entries": chronicle_entries, "saved_at": int(Time.get_unix_time_from_system())}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file:
 		file.store_string(JSON.stringify(data))
@@ -3057,6 +3083,12 @@ func _load_game() -> void:
 	for guardian_key in parsed.get("guardian_trials_claimed", []):
 		if str(guardian_key) in ["atlas", "cerberus", "athena", "hades"]:
 			guardian_trials_claimed.append(str(guardian_key))
+	guardian_trial_baselines.clear()
+	var saved_guardian_baselines: Dictionary = parsed.get("guardian_trial_baselines", {})
+	for baseline_key in ["atlas", "cerberus", "athena", "hades"]:
+		var baseline_value = saved_guardian_baselines.get(baseline_key, {})
+		if typeof(baseline_value) == TYPE_DICTIONARY:
+			guardian_trial_baselines[baseline_key] = baseline_value
 	lifetime_active_push_seconds = maxf(0.0, float(parsed.get("lifetime_active_push_seconds", 0.0)))
 	lifetime_stamina_recovered = maxf(0.0, float(parsed.get("lifetime_stamina_recovered", 0.0)))
 	lifetime_high_momentum_seconds = maxf(0.0, float(parsed.get("lifetime_high_momentum_seconds", 0.0)))

@@ -1,3 +1,9 @@
+# V12.3 — Défis propres à chaque rencontre
+- Les compteurs de chaque épreuve démarrent au déblocage du gardien.
+- Atlas : 90 secondes de poussée active ; Cerbère : 30 secondes d’élan élevé.
+- Athéna : +2 niveaux d’infrastructure et +1 scribe ; Tartare : +2 bénédictions et un pacte divin.
+- Les baselines sont persistées dans la sauvegarde et réinitialisées au prestige.
+
 # V12.2 — État persistant des gardiens
 - Les statues reflètent leur défaite par une aura affaiblie, un nom grisé et des débris.
 - La sauvegarde restaure les gardiens déjà vaincus.

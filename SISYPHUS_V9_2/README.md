@@ -1,7 +1,8 @@
-## V12.2 — Gardiens persistants et état de victoire
-- Un gardien vaincu change durablement d’apparence : aura atténuée, nom grisé et fragments de pierre au pied de la statue.
-- L’état de victoire est restauré au chargement de la sauvegarde.
-- Le prestige reconstruit les quatre gardiens dans leur état initial pour la nouvelle ascension.
+## V12.3 — Épreuves déclenchées par les gardiens
+- Chaque épreuve commence lorsque le gardien devient accessible, pas depuis le début de l’ascension.
+- Atlas demande 90 s de poussée active après sa rencontre ; Cerbère, 30 s d’élan élevé.
+- La Sentinelle exige deux niveaux d’infrastructure et un niveau de scribe supplémentaires ; le Tartare, deux bénédictions supplémentaires et un pacte.
+- Les points de départ sont sauvegardés pour éviter les progrès rétroactifs et les réinitialisations abusives.
 
 ## V10.63 — Épreuves de spécialisation
 - Chaque voie possède un objectif de prestige distinct : Champion (120 s de poussée active), Ingénieur (8 niveaux d’infrastructure), Chroniqueur (250 savoir et 2 niveaux de scribe), Oracle (3 bénédictions divines). Tous exigent 3 000 m.
