@@ -1,4 +1,8 @@
-# SISYPHUS – An Incremental Myth | V10.50
+# SISYPHUS – An Incremental Myth | V10.51
+
+## V10.51 — Correctifs de compatibilité Godot 4.4
+- Correction du paramètre de brouillard : `fog_enabled` active déjà le brouillard de profondeur, sans propriété `fog_depth_enabled`.
+- Correction du rendu des particules CPU : utilisation de `CPUParticles3D.mesh`.
 
 ## V10.48 — Poussée incarnée et fatigue visible
 - Transition fluide entre repos et poussée ; l'animation suit la vitesse réelle du rocher.

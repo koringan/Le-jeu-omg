@@ -1,3 +1,8 @@
+# V10.51 — Correctifs runtime Godot 4.4
+- Suppression de la propriété inexistante `Environment.fog_depth_enabled` ; le brouillard de profondeur est activé par `fog_enabled`.
+- Affectation du mesh de poussière via `CPUParticles3D.mesh` (et non `draw_pass_1`, réservé à `GPUParticles3D`).
+- Validation headless stricte conservée pour empêcher la publication d'un build avec erreurs runtime.
+
 ## V10.50 — Réparation du démarrage Godot
 - Correction de trois erreurs GDScript bloquantes : comparaison de couleurs, orientation quaternion des câbles et code d'interface d'améliorations replacé dans des fonctions valides.
 - Restauration des sept boutons d'amélioration dans le panneau de progression.

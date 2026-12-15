@@ -1,6 +1,6 @@
 # SISYPHUS — An Incremental Myth
 
-## Version de travail : V10.50
+## Version de travail : V10.51
 
 Prototype incrémental 3D sous Godot 4.x. Le projet actif se trouve dans `SISYPHUS_V9_2/` (nom historique conservé pour les chemins).
 
@@ -15,7 +15,7 @@ Prototype incrémental 3D sous Godot 4.x. Le projet actif se trouve dans `SISYPH
 - Réglages d'environnement natifs, sans brouillard volumétrique ni lumière additionnelle.
 
 ### Dernier build Windows validé
-Le build Windows V10.49 sera disponible après validation des workflows.
+Le build Windows V10.51 sera publié après validation du démarrage headless et de l'export.
 
 ### Lancer le jeu
 Ouvrir `SISYPHUS_V9_2/project.godot` avec Godot 4.4.1 ou compatible, puis lancer la scène principale. Clic gauche ou ESPACE pour pousser, MAJ pour la poussée héroïque, K pour l'arbre de compétences, molette pour zoomer, R pour recentrer et Échap pour pause.

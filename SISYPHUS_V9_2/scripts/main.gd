@@ -333,7 +333,6 @@ func _build_world() -> void:
 	world_environment.fog_enabled = true
 	world_environment.fog_light_color = Color("b78a70")
 	world_environment.fog_density = 0.006
-	world_environment.fog_depth_enabled = true
 	world_environment.fog_depth_begin = 20.0
 	world_environment.fog_depth_end = 145.0
 	world_environment.fog_depth_curve = 1.35
@@ -756,7 +755,7 @@ func _build_sisyphus() -> void:
 	var dust_mesh := SphereMesh.new()
 	dust_mesh.radius = 0.07
 	dust_mesh.height = 0.12
-	dust_particles.draw_pass_1 = dust_mesh
+	dust_particles.mesh = dust_mesh
 	boulder.add_child(dust_particles)
 
 func _material(color: Color) -> StandardMaterial3D:
