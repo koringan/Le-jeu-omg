@@ -108,3 +108,8 @@
 ## V9.1
 - Première représentation 3D, améliorations, événements et sauvegarde JSON.
 - Archive V8 conservée.
+
+
+## V10.16
+- Ajout d'infobulles détaillées aux sept améliorations : effet exact du prochain niveau, niveau actuel/suivant et coût dans la ressource correspondante.
+- Boutons d'amélioration élargis et extensibles dans le panneau défilant pour améliorer la lisibilité.

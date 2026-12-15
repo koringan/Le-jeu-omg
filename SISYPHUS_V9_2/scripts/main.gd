@@ -688,8 +688,39 @@ func _save_from_pause() -> void:
 func _add_upgrade_button(key: String, title: String) -> void:
 	var button := Button.new()
 	button.text = title
+	button.tooltip_text = _upgrade_description(key)
+	button.custom_minimum_size = Vector2(280, 38)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.pressed.connect(_buy_upgrade.bind(key))
 	upgrade_panel.add_child(button)
+
+func _upgrade_description(key: String) -> String:
+	var level := int(upgrade_levels.get(key, 0))
+	var effect := ""
+	var cost := ""
+	match key:
+		"arms":
+			effect = "+0,75 force de poussée active par niveau."
+			cost = "%.0f effort" % _upgrade_cost(key, level)
+		"method":
+			effect = "+0,12 force de progression automatique par niveau."
+			cost = "%.0f effort" % _upgrade_cost(key, level)
+		"rest":
+			effect = "+2,5 endurance récupérée par seconde par niveau."
+			cost = "%.0f effort" % _upgrade_cost(key, level)
+		"stonework":
+			effect = "+0,18 force automatique par niveau."
+			cost = "%d éclats de pierre" % _stonework_cost(level)
+		"assistant":
+			effect = "Ajoute un assistant visible et +0,22 force automatique."
+			cost = "%d savoir" % _assistant_cost(level)
+		"winch":
+			effect = "Ajoute un treuil visible et +0,42 force automatique."
+			cost = "%d éclats de pierre" % _winch_cost(level)
+		"scribe":
+			effect = "Ajoute un scribe visible et +0,12 savoir par seconde."
+			cost = "%.0f effort" % _scribe_cost(level)
+	return "%s\nNiveau actuel : %d → %d\nEffet du prochain niveau : %s\nCoût : %s" % [key.capitalize(), level, level + 1, effect, cost]
 
 func _buy_upgrade(key: String) -> void:
 	var level: int = int(upgrade_levels[key])
