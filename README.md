@@ -1,9 +1,14 @@
+## V10.66 — Pactes incarnés et dernier acte de l’ascension
+- Quatre événements supplémentaires entre 10 500 et 12 000 m, avec récompenses qui s’adaptent au pacte divin.
+- Les résonances de pacte actives accordent +2 faveurs supplémentaires au prestige à partir de 5 000 m ; bonus archivé dans le registre et les chroniques.
+- Quatre nouveaux serments prolongent la progression jusqu’à 30 000 m.
+
 ## V10.65 — Résonances divines
 - Combinaisons de pactes, spécialisations et doctrines avec bonus supplémentaires et contreparties atténuées.
 
 ## V10.65 — Pactes divins\n- Choix exclusif entre Zeus, Athéna et Héphaïstos, avec bonus et contrepartie propres.\n- Débloqués après le premier prestige, coût de 3 faveurs, renouvelables à chaque ascension et consignés dans le registre.\n\n# SISYPHUS — An Incremental Myth
 
-## Version de travail : V10.63
+## Version de travail : V10.66
 
 ### V10.60 — Récits liés aux infrastructures
 - Événements 18–20 à 9 000–10 000 m : choix et récompenses adaptés à l’atelier, à la doctrine et au réseau mécanique.

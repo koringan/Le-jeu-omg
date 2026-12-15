@@ -1,3 +1,8 @@
+## V10.66 — Pactes incarnés et dernier acte de l’ascension
+- Quatre événements supplémentaires entre 10 500 et 12 000 m, avec récompenses qui s’adaptent au pacte divin.
+- Les résonances de pacte actives accordent +2 faveurs supplémentaires au prestige à partir de 5 000 m ; bonus archivé dans le registre et les chroniques.
+- Quatre nouveaux serments prolongent la progression jusqu’à 30 000 m.
+
 ## V10.65 — Résonances des pactes divins
 - Zeus + Champion ou Traction : +8 % force active supplémentaire et coût d’endurance du pacte réduit de 10 %.
 - Athéna + Chroniqueur ou Archivistes : +15 % multiplicateur de savoir supplémentaire.
