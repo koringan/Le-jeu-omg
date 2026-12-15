@@ -803,43 +803,7 @@ func _build_biome_normal_texture(zone_index: int) -> Texture2D:
 func _rebuild_road_details() -> void:
 	for child in road_detail_root.get_children():
 		child.queue_free()
-	# Two alternating stone palettes keep the path readable without a texture
-	# dependency. MultiMesh batches thousands of repeated slabs into two draws.
-	var paving_a := StandardMaterial3D.new()
-	paving_a.albedo_color = _palette("paving_a")
-	paving_a.roughness = 0.96
-	var paving_b := StandardMaterial3D.new()
-	paving_b.albedo_color = _palette("paving_b")
-	paving_b.roughness = 0.98
-	var tile_mesh := BoxMesh.new()
-	tile_mesh.size = Vector3(1.92, 0.075, 7.05)
-	var tile_count := 1600 * 4
-	var batches: Array[MultiMesh] = []
-	for batch_index in range(2):
-		var batch := MultiMesh.new()
-		batch.transform_format = MultiMesh.TRANSFORM_3D
-		batch.mesh = tile_mesh
-		batch.instance_count = tile_count / 2
-		batches.append(batch)
-	var slope_basis := Basis(Vector3.RIGHT, deg_to_rad(8.0))
-	var batch_cursor := [0, 0]
-	for segment in range(1600):
-		var world_z := -4.0 - float(segment) * 7.5
-		for lane in range(4):
-			var x := -3.0 + float(lane) * 2.0
-			var batch_index := (segment + lane) % 2
-			var cursor: int = batch_cursor[batch_index]
-			var position := Vector3(x, _surface_height(world_z) + 0.045, world_z)
-			batches[batch_index].set_instance_transform(cursor, Transform3D(slope_basis, position))
-			batch_cursor[batch_index] = cursor + 1
-	for batch_index in range(2):
-		var paving := MultiMeshInstance3D.new()
-		paving.name = "PavingCourse_%d" % batch_index
-		paving.multimesh = batches[batch_index]
-		paving.material_override = paving_a if batch_index == 0 else paving_b
-		paving.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		road_detail_root.add_child(paving)
-	# Low, broken curb stones frame the road and help communicate its width.
+	# Broken curb blocks add scale and a readable edge to the existing worn paving.
 	var curb_mesh := BoxMesh.new()
 	curb_mesh.size = Vector3(0.52, 0.24, 2.2)
 	var curb_multimesh := MultiMesh.new()
