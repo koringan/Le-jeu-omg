@@ -9,6 +9,8 @@ var events: Node
 var distance_m := 0.0
 var effort := 0.0
 var knowledge := 0.0
+var stone_fragments := 0
+var next_fragment_distance := 100.0
 var stamina := 100.0
 var active_push := false
 var push_power := 2.4
@@ -50,6 +52,10 @@ func _process(delta: float) -> void:
 	var speed := passive_power + active_force
 	distance_m += speed * delta
 	effort += speed * delta
+	if distance_m >= next_fragment_distance:
+		var gained := int(floor(distance_m / 100.0)) - int(floor((next_fragment_distance - 100.0) / 100.0))
+		stone_fragments += maxi(1, gained)
+		next_fragment_distance = (floor(distance_m / 100.0) + 1.0) * 100.0
 	_animate_climb(delta, speed)
 	var zone_index := int(distance_m / 500.0)
 	if zone_index != last_zone:
@@ -63,7 +69,7 @@ func _process(delta: float) -> void:
 		_save_game()
 	_update_ui()
 
-func _input(event: InputEvent) -> void:
+func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		active_push = event.pressed
 	if event is InputEventKey and event.keycode == KEY_SPACE:
@@ -243,7 +249,7 @@ func _upgrade_cost(key: String, level: int) -> float:
 func _update_ui() -> void:
 	if not is_instance_valid(ui_label):
 		return
-	ui_label.text = "SISYPHE\nDistance : %.1f m\nEffort disponible : %.1f\nSavoir : %.1f" % [distance_m, effort, knowledge]
+	ui_label.text = "SISYPHE\nDistance : %.1f m\nEffort disponible : %.1f\nSavoir : %.1f\nÉclats : %d" % [distance_m, effort, knowledge, stone_fragments]
 	stamina_bar.value = stamina
 	for child in upgrade_panel.get_children():
 		if child is Button:
@@ -292,7 +298,7 @@ func _choose_event(event_id: int, choice_index: int) -> void:
 	_save_game()
 
 func _save_game() -> void:
-	var data := {"distance_m": distance_m, "effort": effort, "knowledge": knowledge, "stamina": stamina, "upgrade_levels": upgrade_levels}
+	var data := {"distance_m": distance_m, "effort": effort, "knowledge": knowledge, "stone_fragments": stone_fragments, "stamina": stamina, "upgrade_levels": upgrade_levels, "seen_events": events.seen if is_instance_valid(events) else {}}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file:
 		file.store_string(JSON.stringify(data))
@@ -306,6 +312,8 @@ func _load_game() -> void:
 	distance_m = float(parsed.get("distance_m", 0.0))
 	effort = float(parsed.get("effort", 0.0))
 	knowledge = float(parsed.get("knowledge", 0.0))
+	stone_fragments = int(parsed.get("stone_fragments", 0))
+	next_fragment_distance = (floor(distance_m / 100.0) + 1.0) * 100.0
 	stamina = clampf(float(parsed.get("stamina", 100.0)), 0.0, 100.0)
 	var saved_levels: Dictionary = parsed.get("upgrade_levels", {})
 	for key in upgrade_levels.keys():
@@ -314,3 +322,7 @@ func _load_game() -> void:
 	passive_power += float(upgrade_levels["method"]) * 0.12
 	stamina_recovery += float(upgrade_levels["rest"]) * 2.5
 	last_zone = int(distance_m / 500.0)
+	if is_instance_valid(events):
+		events.seen = parsed.get("seen_events", {})
+	if is_instance_valid(zone):
+		zone.set_zone(last_zone)
