@@ -56,6 +56,9 @@ var purchase_sfx: AudioStreamWAV
 var event_sfx: AudioStreamWAV
 var prestige_sfx: AudioStreamWAV
 var camera_zoom := 1.0
+var game_paused := false
+var pause_panel: PanelContainer
+var pause_status_label: Label
 const CLIMB_SLOPE := 0.1405408
 const WORLD_UNITS_PER_METER := 0.08
 const WORLD_Z_PER_METER := 0.0792208
@@ -90,6 +93,8 @@ func _notification(what: int) -> void:
 		active_push = false
 
 func _physics_process(delta: float) -> void:
+	if game_paused:
+		return
 	if not is_instance_valid(boulder):
 		return
 	var can_push := active_push and stamina > 0.0 and (not is_instance_valid(event_panel) or not event_panel.visible)
@@ -112,6 +117,9 @@ func _physics_process(delta: float) -> void:
 		stamina = maxf(0.0, stamina - 17.0 * delta)
 
 func _process(delta: float) -> void:
+	if game_paused:
+		_update_ui()
+		return
 	if not active_push or stamina <= 0.0 or (is_instance_valid(event_panel) and event_panel.visible):
 		stamina = minf(100.0, stamina + stamina_recovery * delta)
 	knowledge += passive_knowledge * delta
@@ -140,6 +148,9 @@ func _input(event: InputEvent) -> void:
 		active_push = false
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+		_toggle_pause()
+		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		active_push = event.pressed
 	if event is InputEventMouseButton and event.pressed:
@@ -569,9 +580,16 @@ func _build_ui() -> void:
 	biome_bar.custom_minimum_size = Vector2(280, 9)
 	stats.add_child(biome_bar)
 	var hint := Label.new()
-	hint.text = "Maintenir clic gauche ou ESPACE : pousser  |  Molette : zoom  |  R : réinitialiser caméra"
+	hint.text = "Maintenir clic gauche ou ESPACE : pousser  |  Molette : zoom  |  R : caméra  |  Échap : pause"
 	hint.position = Vector2(18, 310)
 	layer.add_child(hint)
+	pause_button = Button.new()
+	pause_button.text = "PAUSE"
+	pause_button.position = Vector2(-118, 18)
+	pause_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	pause_button.custom_minimum_size = Vector2(100, 38)
+	pause_button.pressed.connect(_toggle_pause)
+	layer.add_child(pause_button)
 	var upgrades := PanelContainer.new()
 	upgrades.position = Vector2(18, 340)
 	upgrades.custom_minimum_size = Vector2(310, 350)
@@ -615,6 +633,49 @@ func _build_ui() -> void:
 	event_box.add_child(event_text)
 	event_buttons = HBoxContainer.new()
 	event_box.add_child(event_buttons)
+	pause_panel = PanelContainer.new()
+	pause_panel.visible = false
+	pause_panel.set_anchors_preset(Control.PRESET_CENTER)
+	pause_panel.position = Vector2(-190, -125)
+	pause_panel.custom_minimum_size = Vector2(380, 250)
+	pause_panel.z_index = 20
+	layer.add_child(pause_panel)
+	var pause_box := VBoxContainer.new()
+	pause_panel.add_child(pause_box)
+	var pause_title := Label.new()
+	pause_title.text = "PAUSE — LE ROCHER ATTEND"
+	pause_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pause_title.add_theme_font_size_override("font_size", 20)
+	pause_box.add_child(pause_title)
+	pause_status_label = Label.new()
+	pause_status_label.text = "La progression est suspendue."
+	pause_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pause_box.add_child(pause_status_label)
+	var resume_button := Button.new()
+	resume_button.text = "Reprendre la montée"
+	resume_button.pressed.connect(_toggle_pause)
+	pause_box.add_child(resume_button)
+	var save_button := Button.new()
+	save_button.text = "Sauvegarder maintenant"
+	save_button.pressed.connect(_save_from_pause)
+	pause_box.add_child(save_button)
+
+func _toggle_pause() -> void:
+	game_paused = not game_paused
+	active_push = false
+	if is_instance_valid(pause_panel):
+		pause_panel.visible = game_paused
+	if is_instance_valid(pause_button):
+		pause_button.text = "REPRENDRE" if game_paused else "PAUSE"
+	if game_paused and is_instance_valid(pause_status_label):
+		pause_status_label.text = "La progression est suspendue."
+	if not game_paused:
+		_save_game()
+
+func _save_from_pause() -> void:
+	_save_game()
+	if is_instance_valid(pause_status_label):
+		pause_status_label.text = "Sauvegarde effectuée. Tu peux reprendre."
 
 func _add_upgrade_button(key: String, title: String) -> void:
 	var button := Button.new()

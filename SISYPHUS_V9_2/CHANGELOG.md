@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## V10.14 — Pause et sauvegarde manuelle
+- Ajout d'une pause accessible avec Échap ou le bouton dédié.
+- La simulation physique, la progression passive et la consommation/récupération d'endurance sont suspendues pendant la pause.
+- Ajout d'une sauvegarde manuelle depuis le panneau de pause, avec confirmation visuelle.
+- Reprise automatique de la sauvegarde lors de la fermeture du panneau.
+
+
 ## V10.13 — Interface adaptée aux petits écrans
 - Le panneau de statistiques dispose maintenant de son propre espace vertical.
 - Les commandes ne chevauchent plus les statistiques.
