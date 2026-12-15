@@ -1,6 +1,6 @@
 extends Node3D
 
-# V10.55: add biome-specific gameplay modifiers and readable environmental effects.\n\n# V10.48: make the climb animation react smoothly to effort, speed and fatigue.
+# V10.56: add four persistent per-ascent mountain trials with cumulative activity goals.\n\n# V10.55: add biome-specific gameplay modifiers and readable environmental effects.\n\n# V10.48: make the climb animation react smoothly to effort, speed and fatigue.
 
 # V10.44: add a lightweight wind-reactive trailing sash cloth to Sisyphus.
 
@@ -83,6 +83,10 @@ var ascension_count := 0
 var divine_relics := {"laurel": 0, "hourglass": 0, "tablet": 0}
 var relic_button_refs: Dictionary = {}
 var divine_trials_claimed: Array[String] = []
+var mountain_trials_claimed: Array[String] = []
+var lifetime_active_push_seconds := 0.0
+var lifetime_stamina_recovered := 0.0
+var lifetime_high_momentum_seconds := 0.0
 var divine_trial_status: Label
 var divine_favor_spent := 0
 var specialization := ""
@@ -250,8 +254,14 @@ func _process(delta: float) -> void:
 		push_momentum = minf(100.0, push_momentum + (36.0 if heroic_burst_timer > 0.0 else 24.0) * delta)
 	else:
 		push_momentum = maxf(0.0, push_momentum - 18.0 * delta)
-	if not effective_push:
-		stamina = minf(100.0, stamina + stamina_recovery * _recovery_multiplier() * delta)
+	if effective_push:
+		lifetime_active_push_seconds += delta
+		if push_momentum >= 75.0:
+			lifetime_high_momentum_seconds += delta
+	else:
+		var recovered_stamina := minf(100.0 - stamina, stamina_recovery * _recovery_multiplier() * delta)
+		stamina += recovered_stamina
+		lifetime_stamina_recovered += recovered_stamina
 	knowledge += passive_knowledge * _knowledge_multiplier() * delta
 	if distance_m >= next_fragment_distance:
 		var gained := int(floor(distance_m / 100.0)) - int(floor((next_fragment_distance - 100.0) / 100.0))
@@ -259,6 +269,7 @@ func _process(delta: float) -> void:
 		next_fragment_distance = (floor(distance_m / 100.0) + 1.0) * 100.0
 	_process_milestones()
 	_process_divine_trials()
+	_process_mountain_trials()
 	_animate_climb(delta, physical_speed)
 	var zone_index := int(distance_m / 500.0)
 	if zone_index != last_zone:
@@ -1870,6 +1881,25 @@ func _process_divine_trials() -> void:
 			offline_summary = "Épreuve accomplie : %s — +2 faveurs divines." % trial_names[trial_key]
 			_play_sfx(event_sfx)
 			_save_game()
+func _process_mountain_trials() -> void:
+	var engineering_levels := int(upgrade_levels["stonework"]) + int(upgrade_levels["assistant"]) + int(upgrade_levels["winch"])
+	var trials := [
+		{"key":"arms", "name":"Le Supplice du bras", "unlocked":distance_m >= 500.0, "done":lifetime_active_push_seconds >= 30.0, "progress":minf(lifetime_active_push_seconds, 30.0), "target":30.0, "reward":1},
+		{"key":"breath", "name":"Le Souffle des pins", "unlocked":distance_m >= 1000.0, "done":lifetime_stamina_recovered >= 150.0, "progress":minf(lifetime_stamina_recovered, 150.0), "target":150.0, "reward":1},
+		{"key":"ember", "name":"Le Cœur du brasier", "unlocked":distance_m >= 1500.0, "done":lifetime_high_momentum_seconds >= 15.0, "progress":minf(lifetime_high_momentum_seconds, 15.0), "target":15.0, "reward":2},
+		{"key":"craft", "name":"Les mains du bâtisseur", "unlocked":distance_m >= 2000.0, "done":engineering_levels >= 4, "progress":float(mini(engineering_levels, 4)), "target":4.0, "reward":2}
+	]
+	for trial in trials:
+		var key := str(trial.key)
+		if bool(trial.unlocked) and bool(trial.done) and not mountain_trials_claimed.has(key):
+			mountain_trials_claimed.append(key)
+			var reward := int(trial.reward)
+			divine_favor += reward
+			chronicle_entries.append("%.0f m — Épreuve de la montagne accomplie : %s (+%d faveurs)." % [distance_m, str(trial.name), reward])
+			offline_summary = "%s — +%d faveurs divines." % [str(trial.name), reward]
+			_play_sfx(event_sfx)
+			_save_game()
+
 func _activate_heroic_burst() -> void:
 	if game_paused or heroic_burst_cooldown > 0.0 or heroic_burst_timer > 0.0 or stamina < 25.0:
 		return
@@ -2041,7 +2071,20 @@ func _update_ui() -> void:
 		relic_button.disabled = ascension_count < 1 or relic_level >= 5 or divine_favor - divine_favor_spent < relic_cost
 	if is_instance_valid(divine_trial_status):
 		var engineering_levels := int(upgrade_levels["stonework"]) + int(upgrade_levels["assistant"]) + int(upgrade_levels["winch"])
-		var trial_lines := ["ÉPREUVES DIVINES — +2 faveurs chacune, une fois par ascension"]
+		var trial_lines := ["ÉPREUVES DE LA MONTAGNE — récompenses par ascension"]
+		var mountain_specs := [
+			{"key":"arms", "name":"Supplice du bras", "unlock":500.0, "progress":minf(lifetime_active_push_seconds, 30.0), "target":30.0, "unit":"s", "reward":1},
+			{"key":"breath", "name":"Souffle des pins", "unlock":1000.0, "progress":minf(lifetime_stamina_recovered, 150.0), "target":150.0, "unit":"endurance", "reward":1},
+			{"key":"ember", "name":"Cœur du brasier", "unlock":1500.0, "progress":minf(lifetime_high_momentum_seconds, 15.0), "target":15.0, "unit":"s d’élan", "reward":2},
+			{"key":"craft", "name":"Mains du bâtisseur", "unlock":2000.0, "progress":float(mini(engineering_levels, 4)), "target":4.0, "unit":"niveaux", "reward":2}
+		]
+		for spec in mountain_specs:
+			var key := str(spec.key)
+			var completed := mountain_trials_claimed.has(key)
+			var locked := distance_m < float(spec.unlock)
+			var progress_text := "verrouillée à %.0f m" % float(spec.unlock) if locked else ("accomplie" if completed else "%.0f / %.0f %s" % [float(spec.progress), float(spec.target), str(spec.unit)])
+			trial_lines.append("%s %s — %s · +%d faveur" % ["✓" if completed else "○", str(spec.name), progress_text, int(spec.reward)])
+		trial_lines.append("ÉPREUVES DIVINES — +2 faveurs chacune, après le premier prestige")
 		trial_lines.append("%s Épreuve des Titans : %.0f / 3 000 m" % ["✓" if divine_trials_claimed.has("titans") else "○", minf(distance_m, 3000.0)])
 		trial_lines.append("%s Archives d’Athéna : %.0f / 120 savoir détenu" % ["✓" if divine_trials_claimed.has("athena") else "○", minf(knowledge, 120.0)])
 		trial_lines.append("%s Forge d’Héphaïstos : %d / 4 niveaux d’ingénierie" % ["✓" if divine_trials_claimed.has("hephaestus") else "○", mini(engineering_levels, 4)])
@@ -2068,6 +2111,10 @@ func _perform_prestige() -> void:
 	divine_favor += gained
 	ascension_count += 1
 	divine_trials_claimed.clear()
+	mountain_trials_claimed.clear()
+	lifetime_active_push_seconds = 0.0
+	lifetime_stamina_recovered = 0.0
+	lifetime_high_momentum_seconds = 0.0
 	distance_m = 0.0
 	if is_instance_valid(boulder):
 		boulder.global_position = Vector3(0.15, 1.84, -1.15)
@@ -2224,7 +2271,7 @@ func _choose_event(event_id: int, choice_index: int) -> void:
 	_save_game()
 
 func _save_game() -> void:
-	var data := {"ascension_count": ascension_count, "divine_relics": divine_relics, "divine_trials_claimed": divine_trials_claimed, "tutorial_seen": tutorial_seen, "shadows_enabled": shadows_enabled, "fullscreen_enabled": fullscreen_enabled, "audio_volume_step": audio_volume_step, "heroic_burst_cooldown": heroic_burst_cooldown, "specialization": specialization, "specialization_mastery": specialization_mastery, "distance_m": distance_m, "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "divine_favor_spent": divine_favor_spent, "divine_blessings": divine_blessings, "stone_fragments": stone_fragments, "stamina": stamina, "push_momentum": push_momentum, "upgrade_levels": upgrade_levels, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "milestones_claimed": milestone_claimed, "chronicle_entries": chronicle_entries, "saved_at": int(Time.get_unix_time_from_system())}
+	var data := {"ascension_count": ascension_count, "divine_relics": divine_relics, "divine_trials_claimed": divine_trials_claimed, "mountain_trials_claimed": mountain_trials_claimed, "lifetime_active_push_seconds": lifetime_active_push_seconds, "lifetime_stamina_recovered": lifetime_stamina_recovered, "lifetime_high_momentum_seconds": lifetime_high_momentum_seconds, "tutorial_seen": tutorial_seen, "shadows_enabled": shadows_enabled, "fullscreen_enabled": fullscreen_enabled, "audio_volume_step": audio_volume_step, "heroic_burst_cooldown": heroic_burst_cooldown, "specialization": specialization, "specialization_mastery": specialization_mastery, "distance_m": distance_m, "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "divine_favor_spent": divine_favor_spent, "divine_blessings": divine_blessings, "stone_fragments": stone_fragments, "stamina": stamina, "push_momentum": push_momentum, "upgrade_levels": upgrade_levels, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "milestones_claimed": milestone_claimed, "chronicle_entries": chronicle_entries, "saved_at": int(Time.get_unix_time_from_system())}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file:
 		file.store_string(JSON.stringify(data))
@@ -2257,6 +2304,13 @@ func _load_game() -> void:
 	for trial_key in parsed.get("divine_trials_claimed", []):
 		if str(trial_key) in ["titans", "athena", "hephaestus"]:
 			divine_trials_claimed.append(str(trial_key))
+	mountain_trials_claimed.clear()
+	for trial_key in parsed.get("mountain_trials_claimed", []):
+		if str(trial_key) in ["arms", "breath", "ember", "craft"]:
+			mountain_trials_claimed.append(str(trial_key))
+	lifetime_active_push_seconds = maxf(0.0, float(parsed.get("lifetime_active_push_seconds", 0.0)))
+	lifetime_stamina_recovered = maxf(0.0, float(parsed.get("lifetime_stamina_recovered", 0.0)))
+	lifetime_high_momentum_seconds = maxf(0.0, float(parsed.get("lifetime_high_momentum_seconds", 0.0)))
 	var saved_blessings: Dictionary = parsed.get("divine_blessings", {})
 	for god in divine_blessings.keys():
 		divine_blessings[god] = int(saved_blessings.get(god, 0))
@@ -2301,6 +2355,7 @@ func _load_game() -> void:
 			offline_summary = "Hors ligne : +%.1f m / +%.1f effort / +%.1f savoir" % [offline_gain, offline_gain, offline_knowledge]
 	_process_milestones()
 	_process_divine_trials()
+	_process_mountain_trials()
 	last_zone = int(distance_m / 500.0)
 	if is_instance_valid(events):
 		events.seen = parsed.get("seen_events", {})

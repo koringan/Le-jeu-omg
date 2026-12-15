@@ -1,6 +1,10 @@
 # SISYPHUS — An Incremental Myth
 
-## Version de travail : V10.55\n\n### V10.55 — Biomes à effets de gameplay\n- Chaque région modifie réellement la stratégie : récupération dans les Bois de l’Oubli, puissance risquée dans les Marches de Cendre, automatisation et savoir au Seuil des Dieux.\n- Les bonus/malus sont visibles dans le HUD et pris en compte dans les gains hors ligne.
+## Version de travail : V10.56
+
+### V10.56 — Épreuves de la montagne
+- Quatre objectifs cumulés par ascension : 30 s de poussée active, 150 points d’endurance récupérés, 15 s d’élan élevé et quatre niveaux d’ingénierie.
+- Déblocage progressif, récompenses de faveur divine, sauvegarde et remise à zéro au prestige.\n\n### V10.55 — Biomes à effets de gameplay\n- Chaque région modifie réellement la stratégie : récupération dans les Bois de l’Oubli, puissance risquée dans les Marches de Cendre, automatisation et savoir au Seuil des Dieux.\n- Les bonus/malus sont visibles dans le HUD et pris en compte dans les gains hors ligne.
 
 Prototype incrémental 3D sous Godot 4.x. Le projet actif se trouve dans `SISYPHUS_V9_2/` (nom historique conservé pour les chemins).
 

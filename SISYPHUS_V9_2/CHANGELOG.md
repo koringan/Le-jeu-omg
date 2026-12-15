@@ -1,3 +1,8 @@
+## V10.56 — Épreuves de la montagne
+- Ajout de quatre défis cumulés par ascension, débloqués progressivement à 500, 1 000, 1 500 et 2 000 m.
+- Les défis valorisent les quatre styles de jeu : poussée active, récupération, maîtrise de l’élan et investissements d’ingénierie.
+- Récompenses de 1 à 2 faveurs divines ; progression sauvegardée, visible dans l’arbre et réinitialisée à chaque prestige.
+
 ## V10.55 — Biomes à effets de gameplay\n- Les Bois de l’Oubli : récupération +25 %, force active −8 %.\n- Les Marches de Cendre : force active +15 %, coût d’endurance +20 %, production de savoir −10 %.\n- Le Seuil des Dieux : force passive +12 %, production de savoir +25 %, récupération −10 %.\n- Les effets sont appliqués aux multiplicateurs de progression, y compris les gains hors ligne, et affichés dans le HUD.\n\n## V10.54 — orientation caméra sans dépendance à look_at()
 - Utilise `look_at_from_position()` pour l'orientation initiale et le suivi caméra.
 - Le suivi vérifie que la caméra est dans l'arbre de scène avant de modifier sa transformation globale.
