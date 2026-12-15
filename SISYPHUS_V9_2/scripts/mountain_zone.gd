@@ -52,7 +52,9 @@ func recycle_landmarks(player_z: float) -> void:
 	for index in range(landmark_root.get_child_count()):
 		var landmark := landmark_root.get_child(index) as Node3D
 		if landmark.global_position.z > player_z + 12.0:
-			var recycled_z := player_z - 55.0
+			# Chaque repère reçoit une position distincte : ils ne s'empilent plus
+			# lorsque plusieurs éléments sont recyclés pendant la même image.
+			var recycled_z := player_z - 55.0 - float(index) * 7.5
 			landmark.position.z = recycled_z
 			landmark.position.y = 0.6 + (1.0 - recycled_z) * tan(deg_to_rad(8.0))
 
