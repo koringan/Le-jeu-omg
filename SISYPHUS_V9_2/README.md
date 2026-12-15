@@ -1,4 +1,4 @@
-# SISYPHUS – An Incremental Myth | V9.5
+# SISYPHUS – An Incremental Myth | V9.6
 
 Prototype Godot 4.x d'un incremental 3D inspiré du mythe de Sisyphe.
 
@@ -14,6 +14,7 @@ Prototype Godot 4.x d'un incremental 3D inspiré du mythe de Sisyphe.
 - Premier prestige narratif à partir de 2 000 mètres : le rocher retombe, les ressources temporaires sont réinitialisées et la faveur divine accorde des bonus permanents.
 - Les bonus issus des choix narratifs sont désormais sauvegardés, même lorsqu'ils ne correspondent pas à une amélioration.
 - Les aides acquises sont recréées au chargement de la sauvegarde.
+- Treuils de fortune : machines visibles avec tambour animé, achetables avec les éclats et augmentant la production passive.
 - Quatre zones visuelles temporaires qui changent avec la distance.
 
 ## Lancer la V9.5
@@ -22,6 +23,6 @@ Ouvrir le dossier `SISYPHUS_V9_2` avec Godot 4.x, puis lancer `project.godot`. M
 ## État honnête du prototype
 Les personnages, rochers et décors sont des primitives générées par code. Le rocher n'est pas encore simulé par une physique réelle ; son déplacement représente la progression. Les éclats peuvent être dépensés dans l’Atelier de pierre pour augmenter la production passive. Les aides mécaniques sont une première automatisation visuelle rudimentaire ; les chaînes de machines et automatisations avancées restent à développer. Le prestige est désormais présent sous une première forme fonctionnelle, mais il reste à enrichir. Il n'y a pas encore d'assets finaux, d'animation de personnage aboutie ni de simulation physique réelle du rocher.
 
-L'archive `SISYPHUS_Godot_Starter_V8.zip` reste intacte à la racine du dépôt. La V9.5 est la version de travail actuelle, rangée dans le dossier stable `SISYPHUS_V9_2` ; la V9.1 reste conservée dans son dossier séparé. La V9.3 a ajouté les gains hors ligne plafonnés ; la V9.4 ajoute les aides mécaniques visibles et la V9.5 introduit le premier prestige.
+L'archive `SISYPHUS_Godot_Starter_V8.zip` reste intacte à la racine du dépôt. La V9.5 est la version de travail actuelle, rangée dans le dossier stable `SISYPHUS_V9_2` ; la V9.1 reste conservée dans son dossier séparé. La V9.3 a ajouté les gains hors ligne plafonnés ; la V9.4 ajoute les aides mécaniques visibles et la V9.5 introduit le premier prestige et la V9.6 ajoute le treuil mécanique.
 
 **Validation :** les modifications sont publiées sur GitHub. Le projet n'a pas été lancé dans Godot dans cet environnement ; la compilation et le test en jeu restent à faire.
