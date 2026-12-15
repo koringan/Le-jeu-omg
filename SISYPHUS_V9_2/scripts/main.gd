@@ -1340,7 +1340,8 @@ func _apply_display_settings() -> void:
 	if is_instance_valid(sfx_player):
 		var volume_values := [-80.0, -18.0, -10.0, -4.0]
 		sfx_player.volume_db = volume_values[clampi(audio_volume_step, 0, 3)]
-	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen_enabled else DisplayServer.WINDOW_MODE_WINDOWED)
+	if DisplayServer.get_name() != "headless":
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen_enabled else DisplayServer.WINDOW_MODE_WINDOWED)
 	_refresh_settings_ui()
 
 func _toggle_shadows() -> void:
@@ -1882,7 +1883,8 @@ func _load_game() -> void:
 	if typeof(parsed) != TYPE_DICTIONARY: return
 	tutorial_seen = bool(parsed.get("tutorial_seen", false))
 	shadows_enabled = bool(parsed.get("shadows_enabled", true))
-	fullscreen_enabled = bool(parsed.get("fullscreen_enabled", false))	audio_volume_step = clampi(int(parsed.get("audio_volume_step", 2)), 0, 3)
+	fullscreen_enabled = bool(parsed.get("fullscreen_enabled", false))
+	audio_volume_step = clampi(int(parsed.get("audio_volume_step", 2)), 0, 3)
 	heroic_burst_cooldown = clampf(float(parsed.get("heroic_burst_cooldown", 0.0)), 0.0, 35.0)
 	specialization = str(parsed.get("specialization", ""))
 	specialization_mastery = bool(parsed.get("specialization_mastery", false))
