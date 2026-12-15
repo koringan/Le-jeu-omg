@@ -66,3 +66,10 @@
 - Animation procédurale synchronisée avec la poussée : oscillation des membres, léger mouvement vertical et inclinaison du torse.
 - Retour à une posture neutre lorsque Sisyphe ne pousse pas ou qu'un événement narratif est ouvert.
 - Cette animation reste une étape de prototype ; elle ne remplace pas un véritable rig squelettique ni des animations finales.
+
+
+## V10.2 — Décor vivant et caméra réglable
+- Quatre types de repères remplacent la répétition de stèles identiques : stèles, arbres morts, amas de rochers et brasiers.
+- Zoom de caméra à la molette, borné pour éviter de traverser le décor ; touche R pour retrouver le cadrage initial.
+- Indications de commandes mises à jour dans l'interface.
+- Nom du projet et de la scène principale alignés sur V10.2.
