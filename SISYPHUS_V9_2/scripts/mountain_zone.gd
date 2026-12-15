@@ -149,7 +149,7 @@ func set_zone(index: int) -> void:
 func _add_monumental_gate() -> void:
 	var gate := Node3D.new()
 	gate.name = "MonumentalAscentGate"
-	gate.position = Vector3(0.0, _surface_height(-48.0), -48.0)
+	gate.position = Vector3(0.0, _surface_height(-105.0), -105.0)
 	landmark_root.add_child(gate)
 	var stone := _shared_material("stone")
 	var dark := _shared_material("dark")
