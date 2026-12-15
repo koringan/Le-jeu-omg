@@ -1,5 +1,12 @@
 # SISYPHUS – Journal des modifications
 
+## V10.28 — Branche permanente du Panthéon
+- Ajout de trois bénédictions achetables avec la faveur divine : Zeus (+0,45 force active/niveau), Athéna (+0,05 savoir/s), Héphaïstos (+0,20 force passive/niveau).
+- La faveur dépensée est suivie séparément de la faveur totale : les bonus globaux de prestige ne diminuent pas lorsqu'une bénédiction est achetée.
+- Les bénédictions sont sauvegardées et persistent après chaque prestige ; leurs bonus sont réappliqués lors d'une nouvelle ascension.
+- Les anciennes sauvegardes restent compatibles.
+
+
 ## V10.27 — Raccourcis de navigation
 - La touche K ouvre ou ferme directement l'arbre de compétences.
 - Échap ferme d'abord l'arbre ou les chroniques ouverts ; sinon, la touche conserve son rôle de pause.

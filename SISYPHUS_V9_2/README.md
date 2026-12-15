@@ -1,8 +1,10 @@
-# SISYPHUS – An Incremental Myth | V10.27
+# SISYPHUS – An Incremental Myth | V10.28
 
 Prototype Godot 4.x d'un incremental 3D inspiré du mythe de Sisyphe.
 
-## Arbre de compétences V10.27
+## Arbre de compétences V10.28
+- Quatrième branche permanente : Panthéon, avec les bénédictions de Zeus (force active), Athéna (production de savoir) et Héphaïstos (force passive).
+- Les bénédictions dépensent la faveur divine sans diminuer le total historique qui renforce déjà les ascensions. Elles survivent aux prestiges et sont sauvegardées.
 - Nouvel écran dédié accessible depuis le panneau Progression, organisé en trois branches visuelles : Force & Endurance, Ingénierie, Savoir & Mémoire.
 - Sept nœuds interactifs affichent niveau, effet, coût et état de déblocage. T ouvre l'arbre et Échap le ferme avant de mettre le jeu en pause.
 - Les prérequis sont appliqués par le système d'achat ; les anciennes sauvegardes et niveaux sont conservés.
