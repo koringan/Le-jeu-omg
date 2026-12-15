@@ -1,7 +1,7 @@
-## V11.6 — Atmosphère dynamique
-- Ajoute des particules atmosphériques légères qui suivent la zone jouable.
-- La poussière devient feuillage pâle dans les bois, braises dans les marches volcaniques et poussière froide au seuil des dieux.
-- Effet limité à 58 particules CPU, sans ombres, avec une seule géométrie partagée.
+## V11.7 — Matières procédurales par biome
+- Génère une texture minérale 128×128 déterministe, réutilisée sur la route, la montagne et les éléments de pierre.
+- Les teintes restent propres à chaque biome ; bruit multi-octave pour casser les aplats uniformes.
+- Coût limité à une texture partagée par biome, créée au changement de zone.
 
 ## V10.65 — Résonances divines
 - Combinaisons de pactes, spécialisations et doctrines avec bonus supplémentaires et contreparties atténuées.

@@ -21,6 +21,7 @@ var path_detail_root: Node3D
 var cliff_material: StandardMaterial3D
 var current_zone := 0
 var shared_materials: Dictionary = {}
+var biome_texture: Texture2D
 
 func build(_parent: Node) -> void:
 	terrain_material = StandardMaterial3D.new()
@@ -100,8 +101,11 @@ func set_zone(index: int) -> void:
 		return
 	current_zone = next_zone
 	shared_materials.clear()
+	biome_texture = _build_biome_texture(current_zone)
 	var z: Dictionary = ZONES[current_zone]
 	terrain_material.albedo_color = z.ground
+	terrain_material.albedo_texture = biome_texture
+	terrain_material.uv1_scale = Vector3(2.5, 2.5, 320.0)
 	terrain_material.roughness = 0.78 if current_zone == 2 else 0.96
 	terrain_material.emission_enabled = current_zone == 2
 	terrain_material.emission = Color("211019") if current_zone == 2 else Color.BLACK
@@ -308,6 +312,24 @@ func _rebuild_slope_rocks() -> void:
 	rocks.material_override = rock_material
 	rocks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	slope_rock_root.add_child(rocks)
+
+func _build_biome_texture(zone_index: int) -> Texture2D:
+	# Small deterministic grayscale texture; the material palette supplies each biome tint.
+	var noise := FastNoiseLite.new()
+	noise.seed = 110700 + zone_index * 7919
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	noise.frequency = 0.055
+	noise.fractal_octaves = 4
+	noise.fractal_gain = 0.52
+	noise.fractal_lacunarity = 2.0
+	var image := Image.create(128, 128, false, Image.FORMAT_RGBA8)
+	for y in range(128):
+		for x in range(128):
+			var sample := noise.get_noise_2d(float(x), float(y))
+			var grain := sin(float(x) * 0.47 + sin(float(y) * 0.23)) * 0.025
+			var value := clampf(0.68 + sample * 0.25 + grain, 0.28, 1.0)
+			image.set_pixel(x, y, Color(value, value * 0.985, value * 0.96, 1.0))
+	return ImageTexture.create_from_image(image)
 
 func _palette(role: String) -> Color:
 	match current_zone:
@@ -613,6 +635,8 @@ func _shared_material(role: String) -> StandardMaterial3D:
 		return shared_materials[role] as StandardMaterial3D
 	var material := StandardMaterial3D.new()
 	material.albedo_color = _palette(role)
+	material.albedo_texture = biome_texture
+	material.uv1_scale = Vector3(2.0, 2.0, 2.0)
 	material.roughness = 1.0
 	if role == "flame":
 		material.emission_enabled = true

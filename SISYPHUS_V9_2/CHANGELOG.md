@@ -1,3 +1,8 @@
+# V11.7 — Textures procédurales minérales
+- Texture de bruit multi-octave 128×128 générée une fois par biome.
+- Réutilisation de la texture sur les surfaces de la route, la montagne et les matériaux de pierre.
+- Palette colorée conservée par biome, sans téléchargement d’assets ni coût de génération par image.
+
 # V11.6 — Atmosphère dynamique par biome
 - Ajoute un voile de particules légères autour de Sisyphe, repositionné avec le rocher.
 - Palette atmosphérique spécifique : poussière ocre, spores vert pâle, braises volcaniques et poussière glacée.
