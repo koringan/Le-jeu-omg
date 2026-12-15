@@ -241,16 +241,21 @@ func _rebuild_winches() -> void:
 		winch_drums.append(drum)
 
 func _animate_climb(delta: float, speed: float) -> void:
+	var travel_offset := fmod(distance_m * 0.08, 3.0)
 	if is_instance_valid(sisyphus):
 		var bob := sin(Time.get_ticks_msec() * 0.012) * 0.035 if active_push and stamina > 0.0 else 0.0
 		sisyphus.position.y = 1.0 + bob
+		sisyphus.position.z = 1.0 - travel_offset
 	if is_instance_valid(boulder):
-		boulder.position.z = -1.15 - fmod(distance_m * 0.08, 3.0)
+		boulder.position.z = -1.15 - travel_offset
 		boulder.rotation.x -= speed * delta * 0.45
 	for i in range(assistants.size()):
 		if is_instance_valid(assistants[i]):
 			assistants[i].position.y = sin(Time.get_ticks_msec() * 0.006 + float(i)) * 0.025
-			assistants[i].position.z = 0.65 + float(i / 3) * 0.55 - fmod(distance_m * 0.08, 3.0)
+			assistants[i].position.z = 0.65 + float(i / 3) * 0.55 - travel_offset
+	for i in range(winches.size()):
+		if is_instance_valid(winches[i]):
+			winches[i].position.z = 0.2 + float(i / 2) * 1.0 - travel_offset
 	for drum in winch_drums:
 		if is_instance_valid(drum):
 			drum.rotation.x += speed * delta * 1.5
