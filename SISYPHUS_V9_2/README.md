@@ -1,4 +1,7 @@
-# SISYPHUS – An Incremental Myth | V10.34
+# SISYPHUS – An Incremental Myth | V10.35
+
+## V10.35 — Cohérence de l’interface
+- Correction de l’indication de l’écran Progression : les quatre branches sont maintenant annoncées, avec les sept compétences et le Panthéon.
 
 Prototype Godot 4.x d'un incremental 3D inspiré du mythe de Sisyphe.
 
@@ -83,6 +86,6 @@ Le dépôt contient maintenant un preset `Windows Desktop` et un workflow GitHub
 ## État honnête du prototype
 Les personnages, rochers et décors sont des primitives générées par code. Le rocher utilise un corps rigide et une collision sur la rampe ; ses paramètres physiques sont encore à équilibrer en test de jeu. Les aides mécaniques sont une première automatisation visuelle rudimentaire ; les chaînes de machines et automatisations avancées restent à développer. Le prestige existe sous une première forme fonctionnelle. Il n'y a pas encore d'assets finaux, de rig/animations aboutis, de simulation physique des personnages et machines, ni de système audio final.
 
-L'archive `SISYPHUS_Godot_Starter_V8.zip` reste intacte à la racine du dépôt. La V10.34 est la version de travail actuelle dans `SISYPHUS_V9_2` ; la V9.1 et l'archive V8 sont conservées séparément.
+L'archive `SISYPHUS_Godot_Starter_V8.zip` reste intacte à la racine du dépôt. La V10.35 est la version de travail actuelle dans `SISYPHUS_V9_2` ; la V9.1 et l'archive V8 sont conservées séparément.
 
 **Validation V10.34 :** import, analyse du projet et lancement de la scène en mode headless réussis ; export Windows 64 bits et publication de l'artefact réussis sur GitHub Actions. Le comportement physique, l'équilibrage, le rendu, l'audio et le placement des modèles restent à vérifier en session de jeu réelle. Aucun benchmark FPS ni test sur plusieurs configurations matérielles n'a encore été effectué.

@@ -1,5 +1,7 @@
 extends Node3D
 
+# V10.35: clarify the four-branch progression interface.
+
 # V10.34: extend the ascent with two late-game mythic events and a final oath.
 
 # V10.33: heroic burst animation and stronger particle feedback.
@@ -828,7 +830,7 @@ func _build_ui() -> void:
 	open_tree_button.pressed.connect(_toggle_skill_tree)
 	upgrade_panel.add_child(open_tree_button)
 	var tree_hint := Label.new()
-	tree_hint.text = "3 branches · 7 compétences · prérequis"
+	tree_hint.text = "4 branches · 7 compétences + Panthéon · prérequis"
 	tree_hint.add_theme_font_size_override("font_size", 11)
 	upgrade_panel.add_child(tree_hint)
 	_build_skill_tree(layer)

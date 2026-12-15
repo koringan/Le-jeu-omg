@@ -1,3 +1,6 @@
+## V10.35 — Cohérence de l’interface
+- Correction du texte d’aide de l’arbre de compétences : quatre branches sont désormais annoncées, avec les sept compétences et le Panthéon.
+
 ## V10.34 — Dernier acte de l’ascension
 - Ajout de deux événements mythologiques aux paliers de 4 500 m et 5 000 m.
 - Récompenses alternatives en faveur divine, savoir, force ou automatisation.
