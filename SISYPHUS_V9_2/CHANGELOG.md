@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## V10.12 — Préparation du build Windows
+- Ajout d'un preset d'export Godot « Windows Desktop » en 64 bits.
+- Ajout d'un workflow GitHub Actions manuel et déclenchable sur les changements du projet pour produire un exécutable et publier une archive en artefact.
+- Le paquet Windows n'est pas déclaré prêt tant que le workflow d'export n'a pas été exécuté avec succès.
+
+
 ## V10.11 — Lisibilité des biomes
 - Affichage permanent du nom de la zone traversée.
 - Barre de progression vers le biome suivant, basée sur les seuils réels de 500 mètres.

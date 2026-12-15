@@ -1,0 +1,38 @@
+name: Build Windows
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "SISYPHUS_V9_2/**"
+      - ".github/workflows/windows-build.yml"
+
+concurrency:
+  group: windows-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  export-windows:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Export Windows 64-bit
+        run: |
+          mkdir -p SISYPHUS_V9_2/build
+          docker run --rm \
+            -v "${GITHUB_WORKSPACE}:/project" \
+            -w /project \
+            barichello/godot-ci:4.4.1 \
+            godot --headless --path SISYPHUS_V9_2 --export-release "Windows Desktop" build/Sisyphus.exe
+      - name: Package Windows build
+        run: |
+          cd SISYPHUS_V9_2/build
+          zip -9 Sisyphus-Windows-x64.zip Sisyphus.exe
+      - name: Upload Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sisyphus-Windows-x64
+          path: SISYPHUS_V9_2/build/Sisyphus-Windows-x64.zip
+          if-no-files-found: error
+          retention-days: 30
