@@ -1,5 +1,11 @@
 # SISYPHUS – Journal des modifications
 
+## V10.26 — Écran dédié de l'arbre de compétences
+- Remplacement de la liste d'améliorations par un bouton Progression qui ouvre un écran d'arbre dédié.
+- Présentation en trois colonnes thématiques avec nœuds interactifs, connecteurs de prérequis, niveaux, effets, coûts et état de disponibilité.
+- Les achats utilisent le système de compétences existant et conservent les sauvegardes précédentes.
+
+
 ## V10.25 — Premier véritable arbre de compétences
 - Réorganisation des sept améliorations en trois branches : Force & Endurance, Ingénierie & Automatisation, Savoir & Mémoire.
 - Ajout de prérequis entre les nœuds : la Méthode demande Bras niveau 2, la Récupération Bras niveau 1, les Assistants Atelier niveau 1, et les Treuils Atelier niveau 2 + Assistant niveau 1.
