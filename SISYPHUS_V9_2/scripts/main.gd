@@ -564,7 +564,6 @@ func _build_sisyphus() -> void:
 	body_mesh.height = 1.48
 	body_mesh.radial_segments = 9
 	body_mesh.rings = 2
-	body_mesh.smooth_faces = false
 	sisyphus_body.scale = Vector3(0.9, 1.0, 0.82)
 	sisyphus_body.mesh = body_mesh
 	sisyphus_body.position.y = 0.98
@@ -578,7 +577,6 @@ func _build_sisyphus() -> void:
 	skirt_mesh.height = 0.54
 	skirt_mesh.radial_segments = 9
 	skirt_mesh.rings = 1
-	skirt_mesh.smooth_faces = false
 	skirt.mesh = skirt_mesh
 	skirt.position.y = 0.43
 	skirt.scale = Vector3(0.9, 1.0, 0.82)

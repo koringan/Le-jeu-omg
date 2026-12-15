@@ -163,7 +163,6 @@ func _add_monumental_gate() -> void:
 		pier_mesh.height = 5.1
 		pier_mesh.radial_segments = 8
 		pier_mesh.rings = 2
-		pier_mesh.smooth_faces = false
 		pier.mesh = pier_mesh
 		pier.position = Vector3(side * 5.25, 2.55, 0.0)
 		pier.material_override = stone
