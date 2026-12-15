@@ -1,4 +1,10 @@
-# SISYPHUS – An Incremental Myth | V10.35
+# SISYPHUS – An Incremental Myth | V10.36
+
+## V10.36 — Automatisations vivantes
+- Animation procédurale des bras des aides mécaniques, avec des cycles légèrement décalés pour éviter un mouvement parfaitement synchronisé.
+- Ajout d'un bras articulé au scribe, animé en mouvement d'écriture sur son pupitre.
+- Les animations restent légères : aucun squelette, AnimationPlayer ou ressource externe supplémentaire.
+
 
 ## V10.35 — Cohérence de l’interface
 - Correction de l’indication de l’écran Progression : les quatre branches sont maintenant annoncées, avec les sept compétences et le Panthéon.
@@ -81,11 +87,11 @@ Prototype Godot 4.x d'un incremental 3D inspiré du mythe de Sisyphe.
 Ouvrir le dossier `SISYPHUS_V9_2` avec Godot 4.4.1 ou une version 4.x compatible, puis lancer `project.godot`. Maintenir clic gauche ou ESPACE pour pousser. Molette pour zoomer, R pour réinitialiser le cadrage, Échap pour mettre en pause.
 
 ## Export Windows
-Le dépôt contient maintenant un preset `Windows Desktop` et un workflow GitHub Actions dédié. Le workflow `Build Windows` a réussi pour la V10.34 ; l'archive Windows 64 bits est publiée dans les artefacts GitHub Actions de l'exécution [V10.34](https://github.com/koringan/Le-jeu-omg/actions/runs/49583385229). Le paquet reste un build de prototype, non un produit final testé sur différentes configurations.
+Le dépôt contient maintenant un preset `Windows Desktop` et un workflow GitHub Actions dédié. Le workflow `Build Windows` a réussi pour la V10.35 ; l'archive Windows 64 bits est publiée dans les artefacts GitHub Actions de l'exécution [V10.35](https://github.com/koringan/Le-jeu-omg/actions/runs/49584131594). Le paquet reste un build de prototype, non un produit final testé sur différentes configurations.
 
 ## État honnête du prototype
 Les personnages, rochers et décors sont des primitives générées par code. Le rocher utilise un corps rigide et une collision sur la rampe ; ses paramètres physiques sont encore à équilibrer en test de jeu. Les aides mécaniques sont une première automatisation visuelle rudimentaire ; les chaînes de machines et automatisations avancées restent à développer. Le prestige existe sous une première forme fonctionnelle. Il n'y a pas encore d'assets finaux, de rig/animations aboutis, de simulation physique des personnages et machines, ni de système audio final.
 
-L'archive `SISYPHUS_Godot_Starter_V8.zip` reste intacte à la racine du dépôt. La V10.35 est la version de travail actuelle dans `SISYPHUS_V9_2` ; la V9.1 et l'archive V8 sont conservées séparément.
+L'archive `SISYPHUS_Godot_Starter_V8.zip` reste intacte à la racine du dépôt. La V10.36 est la version de travail actuelle dans `SISYPHUS_V9_2` ; la V9.1 et l'archive V8 sont conservées séparément.
 
-**Validation V10.34 :** import, analyse du projet et lancement de la scène en mode headless réussis ; export Windows 64 bits et publication de l'artefact réussis sur GitHub Actions. Le comportement physique, l'équilibrage, le rendu, l'audio et le placement des modèles restent à vérifier en session de jeu réelle. Aucun benchmark FPS ni test sur plusieurs configurations matérielles n'a encore été effectué.
+**Dernière validation complète : V10.35** — import, analyse du projet, lancement de la scène en mode headless, export Windows 64 bits et publication de l'artefact réussis. La V10.36 doit encore passer ces contrôles. Le comportement physique, l'équilibrage, le rendu, l'audio et le placement des modèles restent à vérifier en session de jeu réelle. import, analyse du projet et lancement de la scène en mode headless réussis ; export Windows 64 bits et publication de l'artefact réussis sur GitHub Actions. Le comportement physique, l'équilibrage, le rendu, l'audio et le placement des modèles restent à vérifier en session de jeu réelle. Aucun benchmark FPS ni test sur plusieurs configurations matérielles n'a encore été effectué.

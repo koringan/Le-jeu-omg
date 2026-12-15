@@ -1,3 +1,8 @@
+## V10.36 — Automatisations vivantes
+- Animation procédurale des bras des aides mécaniques, avec des phases décalées.
+- Ajout d'un bras animé pour le scribe afin de matérialiser sa production de savoir.
+- Animations réalisées par transformées légères, sans squelette ni ressource externe.
+
 ## V10.35 — Cohérence de l’interface
 - Correction du texte d’aide de l’arbre de compétences : quatre branches sont désormais annoncées, avec les sept compétences et le Panthéon.
 

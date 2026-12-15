@@ -1,6 +1,6 @@
 extends Node3D
 
-# V10.35: clarify the four-branch progression interface.
+# V10.36: animate the visible assistant crew and scribe station.\n\n# V10.35: clarify the four-branch progression interface.
 
 # V10.34: extend the ascent with two late-game mythic events and a final oath.
 
@@ -91,6 +91,8 @@ var milestone_label: Label
 var milestone_bar: ProgressBar
 var milestone_notice := ""
 var assistants: Array[Node3D] = []
+var assistant_arms: Array[MeshInstance3D] = []
+var scribe_arm: MeshInstance3D
 var winches: Array[Node3D] = []
 var winch_drums: Array[MeshInstance3D] = []
 var scribe_station: Node3D
@@ -577,6 +579,7 @@ func _rebuild_assistants() -> void:
 		if is_instance_valid(helper):
 			helper.queue_free()
 	assistants.clear()
+	assistant_arms.clear()
 	for i in range(int(upgrade_levels.get("assistant", 0))):
 		var helper := Node3D.new()
 		helper.position = Vector3(1.55 + float(i % 3) * 0.65, 0.0, 0.65 + float(i / 3) * 0.55)
@@ -606,12 +609,14 @@ func _rebuild_assistants() -> void:
 		arm.rotation_degrees = Vector3(-48, 0, 0)
 		arm.material_override = _material(Color("c99a72"))
 		helper.add_child(arm)
+		assistant_arms.append(arm)
 		assistants.append(helper)
 
 func _rebuild_scribe_station() -> void:
 	if is_instance_valid(scribe_station):
 		scribe_station.queue_free()
 	scribe_station = null
+	scribe_arm = null
 	if int(upgrade_levels.get("scribe", 0)) <= 0:
 		return
 	scribe_station = Node3D.new()
@@ -648,6 +653,16 @@ func _rebuild_scribe_station() -> void:
 	scribe.position = Vector3(0.0, 0.65, 0.78)
 	scribe.material_override = _material(Color("64767b"))
 	scribe_station.add_child(scribe)
+	# Bras articulé : le mouvement de plume rend la production de savoir visible.
+	scribe_arm = MeshInstance3D.new()
+	var scribe_arm_mesh := CapsuleMesh.new()
+	scribe_arm_mesh.radius = 0.065
+	scribe_arm_mesh.height = 0.48
+	scribe_arm.mesh = scribe_arm_mesh
+	scribe_arm.position = Vector3(0.16, 1.02, 0.53)
+	scribe_arm.rotation_degrees = Vector3(-58.0, 0.0, -12.0)
+	scribe_arm.material_override = _material(Color("c99a72"))
+	scribe_station.add_child(scribe_arm)
 
 func _rebuild_winches() -> void:
 	for machine in winches:
@@ -708,9 +723,13 @@ func _animate_climb(delta: float, speed: float) -> void:
 			sisyphus_left_leg.rotation.x = deg_to_rad(gait * 9.0 if pushing else 0.0)
 		if is_instance_valid(sisyphus_right_leg):
 			sisyphus_right_leg.rotation.x = deg_to_rad(-gait * 9.0 if pushing else 0.0)
+	var automation_phase := float(Time.get_ticks_msec()) * 0.009
 	for i in range(assistants.size()):
 		if is_instance_valid(assistants[i]):
 			assistants[i].global_position = rock_position + Vector3(1.4 + float(i % 3) * 0.65, ASSISTANT_GROUND_OFFSET, 1.8 + float(i / 3) * 0.55)
+		if i < assistant_arms.size() and is_instance_valid(assistant_arms[i]):
+			var work_cycle := sin(automation_phase + float(i) * 1.7)
+			assistant_arms[i].rotation_degrees = Vector3(-48.0 + work_cycle * 9.0, 0.0, work_cycle * 5.0)
 	for i in range(winches.size()):
 		if is_instance_valid(winches[i]):
 			winches[i].global_position = rock_position + Vector3(-2.5 - float(i % 2) * 0.8, WINCH_GROUND_OFFSET, 1.3 + float(i / 2) * 1.0)
@@ -719,6 +738,9 @@ func _animate_climb(delta: float, speed: float) -> void:
 			drum.rotation.x += speed * delta * 1.5
 	if is_instance_valid(scribe_station):
 		scribe_station.global_position = rock_position + Vector3(3.0, SCRIBE_GROUND_OFFSET, 2.4)
+		if is_instance_valid(scribe_arm):
+			var writing_cycle := sin(float(Time.get_ticks_msec()) * 0.032)
+			scribe_arm.rotation_degrees = Vector3(-58.0 + writing_cycle * 4.0, 0.0, -12.0 + writing_cycle * 13.0)
 	if is_instance_valid(follow_camera):
 		var camera_target := rock_position + Vector3(0.0, 0.4, 0.0)
 		var camera_position := rock_position + Vector3(12.0, 9.0, 18.0) * camera_zoom
