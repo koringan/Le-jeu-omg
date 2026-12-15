@@ -48,6 +48,10 @@ var camera_zoom := 1.0
 const CLIMB_SLOPE := 0.1405408
 const WORLD_UNITS_PER_METER := 0.08
 const WORLD_Z_PER_METER := 0.0792208
+const SISYPHUS_GROUND_OFFSET := -0.85
+const ASSISTANT_GROUND_OFFSET := -1.225
+const WINCH_GROUND_OFFSET := -1.04
+const SCRIBE_GROUND_OFFSET := -0.95
 
 func _ready() -> void:
 	_build_world()
@@ -388,7 +392,7 @@ func _animate_climb(delta: float, speed: float) -> void:
 	if is_instance_valid(sisyphus):
 		var pushing := active_push and stamina > 0.0 and (not is_instance_valid(event_panel) or not event_panel.visible)
 		var gait := sin(Time.get_ticks_msec() * (0.014 if pushing else 0.003))
-		sisyphus.global_position = rock_position + Vector3(-1.4, -1.475 + bob + (absf(gait) * 0.025 if pushing else 0.0), 2.2)
+		sisyphus.global_position = rock_position + Vector3(-1.4, SISYPHUS_GROUND_OFFSET + bob + (absf(gait) * 0.025 if pushing else 0.0), 2.2)
 		sisyphus.rotation.x = deg_to_rad(-10.0 if pushing else 0.0)
 		sisyphus.rotation.z = deg_to_rad(gait * 2.0) if pushing else 0.0
 		if is_instance_valid(sisyphus_body):
@@ -403,15 +407,15 @@ func _animate_climb(delta: float, speed: float) -> void:
 			sisyphus_right_leg.rotation.x = deg_to_rad(-gait * 9.0 if pushing else 0.0)
 	for i in range(assistants.size()):
 		if is_instance_valid(assistants[i]):
-			assistants[i].global_position = rock_position + Vector3(1.4 + float(i % 3) * 0.65, -1.47, 1.8 + float(i / 3) * 0.55)
+			assistants[i].global_position = rock_position + Vector3(1.4 + float(i % 3) * 0.65, ASSISTANT_GROUND_OFFSET, 1.8 + float(i / 3) * 0.55)
 	for i in range(winches.size()):
 		if is_instance_valid(winches[i]):
-			winches[i].global_position = rock_position + Vector3(-2.5 - float(i % 2) * 0.8, -1.25, 1.3 + float(i / 2) * 1.0)
+			winches[i].global_position = rock_position + Vector3(-2.5 - float(i % 2) * 0.8, WINCH_GROUND_OFFSET, 1.3 + float(i / 2) * 1.0)
 	for drum in winch_drums:
 		if is_instance_valid(drum):
 			drum.rotation.x += speed * delta * 1.5
 	if is_instance_valid(scribe_station):
-		scribe_station.global_position = rock_position + Vector3(3.0, -1.25, 2.4)
+		scribe_station.global_position = rock_position + Vector3(3.0, SCRIBE_GROUND_OFFSET, 2.4)
 	if is_instance_valid(follow_camera):
 		var camera_target := rock_position + Vector3(0.0, 0.4, 0.0)
 		var camera_position := rock_position + Vector3(12.0, 9.0, 18.0) * camera_zoom

@@ -1,7 +1,7 @@
 config_version=5
 
 [application]
-config/name="Sisyphus - An Incremental Myth (V10.3)"
+config/name="Sisyphus - An Incremental Myth (V10.4)"
 run/main_scene="res://scenes/main.tscn"
 
 [rendering]

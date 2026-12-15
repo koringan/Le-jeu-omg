@@ -1,66 +1,53 @@
 # Journal des modifications
 
+## V10.4 — Alignement des personnages et machines sur la pente
+- Recalage vertical de Sisyphe pour que le bas des jambes rejoigne le sentier au lieu de s'y enfoncer.
+- Recalage des aides mécaniques, des treuils et du poste du scribe sur la même surface inclinée.
+- Centralisation des quatre décalages verticaux dans des constantes pour faciliter les ajustements.
+- Métadonnées du projet et documentation mises à jour.
+
 ## V10.3 — Recyclage des décors fiabilisé
 - Correction du recyclage simultané des repères : plusieurs éléments replacés pendant la même image ne se retrouvent plus tous à la même coordonnée.
 - Chaque repère reçoit un emplacement distinct en conservant l'espacement de la file de décor.
-- Documentation et métadonnées du projet alignées sur la version V10.3.
 
 ## V10.2 — Décor vivant et caméra réglable
-- Quatre types de repères remplacent la répétition de stèles identiques : stèles, arbres morts, amas de rochers et brasiers.
-- Zoom de caméra à la molette, borné pour éviter de traverser le décor ; touche R pour retrouver le cadrage initial.
-- Indications de commandes mises à jour dans l'interface.
-- Nom du projet et de la scène principale alignés sur V10.2.
+- Stèles, arbres morts, amas de rochers et brasiers.
+- Zoom de caméra à la molette ; touche R pour retrouver le cadrage initial.
 
 ## V10.1 — Animation corporelle de Sisyphe
-- Remplacement du bras unique par deux bras distincts et ajout de deux jambes visibles.
-- Animation procédurale synchronisée avec la poussée : oscillation des membres, léger mouvement vertical et inclinaison du torse.
-- Retour à une posture neutre lorsque Sisyphe ne pousse pas ou qu'un événement narratif est ouvert.
-- Cette animation reste une étape de prototype ; elle ne remplace pas un véritable rig squelettique ni des animations finales.
+- Deux bras distincts et deux jambes visibles.
+- Animation procédurale synchronisée avec la poussée.
 
 ## V10.0 — Rocher physique et montée continue
-- Le rocher est désormais un RigidBody3D avec masse, gravité, inertie, collision sphérique et rotation issue du contact avec le sol.
-- Le sentier possède une collision statique inclinée ; les forces de poussée et de production passive agissent sur le rocher.
-- La distance et la vitesse affichées proviennent du déplacement physique réel du rocher, et non plus d'un compteur qui le déplace artificiellement.
-- La sauvegarde repositionne le rocher à la distance restaurée ; le prestige le replace au départ et annule sa vitesse.
-- Le décor recycle les repères au fil de l'ascension pour éviter de gravir une pente vide.
+- Rocher RigidBody3D, collision sphérique et sentier incliné avec collision statique.
+- Distance et vitesse calculées depuis le mouvement physique réel.
 
 ## V9.9 — Pente et suivi de caméra
-- Le sentier est incliné dans le sens de la montée et recalé en hauteur pour rejoindre la position initiale de Sisyphe.
-- La progression visuelle suit une pente : Sisyphe, le rocher, les aides, les treuils et le poste du scribe gagnent de l'altitude ensemble.
-- La caméra accompagne désormais la montée au lieu de laisser le groupe défiler hors du cadre.
+- Sentier incliné, groupe suivi par la caméra et repères recalés sur la pente.
 
 ## V9.8 — Scribe et chroniques
-- Nouvelle amélioration qui génère du savoir en continu.
-- Poste de scribe visible, reconstruit au chargement.
-- Production de savoir prise en compte dans les gains hors ligne et la sauvegarde.
+- Production continue de savoir et poste de scribe visible.
+- Production de savoir prise en compte hors ligne et dans la sauvegarde.
 
 ## V9.7 — Fiabilisation des automatisations
-- Déclaration explicite des listes d'aides, treuils et tambours.
-- La poussée active et l'animation de Sisyphe sont suspendues pendant les événements narratifs.
+- Listes typées pour aides, treuils et tambours.
+- Poussée suspendue pendant les événements narratifs.
 
 ## V9.6 — Treuil de fortune
-- Nouvelle amélioration achetable avec les éclats de pierre.
-- Chaque niveau construit un treuil en 3D près du chemin, avec un tambour animé.
-- Chaque treuil augmente la production passive.
+- Treuil visible avec tambour animé, achetable avec les éclats.
 
 ## V9.5 — Le premier retour du rocher
-- Prestige disponible à partir de 2 000 mètres.
-- La faveur divine augmente durablement la force et la production passive.
-- Le prestige réinitialise les ressources temporaires, les améliorations et les événements de la montée, mais conserve la faveur divine.
+- Prestige à partir de 2 000 mètres ; faveur divine permanente.
 
 ## V9.4 — Premières aides mécaniques
-- Nouvelle amélioration achetable avec le savoir.
-- Chaque niveau ajoute un personnage secondaire visible près du rocher et augmente la production passive.
+- Aides visibles achetables avec le savoir, augmentant la production passive.
 
 ## V9.3 — Gains hors ligne
 - Production passive hors ligne plafonnée à 8 heures.
-- Gains de distance, effort, savoir et éclats selon les paliers franchis.
 
 ## V9.2 — Fiabilisation de la boucle
-- La poussée utilise `_unhandled_input` pour éviter les activations involontaires depuis l'interface.
-- Les éclats de pierre et les événements déjà rencontrés sont sauvegardés.
+- Entrée de poussée séparée de l'interface ; éclats et événements sauvegardés.
 
 ## V9.1
-- Première représentation 3D temporaire de Sisyphe et du rocher.
-- Améliorations, dialogues interactifs et sauvegarde locale JSON.
-- Conservation de l'archive V8 originale dans le dépôt.
+- Première représentation 3D, améliorations, événements et sauvegarde JSON.
+- Archive V8 conservée.
