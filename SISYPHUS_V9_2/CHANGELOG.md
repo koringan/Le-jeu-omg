@@ -1,3 +1,10 @@
+## V9.9 — Pente et suivi de caméra
+- Le sentier est incliné dans le sens de la montée et recalé en hauteur pour rejoindre la position initiale de Sisyphe.
+- La progression visuelle suit une pente : Sisyphe, le rocher, les aides, les treuils et le poste du scribe gagnent de l'altitude ensemble.
+- La caméra accompagne désormais la montée au lieu de laisser le groupe défiler hors du cadre.
+- Le rocher tourne davantage avec la progression pour renforcer la lecture de l'effort.
+- Les repères du sentier sont recalés sur la pente.
+
 ## V9.7 — Fiabilisation des automatisations
 - Déclaration explicite des listes d'aides, treuils et tambours : corrige une erreur de script qui empêchait leur utilisation.
 - La poussée active et l'animation de Sisyphe sont suspendues pendant les événements narratifs.
