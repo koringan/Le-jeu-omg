@@ -1,5 +1,11 @@
 extends Node3D
 
+# V10.33: heroic burst animation and stronger particle feedback.
+
+# V10.32: timed Heroic Burst ability, cooldown and tactical stamina cost.
+
+# V10.31: specialization mastery paths.
+
 # V10.30: cross-branch synergies and per-ascent specialization choices.
 
 # V10.29: reduce per-frame UI and particle work; enable bounded directional shadows.
@@ -159,11 +165,13 @@ func _physics_process(delta: float) -> void:
 		particle_refresh_timer += delta
 		if particle_refresh_timer >= 0.1:
 			particle_refresh_timer = 0.0
-			var target_amount := 24 + int(push_momentum * 0.16)
+			var target_amount := 24 + int(push_momentum * 0.16) + (18 if heroic_burst_timer > 0.0 else 0)
 			if target_amount != last_dust_amount:
 				last_dust_amount = target_amount
 				dust_particles.amount = target_amount
 			var target_color := Color("b69a7c").lerp(Color("f1c47b"), push_momentum / 100.0)
+			if heroic_burst_timer > 0.0:
+				target_color = target_color.lerp(Color("fff0b0"), 0.7)
 			if target_color.distance_squared_to(last_dust_color) > 0.001:
 				last_dust_color = target_color
 				dust_particles.color = target_color
@@ -678,10 +686,10 @@ func _animate_climb(delta: float, speed: float) -> void:
 	if not is_instance_valid(boulder):
 		return
 	var rock_position := boulder.global_position
-	var bob := sin(Time.get_ticks_msec() * 0.012) * 0.035 if active_push and stamina > 0.0 and (not is_instance_valid(event_panel) or not event_panel.visible) else 0.0
+	var pushing := (active_push or heroic_burst_timer > 0.0) and stamina > 0.0 and (not is_instance_valid(event_panel) or not event_panel.visible)
+	var bob := sin(Time.get_ticks_msec() * 0.012) * (0.055 if heroic_burst_timer > 0.0 else 0.035) if pushing else 0.0
 	if is_instance_valid(sisyphus):
-		var pushing := active_push and stamina > 0.0 and (not is_instance_valid(event_panel) or not event_panel.visible)
-		var gait := sin(Time.get_ticks_msec() * (0.014 if pushing else 0.003))
+		var gait := sin(Time.get_ticks_msec() * (0.019 if heroic_burst_timer > 0.0 else (0.014 if pushing else 0.003)))
 		sisyphus.global_position = rock_position + Vector3(-1.4, SISYPHUS_GROUND_OFFSET + bob + (absf(gait) * 0.025 if pushing else 0.0), 2.2)
 		sisyphus.rotation.x = deg_to_rad(-10.0 if pushing else 0.0)
 		sisyphus.rotation.z = deg_to_rad(gait * 2.0) if pushing else 0.0

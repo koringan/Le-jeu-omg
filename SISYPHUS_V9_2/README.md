@@ -1,6 +1,10 @@
-# SISYPHUS – An Incremental Myth | V10.32
+# SISYPHUS – An Incremental Myth | V10.33
 
 Prototype Godot 4.x d'un incremental 3D inspiré du mythe de Sisyphe.
+
+## V10.33 — Retour visuel de la poussée héroïque
+- Pendant les 5 secondes de capacité, les particules deviennent plus nombreuses et plus lumineuses ; la poussière tire vers l’or pâle.
+- L’animation de Sisyphe accélère et son mouvement de poussée est plus marqué pendant le pouvoir.
 
 ## V10.32 — Poussée héroïque
 - Nouvelle capacité active déclenchée avec MAJ ou le bouton dédié : Sisyphe pousse automatiquement pendant 5 secondes avec +80 % de force active et une charge d’élan accélérée.

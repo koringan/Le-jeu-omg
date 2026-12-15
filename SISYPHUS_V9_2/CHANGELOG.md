@@ -1,3 +1,7 @@
+## V10.33 — Feedback visuel de la capacité héroïque
+- Intensification temporaire de la poussière et de sa couleur pendant la capacité.
+- Animation corporelle accélérée et accentuée durant la poussée héroïque.
+
 ## V10.32 — Poussée héroïque
 - Capacité active de 5 secondes : +80 % de force active et charge d’élan accélérée.
 - Coût de 25 endurance, recharge de 35 secondes, déclenchement par MAJ ou bouton HUD.
