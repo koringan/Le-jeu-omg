@@ -4,8 +4,8 @@ const SAVE_PATH := "user://sisyphus_save.json"
 const MountainZone = preload("res://scripts/mountain_zone.gd")
 const EventManager = preload("res://scripts/event_manager.gd")
 
-var zone: Node3D
-var events: Node
+var zone
+var events
 var distance_m := 0.0
 var effort := 0.0
 var knowledge := 0.0
