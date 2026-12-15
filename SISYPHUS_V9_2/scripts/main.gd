@@ -74,7 +74,7 @@ func _physics_process(delta: float) -> void:
 	var uphill := Vector3(0.0, CLIMB_SLOPE, -1.0).normalized()
 	var gravity_value := float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.81))
 	var gravity_along_slope := gravity_value * sin(atan(CLIMB_SLOPE))
-	var driving_force := gravity_along_slope + 0.08 + passive_power + active_force * 1.44
+	var driving_force := gravity_along_slope + 0.27 + passive_power + active_force * 1.44
 	boulder.apply_central_force(uphill * driving_force)
 	var delta_world := last_boulder_z - boulder.global_position.z
 	if delta_world > 0.0:
