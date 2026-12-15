@@ -159,6 +159,10 @@ var purchase_sfx: AudioStreamWAV
 var event_sfx: AudioStreamWAV
 var prestige_sfx: AudioStreamWAV
 var camera_zoom := 1.0
+var camera_orbit_yaw := 0.56
+var camera_orbit_pitch := 0.36
+var camera_orbit_dragging := false
+var camera_orbit_sensitivity := 0.006
 var last_dust_amount := -1
 var last_dust_color := Color(-1.0, -1.0, -1.0)
 var last_dust_emitting := false
@@ -342,10 +346,25 @@ func _process(delta: float) -> void:
 		_update_ui()
 
 func _input(event: InputEvent) -> void:
+	if is_instance_valid(tutorial_panel) and tutorial_panel.visible:
+		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
 		active_push = false
 	if event is InputEventKey and event.keycode == KEY_SPACE and not event.pressed:
 		active_push = false
+	# Clic droit maintenu + déplacement : orbite libre autour du rocher.
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
+		camera_orbit_dragging = event.pressed and not game_paused
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseMotion and camera_orbit_dragging and not game_paused:
+		camera_orbit_yaw = wrapf(camera_orbit_yaw - event.relative.x * camera_orbit_sensitivity, -TAU, TAU)
+		camera_orbit_pitch = clampf(camera_orbit_pitch + event.relative.y * camera_orbit_sensitivity, -0.12, 0.92)
+		get_viewport().set_input_as_handled()
+	if event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			camera_zoom = maxf(0.58, camera_zoom - 0.08)
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			camera_zoom = minf(1.75, camera_zoom + 0.08)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if is_instance_valid(tutorial_panel) and tutorial_panel.visible:
@@ -372,15 +391,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		if is_instance_valid(tutorial_panel) and tutorial_panel.visible:
 			return
 		active_push = event.pressed
-	if event is InputEventMouseButton and event.pressed:
-		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			camera_zoom = maxf(0.65, camera_zoom - 0.08)
-		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			camera_zoom = minf(1.7, camera_zoom + 0.08)
 	if event is InputEventKey and event.keycode == KEY_SPACE:
 		active_push = event.pressed
 	if event is InputEventKey and event.pressed and event.keycode == KEY_R:
 		camera_zoom = 1.0
+		camera_orbit_yaw = 0.56
+		camera_orbit_pitch = 0.36
 
 func _build_world() -> void:
 	var env := WorldEnvironment.new()
@@ -1297,7 +1313,8 @@ func _animate_climb(delta: float, speed: float) -> void:
 		if is_instance_valid(atmosphere_particles):
 			atmosphere_particles.global_position = rock_position + Vector3(0.0, 4.0, 0.0)
 		var camera_target := rock_position + Vector3(0.0, 0.72, -1.0)
-		var camera_position := rock_position + Vector3(8.5, 6.4, 13.5) * camera_zoom
+		var camera_direction := Vector3(sin(camera_orbit_yaw) * cos(camera_orbit_pitch), sin(camera_orbit_pitch), cos(camera_orbit_yaw) * cos(camera_orbit_pitch))
+		var camera_position := rock_position + camera_direction * 17.45 * camera_zoom
 		if guardian_impact_timer > 0.0:
 			var shake := guardian_impact_timer / 0.45 * 0.075
 			camera_position += Vector3(sin(float(Time.get_ticks_msec()) * 0.055) * shake, cos(float(Time.get_ticks_msec()) * 0.071) * shake * 0.65, 0.0)
@@ -1456,7 +1473,7 @@ func _build_ui() -> void:
 	biome_bar.custom_minimum_size = Vector2(280, 9)
 	stats.add_child(biome_bar)
 	var hint := Label.new()
-	hint.text = "Clic / ESPACE : pousser  |  MAJ : poussée héroïque  |  K : compétences  |  Molette : zoom  |  R : caméra  |  Échap : pause"
+	hint.text = "Clic / ESPACE : pousser  |  MAJ : poussée héroïque  |  K : compétences  |  Clic droit + glisser : orbiter  |  Molette : zoom  |  R : recentrer  |  Échap : pause"
 	hint.position = Vector2(18, 390)
 	ui_root.add_child(hint)
 	pause_button = Button.new()
@@ -1636,7 +1653,7 @@ func _build_ui() -> void:
 	tutorial_title.add_theme_font_size_override("font_size", 22)
 	tutorial_box.add_child(tutorial_title)
 	var tutorial_copy := Label.new()
-	tutorial_copy.text = "Le rocher avance déjà tout seul. Maintiens le clic gauche ou ESPACE pour pousser plus fort, mais surveille ton endurance.\n\nLa poussée héroïque (MAJ) dépense 25 endurance et se recharge en 35 secondes.\n\nAchète des améliorations dans Progression, puis ouvre l’arbre avec K. Les ateliers, assistants et treuils augmentent l’automatisation.\n\nÀ partir de 2 000 m, tu peux offrir ton ascension aux dieux pour obtenir une faveur permanente.\n\nMolette : zoom · R : recentrer · Échap : pause et paramètres."
+	tutorial_copy.text = "Le rocher avance déjà tout seul. Maintiens le clic gauche ou ESPACE pour pousser plus fort, mais surveille ton endurance.\n\nLa poussée héroïque (MAJ) dépense 25 endurance et se recharge en 35 secondes.\n\nClic droit maintenu + glisser : tourner librement la caméra. Molette : zoom. R : recentrer la vue.\n\nAchète des améliorations dans Progression, puis ouvre l’arbre avec K. Les ateliers, assistants et treuils augmentent l’automatisation.\n\nÀ partir de 2 000 m, tu peux offrir ton ascension aux dieux pour obtenir une faveur permanente.\n\nÉchap : pause et paramètres."
 	tutorial_copy.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tutorial_box.add_child(tutorial_copy)
 	var tutorial_button := Button.new()
