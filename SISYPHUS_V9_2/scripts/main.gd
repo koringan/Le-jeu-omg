@@ -119,6 +119,9 @@ var winches: Array[Node3D] = []
 var winch_drums: Array[MeshInstance3D] = []
 var winch_cables: Array[MeshInstance3D] = []
 var scribe_station: Node3D
+var stonework_station: Node3D
+var stonework_hammer: MeshInstance3D
+var stonework_forge_glow: MeshInstance3D
 var follow_camera: Camera3D
 var world_environment: Environment
 var sky_material: ProceduralSkyMaterial
@@ -191,6 +194,7 @@ func _ready() -> void:
 	_rebuild_assistants()
 	_rebuild_winches()
 	_rebuild_scribe_station()
+	_rebuild_stonework_station()
 	_update_ui()
 
 func _notification(what: int) -> void:
@@ -872,6 +876,65 @@ func _rebuild_scribe_station() -> void:
 	scribe_arm.material_override = _material(Color("c99a72"))
 	scribe_station.add_child(scribe_arm)
 
+func _rebuild_stonework_station() -> void:
+	if is_instance_valid(stonework_station):
+		stonework_station.queue_free()
+	stonework_station = null
+	stonework_hammer = null
+	stonework_forge_glow = null
+	var level := int(upgrade_levels.get("stonework", 0))
+	if level <= 0:
+		return
+	stonework_station = Node3D.new()
+	add_child(stonework_station)
+	var bench := MeshInstance3D.new()
+	var bench_mesh := BoxMesh.new()
+	bench_mesh.size = Vector3(1.45, 0.22, 0.82)
+	bench.mesh = bench_mesh
+	bench.position.y = 0.82
+	bench.material_override = _material(Color("78553d"))
+	stonework_station.add_child(bench)
+	for i in range(mini(2 + level * 2, 10)):
+		var block := MeshInstance3D.new()
+		var block_mesh := BoxMesh.new()
+		block_mesh.size = Vector3(0.38, 0.28, 0.30)
+		block.mesh = block_mesh
+		block.position = Vector3(-0.65 + float(i % 3) * 0.4, 0.22 + float(i / 3) * 0.3, -0.62)
+		block.material_override = _material(Color("898078"))
+		stonework_station.add_child(block)
+	if level >= 2:
+		for x in [-0.78, 0.78]:
+			var post := MeshInstance3D.new()
+			var post_mesh := BoxMesh.new()
+			post_mesh.size = Vector3(0.12, 1.65, 0.12)
+			post.mesh = post_mesh
+			post.position = Vector3(x, 0.82, -0.72)
+			post.material_override = _material(Color("8a6547"))
+			stonework_station.add_child(post)
+	if level >= 3:
+		stonework_hammer = MeshInstance3D.new()
+		var hammer_mesh := CapsuleMesh.new()
+		hammer_mesh.radius = 0.075
+		hammer_mesh.height = 0.68
+		stonework_hammer.mesh = hammer_mesh
+		stonework_hammer.position = Vector3(0.32, 1.22, 0.12)
+		stonework_hammer.material_override = _material(Color("b58a58"))
+		stonework_station.add_child(stonework_hammer)
+	if level >= 4:
+		stonework_forge_glow = MeshInstance3D.new()
+		var glow_mesh := SphereMesh.new()
+		glow_mesh.radius = 0.19
+		glow_mesh.height = 0.38
+		stonework_forge_glow.mesh = glow_mesh
+		stonework_forge_glow.position = Vector3(-0.88, 0.3, 0.48)
+		var glow_material := StandardMaterial3D.new()
+		glow_material.albedo_color = Color("e78b4b")
+		glow_material.emission_enabled = true
+		glow_material.emission = Color("ff8a42")
+		glow_material.emission_energy_multiplier = 1.4
+		stonework_forge_glow.material_override = glow_material
+		stonework_station.add_child(stonework_forge_glow)
+
 func _rebuild_winches() -> void:
 	for machine in winches:
 		if is_instance_valid(machine):
@@ -986,6 +1049,13 @@ func _animate_climb(delta: float, speed: float) -> void:
 			cable.quaternion = Quaternion(Vector3.UP, cable_vector.normalized())
 			cable.scale = Vector3.ONE
 			cable.scale.y = maxf(0.1, cable_length)
+	if is_instance_valid(stonework_station):
+		stonework_station.global_position = rock_position + Vector3(3.5, SCRIBE_GROUND_OFFSET, -1.8)
+		if is_instance_valid(stonework_hammer):
+			stonework_hammer.rotation.z = deg_to_rad(-48.0 + sin(float(Time.get_ticks_msec()) * 0.012) * 24.0)
+		if is_instance_valid(stonework_forge_glow):
+			var pulse := 1.0 + sin(float(Time.get_ticks_msec()) * 0.004) * 0.08
+			stonework_forge_glow.scale = Vector3.ONE * pulse
 	if is_instance_valid(scribe_station):
 		scribe_station.global_position = rock_position + Vector3(3.0, SCRIBE_GROUND_OFFSET, 2.4)
 		if is_instance_valid(scribe_arm):
@@ -1839,7 +1909,9 @@ func _buy_upgrade(key: String) -> void:
 			"method": passive_power += 0.12
 			"rest": stamina_recovery += 2.5
 	upgrade_levels[key] = level + 1
-	if key == "assistant":
+	if key == "stonework":
+		_rebuild_stonework_station()
+	elif key == "assistant":
 		_rebuild_assistants()
 	elif key == "winch":
 		_rebuild_winches()
