@@ -1,3 +1,8 @@
+# V13.2 — Modes d’achat x1 / x5 / MAX
+- Achat groupé pour les améliorations : le coût est recalculé niveau par niveau et respecte les verrous.
+- Reconstruction des stations effectuée une seule fois après la transaction.
+- Le mode d’achat est persisté dans la sauvegarde.
+
 # V13.1 — Synergies de conversion
 - Spécialisations : Champion +10 % savoir, Ingénieur +15 % effort, Chroniqueur +15 % éclats, Oracle +5 % sur tout.
 - Doctrines et pactes divins ajoutent des bonus ciblés selon leur identité.

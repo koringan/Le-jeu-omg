@@ -80,6 +80,8 @@ var conversion_status_label: Label
 var conversion_effort_button: Button
 var conversion_knowledge_button: Button
 var conversion_fragments_button: Button
+var upgrade_purchase_mode := "one"
+var purchase_mode_buttons: Dictionary = {}
 var guardian_banner_timer := 0.0
 var guardian_impact_timer := 0.0
 var guardian_trials_claimed: Array[String] = []
@@ -1480,6 +1482,22 @@ func _build_ui() -> void:
 	tree_hint.text = "4 branches · 7 compétences + Panthéon · prérequis"
 	tree_hint.add_theme_font_size_override("font_size", 11)
 	upgrade_panel.add_child(tree_hint)
+	var purchase_mode_row := HBoxContainer.new()
+	purchase_mode_row.add_theme_constant_override("separation", 6)
+	var purchase_mode_title := Label.new()
+	purchase_mode_title.text = "ACHAT"
+	purchase_mode_title.add_theme_font_size_override("font_size", 11)
+	purchase_mode_row.add_child(purchase_mode_title)
+	purchase_mode_buttons.clear()
+	for mode_data in [{"key":"one", "label":"x1"}, {"key":"five", "label":"x5"}, {"key":"max", "label":"MAX"}]:
+		var mode_button := Button.new()
+		mode_button.text = str(mode_data.label)
+		mode_button.toggle_mode = true
+		mode_button.custom_minimum_size = Vector2(58, 30)
+		mode_button.pressed.connect(_set_upgrade_purchase_mode.bind(str(mode_data.key)))
+		purchase_mode_buttons[str(mode_data.key)] = mode_button
+		purchase_mode_row.add_child(mode_button)
+	upgrade_panel.add_child(purchase_mode_row)
 	for upgrade in [
 		{"key":"arms", "title":"Bras endurcis"},
 		{"key":"method", "title":"Méthode de poussée"},
@@ -2289,47 +2307,59 @@ func _upgrade_description(key: String) -> String:
 	var prerequisite_text := "\n" + lock_reason if lock_reason != "" else ""
 	return "%s\nNiveau actuel : %d → %d\nEffet du prochain niveau : %s\nCoût : %s%s" % [display_name, level, level + 1, effect, cost, prerequisite_text]
 
+func _set_upgrade_purchase_mode(mode: String) -> void:
+	if not ["one", "five", "max"].has(mode):
+		return
+	upgrade_purchase_mode = mode
+	_update_ui()
+
 func _buy_upgrade(key: String) -> void:
 	if key.begins_with("divine_"):
 		_buy_divine_blessing(key.trim_prefix("divine_"))
 		return
-	if _upgrade_lock_reason(key) != "":
+	var purchase_limit := 1 if upgrade_purchase_mode == "one" else 5 if upgrade_purchase_mode == "five" else 100
+	var purchased := 0
+	while purchased < purchase_limit:
+		if _upgrade_lock_reason(key) != "":
+			break
+		var level: int = int(upgrade_levels[key])
+		if key == "stonework":
+			var fragment_cost := _stonework_cost(level)
+			if stone_fragments < fragment_cost:
+				break
+			stone_fragments -= fragment_cost
+			passive_power += 0.18
+		elif key == "assistant":
+			var knowledge_cost := _assistant_cost(level)
+			if knowledge < knowledge_cost:
+				break
+			knowledge -= knowledge_cost
+			passive_power += 0.22
+		elif key == "winch":
+			var winch_cost := _winch_cost(level)
+			if stone_fragments < winch_cost:
+				break
+			stone_fragments -= winch_cost
+			passive_power += 0.42
+		elif key == "scribe":
+			var scribe_cost := _scribe_cost(level)
+			if effort < scribe_cost:
+				break
+			effort -= scribe_cost
+			passive_knowledge += 0.12
+		else:
+			var cost := _upgrade_cost(key, level)
+			if effort < cost:
+				break
+			effort -= cost
+			match key:
+				"arms": push_power += 0.75
+				"method": passive_power += 0.12
+				"rest": stamina_recovery += 2.5
+		upgrade_levels[key] = level + 1
+		purchased += 1
+	if purchased <= 0:
 		return
-	var level: int = int(upgrade_levels[key])
-	if key == "stonework":
-		var fragment_cost := _stonework_cost(level)
-		if stone_fragments < fragment_cost:
-			return
-		stone_fragments -= fragment_cost
-		passive_power += 0.18
-	elif key == "assistant":
-		var knowledge_cost := _assistant_cost(level)
-		if knowledge < knowledge_cost:
-			return
-		knowledge -= knowledge_cost
-		passive_power += 0.22
-	elif key == "winch":
-		var winch_cost := _winch_cost(level)
-		if stone_fragments < winch_cost:
-			return
-		stone_fragments -= winch_cost
-		passive_power += 0.42
-	elif key == "scribe":
-		var scribe_cost := _scribe_cost(level)
-		if effort < scribe_cost:
-			return
-		effort -= scribe_cost
-		passive_knowledge += 0.12
-	else:
-		var cost := _upgrade_cost(key, level)
-		if effort < cost:
-			return
-		effort -= cost
-		match key:
-			"arms": push_power += 0.75
-			"method": passive_power += 0.12
-			"rest": stamina_recovery += 2.5
-	upgrade_levels[key] = level + 1
 	if key == "stonework":
 		_rebuild_stonework_station()
 	elif key == "assistant":
@@ -2338,6 +2368,7 @@ func _buy_upgrade(key: String) -> void:
 		_rebuild_winches()
 	elif key == "scribe":
 		_rebuild_scribe_station()
+	chronicle_entries.append("%.0f m — Achat groupé : %d niveau(x) de %s." % [distance_m, purchased, key])
 	_play_sfx(purchase_sfx)
 	_update_ui()
 	_save_game()
@@ -2616,6 +2647,9 @@ func _update_ui() -> void:
 		conversion_effort_button.disabled = not exchange_unlocked or effort < 300.0
 		conversion_knowledge_button.disabled = not exchange_unlocked or knowledge < 60.0
 		conversion_fragments_button.disabled = not exchange_unlocked or stone_fragments < 30
+	for mode_key in purchase_mode_buttons:
+		var mode_button := purchase_mode_buttons[mode_key] as Button
+		mode_button.button_pressed = str(mode_key) == upgrade_purchase_mode
 	if is_instance_valid(zone) and is_instance_valid(biome_label) and is_instance_valid(biome_bar):
 		biome_label.text = "BIOME : %s" % zone.get_zone_name()
 		biome_effect_label.text = _biome_effect_description()
@@ -3168,7 +3202,7 @@ func _choose_event(event_id: int, choice_index: int) -> void:
 	_save_game()
 
 func _save_game() -> void:
-	var data := {"divine_pact": divine_pact, "ascension_count": ascension_count, "ascension_legacy": ascension_legacy, "ascension_records": ascension_records, "divine_relics": divine_relics, "divine_trials_claimed": divine_trials_claimed, "mountain_trials_claimed": mountain_trials_claimed, "guardian_trials_claimed": guardian_trials_claimed, "guardian_trial_baselines": guardian_trial_baselines, "lifetime_active_push_seconds": lifetime_active_push_seconds, "lifetime_stamina_recovered": lifetime_stamina_recovered, "lifetime_high_momentum_seconds": lifetime_high_momentum_seconds, "tutorial_seen": tutorial_seen, "shadows_enabled": shadows_enabled, "fullscreen_enabled": fullscreen_enabled, "audio_volume_step": audio_volume_step, "heroic_burst_cooldown": heroic_burst_cooldown, "specialization": specialization, "specialization_mastery": specialization_mastery, "automation_doctrine": automation_doctrine, "distance_m": distance_m, "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "divine_favor_spent": divine_favor_spent, "divine_blessings": divine_blessings, "stone_fragments": stone_fragments, "stamina": stamina, "push_momentum": push_momentum, "upgrade_levels": upgrade_levels, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "milestones_claimed": milestone_claimed, "chronicle_entries": chronicle_entries, "saved_at": int(Time.get_unix_time_from_system())}
+	var data := {"divine_pact": divine_pact, "ascension_count": ascension_count, "ascension_legacy": ascension_legacy, "ascension_records": ascension_records, "divine_relics": divine_relics, "divine_trials_claimed": divine_trials_claimed, "mountain_trials_claimed": mountain_trials_claimed, "guardian_trials_claimed": guardian_trials_claimed, "guardian_trial_baselines": guardian_trial_baselines, "upgrade_purchase_mode": upgrade_purchase_mode, "lifetime_active_push_seconds": lifetime_active_push_seconds, "lifetime_stamina_recovered": lifetime_stamina_recovered, "lifetime_high_momentum_seconds": lifetime_high_momentum_seconds, "tutorial_seen": tutorial_seen, "shadows_enabled": shadows_enabled, "fullscreen_enabled": fullscreen_enabled, "audio_volume_step": audio_volume_step, "heroic_burst_cooldown": heroic_burst_cooldown, "specialization": specialization, "specialization_mastery": specialization_mastery, "automation_doctrine": automation_doctrine, "distance_m": distance_m, "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "divine_favor_spent": divine_favor_spent, "divine_blessings": divine_blessings, "stone_fragments": stone_fragments, "stamina": stamina, "push_momentum": push_momentum, "upgrade_levels": upgrade_levels, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "milestones_claimed": milestone_claimed, "chronicle_entries": chronicle_entries, "saved_at": int(Time.get_unix_time_from_system())}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file:
 		file.store_string(JSON.stringify(data))
@@ -3224,6 +3258,9 @@ func _load_game() -> void:
 	for guardian_key in parsed.get("guardian_trials_claimed", []):
 		if str(guardian_key) in ["atlas", "cerberus", "athena", "hades"]:
 			guardian_trials_claimed.append(str(guardian_key))
+	upgrade_purchase_mode = str(parsed.get("upgrade_purchase_mode", "one"))
+	if not ["one", "five", "max"].has(upgrade_purchase_mode):
+		upgrade_purchase_mode = "one"
 	guardian_trial_baselines.clear()
 	var saved_guardian_baselines: Dictionary = parsed.get("guardian_trial_baselines", {})
 	for baseline_key in ["atlas", "cerberus", "athena", "hades"]:
