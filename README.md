@@ -1,7 +1,7 @@
-## V12.5 — Récompense de rencontre
-- Une bannière cinématique annonce chaque gardien vaincu et la récompense obtenue.
-- Léger impact de caméra synchronisé à la victoire, puis retour au suivi normal.
-- La bannière disparaît automatiquement après quatre secondes et n’interrompt pas la simulation.
+## V12.6 — Registre des gardiens
+- Chaque prestige archive les gardiens vaincus pendant l’ascension.
+- L’historique affiche désormais le nombre de gardiens vaincus, en plus de la spécialisation et de l’infrastructure.
+- Les anciennes sauvegardes et archives restent compatibles : les entrées sans champ gardien affichent zéro.
 
 ## V10.65 — Résonances divines
 - Combinaisons de pactes, spécialisations et doctrines avec bonus supplémentaires et contreparties atténuées.

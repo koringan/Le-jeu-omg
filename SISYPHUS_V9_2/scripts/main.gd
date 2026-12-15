@@ -2538,7 +2538,7 @@ func _update_ui() -> void:
 				var spec_name := str(spec_names.get(str(record.get("specialization", "")), "Sans spécialisation"))
 				var doctrine_name := str(doctrine_names.get(str(record.get("doctrine", "")), "Sans doctrine"))
 				var mastery_mark := " · maîtrise" if bool(record.get("mastery", false)) else ""
-				history_lines.append("#%d · %.0f m · %s%s · %s · %d niveaux d’infrastructure" % [int(record.get("number", 0)), float(record.get("distance", 0.0)), spec_name, mastery_mark, doctrine_name, int(record.get("infrastructure", 0))])
+				history_lines.append("#%d · %.0f m · %s%s · %s · %d infra · %d gardiens" % [int(record.get("number", 0)), float(record.get("distance", 0.0)), spec_name, mastery_mark, doctrine_name, int(record.get("infrastructure", 0)), int(record.get("guardian_count", 0))])
 		ascension_history_label.text = "\n".join(history_lines)
 	ui_label.text = "SISYPHE\nDistance : %.1f m\nVitesse : %.2f m/s\nEffort : %.1f\nSavoir : %.1f (+%.2f/s)\nÉclats : %d\nFaveur divine : %d\n%s" % [distance_m, physical_speed, effort, knowledge, passive_knowledge, stone_fragments, divine_favor, offline_summary]
 	stamina_bar.value = stamina
@@ -2770,7 +2770,7 @@ func _perform_prestige() -> void:
 	var specialization_trial_reward := 2 if _specialization_trial_completed() else 0
 	var pact_resonance_reward := 2 if divine_pact != "" and _divine_pact_resonance() and distance_m >= 5000.0 else 0
 	var infrastructure_levels := int(upgrade_levels["stonework"]) + int(upgrade_levels["assistant"]) + int(upgrade_levels["winch"])
-	var ascension_record := {"number": ascension_count + 1, "distance": distance_m, "specialization": specialization, "mastery": specialization_mastery, "doctrine": automation_doctrine, "infrastructure": infrastructure_levels, "favor_gained": gained + specialization_trial_reward + pact_resonance_reward, "specialization_trial": specialization_trial_reward > 0, "divine_pact": divine_pact, "pact_resonance": _divine_pact_resonance(), "pact_resonance_reward": pact_resonance_reward}
+	var ascension_record := {"number": ascension_count + 1, "distance": distance_m, "specialization": specialization, "mastery": specialization_mastery, "doctrine": automation_doctrine, "infrastructure": infrastructure_levels, "guardians_defeated": guardian_trials_claimed.duplicate(), "guardian_count": guardian_trials_claimed.size(), "favor_gained": gained + specialization_trial_reward + pact_resonance_reward, "specialization_trial": specialization_trial_reward > 0, "divine_pact": divine_pact, "pact_resonance": _divine_pact_resonance(), "pact_resonance_reward": pact_resonance_reward}
 	ascension_records.push_front(ascension_record)
 	while ascension_records.size() > 12:
 		ascension_records.pop_back()
@@ -2831,7 +2831,7 @@ func _perform_prestige() -> void:
 		zone.set_zone(0)
 		zone.reset_guardians()
 		_apply_zone_atmosphere(0)
-	offline_summary = "Ascension #%d — les dieux ont fait choir le rocher. Faveur divine : +%d." % [ascension_count, gained]
+	offline_summary = "Ascension #%d — les dieux ont fait choir le rocher. Faveur divine : +%d. Gardiens vaincus : %d/4." % [ascension_count, gained, int(ascension_record.get("guardian_count", 0))]
 	_play_sfx(prestige_sfx)
 	_update_ui()
 	_save_game()

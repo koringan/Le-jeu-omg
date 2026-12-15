@@ -1,3 +1,8 @@
+# V12.6 — Historique des gardiens
+- Archive le nombre et la liste des gardiens vaincus dans chaque enregistrement d’ascension.
+- Affiche le nombre de gardiens dans le registre des cinq dernières ascensions.
+- Compatibilité ascendante : les anciennes archives sans cette donnée restent lisibles.
+
 # V12.5 — Feedback de victoire des gardiens
 - Bannière centrée lors de la défaite d’un gardien, avec le nom et les faveurs gagnées.
 - Micro-secousse de caméra courte et amortie.
