@@ -22,7 +22,11 @@ const EVENTS := {
 	17: {"title":"La porte du firmament", "text":"À 8 500 mètres, la montagne s’ouvre sur une porte suspendue dans le ciel. Une dernière décision sépare la puissance brute de l’héritage que tu laisseras derrière toi.", "choices":["Laisser une trace éternelle (+8 faveurs, +0,35 savoir/s).", "Briser la porte (+6 force active, +3 force passive)."]},
 	18: {"title":"La forge des bâtisseurs", "text":"À 9 000 mètres, une forge antique reconnaît les machines que tu as construites. Son feu réagit à la qualité de ton atelier.", "choices":["Consacrer l’atelier (+force passive, éclats).", "Étudier les plans (+savoir, savoir/s)."]},
 	19: {"title":"Le conseil des mécanismes", "text":"À 9 500 mètres, les artisans divins débattent de la doctrine qui guide ton ascension.", "choices":["Renforcer la doctrine (+bonus lié à ton choix).", "Refuser toute doctrine (+faveur divine)."]},
-	20: {"title":"L’héritage de Sisyphe", "text":"À 10 000 mètres, tes constructions forment un réseau vivant. Les dieux proposent de le transmettre ou de le pousser jusqu’à ses limites.", "choices":["Transmettre le réseau (+savoir et récupération).", "Libérer toute la puissance (+force active et passive)."]}
+	20: {"title":"L’héritage de Sisyphe", "text":"À 10 000 mètres, tes constructions forment un réseau vivant. Les dieux proposent de le transmettre ou de le pousser jusqu’à ses limites.", "choices":["Transmettre le réseau (+savoir et récupération).", "Libérer toute la puissance (+force active et passive)."]},
+	21: {"title":"Le sanctuaire des trois serments", "text":"À 10 500 mètres, trois autels répondent à ton pacte. Le dieu choisi reconnaît ta fidélité.", "choices":["Recevoir la marque de ton pacte (bonus spécialisé).", "Refuser la marque (+6 faveurs)."]},
+	22: {"title":"Le cœur de la montagne", "text":"À 11 000 mètres, le rocher vibre comme un second cœur.", "choices":["Raviver le corps (endurance et élan).", "Écouter la pierre (+1 200 savoir, +0,8 savoir/s)."]},
+	23: {"title":"Le tribunal des trois dieux", "text":"À 11 500 mètres, les dieux réclament la preuve que ton pacte a changé ton ascension.", "choices":["Assumer ton serment (+10 faveurs et bonus spécialisé).", "Convertir l’épreuve en matériaux et savoir."]},
+	24: {"title":"L’ultime ascension", "text":"À 12 000 mètres, le sommet n’est plus un lieu mais une décision.", "choices":["Concentrer la puissance (+force active et passive).", "Préparer les ascensions futures (+12 faveurs, +savoir/s)."]}
 }
 var seen: Dictionary = {}
 
