@@ -31,6 +31,9 @@ var event_text: Label
 var event_buttons: HBoxContainer
 var save_timer := 0.0
 var offline_summary := ""
+var assistants: Array[Node3D] = []
+var winches: Array[Node3D] = []
+var winch_drums: Array[MeshInstance3D] = []
 
 func _ready() -> void:
 	_build_world()
@@ -53,7 +56,7 @@ func _notification(what: int) -> void:
 
 func _process(delta: float) -> void:
 	var active_force := 0.0
-	if active_push and stamina > 0.0:
+	if active_push and stamina > 0.0 and (not is_instance_valid(event_panel) or not event_panel.visible):
 		active_force = push_power
 		stamina = maxf(0.0, stamina - 17.0 * delta)
 	else:
@@ -251,7 +254,7 @@ func _rebuild_winches() -> void:
 func _animate_climb(delta: float, speed: float) -> void:
 	var travel_offset := fmod(distance_m * 0.08, 3.0)
 	if is_instance_valid(sisyphus):
-		var bob := sin(Time.get_ticks_msec() * 0.012) * 0.035 if active_push and stamina > 0.0 else 0.0
+		var bob := sin(Time.get_ticks_msec() * 0.012) * 0.035 if active_push and stamina > 0.0 and (not is_instance_valid(event_panel) or not event_panel.visible) else 0.0
 		sisyphus.position.y = 1.0 + bob
 		sisyphus.position.z = 1.0 - travel_offset
 	if is_instance_valid(boulder):
