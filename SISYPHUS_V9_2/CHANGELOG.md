@@ -1,5 +1,11 @@
 # SISYPHUS – Journal des modifications
 
+## V10.27 — Raccourcis de navigation
+- La touche K ouvre ou ferme directement l'arbre de compétences.
+- Échap ferme d'abord l'arbre ou les chroniques ouverts ; sinon, la touche conserve son rôle de pause.
+- L'aide de commandes en jeu est actualisée.
+
+
 ## V10.26 — Écran dédié de l'arbre de compétences
 - Remplacement de la liste d'améliorations par un bouton Progression qui ouvre un écran d'arbre dédié.
 - Présentation en trois colonnes thématiques avec nœuds interactifs, connecteurs de prérequis, niveaux, effets, coûts et état de disponibilité.

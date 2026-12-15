@@ -1,10 +1,10 @@
-# SISYPHUS – An Incremental Myth | V10.26
+# SISYPHUS – An Incremental Myth | V10.27
 
 Prototype Godot 4.x d'un incremental 3D inspiré du mythe de Sisyphe.
 
-## Arbre de compétences V10.26
+## Arbre de compétences V10.27
 - Nouvel écran dédié accessible depuis le panneau Progression, organisé en trois branches visuelles : Force & Endurance, Ingénierie, Savoir & Mémoire.
-- Sept nœuds interactifs affichent niveau, effet, coût et état de déblocage.
+- Sept nœuds interactifs affichent niveau, effet, coût et état de déblocage. T ouvre l'arbre et Échap le ferme avant de mettre le jeu en pause.
 - Les prérequis sont appliqués par le système d'achat ; les anciennes sauvegardes et niveaux sont conservés.
 
 ## Boucle actuellement implémentée
