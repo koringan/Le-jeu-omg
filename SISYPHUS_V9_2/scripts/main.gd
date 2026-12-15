@@ -59,6 +59,7 @@ var sisyphus_sash: MeshInstance3D
 var sisyphus_sash_tail: MeshInstance3D
 var boulder: RigidBody3D
 var dust_particles: CPUParticles3D
+var atmosphere_particles: CPUParticles3D
 var last_boulder_z := -1.15
 var physical_speed := 0.0
 var push_animation_blend := 0.0
@@ -192,6 +193,7 @@ func _ready() -> void:
 	add_child(zone)
 	zone.build(self)
 	_build_sisyphus()
+	_build_atmosphere_particles()
 	events = EventManager.new()
 	add_child(events)
 	events.event_requested.connect(_show_event)
@@ -465,6 +467,13 @@ func _apply_zone_atmosphere(zone_index: int) -> void:
 	world_environment.fog_depth_curve = fog_curve
 	sun_light.light_color = sun_color
 	sun_light.light_energy = sun_energy
+	if is_instance_valid(atmosphere_particles):
+		match clampi(zone_index, 0, 3):
+			1: atmosphere_particles.color = Color("b9c9a0")
+			2: atmosphere_particles.color = Color("ff875f")
+			3: atmosphere_particles.color = Color("dce8f4")
+			_: atmosphere_particles.color = Color("d6b38b")
+
 
 func _build_audio() -> void:
 	sfx_player = AudioStreamPlayer.new()
@@ -802,6 +811,35 @@ func _build_sisyphus() -> void:
 	dust_mesh.height = 0.12
 	dust_particles.mesh = dust_mesh
 	boulder.add_child(dust_particles)
+
+func _build_atmosphere_particles() -> void:
+	atmosphere_particles = CPUParticles3D.new()
+	atmosphere_particles.name = "BiomeAtmosphere"
+	atmosphere_particles.amount = 58
+	atmosphere_particles.lifetime = 7.5
+	atmosphere_particles.preprocess = 1.5
+	atmosphere_particles.local_coords = true
+	atmosphere_particles.emitting = true
+	atmosphere_particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	atmosphere_particles.emission_box_extents = Vector3(9.0, 4.5, 14.0)
+	atmosphere_particles.direction = Vector3(0.0, 1.0, 0.0)
+	atmosphere_particles.spread = 180.0
+	atmosphere_particles.gravity = Vector3(0.0, 0.12, 0.0)
+	atmosphere_particles.initial_velocity_min = 0.035
+	atmosphere_particles.initial_velocity_max = 0.24
+	atmosphere_particles.scale_amount_min = 0.22
+	atmosphere_particles.scale_amount_max = 0.62
+	atmosphere_particles.color = Color("d6b38b")
+	var mote_mesh := SphereMesh.new()
+	mote_mesh.radius = 0.035
+	mote_mesh.height = 0.07
+	var mote_material := StandardMaterial3D.new()
+	mote_material.albedo_color = Color("d6b38b")
+	mote_material.roughness = 1.0
+	mote_mesh.material = mote_material
+	atmosphere_particles.mesh = mote_mesh
+	atmosphere_particles.position = Vector3(0.0, 4.0, 0.0)
+	add_child(atmosphere_particles)
 
 func _create_faceted_boulder_mesh(radius: float) -> ArrayMesh:
 	# Subdivided icosahedron with deterministic radial distortion and flat normals.
@@ -1177,6 +1215,8 @@ func _animate_climb(delta: float, speed: float) -> void:
 			var writing_cycle := sin(float(Time.get_ticks_msec()) * 0.032)
 			scribe_arm.rotation_degrees = Vector3(-58.0 + writing_cycle * 4.0, 0.0, -12.0 + writing_cycle * 13.0)
 	if is_instance_valid(follow_camera) and follow_camera.is_inside_tree():
+		if is_instance_valid(atmosphere_particles):
+			atmosphere_particles.global_position = rock_position + Vector3(0.0, 4.0, 0.0)
 		var camera_target := rock_position + Vector3(0.0, 0.65, -1.2)
 		var camera_position := rock_position + Vector3(10.0, 8.0, 15.0) * camera_zoom
 		follow_camera.global_position = follow_camera.global_position.lerp(camera_position, clampf(delta * 2.5, 0.0, 1.0))

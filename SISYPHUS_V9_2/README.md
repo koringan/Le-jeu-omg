@@ -1,7 +1,7 @@
-## V11.4 — Interface et éclairage compatibles
-- Quatre événements supplémentaires entre 10 500 et 12 000 m, avec récompenses qui s’adaptent au pacte divin.
-- Les résonances de pacte actives accordent +2 faveurs supplémentaires au prestige à partir de 5 000 m ; bonus archivé dans le registre et les chroniques.
-- Quatre nouveaux serments prolongent la progression jusqu’à 30 000 m.
+## V11.6 — Atmosphère dynamique
+- Ajoute des particules atmosphériques légères qui suivent la zone jouable.
+- La poussière devient feuillage pâle dans les bois, braises dans les marches volcaniques et poussière froide au seuil des dieux.
+- Effet limité à 58 particules CPU, sans ombres, avec une seule géométrie partagée.
 
 ## V10.63 — Épreuves de spécialisation
 - Chaque voie possède un objectif de prestige distinct : Champion (120 s de poussée active), Ingénieur (8 niveaux d’infrastructure), Chroniqueur (250 savoir et 2 niveaux de scribe), Oracle (3 bénédictions divines). Tous exigent 3 000 m.

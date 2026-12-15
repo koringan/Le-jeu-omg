@@ -1,3 +1,8 @@
+# V11.6 — Atmosphère dynamique par biome
+- Ajoute un voile de particules légères autour de Sisyphe, repositionné avec le rocher.
+- Palette atmosphérique spécifique : poussière ocre, spores vert pâle, braises volcaniques et poussière glacée.
+- Budget fixé à 58 particules CPU, sans ombres ni génération de géométrie en continu.
+
 # V11.4 — Correctifs UI et éclairage multi-renderer
 - Corrige l’application du thème : le thème est désormais porté par un Control racine, pas par CanvasLayer.
 - Retire les options SSAO non prises en charge par le renderer Compatibility.
