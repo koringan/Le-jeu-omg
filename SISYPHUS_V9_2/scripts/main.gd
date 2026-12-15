@@ -301,9 +301,10 @@ func _build_sisyphus() -> void:
 	var cloth_mat := _material(Color("b7a17b"))
 	var skin_mat := _material(Color("c99a72"))
 	sisyphus_body = MeshInstance3D.new()
-	var body_mesh := CapsuleMesh.new()
-	body_mesh.radius = 0.38
-	body_mesh.height = 1.45
+	var body_mesh := CylinderMesh.new()
+	body_mesh.top_radius = 0.34
+	body_mesh.bottom_radius = 0.47
+	body_mesh.height = 1.42
 	sisyphus_body.mesh = body_mesh
 	sisyphus_body.position.y = 0.95
 	sisyphus_body.material_override = cloth_mat
@@ -324,6 +325,53 @@ func _build_sisyphus() -> void:
 	hair.position = Vector3(0.0, 2.13, 0.0)
 	hair.material_override = body_mat
 	sisyphus.add_child(hair)
+	# Barbe courte et couronne de laurier pour une silhouette mythologique lisible.
+	var beard := MeshInstance3D.new()
+	var beard_mesh := SphereMesh.new()
+	beard_mesh.radius = 0.17
+	beard_mesh.height = 0.38
+	beard.mesh = beard_mesh
+	beard.scale = Vector3(0.82, 1.05, 0.72)
+	beard.position = Vector3(0.0, 1.72, -0.245)
+	beard.material_override = body_mat
+	sisyphus.add_child(beard)
+	var laurel_mat := _material(Color("9aab70"))
+	for leaf_index in range(5):
+		var leaf := MeshInstance3D.new()
+		var leaf_mesh := SphereMesh.new()
+		leaf_mesh.radius = 0.075
+		leaf_mesh.height = 0.16
+		leaf.mesh = leaf_mesh
+		leaf.scale = Vector3(0.72, 1.0, 0.48)
+		leaf.position = Vector3(-0.2 + float(leaf_index) * 0.1, 2.16 + (0.035 if leaf_index == 2 else 0.0), -0.205)
+		leaf.rotation.z = deg_to_rad(-28.0 + float(leaf_index) * 14.0)
+		leaf.material_override = laurel_mat
+		sisyphus.add_child(leaf)
+	# Ceinture, boucle et bordure de tunique donnent du relief au vêtement.
+	var belt := MeshInstance3D.new()
+	var belt_mesh := CylinderMesh.new()
+	belt_mesh.top_radius = 0.39
+	belt_mesh.bottom_radius = 0.4
+	belt_mesh.height = 0.12
+	belt.mesh = belt_mesh
+	belt.position.y = 0.82
+	belt.material_override = _material(Color("65452f"))
+	sisyphus.add_child(belt)
+	var buckle := MeshInstance3D.new()
+	var buckle_mesh := BoxMesh.new()
+	buckle_mesh.size = Vector3(0.16, 0.13, 0.045)
+	buckle.mesh = buckle_mesh
+	buckle.position = Vector3(0.0, 0.82, -0.405)
+	buckle.material_override = _material(Color("c29a58"))
+	sisyphus.add_child(buckle)
+	var hem := MeshInstance3D.new()
+	var hem_mesh := TorusMesh.new()
+	hem_mesh.inner_radius = 0.405
+	hem_mesh.outer_radius = 0.455
+	hem.mesh = hem_mesh
+	hem.position.y = 0.25
+	hem.material_override = _material(Color("8e7656"))
+	sisyphus.add_child(hem)
 	var arm_mesh := CapsuleMesh.new()
 	arm_mesh.radius = 0.13
 	arm_mesh.height = 0.9
@@ -352,6 +400,14 @@ func _build_sisyphus() -> void:
 	sisyphus_right_leg.position = Vector3(0.22, 0.35, 0.12)
 	sisyphus_right_leg.material_override = body_mat
 	sisyphus.add_child(sisyphus_right_leg)
+	for side in [-1.0, 1.0]:
+		var sandal := MeshInstance3D.new()
+		var sandal_mesh := BoxMesh.new()
+		sandal_mesh.size = Vector3(0.32, 0.1, 0.48)
+		sandal.mesh = sandal_mesh
+		sandal.position = Vector3(side * 0.22, 0.04, -0.04)
+		sandal.material_override = _material(Color("493629"))
+		sisyphus.add_child(sandal)
 	boulder = RigidBody3D.new()
 	boulder.name = "PhysicalBoulder"
 	boulder.mass = 1.0

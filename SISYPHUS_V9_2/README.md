@@ -1,4 +1,4 @@
-# SISYPHUS – An Incremental Myth | V10.17
+# SISYPHUS – An Incremental Myth | V10.18
 
 Prototype Godot 4.x d'un incremental 3D inspiré du mythe de Sisyphe.
 
@@ -19,6 +19,7 @@ Prototype Godot 4.x d'un incremental 3D inspiré du mythe de Sisyphe.
 - Sentier incliné avec collision physique, rocher dynamique, caméra suiveuse et repères recyclés.
 - Distance et vitesse calculées depuis le déplacement réel du rocher.
 - Animation corporelle procédurale de Sisyphe : bras, jambes, inclinaison du torse et mouvement de poussée.
+- Silhouette du héros enrichie : tunique évasée, ceinture et boucle, bordure de vêtement, barbe, couronne de laurier et sandales.
 - Décor de montagne : stèles, arbres morts, amas rocheux et brasiers, recolorés selon le biome.
 - Quatre biomes différenciés par leurs palettes et leurs silhouettes : sentier ocre, conifères des bois froids, aiguilles de basalte volcanique et colonnes monumentales du seuil marbré.
 - Ambiance atmosphérique propre à chaque biome : ciel, horizon, brouillard, lumière ambiante et couleur/intensité du soleil évoluent avec l'ascension.

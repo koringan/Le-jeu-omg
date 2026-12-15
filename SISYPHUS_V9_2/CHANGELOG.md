@@ -119,3 +119,8 @@
 - Ajout de six serments d'ascension à 250, 750, 1 250, 1 750, 2 500 et 4 000 mètres.
 - Chaque serment accorde une récompense en effort, savoir et/ou éclats de pierre ; la progression est visible dans le HUD.
 - Les serments accomplis sont sauvegardés, les seuils franchis hors ligne sont attribués au chargement, et le prestige réinitialise les serments pour le cycle suivant.
+
+
+## V10.18
+- Enrichissement du modèle procédural de Sisyphe : tunique évasée, ceinture, boucle, ourlet, barbe, couronne de laurier et sandales.
+- Conservation de l'animation de poussée existante et des points d'ancrage des bras/jambes.
