@@ -11,9 +11,10 @@ const EVENTS := {
 var seen: Dictionary = {}
 
 func try_trigger(zone_index: int, _game: Node) -> void:
-	if not EVENTS.has(zone_index) or seen.has(zone_index):
+	var event_key := str(zone_index)
+	if not EVENTS.has(zone_index) or seen.has(event_key):
 		return
-	seen[zone_index] = true
+	seen[event_key] = true
 	var data: Dictionary = EVENTS[zone_index].duplicate(true)
 	data["id"] = zone_index
 	event_requested.emit(data)
