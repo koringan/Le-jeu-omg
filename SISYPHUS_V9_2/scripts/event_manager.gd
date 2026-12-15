@@ -19,7 +19,7 @@ const EVENTS := {
 	14: {"title":"Les jardins des Hespérides", "text":"Au-delà des dernières arches, un jardin pousse dans la pierre. Les fruits d’or promettent une faveur immédiate ; les inscriptions sur leurs branches recèlent un savoir qui pourrait nourrir les siècles.", "choices":["Cueillir les fruits d’or (+6 faveurs, +0,8 force passive).", "Étudier les branches (+260 savoir, +0,22 savoir/s)."]},
 	15: {"title":"Le labyrinthe de Dédale", "text":"Des couloirs mécaniques s’ouvrent sous le sentier. Dédale te propose de réveiller ses machines ou de concentrer leur ingénierie dans tes propres bras.", "choices":["Réactiver le mécanisme (+2 force passive, +20 éclats).", "Forger une nouvelle méthode (+5 force active, +500 effort)."]},
 	16: {"title":"Le miroir de Narcisse", "text":"Un miroir d’eau révèle toutes tes ascensions passées. Tu peux réclamer la reconnaissance des dieux ou comprendre enfin pourquoi le rocher revient toujours.", "choices":["Accepter le reflet (+7 faveurs divines).", "Déchiffrer le cycle (+320 savoir, +0,30 savoir/s)."]},
-	17: {"title":"La porte du firmament", "text":"À 8 500 mètres, la montagne s’ouvre sur une porte suspendue dans le ciel. Une dernière décision sépare la puissance brute de l’héritage que tu laisseras derrière toi.", "choices":["Laisser une trace éternelle (+8 faveurs, +0,35 savoir/s).", "Briser la porte (+6 force active, +3 force passive)."]}
+	17: {"title":"La porte du firmament", "text":"À 8 500 mètres, la montagne s’ouvre sur une porte suspendue dans le ciel. Une dernière décision sépare la puissance brute de l’héritage que tu laisseras derrière toi.", "choices":["Laisser une trace éternelle (+8 faveurs, +0,35 savoir/s).", "Briser la porte (+6 force active, +3 force passive)."]},
 	18: {"title":"La forge des bâtisseurs", "text":"À 9 000 mètres, une forge antique reconnaît les machines que tu as construites. Son feu réagit à la qualité de ton atelier.", "choices":["Consacrer l’atelier (+force passive, éclats).", "Étudier les plans (+savoir, savoir/s)."]},
 	19: {"title":"Le conseil des mécanismes", "text":"À 9 500 mètres, les artisans divins débattent de la doctrine qui guide ton ascension.", "choices":["Renforcer la doctrine (+bonus lié à ton choix).", "Refuser toute doctrine (+faveur divine)."]},
 	20: {"title":"L’héritage de Sisyphe", "text":"À 10 000 mètres, tes constructions forment un réseau vivant. Les dieux proposent de le transmettre ou de le pousser jusqu’à ses limites.", "choices":["Transmettre le réseau (+savoir et récupération).", "Libérer toute la puissance (+force active et passive)."]}
@@ -36,5 +36,26 @@ func try_trigger(zone_index: int, _game: Node) -> void:
 		seen[event_key] = true
 		var data: Dictionary = EVENTS[event_id].duplicate(true)
 		data["id"] = event_id
+		if event_id == 18:
+			var upgrades: Dictionary = _game.get("upgrade_levels")
+			var workshop_level := int(upgrades.get("stonework", 0))
+			data["text"] += " Atelier actuel : niveau %d." % workshop_level
+			data["choices"][0] = "Allumer la forge maîtresse (+2,2 force passive, +18 éclats)." if workshop_level >= 3 else "Restaurer la forge (+1,1 force passive, +9 éclats)."
+		elif event_id == 19:
+			var doctrine := str(_game.get("automation_doctrine"))
+			var doctrine_names := {"traction":"Chaîne de traction", "archive":"Cercle des archivistes", "cooperative":"Atelier coopératif"}
+			if doctrine != "":
+				data["text"] += " Ta doctrine — %s — détermine la voie la plus efficace." % str(doctrine_names.get(doctrine, doctrine))
+				data["choices"][0] = "Perfectionner ta doctrine (+bonus spécialisé)."
+			else:
+				data["text"] += " Tu as refusé de choisir une doctrine : cette indépendance peut encore être récompensée."
+				data["choices"][0] = "Forger ta propre voie (+force active et passive)."
+		elif event_id == 20:
+			var upgrades: Dictionary = _game.get("upgrade_levels")
+			var machine_levels := int(upgrades.get("assistant", 0)) + int(upgrades.get("winch", 0)) + int(upgrades.get("stonework", 0))
+			data["text"] += " Ton réseau mécanique totalise %d niveaux d’infrastructure." % machine_levels
+			if machine_levels >= 8:
+				data["choices"][0] = "Transmettre le grand réseau (+savoir, récupération renforcée)."
+				data["choices"][1] = "Libérer la puissance du réseau (+force active et passive majeures)."
 		event_requested.emit(data)
 		return
