@@ -37,7 +37,7 @@
 - Renderer Compatibility conservé pour éviter d'imposer un GPU plus récent avant d'avoir des benchmarks comparatifs.
 
 
-## V10.29 — Branche permanente du Panthéon
+## V10.28 — Branche permanente du Panthéon
 - Ajout de trois bénédictions achetables avec la faveur divine : Zeus (+0,45 force active/niveau), Athéna (+0,05 savoir/s), Héphaïstos (+0,20 force passive/niveau).
 - La faveur dépensée est suivie séparément de la faveur totale : les bonus globaux de prestige ne diminuent pas lorsqu'une bénédiction est achetée.
 - Les bénédictions sont sauvegardées et persistent après chaque prestige ; leurs bonus sont réappliqués lors d'une nouvelle ascension.
