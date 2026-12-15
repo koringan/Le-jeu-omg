@@ -1,0 +1,33 @@
+name: Godot project check
+
+on:
+  push:
+    paths:
+      - "SISYPHUS_V9_2/**"
+      - ".github/workflows/godot-check.yml"
+  pull_request:
+    paths:
+      - "SISYPHUS_V9_2/**"
+      - ".github/workflows/godot-check.yml"
+  workflow_dispatch:
+
+jobs:
+  headless-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Import and parse project
+        run: |
+          docker run --rm \
+            -v "${GITHUB_WORKSPACE}:/project" \
+            -w /project \
+            barichello/godot-ci:4.4.1 \
+            godot --headless --editor --path SISYPHUS_V9_2 --quit
+      - name: Launch scene headlessly
+        run: |
+          docker run --rm \
+            -v "${GITHUB_WORKSPACE}:/project" \
+            -w /project \
+            barichello/godot-ci:4.4.1 \
+            godot --headless --path SISYPHUS_V9_2 --quit-after 5
