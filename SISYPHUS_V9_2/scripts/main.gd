@@ -39,7 +39,7 @@ var winches: Array[Node3D] = []
 var winch_drums: Array[MeshInstance3D] = []
 var scribe_station: Node3D
 var follow_camera: Camera3D
-const CLIMB_SLOPE := 0.139173
+const CLIMB_SLOPE := 0.1405408
 const WORLD_UNITS_PER_METER := 0.08
 
 func _ready() -> void:
