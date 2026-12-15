@@ -1,5 +1,7 @@
 extends Node3D
 
+# V10.24: persistent journal of narrative choices and prestige cycles.
+
 const SAVE_PATH := "user://sisyphus_save.json"
 const MountainZone = preload("res://scripts/mountain_zone.gd")
 const EventManager = preload("res://scripts/event_manager.gd")
