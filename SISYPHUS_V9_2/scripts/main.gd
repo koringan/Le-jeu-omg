@@ -36,6 +36,7 @@ var push_status_label: Label
 var biome_label: Label
 var biome_bar: ProgressBar
 var prestige_button: Button
+var pause_button: Button
 var event_panel: PanelContainer
 var upgrade_panel: VBoxContainer
 var event_title: Label
