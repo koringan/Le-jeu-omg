@@ -41,7 +41,7 @@ var scribe_station: Node3D
 var follow_camera: Camera3D
 const CLIMB_SLOPE := 0.1405408
 const WORLD_UNITS_PER_METER := 0.08
-const WORLD_Z_PER_METER := WORLD_UNITS_PER_METER * cos(atan(CLIMB_SLOPE))
+const WORLD_Z_PER_METER := 0.0792208
 
 func _ready() -> void:
 	_build_world()
