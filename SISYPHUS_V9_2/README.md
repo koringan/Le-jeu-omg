@@ -1,4 +1,4 @@
-# SISYPHUS – An Incremental Myth | V10.1
+# SISYPHUS – An Incremental Myth | V10.2
 
 Prototype Godot 4.x d'un incremental 3D inspiré du mythe de Sisyphe.
 
@@ -20,6 +20,8 @@ Prototype Godot 4.x d'un incremental 3D inspiré du mythe de Sisyphe.
 - Sentier incliné avec collision physique, rocher dynamique, caméra suiveuse et repères recyclés au fil de l’ascension.
 - Poussée active et production passive appliquées sous forme de forces au rocher ; la distance est calculée depuis son déplacement réel.
 - Première animation corporelle procédurale de Sisyphe : deux bras et deux jambes articulés visuellement, inclinaison du torse et mouvement de poussée synchronisé avec l'effort.
+- Décor de montagne enrichi avec quatre familles de repères : stèles, arbres morts, amas rocheux et brasiers.
+- Caméra suiveuse réglable à la molette, avec recentrage du zoom par la touche R.
 
 ## Lancer la V10.1
 Ouvrir le dossier `SISYPHUS_V9_2` avec Godot 4.x, puis lancer `project.godot`. Maintenir clic gauche ou ESPACE pour pousser.
@@ -27,6 +29,6 @@ Ouvrir le dossier `SISYPHUS_V9_2` avec Godot 4.x, puis lancer `project.godot`. M
 ## État honnête du prototype
 Les personnages, rochers et décors sont des primitives générées par code. Le rocher utilise désormais un corps rigide et une collision sur la rampe ; ses paramètres physiques sont encore à équilibrer en test de jeu. Les éclats peuvent être dépensés dans l’Atelier de pierre pour augmenter la production passive. Les aides mécaniques sont une première automatisation visuelle rudimentaire ; les chaînes de machines et automatisations avancées restent à développer. Le prestige est désormais présent sous une première forme fonctionnelle, mais il reste à enrichir. Il n'y a pas encore d'assets finaux, d'animation de personnage aboutie ni de simulation physique détaillée pour les personnages et les machines.
 
-L'archive `SISYPHUS_Godot_Starter_V8.zip` reste intacte à la racine du dépôt. La V10.1 est la version de travail actuelle, rangée dans le dossier stable `SISYPHUS_V9_2` ; la V9.1 reste conservée dans son dossier séparé. La V9.3 a ajouté les gains hors ligne plafonnés ; la V9.4 ajoute les aides mécaniques visibles ; la V9.5 introduit le premier prestige ; la V9.6 ajoute le treuil mécanique ; la V9.8 ajoute une source durable de savoir avec un poste de scribe visible ; la V9.9 incline le sentier et ajoute le suivi de caméra ; la V10.0 introduit la poussée physique, les collisions et la progression mesurée sur le mouvement du rocher ; la V10.1 ajoute une première animation corporelle de Sisyphe.
+L'archive `SISYPHUS_Godot_Starter_V8.zip` reste intacte à la racine du dépôt. La V10.1 est la version de travail actuelle, rangée dans le dossier stable `SISYPHUS_V9_2` ; la V9.1 reste conservée dans son dossier séparé. La V9.3 a ajouté les gains hors ligne plafonnés ; la V9.4 ajoute les aides mécaniques visibles ; la V9.5 introduit le premier prestige ; la V9.6 ajoute le treuil mécanique ; la V9.8 ajoute une source durable de savoir avec un poste de scribe visible ; la V9.9 incline le sentier et ajoute le suivi de caméra ; la V10.0 introduit la poussée physique, les collisions et la progression mesurée sur le mouvement du rocher ; la V10.1 ajoute une première animation corporelle de Sisyphe ; la V10.2 diversifie les repères du décor et ajoute le zoom caméra.
 
-**Validation :** les modifications sont publiées sur GitHub. La V9.9 a passé la validation automatisée headless de Godot 4.4.1 sur GitHub Actions. La validation de la V10.1 est en attente ; le comportement physique et l'équilibrage restent à vérifier en session de jeu.
+**Validation :** les modifications sont publiées sur GitHub. La V9.9 a passé la validation automatisée headless de Godot 4.4.1 sur GitHub Actions. La validation de la V10.2 est en attente ; le comportement physique et l'équilibrage restent à vérifier en session de jeu.
