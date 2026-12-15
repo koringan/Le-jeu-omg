@@ -113,3 +113,9 @@
 ## V10.16
 - Ajout d'infobulles détaillées aux sept améliorations : effet exact du prochain niveau, niveau actuel/suivant et coût dans la ressource correspondante.
 - Boutons d'amélioration élargis et extensibles dans le panneau défilant pour améliorer la lisibilité.
+
+
+## V10.17
+- Ajout de six serments d'ascension à 250, 750, 1 250, 1 750, 2 500 et 4 000 mètres.
+- Chaque serment accorde une récompense en effort, savoir et/ou éclats de pierre ; la progression est visible dans le HUD.
+- Les serments accomplis sont sauvegardés, les seuils franchis hors ligne sont attribués au chargement, et le prestige réinitialise les serments pour le cycle suivant.

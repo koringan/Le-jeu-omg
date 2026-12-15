@@ -44,6 +44,10 @@ var event_text: Label
 var event_buttons: HBoxContainer
 var save_timer := 0.0
 var offline_summary := ""
+var milestone_claimed: Array[int] = []
+var milestone_label: Label
+var milestone_bar: ProgressBar
+var milestone_notice := ""
 var assistants: Array[Node3D] = []
 var winches: Array[Node3D] = []
 var winch_drums: Array[MeshInstance3D] = []
@@ -67,6 +71,14 @@ const SISYPHUS_GROUND_OFFSET := -0.85
 const ASSISTANT_GROUND_OFFSET := -1.225
 const WINCH_GROUND_OFFSET := -1.04
 const SCRIBE_GROUND_OFFSET := -0.95
+const MILESTONES := [
+	{"distance":250, "name":"Le premier serment", "effort":60.0, "knowledge":3.0, "fragments":0},
+	{"distance":750, "name":"La voie de la patience", "effort":100.0, "knowledge":8.0, "fragments":2},
+	{"distance":1250, "name":"Les mains du bâtisseur", "effort":150.0, "knowledge":15.0, "fragments":3},
+	{"distance":1750, "name":"L'épreuve du seuil", "effort":200.0, "knowledge":20.0, "fragments":4},
+	{"distance":2500, "name":"Au-delà du châtiment", "effort":300.0, "knowledge":30.0, "fragments":5},
+	{"distance":4000, "name":"Le chemin sans fin", "effort":500.0, "knowledge":50.0, "fragments":8}
+]
 
 func _ready() -> void:
 	_build_world()
@@ -128,6 +140,7 @@ func _process(delta: float) -> void:
 		var gained := int(floor(distance_m / 100.0)) - int(floor((next_fragment_distance - 100.0) / 100.0))
 		stone_fragments += maxi(1, gained)
 		next_fragment_distance = (floor(distance_m / 100.0) + 1.0) * 100.0
+	_process_milestones()
 	_animate_climb(delta, physical_speed)
 	var zone_index := int(distance_m / 500.0)
 	if zone_index != last_zone:
@@ -580,6 +593,16 @@ func _build_ui() -> void:
 	biome_bar.show_percentage = false
 	biome_bar.custom_minimum_size = Vector2(280, 9)
 	stats.add_child(biome_bar)
+	milestone_label = Label.new()
+	milestone_label.add_theme_font_size_override("font_size", 12)
+	milestone_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	stats.add_child(milestone_label)
+	milestone_bar = ProgressBar.new()
+	milestone_bar.min_value = 0.0
+	milestone_bar.max_value = 100.0
+	milestone_bar.show_percentage = false
+	milestone_bar.custom_minimum_size = Vector2(280, 10)
+	stats.add_child(milestone_bar)
 	var hint := Label.new()
 	hint.text = "Maintenir clic gauche ou ESPACE : pousser  |  Molette : zoom  |  R : caméra  |  Échap : pause"
 	hint.position = Vector2(18, 310)
@@ -795,6 +818,17 @@ func _upgrade_cost(key: String, level: int) -> float:
 		"rest": base = 30.0
 	return base * pow(1.65, level)
 
+func _process_milestones() -> void:
+	for milestone in MILESTONES:
+		var target := int(milestone.distance)
+		if distance_m >= float(target) and not milestone_claimed.has(target):
+			milestone_claimed.append(target)
+			effort += float(milestone.effort)
+			knowledge += float(milestone.knowledge)
+			stone_fragments += int(milestone.fragments)
+			milestone_notice = "SERMENT ACCOMPLI : %s — récompense reçue." % str(milestone.name)
+			_play_sfx(event_sfx)
+
 func _update_ui() -> void:
 	if not is_instance_valid(ui_label):
 		return
@@ -810,6 +844,27 @@ func _update_ui() -> void:
 			var biome_progress := fposmod(distance_m, 500.0)
 			biome_label.text += " — prochain : %.0f m" % (500.0 - biome_progress)
 			biome_bar.value = biome_progress / 500.0 * 100.0
+	if is_instance_valid(milestone_label) and is_instance_valid(milestone_bar):
+		var next_milestone: Dictionary = {}
+		for milestone in MILESTONES:
+			if not milestone_claimed.has(int(milestone.distance)):
+				next_milestone = milestone
+				break
+		if next_milestone.is_empty():
+			milestone_label.text = "SERMENTS : tous accomplis pour cette ascension."
+			milestone_bar.value = 100.0
+		else:
+			var target_distance := float(next_milestone.distance)
+			var previous_distance := 0.0
+			for milestone in MILESTONES:
+				if int(milestone.distance) < int(target_distance):
+					previous_distance = float(milestone.distance)
+			var span := maxf(1.0, target_distance - previous_distance)
+			var progress := clampf((distance_m - previous_distance) / span, 0.0, 1.0)
+			milestone_label.text = "SERMENT : %s — %.0f / %.0f m" % [str(next_milestone.name), distance_m, target_distance]
+			if milestone_notice != "":
+				milestone_label.text += "\n" + milestone_notice
+			milestone_bar.value = progress * 100.0
 	var is_push_effective := active_push and stamina > 0.0 and (not is_instance_valid(event_panel) or not event_panel.visible)
 	if is_push_effective:
 		push_status_label.text = "POUSSÉE ACTIVE — effort accéléré"
@@ -871,6 +926,8 @@ func _perform_prestige() -> void:
 	knowledge = 0.0
 	stone_fragments = 0
 	next_fragment_distance = 100.0
+	milestone_claimed.clear()
+	milestone_notice = ""
 	stamina = 100.0
 	active_push = false
 	push_power = 2.4 + float(divine_favor) * 0.08
@@ -928,7 +985,7 @@ func _choose_event(event_id: int, choice_index: int) -> void:
 	_save_game()
 
 func _save_game() -> void:
-	var data := {"distance_m": distance_m, "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "stone_fragments": stone_fragments, "stamina": stamina, "upgrade_levels": upgrade_levels, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "saved_at": int(Time.get_unix_time_from_system())}
+	var data := {"distance_m": distance_m, "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "stone_fragments": stone_fragments, "stamina": stamina, "upgrade_levels": upgrade_levels, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "milestones_claimed": milestone_claimed, "saved_at": int(Time.get_unix_time_from_system())}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file:
 		file.store_string(JSON.stringify(data))
@@ -961,6 +1018,9 @@ func _load_game() -> void:
 		passive_power = 0.18 + float(divine_favor) * 0.12 + float(upgrade_levels["method"]) * 0.12 + float(upgrade_levels["stonework"]) * 0.18 + float(upgrade_levels["assistant"]) * 0.22 + float(upgrade_levels["winch"]) * 0.42
 		passive_knowledge = 0.04 + float(divine_favor) * 0.01 + float(upgrade_levels["scribe"]) * 0.12
 		stamina_recovery = 7.0 + float(upgrade_levels["rest"]) * 2.5
+	milestone_claimed.clear()
+	for milestone_value in parsed.get("milestones_claimed", []):
+		milestone_claimed.append(int(milestone_value))
 	var saved_at := int(parsed.get("saved_at", 0))
 	if saved_at > 0:
 		var elapsed := clampf(float(Time.get_unix_time_from_system() - saved_at), 0.0, 28800.0)
@@ -976,6 +1036,7 @@ func _load_game() -> void:
 			# sinon le premier traitement en jeu attribue une seconde fois les mêmes éclats.
 			next_fragment_distance = (floor(distance_m / 100.0) + 1.0) * 100.0
 			offline_summary = "Hors ligne : +%.1f m / +%.1f effort / +%.1f savoir" % [offline_gain, offline_gain, offline_knowledge]
+	_process_milestones()
 	last_zone = int(distance_m / 500.0)
 	if is_instance_valid(events):
 		events.seen = parsed.get("seen_events", {})
