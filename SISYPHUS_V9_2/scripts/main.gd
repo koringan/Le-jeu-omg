@@ -1,5 +1,7 @@
 extends Node3D
 
+# V10.26: dedicated three-branch skill tree screen.
+
 # V10.25: branching upgrades with enforced prerequisites.
 
 # V10.24: persistent journal of narrative choices and prestige cycles.
@@ -48,6 +50,8 @@ var pause_button: Button
 var event_panel: PanelContainer
 var upgrade_panel: VBoxContainer
 var upgrade_button_refs: Dictionary = {}
+var skill_tree_panel: PanelContainer
+var skill_tree_status: Label
 var event_title: Label
 var event_text: Label
 var event_buttons: HBoxContainer
@@ -742,19 +746,19 @@ func _build_ui() -> void:
 	upgrade_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	upgrade_scroll.add_child(upgrade_panel)
 	var heading := Label.new()
-	heading.text = "AMÉLIORATIONS"
+	heading.text = "PROGRESSION"
 	heading.add_theme_font_size_override("font_size", 16)
 	upgrade_panel.add_child(heading)
-	_add_upgrade_branch_heading("I — FORCE & ENDURANCE")
-	_add_upgrade_button("arms", "Bras endurcis")
-	_add_upgrade_button("method", "Méthode de poussée")
-	_add_upgrade_button("rest", "Récupération")
-	_add_upgrade_branch_heading("II — INGÉNIERIE & AUTOMATISATION")
-	_add_upgrade_button("stonework", "Atelier de pierre")
-	_add_upgrade_button("assistant", "Aide mécanique")
-	_add_upgrade_button("winch", "Treuil de fortune")
-	_add_upgrade_branch_heading("III — SAVOIR & MÉMOIRE")
-	_add_upgrade_button("scribe", "Scribe et chroniques")
+	var open_tree_button := Button.new()
+	open_tree_button.text = "OUVRIR L’ARBRE DE COMPÉTENCES"
+	open_tree_button.custom_minimum_size = Vector2(280, 52)
+	open_tree_button.pressed.connect(_toggle_skill_tree)
+	upgrade_panel.add_child(open_tree_button)
+	var tree_hint := Label.new()
+	tree_hint.text = "3 branches · 7 compétences · prérequis"
+	tree_hint.add_theme_font_size_override("font_size", 11)
+	upgrade_panel.add_child(tree_hint)
+	_build_skill_tree(layer)
 	prestige_button = Button.new()
 	prestige_button.text = "Offrande aux dieux"
 	prestige_button.pressed.connect(_perform_prestige)
@@ -839,6 +843,98 @@ func _build_ui() -> void:
 	close_chronicle.pressed.connect(_toggle_chronicle)
 	chronicle_box.add_child(close_chronicle)
 
+func _build_skill_tree(layer: CanvasLayer) -> void:
+	skill_tree_panel = PanelContainer.new()
+	skill_tree_panel.visible = false
+	skill_tree_panel.set_anchors_preset(Control.PRESET_CENTER)
+	skill_tree_panel.position = Vector2(-475, -285)
+	skill_tree_panel.custom_minimum_size = Vector2(950, 570)
+	skill_tree_panel.z_index = 25
+	layer.add_child(skill_tree_panel)
+	var root := VBoxContainer.new()
+	skill_tree_panel.add_child(root)
+	var title := Label.new()
+	title.text = "ARBRE DE COMPÉTENCES — L’ASCENSION DE SISYPHE"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 21)
+	root.add_child(title)
+	var subtitle := Label.new()
+	subtitle.text = "Développe ton corps, bâtis tes machines ou transmets ton savoir. Chaque voie demande des ressources et certains prérequis."
+	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	subtitle.add_theme_font_size_override("font_size", 12)
+	root.add_child(subtitle)
+	var branches := HBoxContainer.new()
+	branches.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	branches.add_theme_constant_override("separation", 12)
+	root.add_child(branches)
+	_add_skill_branch(branches, "I — FORCE & ENDURANCE", "Le corps apprend à résister.", [
+		{"key":"arms", "name":"Bras endurcis", "icon":"⚒", "detail":"+0,75 force active / niveau"},
+		{"key":"method", "name":"Méthode de poussée", "icon":"↗", "detail":"+0,12 force passive / niveau"},
+		{"key":"rest", "name":"Récupération", "icon":"♥", "detail":"+2,5 récupération / seconde"}
+	])
+	_add_skill_branch(branches, "II — INGÉNIERIE", "La pierre devient outil.", [
+		{"key":"stonework", "name":"Atelier de pierre", "icon":"▦", "detail":"+0,18 force passive / niveau"},
+		{"key":"assistant", "name":"Aides mécaniques", "icon":"⚙", "detail":"Assistant visible et +0,22 force passive"},
+		{"key":"winch", "name":"Treuil de fortune", "icon":"⛓", "detail":"Treuil visible et +0,42 force passive"}
+	])
+	_add_skill_branch(branches, "III — SAVOIR & MÉMOIRE", "Le savoir survit au rocher.", [
+		{"key":"scribe", "name":"Scribe et chroniques", "icon":"✎", "detail":"Scribe visible et +0,12 savoir / seconde"}
+	])
+	skill_tree_status = Label.new()
+	skill_tree_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	skill_tree_status.add_theme_font_size_override("font_size", 12)
+	root.add_child(skill_tree_status)
+	var close_button := Button.new()
+	close_button.text = "FERMER L’ARBRE"
+	close_button.pressed.connect(_toggle_skill_tree)
+	root.add_child(close_button)
+
+func _add_skill_branch(parent: HBoxContainer, branch_title: String, branch_detail: String, nodes: Array) -> void:
+	var branch_panel := PanelContainer.new()
+	branch_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	branch_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	parent.add_child(branch_panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	branch_panel.add_child(column)
+	var heading := Label.new()
+	heading.text = branch_title
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	heading.add_theme_font_size_override("font_size", 15)
+	heading.add_theme_color_override("font_color", Color("d7b27c"))
+	column.add_child(heading)
+	var detail := Label.new()
+	detail.text = branch_detail
+	detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	detail.add_theme_font_size_override("font_size", 11)
+	column.add_child(detail)
+	for index in range(nodes.size()):
+		var node: Dictionary = nodes[index]
+		if index > 0:
+			var connector := Label.new()
+			connector.text = "│  PRÉREQUIS  │"
+			connector.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			connector.add_theme_color_override("font_color", Color("9b876d"))
+			connector.add_theme_font_size_override("font_size", 10)
+			column.add_child(connector)
+		var key := str(node.key)
+		var button := Button.new()
+		button.custom_minimum_size = Vector2(0, 94)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.pressed.connect(_buy_upgrade.bind(key))
+		column.add_child(button)
+		upgrade_button_refs[key] = button
+
+func _toggle_skill_tree() -> void:
+	if not is_instance_valid(skill_tree_panel):
+		return
+	skill_tree_panel.visible = not skill_tree_panel.visible
+	if skill_tree_panel.visible:
+		_update_ui()
+
 func _toggle_chronicle() -> void:
 	if not is_instance_valid(chronicle_panel):
 		return
@@ -883,7 +979,6 @@ func _save_from_pause() -> void:
 	if is_instance_valid(pause_status_label):
 		pause_status_label.text = "Sauvegarde effectuée. Tu peux reprendre."
 
-func _add_upgrade_branch_heading(title: String) -> void:
 	var heading := Label.new()
 	heading.text = title
 	heading.add_theme_font_size_override("font_size", 13)
@@ -908,7 +1003,6 @@ func _upgrade_lock_reason(key: String) -> String:
 				return "Prérequis : Aide mécanique niveau 1."
 	return ""
 
-func _add_upgrade_button(key: String, title: String) -> void:
 	var button := Button.new()
 	button.text = title
 	button.tooltip_text = _upgrade_description(key)
@@ -1124,11 +1218,22 @@ func _update_ui() -> void:
 				cost_label = "%.0f effort" % cost
 				var names := {"arms":"Bras endurcis", "method":"Méthode de poussée", "rest":"Récupération"}
 				button.text = "%s Nv.%d — %s" % [names[key], level, cost_label]
+		var node_names := {"arms":"Bras endurcis", "method":"Méthode de poussée", "rest":"Récupération", "stonework":"Atelier de pierre", "assistant":"Aides mécaniques", "winch":"Treuil de fortune", "scribe":"Scribe et chroniques"}
+		var node_details := {"arms":"+0,75 force active / niveau", "method":"+0,12 force passive / niveau", "rest":"+2,5 récupération / seconde", "stonework":"+0,18 force passive / niveau", "assistant":"Assistant visible · +0,22 force passive", "winch":"Treuil visible · +0,42 force passive", "scribe":"Scribe visible · +0,12 savoir / seconde"}
+		var icons := {"arms":"⚒", "method":"↗", "rest":"♥", "stonework":"▦", "assistant":"⚙", "winch":"⛓", "scribe":"✎"}
+		var state_text := "VERROUILLÉ" if lock_reason != "" else ("NIVEAU ACQUIS" if level > 0 else ("DISPONIBLE" if affordable else "RESSOURCES INSUFFISANTES"))
+		button.text = "%s  %s\nNiveau %d · %s\n%s\nProchain coût : %s" % [icons[key], node_names[key], level, state_text, node_details[key], cost_label]
 		if lock_reason != "":
-			button.text = "VERROUILLÉ — " + button.text
+			button.text += "\n" + lock_reason
 			button.disabled = true
 		else:
 			button.disabled = not affordable
+	if is_instance_valid(skill_tree_status):
+		var unlocked := 0
+		for key_variant in upgrade_levels.keys():
+			if _upgrade_lock_reason(str(key_variant)) == "":
+				unlocked += 1
+		skill_tree_status.text = "Nœuds accessibles : %d / 7    ·    Force : %d    ·    Ingénierie : %d    ·    Savoir : %d" % [unlocked, int(upgrade_levels["arms"]) + int(upgrade_levels["method"]) + int(upgrade_levels["rest"]), int(upgrade_levels["stonework"]) + int(upgrade_levels["assistant"]) + int(upgrade_levels["winch"]), int(upgrade_levels["scribe"])]
 
 func _perform_prestige() -> void:
 	if distance_m < 2000.0:
