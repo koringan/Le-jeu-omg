@@ -265,7 +265,7 @@ func _upgrade_cost(key: String, level: int) -> float:
 func _update_ui() -> void:
 	if not is_instance_valid(ui_label):
 		return
-	ui_label.text = "SISYPHE\nDistance : %.1f m\nEffort disponible : %.1f\nSavoir : %.1f\nÉclats : %d" % [distance_m, effort, knowledge, stone_fragments]
+	ui_label.text = "SISYPHE\nDistance : %.1f m\nEffort disponible : %.1f\nSavoir : %.1f\nÉclats : %d\n%s" % [distance_m, effort, knowledge, stone_fragments, offline_summary]
 	stamina_bar.value = stamina
 	for child in upgrade_panel.get_children():
 		if child is Button:
