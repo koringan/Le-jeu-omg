@@ -66,20 +66,83 @@ func _add_landmark(index: int) -> void:
 	var landmark_z := -index * 7.5 - 2.0
 	root.position = Vector3(-5.4 if index % 2 == 0 else 5.4, 0.6 + (1.0 - landmark_z) * tan(deg_to_rad(8.0)), landmark_z)
 	landmark_root.add_child(root)
-	var pillar := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(0.65, 2.8, 0.65)
-	pillar.mesh = mesh
-	pillar.position.y = 1.4
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color("8a7767")
-	mat.roughness = 1.0
-	pillar.material_override = mat
-	root.add_child(pillar)
-	var cap := MeshInstance3D.new()
-	var cap_mesh := BoxMesh.new()
-	cap_mesh.size = Vector3(1.0, 0.25, 1.0)
-	cap.mesh = cap_mesh
-	cap.position.y = 2.85
-	cap.material_override = mat
-	root.add_child(cap)
+	var stone_mat := StandardMaterial3D.new()
+	stone_mat.albedo_color = Color("8a7767")
+	stone_mat.roughness = 1.0
+	var dark_mat := StandardMaterial3D.new()
+	dark_mat.albedo_color = Color("49443f")
+	dark_mat.roughness = 1.0
+	var wood_mat := StandardMaterial3D.new()
+	wood_mat.albedo_color = Color("514237")
+	wood_mat.roughness = 1.0
+	if index % 4 == 0:
+		var pillar := MeshInstance3D.new()
+		var pillar_mesh := BoxMesh.new()
+		pillar_mesh.size = Vector3(0.65, 2.8, 0.65)
+		pillar.mesh = pillar_mesh
+		pillar.position.y = 1.4
+		pillar.material_override = stone_mat
+		root.add_child(pillar)
+		var cap := MeshInstance3D.new()
+		var cap_mesh := BoxMesh.new()
+		cap_mesh.size = Vector3(1.0, 0.25, 1.0)
+		cap.mesh = cap_mesh
+		cap.position.y = 2.85
+		cap.material_override = stone_mat
+		root.add_child(cap)
+	elif index % 4 == 1:
+		var trunk := MeshInstance3D.new()
+		var trunk_mesh := CylinderMesh.new()
+		trunk_mesh.top_radius = 0.13
+		trunk_mesh.bottom_radius = 0.24
+		trunk_mesh.height = 2.8
+		trunk.mesh = trunk_mesh
+		trunk.position.y = 1.4
+		trunk.rotation.z = deg_to_rad(9.0)
+		trunk.material_override = wood_mat
+		root.add_child(trunk)
+		for branch_index in range(3):
+			var branch := MeshInstance3D.new()
+			var branch_mesh := CylinderMesh.new()
+			branch_mesh.top_radius = 0.055
+			branch_mesh.bottom_radius = 0.11
+			branch_mesh.height = 1.15
+			branch.mesh = branch_mesh
+			branch.position = Vector3(-0.3 + float(branch_index) * 0.3, 1.7 + float(branch_index) * 0.35, 0.0)
+			branch.rotation_degrees = Vector3(0.0, 0.0, -48.0 if branch_index % 2 == 0 else 48.0)
+			branch.material_override = wood_mat
+			root.add_child(branch)
+	elif index % 4 == 2:
+		for rock_index in range(4):
+			var boulder_prop := MeshInstance3D.new()
+			var rock_mesh := SphereMesh.new()
+			rock_mesh.radius = 0.65
+			rock_mesh.height = 1.1
+			boulder_prop.mesh = rock_mesh
+			boulder_prop.position = Vector3(-0.65 + float(rock_index % 2) * 0.85, 0.38 + float(rock_index % 2) * 0.12, -0.3 + float(rock_index / 2) * 0.65)
+			boulder_prop.scale = Vector3(1.1, 0.8, 0.9)
+			boulder_prop.material_override = dark_mat if rock_index % 2 == 0 else stone_mat
+			root.add_child(boulder_prop)
+	else:
+		var base := MeshInstance3D.new()
+		var base_mesh := CylinderMesh.new()
+		base_mesh.top_radius = 0.24
+		base_mesh.bottom_radius = 0.38
+		base_mesh.height = 1.1
+		base.mesh = base_mesh
+		base.position.y = 0.55
+		base.material_override = stone_mat
+		root.add_child(base)
+		var flame := MeshInstance3D.new()
+		var flame_mesh := SphereMesh.new()
+		flame_mesh.radius = 0.22
+		flame_mesh.height = 0.5
+		flame.mesh = flame_mesh
+		flame.position.y = 1.35
+		var flame_mat := StandardMaterial3D.new()
+		flame_mat.albedo_color = Color("ff9b52")
+		flame_mat.emission_enabled = true
+		flame_mat.emission = Color("ff572e")
+		flame_mat.emission_energy_multiplier = 1.4
+		flame.material_override = flame_mat
+		root.add_child(flame)
