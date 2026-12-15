@@ -1,5 +1,15 @@
 # SISYPHUS – Journal des modifications
 
+## V10.30 — Synergies et spécialisations
+- Ajout de quatre spécialisations exclusives par ascension, disponibles à partir de 500 m : Champion, Ingénieur, Chroniqueur et Élu des dieux.
+- Le choix est conservé dans la sauvegarde et réinitialisé lors d'un prestige, ce qui encourage à tester une autre orientation au cycle suivant.
+- Ajout de six synergies croisées entre Force, Ingénierie, Savoir et Panthéon, avec bonus multiplicatifs réels.
+- Les synergies sont affichées dans l'arbre et se débloquent automatiquement lorsque leurs prérequis de niveaux sont atteints.
+- Les multiplicateurs s'appliquent à la simulation active, à la récupération, au savoir passif et aux gains hors ligne.
+- Interface de l'arbre agrandie pour accueillir les choix de spécialisation et le récapitulatif des synergies.
+- Compatibilité des anciennes sauvegardes conservée : toute sauvegarde sans spécialisation démarre avec un choix disponible dès 500 m.
+
+
 ## V10.29 — Première passe performance et rendu
 - Rafraîchissement HUD limité à 10 Hz ; simulation, progression et physique restent indépendantes de cette fréquence.
 - Mise à jour des propriétés de particules limitée à 10 Hz et conditionnée aux changements de valeur.

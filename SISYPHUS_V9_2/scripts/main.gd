@@ -971,8 +971,8 @@ func _build_skill_tree(layer: CanvasLayer) -> void:
 	skill_tree_panel = PanelContainer.new()
 	skill_tree_panel.visible = false
 	skill_tree_panel.set_anchors_preset(Control.PRESET_CENTER)
-	skill_tree_panel.position = Vector2(-475, -285)
-	skill_tree_panel.custom_minimum_size = Vector2(950, 570)
+	skill_tree_panel.position = Vector2(-525, -320)
+	skill_tree_panel.custom_minimum_size = Vector2(1050, 640)
 	skill_tree_panel.z_index = 25
 	layer.add_child(skill_tree_panel)
 	var root := VBoxContainer.new()

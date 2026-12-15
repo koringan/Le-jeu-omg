@@ -1,15 +1,18 @@
-# SISYPHUS – An Incremental Myth | V10.29
+# SISYPHUS – An Incremental Myth | V10.30
 
 Prototype Godot 4.x d'un incremental 3D inspiré du mythe de Sisyphe.
 
-## Arbre de compétences V10.29
+## Arbre de compétences V10.30
 - Quatrième branche permanente : Panthéon, avec les bénédictions de Zeus (force active), Athéna (production de savoir) et Héphaïstos (force passive).
 - Les bénédictions dépensent la faveur divine sans diminuer le total historique qui renforce déjà les ascensions. Elles survivent aux prestiges et sont sauvegardées.
 - Nouvel écran dédié accessible depuis le panneau Progression, organisé en quatre branches visuelles : Force & Endurance, Ingénierie, Savoir & Mémoire.
 - Sept nœuds interactifs affichent niveau, effet, coût et état de déblocage. K ouvre l'arbre et Échap le ferme avant de mettre le jeu en pause.
 - Les prérequis sont appliqués par le système d'achat ; les anciennes sauvegardes et niveaux sont conservés.
+- À partir de 500 m, un choix exclusif par ascension : Champion (+20 % poussée, +15 % récupération), Ingénieur (+20 % automatique), Chroniqueur (+25 % savoir) ou Élu des dieux (+10 % force et savoir). Le choix est sauvegardé et revient à zéro au prestige.
+- Six synergies croisées entre branches : Levier parfait, Atelier vivant, Transmission, Oracle d'Athéna, Ferveur électrique et Forge divine. Leurs effets sont appliqués à la poussée, la force passive, la récupération et la production de savoir.
+- Les synergies sont affichées dans l'arbre et recalculées automatiquement à chaque achat ; elles s'appliquent aussi aux gains hors ligne.
 
-## Optimisation et rendu V10.29
+## Optimisation et rendu V10.30
 - Rafraîchissement de l'interface limité à 10 Hz au lieu de chaque image ; la simulation et la physique conservent leur cadence native.
 - Paramètres visuels des particules actualisés à 10 Hz et uniquement lorsqu'ils changent.
 - Matériaux des décorations partagés par biome pour réduire les allocations et les changements d'état.
