@@ -1,6 +1,6 @@
 extends Node3D
 
-# V10.28: permanent divine blessing branch funded by divine favor.
+# V10.29: reduce per-frame UI and particle work; enable bounded directional shadows.
 
 # V10.27: keyboard shortcuts for the skill tree and overlay dismissal.
 
@@ -63,6 +63,8 @@ var event_title: Label
 var event_text: Label
 var event_buttons: HBoxContainer
 var save_timer := 0.0
+var ui_refresh_timer := 0.0
+var particle_refresh_timer := 0.0
 var offline_summary := ""
 var milestone_claimed: Array[int] = []
 var milestone_label: Label
@@ -81,6 +83,9 @@ var purchase_sfx: AudioStreamWAV
 var event_sfx: AudioStreamWAV
 var prestige_sfx: AudioStreamWAV
 var camera_zoom := 1.0
+var last_dust_amount := -1
+var last_dust_color := Color(-1.0, -1.0, -1.0)
+var last_dust_emitting := false
 var game_paused := false
 var pause_panel: PanelContainer
 var pause_status_label: Label
@@ -136,10 +141,22 @@ func _physics_process(delta: float) -> void:
 		return
 	var can_push := active_push and stamina > 0.0 and (not is_instance_valid(event_panel) or not event_panel.visible)
 	if is_instance_valid(dust_particles):
-		dust_particles.emitting = can_push
-		# La poussière devient plus dense et plus chaude à mesure que l'élan monte.
-		dust_particles.amount = 24 + int(push_momentum * 0.16)
-		dust_particles.color = Color("b69a7c").lerp(Color("f1c47b"), push_momentum / 100.0)
+		if can_push != last_dust_emitting:
+			last_dust_emitting = can_push
+			dust_particles.emitting = can_push
+		# Les paramètres visuels des particules sont rafraîchis à 10 Hz,
+		# indépendamment de la simulation physique.
+		particle_refresh_timer += delta
+		if particle_refresh_timer >= 0.1:
+			particle_refresh_timer = 0.0
+			var target_amount := 24 + int(push_momentum * 0.16)
+			if target_amount != last_dust_amount:
+				last_dust_amount = target_amount
+				dust_particles.amount = target_amount
+			var target_color := Color("b69a7c").lerp(Color("f1c47b"), push_momentum / 100.0)
+			if target_color.distance_squared_to(last_dust_color) > 0.001:
+				last_dust_color = target_color
+				dust_particles.color = target_color
 	var active_force := push_power * (1.0 + push_momentum * 0.0035) if can_push else 0.0
 	var uphill := Vector3(0.0, CLIMB_SLOPE, -1.0).normalized()
 	var gravity_value := float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.81))
@@ -160,7 +177,6 @@ func _physics_process(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	if game_paused:
-		_update_ui()
 		return
 	var effective_push := active_push and stamina > 0.0 and (not is_instance_valid(event_panel) or not event_panel.visible)
 	if effective_push:
@@ -187,7 +203,10 @@ func _process(delta: float) -> void:
 	if save_timer >= 15.0:
 		save_timer = 0.0
 		_save_game()
-	_update_ui()
+	ui_refresh_timer += delta
+	if ui_refresh_timer >= 0.1:
+		ui_refresh_timer = 0.0
+		_update_ui()
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
@@ -248,7 +267,13 @@ func _build_world() -> void:
 	follow_camera.position = Vector3(12, 9, 17)
 	follow_camera.look_at(Vector3(0, 2.5, -7), Vector3.UP)
 	follow_camera.current = true
+	follow_camera.fov = 52.0
+	follow_camera.near = 0.05
+	follow_camera.far = 300.0
 	add_child(follow_camera)
+	sun_light.shadow_enabled = true
+	sun_light.directional_shadow_max_distance = 85.0
+	sun_light.shadow_bias = 0.035
 
 func _apply_zone_atmosphere(zone_index: int) -> void:
 	if not is_instance_valid(world_environment) or not is_instance_valid(sky_material) or not is_instance_valid(sun_light):
@@ -997,6 +1022,7 @@ func _set_pause_state(paused: bool) -> void:
 		pause_status_label.text = "La progression est suspendue."
 	if not game_paused:
 		_save_game()
+	_update_ui()
 
 func _save_from_pause() -> void:
 	_save_game()

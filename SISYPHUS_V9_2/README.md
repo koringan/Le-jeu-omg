@@ -1,13 +1,20 @@
-# SISYPHUS – An Incremental Myth | V10.28
+# SISYPHUS – An Incremental Myth | V10.29
 
 Prototype Godot 4.x d'un incremental 3D inspiré du mythe de Sisyphe.
 
-## Arbre de compétences V10.28
+## Arbre de compétences V10.29
 - Quatrième branche permanente : Panthéon, avec les bénédictions de Zeus (force active), Athéna (production de savoir) et Héphaïstos (force passive).
 - Les bénédictions dépensent la faveur divine sans diminuer le total historique qui renforce déjà les ascensions. Elles survivent aux prestiges et sont sauvegardées.
-- Nouvel écran dédié accessible depuis le panneau Progression, organisé en trois branches visuelles : Force & Endurance, Ingénierie, Savoir & Mémoire.
-- Sept nœuds interactifs affichent niveau, effet, coût et état de déblocage. T ouvre l'arbre et Échap le ferme avant de mettre le jeu en pause.
+- Nouvel écran dédié accessible depuis le panneau Progression, organisé en quatre branches visuelles : Force & Endurance, Ingénierie, Savoir & Mémoire.
+- Sept nœuds interactifs affichent niveau, effet, coût et état de déblocage. K ouvre l'arbre et Échap le ferme avant de mettre le jeu en pause.
 - Les prérequis sont appliqués par le système d'achat ; les anciennes sauvegardes et niveaux sont conservés.
+
+## Optimisation et rendu V10.29
+- Rafraîchissement de l'interface limité à 10 Hz au lieu de chaque image ; la simulation et la physique conservent leur cadence native.
+- Paramètres visuels des particules actualisés à 10 Hz et uniquement lorsqu'ils changent.
+- Matériaux des décorations partagés par biome pour réduire les allocations et les changements d'état.
+- Ombres directionnelles activées avec distance maximale contrôlée ; caméra réglée pour éviter le rendu d'objets extrêmement lointains.
+- Le renderer Compatibility est conservé pour maintenir une large compatibilité matérielle. Aucun FPS cible n'est annoncé sans benchmark sur plusieurs configurations.
 
 ## Boucle actuellement implémentée
 - Progression automatique lente, même sans interaction.

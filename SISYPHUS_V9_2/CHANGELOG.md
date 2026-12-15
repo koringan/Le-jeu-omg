@@ -1,6 +1,14 @@
 # SISYPHUS – Journal des modifications
 
-## V10.28 — Branche permanente du Panthéon
+## V10.29 — Première passe performance et rendu
+- Rafraîchissement HUD limité à 10 Hz ; simulation, progression et physique restent indépendantes de cette fréquence.
+- Mise à jour des propriétés de particules limitée à 10 Hz et conditionnée aux changements de valeur.
+- Matériaux de décor partagés au sein de chaque biome, au lieu de créer des copies pour chaque repère.
+- Ombres directionnelles activées et bornées à 85 unités ; caméra limitée à 300 unités de profondeur.
+- Renderer Compatibility conservé pour éviter d'imposer un GPU plus récent avant d'avoir des benchmarks comparatifs.
+
+
+## V10.29 — Branche permanente du Panthéon
 - Ajout de trois bénédictions achetables avec la faveur divine : Zeus (+0,45 force active/niveau), Athéna (+0,05 savoir/s), Héphaïstos (+0,20 force passive/niveau).
 - La faveur dépensée est suivie séparément de la faveur totale : les bonus globaux de prestige ne diminuent pas lorsqu'une bénédiction est achetée.
 - Les bénédictions sont sauvegardées et persistent après chaque prestige ; leurs bonus sont réappliqués lors d'une nouvelle ascension.

@@ -1,5 +1,7 @@
 extends Node3D
 
+# V10.29: reuse biome materials across landmark meshes.
+
 const ZONES := [
 	{"name":"Le Sentier des Exilés", "ground":Color("67594e"), "detail":"Pins secs, poussière ocre et stèles brisées."},
 	{"name":"Les Bois de l'Oubli", "ground":Color("4c5949"), "detail":"Cyprès sombres, racines et sanctuaires envahis."},
@@ -9,6 +11,7 @@ const ZONES := [
 var terrain_material: StandardMaterial3D
 var landmark_root: Node3D
 var current_zone := 0
+var shared_materials: Dictionary = {}
 
 func build(_parent: Node) -> void:
 	terrain_material = StandardMaterial3D.new()
@@ -68,6 +71,7 @@ func set_zone(index: int) -> void:
 	if next_zone == current_zone and landmark_root.get_child_count() > 0:
 		return
 	current_zone = next_zone
+	shared_materials.clear()
 	var z: Dictionary = ZONES[current_zone]
 	terrain_material.albedo_color = z.ground
 	terrain_material.roughness = 0.78 if current_zone == 2 else 0.96
@@ -109,15 +113,9 @@ func _add_landmark(index: int) -> void:
 	var landmark_z := -index * 7.5 - 2.0
 	root.position = Vector3(-5.4 if index % 2 == 0 else 5.4, 0.6 + (1.0 - landmark_z) * tan(deg_to_rad(8.0)), landmark_z)
 	landmark_root.add_child(root)
-	var stone_mat := StandardMaterial3D.new()
-	stone_mat.albedo_color = _palette("stone")
-	stone_mat.roughness = 1.0
-	var dark_mat := StandardMaterial3D.new()
-	dark_mat.albedo_color = _palette("dark")
-	dark_mat.roughness = 1.0
-	var wood_mat := StandardMaterial3D.new()
-	wood_mat.albedo_color = _palette("wood")
-	wood_mat.roughness = 1.0
+	var stone_mat := _shared_material("stone")
+	var dark_mat := _shared_material("dark")
+	var wood_mat := _shared_material("wood")
 
 	# Chaque biome possède des silhouettes propres, pas seulement une teinte.
 	if current_zone == 1 and index % 4 == 1:
@@ -239,10 +237,19 @@ func _add_landmark(index: int) -> void:
 		flame_mesh.height = 0.5
 		flame.mesh = flame_mesh
 		flame.position.y = 1.35
-		var flame_mat := StandardMaterial3D.new()
-		flame_mat.albedo_color = _palette("flame")
-		flame_mat.emission_enabled = true
-		flame_mat.emission = _palette("flame")
-		flame_mat.emission_energy_multiplier = 1.4
+		var flame_mat := _shared_material("flame")
 		flame.material_override = flame_mat
 		root.add_child(flame)
+
+func _shared_material(role: String) -> StandardMaterial3D:
+	if shared_materials.has(role):
+		return shared_materials[role] as StandardMaterial3D
+	var material := StandardMaterial3D.new()
+	material.albedo_color = _palette(role)
+	material.roughness = 1.0
+	if role == "flame":
+		material.emission_enabled = true
+		material.emission = _palette("flame")
+		material.emission_energy_multiplier = 1.4
+	shared_materials[role] = material
+	return material
