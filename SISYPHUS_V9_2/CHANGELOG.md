@@ -1,3 +1,7 @@
+# V15.1 — Contrôle des performances
+- Limite FPS : 60 / 120 / 240 / illimitée, persistée dans les paramètres.
+- Overlay F3 : FPS moyen et temps d’image moyen, sans activation par défaut.
+
 # V15.0 — Qualité graphique et sauvegarde
 - Trois préréglages de qualité : faible (particules réduites, ombres désactivées), équilibrée et élevée.
 - Sauvegarde atomique via fichier temporaire et backup `.bak`.

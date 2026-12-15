@@ -1,8 +1,7 @@
-## V15.0 — Finition, qualité graphique et sauvegarde robuste
-- Ajoute trois préréglages graphiques : faible, équilibré et élevé, qui adaptent ombres, particules et brouillard.
-- Les paramètres sont sauvegardés et restaurés au lancement.
-- La sauvegarde écrit d’abord un fichier temporaire, conserve un backup et restaure celui-ci si le remplacement échoue.
-- Au chargement, le jeu tente automatiquement le backup si le fichier principal est absent ou invalide.
+## V15.1 — Limite FPS et moniteur de performances
+- Ajoute une limite configurable à 60, 120, 240 FPS ou illimitée.
+- Ajoute un moniteur de performances activable avec F3, affichant FPS moyen et temps moyen d’image.
+- La limite FPS est sauvegardée ; le moniteur reste désactivé par défaut.
 
 ## V10.65 — Résonances divines
 - Combinaisons de pactes, spécialisations et doctrines avec bonus supplémentaires et contreparties atténuées.

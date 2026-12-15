@@ -172,6 +172,13 @@ var pause_status_label: Label
 var settings_panel: PanelContainer
 var settings_status_label: Label
 var settings_quality_option: OptionButton
+var settings_fps_option: OptionButton
+var fps_cap := 120
+var performance_label: Label
+var performance_overlay_enabled := false
+var performance_refresh_timer := 0.0
+var performance_frame_time_total := 0.0
+var performance_frame_count := 0
 var quality_preset := 1
 var settings_shadows_button: Button
 var settings_fullscreen_button: Button
@@ -324,6 +331,17 @@ func _process(delta: float) -> void:
 	_process_mountain_trials()
 	_process_guardian_trials()
 	_process_apotheosis()
+	if performance_overlay_enabled and is_instance_valid(performance_label):
+		performance_refresh_timer += delta
+		performance_frame_time_total += delta
+		performance_frame_count += 1
+		if performance_refresh_timer >= 0.25:
+			var average_fps := float(performance_frame_count) / maxf(performance_frame_time_total, 0.001)
+			var average_ms := performance_frame_time_total * 1000.0 / maxf(float(performance_frame_count), 1.0)
+			performance_label.text = "PERFORMANCES · %.0f FPS · %.1f ms · limite %s" % [average_fps, average_ms, "illimitée" if fps_cap == 0 else str(fps_cap)]
+			performance_refresh_timer = 0.0
+			performance_frame_time_total = 0.0
+			performance_frame_count = 0
 	if guardian_banner_timer > 0.0:
 		guardian_banner_timer = maxf(0.0, guardian_banner_timer - delta)
 		if guardian_banner_timer <= 0.0 and is_instance_valid(guardian_banner_label):
@@ -372,6 +390,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	if is_instance_valid(tutorial_panel) and tutorial_panel.visible:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_F3:
+			performance_overlay_enabled = not performance_overlay_enabled
+			if is_instance_valid(performance_label):
+				performance_label.visible = performance_overlay_enabled
+			return
 		if event.keycode == KEY_ESCAPE:
 			if is_instance_valid(settings_panel) and settings_panel.visible:
 				_toggle_settings()
@@ -1475,9 +1498,15 @@ func _build_ui() -> void:
 	biome_bar.custom_minimum_size = Vector2(280, 9)
 	stats.add_child(biome_bar)
 	var hint := Label.new()
-	hint.text = "Clic / ESPACE : pousser  |  MAJ : poussée héroïque  |  K : compétences  |  Clic droit + glisser : orbiter  |  Molette : zoom  |  R : recentrer  |  Échap : pause"
+	hint.text = "Clic / ESPACE : pousser  |  MAJ : poussée héroïque  |  K : compétences  |  Clic droit + glisser : orbiter  |  Molette : zoom  |  F3 : FPS  |  R : recentrer  |  Échap : pause"
 	hint.position = Vector2(18, 390)
 	ui_root.add_child(hint)
+	performance_label = Label.new()
+	performance_label.position = Vector2(18, 18)
+	performance_label.add_theme_font_size_override("font_size", 12)
+	performance_label.add_theme_color_override("font_color", Color("d6e0e9"))
+	performance_label.visible = false
+	ui_root.add_child(performance_label)
 	pause_button = Button.new()
 	pause_button.text = "PAUSE"
 	pause_button.position = Vector2(-118, 18)
@@ -1664,7 +1693,7 @@ func _build_ui() -> void:
 	tutorial_title.add_theme_font_size_override("font_size", 22)
 	tutorial_box.add_child(tutorial_title)
 	var tutorial_copy := Label.new()
-	tutorial_copy.text = "Le rocher avance déjà tout seul. Maintiens le clic gauche ou ESPACE pour pousser plus fort, mais surveille ton endurance.\n\nLa poussée héroïque (MAJ) dépense 25 endurance et se recharge en 35 secondes.\n\nClic droit maintenu + glisser : tourner librement la caméra. Molette : zoom. R : recentrer la vue.\n\nAchète des améliorations dans Progression, puis ouvre l’arbre avec K. Les ateliers, assistants et treuils augmentent l’automatisation.\n\nÀ partir de 2 000 m, tu peux offrir ton ascension aux dieux pour obtenir une faveur permanente.\n\nÉchap : pause et paramètres."
+	tutorial_copy.text = "Le rocher avance déjà tout seul. Maintiens le clic gauche ou ESPACE pour pousser plus fort, mais surveille ton endurance.\n\nLa poussée héroïque (MAJ) dépense 25 endurance et se recharge en 35 secondes.\n\nClic droit maintenu + glisser : tourner librement la caméra. Molette : zoom. R : recentrer la vue.\n\nAchète des améliorations dans Progression, puis ouvre l’arbre avec K. Les ateliers, assistants et treuils augmentent l’automatisation.\n\nÀ partir de 2 000 m, tu peux offrir ton ascension aux dieux pour obtenir une faveur permanente.\n\nÉchap : pause et paramètres."tutorial_copy.text = "Le rocher avance déjà tout seul. Maintiens le clic gauche ou ESPACE pour pousser plus fort, mais surveille ton endurance.\n\nLa poussée héroïque (MAJ) dépense 25 endurance et se recharge en 35 secondes.\n\nClic droit maintenu + glisser : tourner librement la caméra. Molette : zoom. R : recentrer la vue.\n\nAchète des améliorations dans Progression, puis ouvre l’arbre avec K. Les ateliers, assistants et treuils augmentent l’automatisation.\n\nÀ partir de 2 000 m, tu peux offrir ton ascension aux dieux pour obtenir une faveur permanente.\n\nF3 : afficher les FPS · Échap : pause et paramètres."
 	tutorial_copy.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tutorial_box.add_child(tutorial_copy)
 	var tutorial_button := Button.new()
@@ -2227,6 +2256,9 @@ func _toggle_settings() -> void:
 func _refresh_settings_ui() -> void:
 	if is_instance_valid(settings_quality_option):
 		settings_quality_option.select(clampi(quality_preset, 0, 2))
+	if is_instance_valid(settings_fps_option):
+		var fps_values := [60, 120, 240, 0]
+		settings_fps_option.select(maxi(0, fps_values.find(fps_cap)))
 	if is_instance_valid(settings_shadows_button):
 		settings_shadows_button.text = "Ombres : " + ("activées" if shadows_enabled and quality_preset > 0 else "désactivées")
 	if is_instance_valid(settings_fullscreen_button):
@@ -2237,6 +2269,12 @@ func _refresh_settings_ui() -> void:
 	if is_instance_valid(settings_status_label):
 		settings_status_label.text = "Qualité faible : moins de particules et sans ombres. Élevée : davantage de détails. Les réglages sont sauvegardés automatiquement."
 
+func _set_fps_cap(index: int) -> void:
+	var fps_values := [60, 120, 240, 0]
+	fps_cap = fps_values[clampi(index, 0, fps_values.size() - 1)]
+	_apply_display_settings()
+	_save_game()
+
 func _set_quality_preset(index: int) -> void:
 	quality_preset = clampi(index, 0, 2)
 	_apply_display_settings()
@@ -2246,6 +2284,7 @@ func _apply_display_settings() -> void:
 	var particle_amounts := [14, 30, 48]
 	var atmosphere_amounts := [8, 16, 28]
 	var fog_densities := [0.0045, 0.006, 0.0075]
+	Engine.max_fps = fps_cap
 	if is_instance_valid(sun_light):
 		sun_light.shadow_enabled = shadows_enabled and quality_preset > 0
 	if is_instance_valid(dust_particles):
@@ -3301,7 +3340,7 @@ func _choose_event(event_id: int, choice_index: int) -> void:
 	_save_game()
 
 func _save_game() -> void:
-	var data := {"divine_pact": divine_pact, "ascension_count": ascension_count, "ascension_legacy": ascension_legacy, "ascension_records": ascension_records, "divine_relics": divine_relics, "divine_trials_claimed": divine_trials_claimed, "mountain_trials_claimed": mountain_trials_claimed, "guardian_trials_claimed": guardian_trials_claimed, "guardian_trial_baselines": guardian_trial_baselines, "upgrade_purchase_mode": upgrade_purchase_mode, "pantheon_devotion": pantheon_devotion, "apotheosis_claimed": apotheosis_claimed, "lifetime_knowledge_generated": lifetime_knowledge_generated, "lifetime_active_push_seconds": lifetime_active_push_seconds, "lifetime_stamina_recovered": lifetime_stamina_recovered, "lifetime_high_momentum_seconds": lifetime_high_momentum_seconds, "tutorial_seen": tutorial_seen, "shadows_enabled": shadows_enabled, "fullscreen_enabled": fullscreen_enabled, "audio_volume_step": audio_volume_step, "quality_preset": quality_preset, "heroic_burst_cooldown": heroic_burst_cooldown, "specialization": specialization, "specialization_mastery": specialization_mastery, "automation_doctrine": automation_doctrine, "distance_m": distance_m, "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "divine_favor_spent": divine_favor_spent, "divine_blessings": divine_blessings, "stone_fragments": stone_fragments, "stamina": stamina, "push_momentum": push_momentum, "upgrade_levels": upgrade_levels, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "milestones_claimed": milestone_claimed, "chronicle_entries": chronicle_entries, "saved_at": int(Time.get_unix_time_from_system())}
+	var data := {"divine_pact": divine_pact, "ascension_count": ascension_count, "ascension_legacy": ascension_legacy, "ascension_records": ascension_records, "divine_relics": divine_relics, "divine_trials_claimed": divine_trials_claimed, "mountain_trials_claimed": mountain_trials_claimed, "guardian_trials_claimed": guardian_trials_claimed, "guardian_trial_baselines": guardian_trial_baselines, "upgrade_purchase_mode": upgrade_purchase_mode, "pantheon_devotion": pantheon_devotion, "apotheosis_claimed": apotheosis_claimed, "lifetime_knowledge_generated": lifetime_knowledge_generated, "lifetime_active_push_seconds": lifetime_active_push_seconds, "lifetime_stamina_recovered": lifetime_stamina_recovered, "lifetime_high_momentum_seconds": lifetime_high_momentum_seconds, "tutorial_seen": tutorial_seen, "shadows_enabled": shadows_enabled, "fullscreen_enabled": fullscreen_enabled, "audio_volume_step": audio_volume_step, "quality_preset": quality_preset, "fps_cap": fps_cap, "heroic_burst_cooldown": heroic_burst_cooldown, "specialization": specialization, "specialization_mastery": specialization_mastery, "automation_doctrine": automation_doctrine, "distance_m": distance_m, "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "divine_favor_spent": divine_favor_spent, "divine_blessings": divine_blessings, "stone_fragments": stone_fragments, "stamina": stamina, "push_momentum": push_momentum, "upgrade_levels": upgrade_levels, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "milestones_claimed": milestone_claimed, "chronicle_entries": chronicle_entries, "saved_at": int(Time.get_unix_time_from_system())}
 	var temp_path := SAVE_PATH + ".tmp"
 	var temp_file := FileAccess.open(temp_path, FileAccess.WRITE)
 	if temp_file == null:
@@ -3348,6 +3387,9 @@ func _load_game() -> void:
 	if loaded_backup:
 		print("Sauvegarde principale invalide : restauration depuis le backup.")
 	quality_preset = clampi(int(parsed.get("quality_preset", 1)), 0, 2)
+	fps_cap = int(parsed.get("fps_cap", 120))
+	if not [0, 60, 120, 240].has(fps_cap):
+		fps_cap = 120
 	tutorial_seen = bool(parsed.get("tutorial_seen", false))
 	shadows_enabled = bool(parsed.get("shadows_enabled", true))
 	fullscreen_enabled = bool(parsed.get("fullscreen_enabled", false))
