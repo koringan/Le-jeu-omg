@@ -1,4 +1,9 @@
-# SISYPHUS – An Incremental Myth | V10.56
+# SISYPHUS – An Incremental Myth | V10.57
+
+## V10.57 — Quatre nouveaux récits de haute altitude
+- Événements 14 à 17 entre 7 000 et 8 500 m : jardins des Hespérides, labyrinthe de Dédale, miroir de Narcisse et porte du firmament.
+- Chaque récit propose deux voies de récompense : faveur divine, puissance active/passive, éclats ou production de savoir.
+- Les événements utilisent le système de reprise séquentielle : aucun récit franchi hors ligne n’est perdu.
 
 ## V10.56 — Épreuves de la montagne
 - Quatre objectifs par ascension, déverrouillés à 500, 1 000, 1 500 et 2 000 m.

@@ -2261,6 +2261,33 @@ func _choose_event(event_id: int, choice_index: int) -> void:
 			else:
 				push_power += 4.0
 				passive_power += 1.4
+		14:
+			if choice_index == 0:
+				divine_favor += 6
+				passive_power += 0.8
+			else:
+				knowledge += 260.0
+				passive_knowledge += 0.22
+		15:
+			if choice_index == 0:
+				passive_power += 2.0
+				stone_fragments += 20
+			else:
+				push_power += 5.0
+				effort += 500.0
+		16:
+			if choice_index == 0:
+				divine_favor += 7
+			else:
+				knowledge += 320.0
+				passive_knowledge += 0.30
+		17:
+			if choice_index == 0:
+				divine_favor += 8
+				passive_knowledge += 0.35
+			else:
+				push_power += 6.0
+				passive_power += 3.0
 	event_panel.visible = false
 	_play_sfx(event_sfx)
 	# Si une progression hors ligne a franchi plusieurs zones, les événements

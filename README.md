@@ -1,6 +1,10 @@
 # SISYPHUS — An Incremental Myth
 
-## Version de travail : V10.56
+## Version de travail : V10.57
+
+### V10.57 — Récits de haute altitude
+- Quatre événements mythologiques supplémentaires jusqu’à 8 500 m, chacun avec deux choix et des récompenses distinctes.
+- Le système de rattrapage séquentiel des événements continue de fonctionner après les gains hors ligne.
 
 ### V10.56 — Épreuves de la montagne
 - Quatre objectifs cumulés par ascension : 30 s de poussée active, 150 points d’endurance récupérés, 15 s d’élan élevé et quatre niveaux d’ingénierie.

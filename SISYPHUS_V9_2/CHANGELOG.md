@@ -1,3 +1,8 @@
+## V10.57 — Récits au-delà du seuil
+- Ajout des événements 14 à 17 entre 7 000 et 8 500 m, avec quatre scènes mythologiques et huit choix de progression.
+- Récompenses diversifiées pour soutenir les spécialisations active, automatique et savoir.
+- Les événements restent garantis après les gains hors ligne et sont présentés dans l’ordre.
+
 ## V10.56 — Épreuves de la montagne
 - Ajout de quatre défis cumulés par ascension, débloqués progressivement à 500, 1 000, 1 500 et 2 000 m.
 - Les défis valorisent les quatre styles de jeu : poussée active, récupération, maîtrise de l’élan et investissements d’ingénierie.
