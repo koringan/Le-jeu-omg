@@ -496,7 +496,7 @@ func _load_game() -> void:
 		stamina_recovery = float(parsed.get("stamina_recovery", 7.0))
 	else:
 		push_power = 2.4 + float(divine_favor) * 0.08 + float(upgrade_levels["arms"]) * 0.75
-		passive_power = 0.18 + float(divine_favor) * 0.12 + float(upgrade_levels["method"]) * 0.12 + float(upgrade_levels["stonework"]) * 0.18 + float(upgrade_levels["assistant"]) * 0.22
+		passive_power = 0.18 + float(divine_favor) * 0.12 + float(upgrade_levels["method"]) * 0.12 + float(upgrade_levels["stonework"]) * 0.18 + float(upgrade_levels["assistant"]) * 0.22 + float(upgrade_levels["winch"]) * 0.42
 		stamina_recovery = 7.0 + float(upgrade_levels["rest"]) * 2.5
 	var saved_at := int(parsed.get("saved_at", 0))
 	if saved_at > 0:
