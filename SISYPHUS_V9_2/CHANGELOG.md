@@ -1,3 +1,8 @@
+## V10.38 — Tutoriel et paramètres
+- Ajout d'un tutoriel de première partie avec commandes, ressources, améliorations, automatisation et prestige ; son affichage est mémorisé.
+- Ajout de paramètres accessibles depuis la pause : ombres, mode fenêtré/plein écran et volume des effets sonores.
+- Sauvegarde des préférences et garde de compatibilité pour l'exécution headless.
+
 ## V10.36 — Automatisations vivantes
 - Animation procédurale des bras des aides mécaniques, avec des phases décalées.
 - Ajout d'un bras animé pour le scribe afin de matérialiser sa production de savoir.

@@ -1,22 +1,26 @@
 # SISYPHUS – An Incremental Myth
 
-Prototype d'un incremental 3D inspiré du mythe de Sisyphe, développé avec Godot 4.x.
+Jeu incremental 3D inspiré du mythe de Sisyphe, développé avec Godot 4.x.
 
-## Versions disponibles
+## Version de travail
 
-- **[V9.6 – Prototype en cours](SISYPHUS_V9_2/)** : version à ouvrir dans Godot. Inclut progression active/passive, endurance, améliorations, événements narratifs, éclats dépensables, gains hors ligne, aides mécaniques, treuils animés et premier prestige.
-- [V9.1 – Prototype initial](SISYPHUS_V9_1/) : conservé pour comparaison.
-- `SISYPHUS_Godot_Starter_V8.zip` : archive source originale, conservée intacte.
+**V10.38** — tutoriel de première partie, paramètres accessibles depuis la pause, progression active et passive, rocher physique, quatre biomes, quatre branches de compétences, spécialisations et maîtrises, synergies, automatisations visibles, événements mythologiques, prestige, sauvegarde et gains hors ligne.
 
-## Lancer la V9.6
+Le projet Godot est dans [SISYPHUS_V9_2/](SISYPHUS_V9_2/). Le nom historique du dossier est conservé pour ne pas casser les chemins et les workflows.
 
-1. Télécharger/cloner le dépôt.
-2. Ouvrir le dossier `SISYPHUS_V9_2` dans Godot 4.x.
-3. Ouvrir `project.godot` et lancer le projet.
-4. Maintenir clic gauche ou ESPACE pour pousser.
+## Lancer le jeu
 
-## État actuel
+1. Cloner ou télécharger le dépôt.
+2. Ouvrir SISYPHUS_V9_2/project.godot avec Godot 4.4.1 (ou version 4.x compatible).
+3. Lancer la scène principale.
+4. Utiliser clic gauche ou ESPACE pour pousser ; MAJ pour la poussée héroïque ; K pour l'arbre de compétences ; molette pour zoomer ; R pour recentrer ; Échap pour pause.
 
-C'est un prototype de jeu dont les fonctionnalités n'ont pas encore été validées par exécution dans Godot. Les personnages et le décor sont des primitives temporaires ; le rocher n'utilise pas encore de simulation physique réelle. Le jeu comprend une première forme de prestige, des aides mécaniques visibles et des gains hors ligne.
+## Build Windows
 
-Voir le README de la V9.6 pour le détail des fonctionnalités et limites.
+Le workflow GitHub Actions produit une archive Windows 64 bits. [Télécharger le build V10.38](https://github.com/koringan/Le-jeu-omg/actions/runs/49586322623). Artefact d'environ 33,1 Mo, disponible jusqu'au 14 janvier 2027.
+
+## État honnête
+
+La validation automatisée V10.38 a réussi : import/analyse Godot, lancement headless, export Windows et empaquetage. Cela confirme que le projet se charge et que l'export se produit, mais ne remplace pas un test manuel en jeu. Le rendu, l'équilibrage physique, l'audio, les performances réelles et le comportement sur différentes configurations restent à tester.
+
+Les personnages et une partie du décor sont encore construits procéduralement avec des primitives. Le jeu est un prototype avancé, pas encore une version finale.
