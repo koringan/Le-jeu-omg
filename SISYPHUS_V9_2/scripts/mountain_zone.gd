@@ -176,7 +176,7 @@ func _add_monumental_gate() -> void:
 		pier_mesh.top_radius = 0.34
 		pier_mesh.bottom_radius = 0.62
 		pier_mesh.height = 5.1
-		pier_mesh.radial_segments = 8
+		pier_mesh.radial_segments = 12
 		pier_mesh.rings = 2
 		pier.mesh = pier_mesh
 		var ground_delta := _terrain_height_at(side * 5.25, -105.0) - _surface_height(-105.0)
@@ -258,7 +258,7 @@ func _rebuild_distant_ridges() -> void:
 			peak_mesh.top_radius = 0.08
 			peak_mesh.bottom_radius = 7.0 + float((index + peak_index) % 3) * 2.0
 			peak_mesh.height = 13.0 + float((index * 2 + peak_index) % 4) * 4.0
-			peak_mesh.radial_segments = 5
+			peak_mesh.radial_segments = 12
 			peak_mesh.rings = 1
 			peak.mesh = peak_mesh
 			peak.position = Vector3((float(peak_index) - 1.0) * 6.0, peak_mesh.height * 0.5 - 1.0, -float(peak_index) * 2.5)
@@ -276,7 +276,7 @@ func _add_distant_biome_landmark(group: Node3D, index: int, ridge_mat: StandardM
 			obelisk_mesh.top_radius = 0.035
 			obelisk_mesh.bottom_radius = 0.82
 			obelisk_mesh.height = 8.5 + float(index % 3)
-			obelisk_mesh.radial_segments = 5
+			obelisk_mesh.radial_segments = 12
 			obelisk.mesh = obelisk_mesh
 			obelisk.position = Vector3(0.0, obelisk_mesh.height * 0.5, -2.0)
 			obelisk.material_override = ridge_light_mat
@@ -297,7 +297,7 @@ func _add_distant_biome_landmark(group: Node3D, index: int, ridge_mat: StandardM
 			trunk_mesh.top_radius = 0.18
 			trunk_mesh.bottom_radius = 0.46
 			trunk_mesh.height = 10.0
-			trunk_mesh.radial_segments = 6
+			trunk_mesh.radial_segments = 12
 			trunk.mesh = trunk_mesh
 			trunk.position.y = 5.0
 			trunk.material_override = ridge_mat
@@ -309,7 +309,7 @@ func _add_distant_biome_landmark(group: Node3D, index: int, ridge_mat: StandardM
 				canopy_mesh.top_radius = 0.0
 				canopy_mesh.bottom_radius = 3.5 - float(tier) * 0.75
 				canopy_mesh.height = 4.2
-				canopy_mesh.radial_segments = 6
+				canopy_mesh.radial_segments = 12
 				canopy.mesh = canopy_mesh
 				canopy.position.y = 5.5 + float(tier) * 2.1
 				canopy.material_override = ridge_light_mat if tier == 1 else ridge_mat
@@ -321,7 +321,7 @@ func _add_distant_biome_landmark(group: Node3D, index: int, ridge_mat: StandardM
 			spire_mesh.top_radius = 0.025
 			spire_mesh.bottom_radius = 3.0
 			spire_mesh.height = 13.0
-			spire_mesh.radial_segments = 5
+			spire_mesh.radial_segments = 12
 			spire.mesh = spire_mesh
 			spire.position.y = 6.5
 			spire.material_override = ridge_mat
@@ -441,7 +441,7 @@ func _build_guardians() -> void:
 		base_mesh.top_radius = 0.82
 		base_mesh.bottom_radius = 1.05
 		base_mesh.height = 0.38
-		base_mesh.radial_segments = 8
+		base_mesh.radial_segments = 12
 		_guardian_part(statue, base_mesh, Vector3(0.0, 0.19, 0.0), Color("4d4b4a"))
 		match str(data.id):
 			"Atlas":
@@ -710,9 +710,11 @@ func _terrain_vertex_height(x: float, world_z: float, side: float, noise: FastNo
 	var u := clampf((absf(x) - 4.5) / 31.5, 0.0, 1.0)
 	var broad := noise.get_noise_2d(x, world_z)
 	var detail := detail_noise.get_noise_2d(x, world_z)
-	var ridge_profile := -0.42 - u * 5.2 + sin(u * PI) * 7.2
-	var broken_ridge := sin(world_z * 0.0018 + side * 1.7) * (0.28 + u * 0.52)
-	return _surface_height(world_z) + ridge_profile + broad * (0.85 + u * 1.35) + detail * 0.20 + broken_ridge
+	var blend := u * u * (3.0 - 2.0 * u)
+	# Exact contact with the ramp lip at u=0, then gradually increasing geology.
+	var ridge_profile := 0.60 - u * 5.2 + sin(u * PI) * 7.2
+	var broken_ridge := sin(world_z * 0.0018 + side * 1.7) * (0.28 + u * 0.52) * blend
+	return _surface_height(world_z) + ridge_profile + broad * (0.85 + u * 1.35) * blend + detail * 0.20 * blend + broken_ridge
 
 func _terrain_height_at(x: float, world_z: float) -> float:
 	if terrain_shape_noise == null or terrain_detail_noise == null:
@@ -936,7 +938,7 @@ func _add_brazier(parent: Node3D, local_position: Vector3) -> void:
 	pedestal_mesh.top_radius = 0.16
 	pedestal_mesh.bottom_radius = 0.25
 	pedestal_mesh.height = 0.62
-	pedestal_mesh.radial_segments = 8
+	pedestal_mesh.radial_segments = 12
 	pedestal.mesh = pedestal_mesh
 	pedestal.position = local_position + Vector3(0.0, 0.31, 0.0)
 	pedestal.material_override = dark_stone
@@ -946,7 +948,7 @@ func _add_brazier(parent: Node3D, local_position: Vector3) -> void:
 	bowl_mesh.top_radius = 0.34
 	bowl_mesh.bottom_radius = 0.19
 	bowl_mesh.height = 0.24
-	bowl_mesh.radial_segments = 9
+	bowl_mesh.radial_segments = 12
 	bowl.mesh = bowl_mesh
 	bowl.position = local_position + Vector3(0.0, 0.72, 0.0)
 	bowl.material_override = bronze
