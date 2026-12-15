@@ -1,4 +1,4 @@
-# SISYPHUS – An Incremental Myth | V10.9
+# SISYPHUS – An Incremental Myth | V10.10
 
 Prototype Godot 4.x d'un incremental 3D inspiré du mythe de Sisyphe.
 
@@ -20,6 +20,7 @@ Prototype Godot 4.x d'un incremental 3D inspiré du mythe de Sisyphe.
 - Décor de montagne : stèles, arbres morts, amas rocheux et brasiers, recolorés selon le biome.
 - Quatre biomes différenciés par leurs palettes et leurs silhouettes : sentier ocre, conifères des bois froids, aiguilles de basalte volcanique et colonnes monumentales du seuil marbré.
 - Ambiance atmosphérique propre à chaque biome : ciel, horizon, brouillard, lumière ambiante et couleur/intensité du soleil évoluent avec l'ascension.
+- Effets sonores synthétiques originaux pour les achats, les choix narratifs et le prestige ; aucun fichier audio externe requis.
 - Les changements de zone ne reconstruisent plus inutilement le décor lorsque le joueur reste dans le même biome.
 - Caméra réglable à la molette, touche R pour recentrer.
 - Pieds de Sisyphe et bases des installations recalés sur la surface inclinée.
@@ -30,6 +31,6 @@ Ouvrir le dossier `SISYPHUS_V9_2` avec Godot 4.4.1 ou une version 4.x compatible
 ## État honnête du prototype
 Les personnages, rochers et décors sont des primitives générées par code. Le rocher utilise un corps rigide et une collision sur la rampe ; ses paramètres physiques sont encore à équilibrer en test de jeu. Les aides mécaniques sont une première automatisation visuelle rudimentaire ; les chaînes de machines et automatisations avancées restent à développer. Le prestige existe sous une première forme fonctionnelle. Il n'y a pas encore d'assets finaux, de rig/animations aboutis, de simulation physique des personnages et machines, ni de système audio final.
 
-L'archive `SISYPHUS_Godot_Starter_V8.zip` reste intacte à la racine du dépôt. La V10.9 est la version de travail actuelle dans `SISYPHUS_V9_2` ; la V9.1 est conservée séparément.
+L'archive `SISYPHUS_Godot_Starter_V8.zip` reste intacte à la racine du dépôt. La V10.10 est la version de travail actuelle dans `SISYPHUS_V9_2` ; la V9.1 est conservée séparément.
 
-**Validation :** la V10.6 a passé la validation automatisée headless de Godot 4.4.1 sur GitHub Actions. La validation de la V10.9 est en attente ; le comportement physique et l'équilibrage restent à vérifier en session de jeu. Le comportement physique et l'équilibrage restent à vérifier en session de jeu.
+**Validation :** la V10.6 a passé la validation automatisée headless de Godot 4.4.1 sur GitHub Actions. La validation de la V10.10 est en attente ; le comportement physique et l'équilibrage restent à vérifier en session de jeu. Le comportement physique et l'équilibrage restent à vérifier en session de jeu.

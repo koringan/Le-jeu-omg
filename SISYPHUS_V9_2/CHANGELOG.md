@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## V10.10 — Premiers retours sonores
+- Génération procédurale de trois sons courts et originaux : achat, choix narratif et prestige.
+- Les effets sont intégrés directement au projet, sans dépendance à des fichiers audio externes.
+- Volume des effets volontairement modéré.
+
+
 ## V10.9 — Atmosphères évolutives
 - Le ciel, l'horizon et les couleurs du sol lointain changent selon le biome.
 - Brouillard, lumière ambiante et teinte/intensité du soleil sont adaptés aux quatre zones.

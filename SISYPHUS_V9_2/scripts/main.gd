@@ -49,6 +49,10 @@ var follow_camera: Camera3D
 var world_environment: Environment
 var sky_material: ProceduralSkyMaterial
 var sun_light: DirectionalLight3D
+var sfx_player: AudioStreamPlayer
+var purchase_sfx: AudioStreamWAV
+var event_sfx: AudioStreamWAV
+var prestige_sfx: AudioStreamWAV
 var camera_zoom := 1.0
 const CLIMB_SLOPE := 0.1405408
 const WORLD_UNITS_PER_METER := 0.08
@@ -60,6 +64,7 @@ const SCRIBE_GROUND_OFFSET := -0.95
 
 func _ready() -> void:
 	_build_world()
+	_build_audio()
 	zone = MountainZone.new()
 	add_child(zone)
 	zone.build(self)
@@ -227,6 +232,39 @@ func _apply_zone_atmosphere(zone_index: int) -> void:
 	world_environment.fog_density = fog_amount
 	sun_light.light_color = sun_color
 	sun_light.light_energy = sun_energy
+
+func _build_audio() -> void:
+	sfx_player = AudioStreamPlayer.new()
+	sfx_player.volume_db = -10.0
+	add_child(sfx_player)
+	purchase_sfx = _create_tone(660.0, 0.13, 0.32)
+	event_sfx = _create_tone(490.0, 0.28, 0.28)
+	prestige_sfx = _create_tone(330.0, 0.48, 0.34)
+
+func _create_tone(frequency: float, duration: float, amplitude: float) -> AudioStreamWAV:
+	var sample_rate := 22050
+	var sample_count := int(sample_rate * duration)
+	var samples := PackedByteArray()
+	samples.resize(sample_count * 2)
+	for i in range(sample_count):
+		var progress := float(i) / float(sample_count)
+		var envelope := pow(1.0 - progress, 2.2)
+		var fundamental := sin(TAU * frequency * float(i) / float(sample_rate))
+		var overtone := sin(TAU * frequency * 2.0 * float(i) / float(sample_rate)) * 0.18
+		var sample_value := clampf((fundamental + overtone) * envelope * amplitude, -1.0, 1.0)
+		samples.encode_s16(i * 2, int(sample_value * 32767.0))
+	var stream := AudioStreamWAV.new()
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	stream.mix_rate = sample_rate
+	stream.stereo = false
+	stream.data = samples
+	return stream
+
+func _play_sfx(stream: AudioStreamWAV) -> void:
+	if not is_instance_valid(sfx_player) or stream == null:
+		return
+	sfx_player.stream = stream
+	sfx_player.play()
 
 func _build_sisyphus() -> void:
 	sisyphus = Node3D.new()
@@ -610,6 +648,7 @@ func _buy_upgrade(key: String) -> void:
 		_rebuild_winches()
 	elif key == "scribe":
 		_rebuild_scribe_station()
+	_play_sfx(purchase_sfx)
 	_update_ui()
 	_save_game()
 
@@ -715,6 +754,7 @@ func _perform_prestige() -> void:
 		zone.set_zone(0)
 		_apply_zone_atmosphere(0)
 	offline_summary = "Les dieux ont fait choir le rocher. Faveur divine : +%d." % gained
+	_play_sfx(prestige_sfx)
 	_update_ui()
 	_save_game()
 
@@ -749,6 +789,7 @@ func _choose_event(event_id: int, choice_index: int) -> void:
 			if choice_index == 0: effort += 80.0
 			else: knowledge += 30.0
 	event_panel.visible = false
+	_play_sfx(event_sfx)
 	_update_ui()
 	_save_game()
 
