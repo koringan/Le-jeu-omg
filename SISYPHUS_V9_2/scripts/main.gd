@@ -1,6 +1,6 @@
 extends Node3D
 
-# V10.48: make the climb animation react smoothly to effort, speed and fatigue.
+# V10.55: add biome-specific gameplay modifiers and readable environmental effects.\n\n# V10.48: make the climb animation react smoothly to effort, speed and fatigue.
 
 # V10.44: add a lightweight wind-reactive trailing sash cloth to Sisyphus.
 
@@ -70,6 +70,7 @@ var momentum_label: Label
 var fragment_bar: ProgressBar
 var push_status_label: Label
 var biome_label: Label
+var biome_effect_label: Label
 var biome_bar: ProgressBar
 var prestige_button: Button
 var pause_button: Button
@@ -236,6 +237,7 @@ func _physics_process(delta: float) -> void:
 	last_boulder_z = boulder.global_position.z
 	if can_push:
 		var stamina_drain_multiplier := 0.75 if specialization == "champion" and specialization_mastery else 1.0
+		stamina_drain_multiplier *= _biome_stamina_cost_multiplier()
 		stamina = maxf(0.0, stamina - 17.0 * stamina_drain_multiplier * delta)
 
 func _process(delta: float) -> void:
@@ -989,7 +991,7 @@ func _build_ui() -> void:
 	add_child(layer)
 	var panel := PanelContainer.new()
 	panel.position = Vector2(18, 18)
-	panel.custom_minimum_size = Vector2(310, 365)
+	panel.custom_minimum_size = Vector2(310, 395)
 	layer.add_child(panel)
 	var milestone_panel := PanelContainer.new()
 	milestone_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -1049,6 +1051,11 @@ func _build_ui() -> void:
 	biome_label = Label.new()
 	biome_label.add_theme_font_size_override("font_size", 12)
 	stats.add_child(biome_label)
+	biome_effect_label = Label.new()
+	biome_effect_label.add_theme_font_size_override("font_size", 11)
+	biome_effect_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	biome_effect_label.custom_minimum_size = Vector2(280, 28)
+	stats.add_child(biome_effect_label)
 	biome_bar = ProgressBar.new()
 	biome_bar.min_value = 0.0
 	biome_bar.max_value = 100.0
@@ -1287,8 +1294,42 @@ func _buy_specialization_mastery() -> void:
 	_update_ui()
 	_save_game()
 
+func _biome_index() -> int:
+	return clampi(int(distance_m / 500.0), 0, 3)
+
+func _biome_active_multiplier() -> float:
+	match _biome_index():
+		1: return 0.92
+		2: return 1.15
+	return 1.0
+
+func _biome_passive_multiplier() -> float:
+	return 1.12 if _biome_index() == 3 else 1.0
+
+func _biome_knowledge_multiplier() -> float:
+	match _biome_index():
+		2: return 0.90
+		3: return 1.25
+	return 1.0
+
+func _biome_recovery_multiplier() -> float:
+	match _biome_index():
+		1: return 1.25
+		3: return 0.90
+	return 1.0
+
+func _biome_stamina_cost_multiplier() -> float:
+	return 1.20 if _biome_index() == 2 else 1.0
+
+func _biome_effect_description() -> String:
+	match _biome_index():
+		1: return "EFFET : récupération +25 % · poussée active −8 %"
+		2: return "EFFET : poussée active +15 % · coût endurance +20 % · savoir −10 %"
+		3: return "EFFET : force passive +12 % · savoir +25 % · récupération −10 %"
+	return "EFFET : terrain stable — aucun modificateur"
+
 func _active_force_multiplier() -> float:
-	var result := 1.0
+	var result := _biome_active_multiplier()
 	if specialization == "champion":
 		result *= 1.20
 	elif specialization == "oracle":
@@ -1303,7 +1344,7 @@ func _active_force_multiplier() -> float:
 	return result
 
 func _passive_force_multiplier() -> float:
-	var result := 1.0
+	var result := _biome_passive_multiplier()
 	if specialization == "engineer":
 		result *= 1.20
 		if specialization_mastery and int(upgrade_levels["assistant"]) >= 1 and int(upgrade_levels["winch"]) >= 1:
@@ -1322,7 +1363,7 @@ func _passive_force_multiplier() -> float:
 	return result
 
 func _knowledge_multiplier() -> float:
-	var result := 1.0
+	var result := _biome_knowledge_multiplier()
 	if specialization == "chronicler":
 		result *= 1.25
 		if specialization_mastery:
@@ -1339,7 +1380,7 @@ func _knowledge_multiplier() -> float:
 	return result
 
 func _recovery_multiplier() -> float:
-	var result := 1.0
+	var result := _biome_recovery_multiplier()
 	if specialization == "champion":
 		result *= 1.15
 	if int(upgrade_levels["rest"]) >= 2 and int(divine_blessings["zeus"]) >= 1:
@@ -1862,6 +1903,7 @@ func _update_ui() -> void:
 	fragment_bar.value = fposmod(distance_m, 100.0)
 	if is_instance_valid(zone) and is_instance_valid(biome_label) and is_instance_valid(biome_bar):
 		biome_label.text = "BIOME : %s" % zone.get_zone_name()
+		biome_effect_label.text = _biome_effect_description()
 		if zone.current_zone >= 3:
 			biome_label.text += " — dernière étape"
 			biome_bar.value = 100.0

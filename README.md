@@ -1,6 +1,6 @@
 # SISYPHUS — An Incremental Myth
 
-## Version de travail : V10.54
+## Version de travail : V10.55\n\n### V10.55 — Biomes à effets de gameplay\n- Chaque région modifie réellement la stratégie : récupération dans les Bois de l’Oubli, puissance risquée dans les Marches de Cendre, automatisation et savoir au Seuil des Dieux.\n- Les bonus/malus sont visibles dans le HUD et pris en compte dans les gains hors ligne.
 
 Prototype incrémental 3D sous Godot 4.x. Le projet actif se trouve dans `SISYPHUS_V9_2/` (nom historique conservé pour les chemins).
 

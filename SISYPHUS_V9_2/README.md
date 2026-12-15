@@ -1,4 +1,4 @@
-# SISYPHUS – An Incremental Myth | V10.54
+# SISYPHUS – An Incremental Myth | V10.55\n\n## V10.55 — Biomes à effets de gameplay\n- Les Bois de l’Oubli accélèrent la récupération de 25 %, mais réduisent la poussée active de 8 %.\n- Les Marches de Cendre renforcent la poussée active de 15 %, au prix de 20 % d’endurance consommée en plus et de 10 % de savoir en moins.\n- Le Seuil des Dieux augmente la force passive de 12 % et le savoir de 25 %, mais réduit la récupération de 10 %.\n- Les modificateurs sont intégrés aux calculs de progression hors ligne et affichés directement sous le nom du biome.
 
 ## V10.54 — Correctifs de compatibilité Godot 4.4
 - Correction du paramètre de brouillard : `fog_enabled` active déjà le brouillard de profondeur, sans propriété `fog_depth_enabled`.
