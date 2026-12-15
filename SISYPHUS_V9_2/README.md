@@ -1,7 +1,7 @@
-## V12.6 — Registre des gardiens
-- Chaque prestige archive les gardiens vaincus pendant l’ascension.
-- L’historique affiche désormais le nombre de gardiens vaincus, en plus de la spécialisation et de l’infrastructure.
-- Les anciennes sauvegardes et archives restent compatibles : les entrées sans champ gardien affichent zéro.
+## V13.0 — Autel de conversion des ressources
+- Débloqué à 3 000 m, l’autel échange effort, savoir et éclats.
+- Trois recettes à taux volontairement déficitaires en boucle pour débloquer une ressource sans créer d’arbitrage infini.
+- Boutons désactivés selon les ressources disponibles ; chaque échange est inscrit dans la chronique et sauvegardé.
 
 ## V10.63 — Épreuves de spécialisation
 - Chaque voie possède un objectif de prestige distinct : Champion (120 s de poussée active), Ingénieur (8 niveaux d’infrastructure), Chroniqueur (250 savoir et 2 niveaux de scribe), Oracle (3 bénédictions divines). Tous exigent 3 000 m.

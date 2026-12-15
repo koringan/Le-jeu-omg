@@ -76,6 +76,10 @@ var biome_bar: ProgressBar
 var guardian_status_label: Label
 var guardian_progress_bar: ProgressBar
 var guardian_banner_label: Label
+var conversion_status_label: Label
+var conversion_effort_button: Button
+var conversion_knowledge_button: Button
+var conversion_fragments_button: Button
 var guardian_banner_timer := 0.0
 var guardian_impact_timer := 0.0
 var guardian_trials_claimed: Array[String] = []
@@ -1459,6 +1463,26 @@ func _build_ui() -> void:
 		{"key":"scribe", "title":"Scribe et chroniques"}
 	]:
 		_add_upgrade_button(str(upgrade.key), str(upgrade.title))
+	var exchange_heading := Label.new()
+	exchange_heading.text = "AUTEL D’ÉCHANGE — débloqué à 3 000 m"
+	exchange_heading.add_theme_font_size_override("font_size", 14)
+	upgrade_panel.add_child(exchange_heading)
+	conversion_status_label = Label.new()
+	conversion_status_label.add_theme_font_size_override("font_size", 11)
+	conversion_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	upgrade_panel.add_child(conversion_status_label)
+	conversion_effort_button = Button.new()
+	conversion_effort_button.text = "300 effort → 20 savoir"
+	conversion_effort_button.pressed.connect(_exchange_effort_to_knowledge)
+	upgrade_panel.add_child(conversion_effort_button)
+	conversion_knowledge_button = Button.new()
+	conversion_knowledge_button.text = "60 savoir → 15 éclats"
+	conversion_knowledge_button.pressed.connect(_exchange_knowledge_to_fragments)
+	upgrade_panel.add_child(conversion_knowledge_button)
+	conversion_fragments_button = Button.new()
+	conversion_fragments_button.text = "30 éclats → 250 effort"
+	conversion_fragments_button.pressed.connect(_exchange_fragments_to_effort)
+	upgrade_panel.add_child(conversion_fragments_button)
 	_build_skill_tree(ui_root)
 	prestige_button = Button.new()
 	prestige_button.text = "Offrande aux dieux"
@@ -2556,6 +2580,12 @@ func _update_ui() -> void:
 		momentum_bar.value = push_momentum
 		momentum_label.text = "ÉLAN : %.0f%% — force active +%.0f%%" % [push_momentum, push_momentum * 0.35]
 	fragment_bar.value = fposmod(distance_m, 100.0)
+	if is_instance_valid(conversion_status_label):
+		var exchange_unlocked := distance_m >= 3000.0
+		conversion_status_label.text = "Autel actif : convertis tes ressources sans créer de valeur gratuitement." if exchange_unlocked else "Autel scellé — %.0f m restantes." % maxf(0.0, 3000.0 - distance_m)
+		conversion_effort_button.disabled = not exchange_unlocked or effort < 300.0
+		conversion_knowledge_button.disabled = not exchange_unlocked or knowledge < 60.0
+		conversion_fragments_button.disabled = not exchange_unlocked or stone_fragments < 30
 	if is_instance_valid(zone) and is_instance_valid(biome_label) and is_instance_valid(biome_bar):
 		biome_label.text = "BIOME : %s" % zone.get_zone_name()
 		biome_effect_label.text = _biome_effect_description()
@@ -2762,6 +2792,36 @@ func _update_ui() -> void:
 		divine_node_button.text = "%s\nNiveau %d  ·  %s\nCoût : %d faveur divine" % [god_names[god_key], divine_level, god_effects[god_key], divine_cost]
 		divine_node_button.tooltip_text = "%s\nNiveau actuel : %d → %d\nEffet : %s par niveau\nFaveur disponible : %d\nCoût : %d" % [god_names[god_key], divine_level, divine_level + 1, god_effects[god_key], divine_available, divine_cost]
 		divine_node_button.disabled = divine_available < divine_cost
+
+func _exchange_effort_to_knowledge() -> void:
+	if distance_m < 3000.0 or effort < 300.0:
+		return
+	effort -= 300.0
+	knowledge += 20.0
+	chronicle_entries.append("%.0f m — Autel : 300 effort convertis en 20 savoir." % distance_m)
+	_play_sfx(purchase_sfx)
+	_update_ui()
+	_save_game()
+
+func _exchange_knowledge_to_fragments() -> void:
+	if distance_m < 3000.0 or knowledge < 60.0:
+		return
+	knowledge -= 60.0
+	stone_fragments += 15
+	chronicle_entries.append("%.0f m — Autel : 60 savoir convertis en 15 éclats." % distance_m)
+	_play_sfx(purchase_sfx)
+	_update_ui()
+	_save_game()
+
+func _exchange_fragments_to_effort() -> void:
+	if distance_m < 3000.0 or stone_fragments < 30:
+		return
+	stone_fragments -= 30
+	effort += 250.0
+	chronicle_entries.append("%.0f m — Autel : 30 éclats convertis en 250 effort." % distance_m)
+	_play_sfx(purchase_sfx)
+	_update_ui()
+	_save_game()
 
 func _perform_prestige() -> void:
 	if distance_m < 2000.0:

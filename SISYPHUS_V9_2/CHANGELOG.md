@@ -1,3 +1,8 @@
+# V13.0 — Économie et conversion
+- Autel d’échange débloqué à 3 000 m.
+- 300 effort → 20 savoir ; 60 savoir → 15 éclats ; 30 éclats → 250 effort.
+- Les taux évitent les boucles bénéficiaires ; chaque conversion est sauvegardée et ajoutée à la chronique.
+
 # V12.6 — Historique des gardiens
 - Archive le nombre et la liste des gardiens vaincus dans chaque enregistrement d’ascension.
 - Affiche le nombre de gardiens dans le registre des cinq dernières ascensions.
