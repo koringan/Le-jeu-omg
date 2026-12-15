@@ -16,7 +16,7 @@ func build(_parent: Node) -> void:
 	var mesh := BoxMesh.new()
 	mesh.size = Vector3(9, 1.2, 65)
 	path.mesh = mesh
-	path.position = Vector3(0, -3.4, -25)
+	path.position = Vector3(0, 3.8, -25)
 	path.rotation.x = deg_to_rad(8)
 	path.material_override = terrain_material
 	add_child(path)
