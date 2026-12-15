@@ -367,11 +367,7 @@ func _perform_prestige() -> void:
 	passive_power = 0.18 + float(divine_favor) * 0.12
 	stamina_recovery = 7.0
 	upgrade_levels = {"arms": 0, "method": 0, "rest": 0, "stonework": 0, "assistant": 0}
-	assistants.clear()
-	for child in get_children():
-		if child is Node3D and child != zone and child != sisyphus and child != boulder and child != events:
-			if child.name.begins_with("@Node3D"):
-				child.queue_free()
+	_rebuild_assistants()
 	if is_instance_valid(events):
 		events.seen.clear()
 	last_zone = 0
