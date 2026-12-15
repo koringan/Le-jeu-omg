@@ -1,6 +1,6 @@
 extends Node3D
 
-# V10.39: extend long-run ascent vows and guarantee missed narrative events are replayed.\n\n# V10.35: clarify the four-branch progression interface.
+# V10.41: add repeatable divine trials and polish permanent ascension progression.\n\n# V10.35: clarify the four-branch progression interface.
 
 # V10.34: extend the ascent with two late-game mythic events and a final oath.
 
@@ -71,6 +71,8 @@ var divine_blessings := {"zeus": 0, "athena": 0, "hephaestus": 0}
 var ascension_count := 0
 var divine_relics := {"laurel": 0, "hourglass": 0, "tablet": 0}
 var relic_button_refs: Dictionary = {}
+var divine_trials_claimed: Array[String] = []
+var divine_trial_status: Label
 var divine_favor_spent := 0
 var specialization := ""
 var specialization_mastery := false
@@ -244,6 +246,7 @@ func _process(delta: float) -> void:
 		stone_fragments += maxi(1, gained)
 		next_fragment_distance = (floor(distance_m / 100.0) + 1.0) * 100.0
 	_process_milestones()
+	_process_divine_trials()
 	_animate_climb(delta, physical_speed)
 	var zone_index := int(distance_m / 500.0)
 	if zone_index != last_zone:
@@ -1254,6 +1257,11 @@ func _build_skill_tree(layer: CanvasLayer) -> void:
 		relic_button.pressed.connect(_buy_relic.bind(relic_key))
 		relic_row.add_child(relic_button)
 		relic_button_refs[relic_key] = relic_button
+	divine_trial_status = Label.new()
+	divine_trial_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	divine_trial_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	divine_trial_status.add_theme_font_size_override("font_size", 11)
+	root.add_child(divine_trial_status)
 	synergy_status = Label.new()
 	synergy_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	synergy_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1608,6 +1616,22 @@ func _process_milestones() -> void:
 			milestone_notice = "SERMENT ACCOMPLI : %s — récompense reçue." % str(milestone.name)
 			_play_sfx(event_sfx)
 
+
+func _process_divine_trials() -> void:
+	if ascension_count < 1:
+		return
+	var engineering_levels := int(upgrade_levels["stonework"]) + int(upgrade_levels["assistant"]) + int(upgrade_levels["winch"])
+	var completed := {"titans": distance_m >= 3000.0, "athena": knowledge >= 120.0, "hephaestus": engineering_levels >= 4}
+	var trial_names := {"titans":"Épreuve des Titans", "athena":"Archives d’Athéna", "hephaestus":"Forge d’Héphaïstos"}
+	for trial_key_variant in completed.keys():
+		var trial_key := str(trial_key_variant)
+		if bool(completed[trial_key]) and not divine_trials_claimed.has(trial_key):
+			divine_trials_claimed.append(trial_key)
+			divine_favor += 2
+			chronicle_entries.append("%.0f m — Épreuve divine accomplie : %s (+2 faveurs)." % [distance_m, trial_names[trial_key]])
+			offline_summary = "Épreuve accomplie : %s — +2 faveurs divines." % trial_names[trial_key]
+			_play_sfx(event_sfx)
+			_save_game()
 func _activate_heroic_burst() -> void:
 	if game_paused or heroic_burst_cooldown > 0.0 or heroic_burst_timer > 0.0 or stamina < 25.0:
 		return
@@ -1773,9 +1797,18 @@ func _update_ui() -> void:
 		var relic_cost := _relic_cost(relic_level)
 		var relic_names := {"laurel":"COURONNE DU CONQUÉRANT", "hourglass":"SABLIER DES CYCLES", "tablet":"TABLETTE DE MÉMOIRE"}
 		var relic_effects := {"laurel":"+2 % force active / rang", "hourglass":"+2 % force passive / rang", "tablet":"+2 % savoir / rang"}
-		relic_button.text = "%s\\nRang %d / 5 · %s\\n%s" % [relic_names[relic_key], relic_level, relic_effects[relic_key], ("MAXIMUM ATTEINT" if relic_level >= 5 else ("Coût : %d faveur" % relic_cost))]
+		relic_button.text = "%s\nRang %d / 5 · %s\\n%s" % [relic_names[relic_key], relic_level, relic_effects[relic_key], ("MAXIMUM ATTEINT" if relic_level >= 5 else ("Coût : %d faveur" % relic_cost))]
 		relic_button.tooltip_text = "Relique permanente : %s. Déblocage après le premier prestige. Bonus conservé entre les ascensions." % relic_names[relic_key]
 		relic_button.disabled = ascension_count < 1 or relic_level >= 5 or divine_favor - divine_favor_spent < relic_cost
+	if is_instance_valid(divine_trial_status):
+		var engineering_levels := int(upgrade_levels["stonework"]) + int(upgrade_levels["assistant"]) + int(upgrade_levels["winch"])
+		var trial_lines := ["ÉPREUVES DIVINES — +2 faveurs chacune, une fois par ascension"]
+		trial_lines.append("%s Épreuve des Titans : %.0f / 3 000 m" % ["✓" if divine_trials_claimed.has("titans") else "○", minf(distance_m, 3000.0)])
+		trial_lines.append("%s Archives d’Athéna : %.0f / 120 savoir" % ["✓" if divine_trials_claimed.has("athena") else "○", minf(knowledge, 120.0)])
+		trial_lines.append("%s Forge d’Héphaïstos : %d / 4 niveaux d’ingénierie" % ["✓" if divine_trials_claimed.has("hephaestus") else "○", mini(engineering_levels, 4)])
+		if ascension_count < 1:
+			trial_lines.append("Débloquées après ton premier prestige.")
+		divine_trial_status.text = "\n".join(trial_lines)
 	for divine_key_variant in divine_button_refs.keys():
 		var god_key := str(divine_key_variant).trim_prefix("divine_")
 		var divine_node_button := divine_button_refs[divine_key_variant] as Button
@@ -1795,6 +1828,7 @@ func _perform_prestige() -> void:
 	chronicle_entries.append("%.0f m — Prestige : les dieux accordent %d faveur(s) divine(s)." % [distance_m, gained])
 	divine_favor += gained
 	ascension_count += 1
+	divine_trials_claimed.clear()
 	distance_m = 0.0
 	if is_instance_valid(boulder):
 		boulder.global_position = Vector3(0.15, 1.84, -1.15)
@@ -1951,7 +1985,7 @@ func _choose_event(event_id: int, choice_index: int) -> void:
 	_save_game()
 
 func _save_game() -> void:
-	var data := {"ascension_count": ascension_count, "divine_relics": divine_relics, "tutorial_seen": tutorial_seen, "shadows_enabled": shadows_enabled, "fullscreen_enabled": fullscreen_enabled, "audio_volume_step": audio_volume_step, "heroic_burst_cooldown": heroic_burst_cooldown, "specialization": specialization, "specialization_mastery": specialization_mastery, "distance_m": distance_m, "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "divine_favor_spent": divine_favor_spent, "divine_blessings": divine_blessings, "stone_fragments": stone_fragments, "stamina": stamina, "push_momentum": push_momentum, "upgrade_levels": upgrade_levels, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "milestones_claimed": milestone_claimed, "chronicle_entries": chronicle_entries, "saved_at": int(Time.get_unix_time_from_system())}
+	var data := {"ascension_count": ascension_count, "divine_relics": divine_relics, "divine_trials_claimed": divine_trials_claimed, "tutorial_seen": tutorial_seen, "shadows_enabled": shadows_enabled, "fullscreen_enabled": fullscreen_enabled, "audio_volume_step": audio_volume_step, "heroic_burst_cooldown": heroic_burst_cooldown, "specialization": specialization, "specialization_mastery": specialization_mastery, "distance_m": distance_m, "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "divine_favor_spent": divine_favor_spent, "divine_blessings": divine_blessings, "stone_fragments": stone_fragments, "stamina": stamina, "push_momentum": push_momentum, "upgrade_levels": upgrade_levels, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "milestones_claimed": milestone_claimed, "chronicle_entries": chronicle_entries, "saved_at": int(Time.get_unix_time_from_system())}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file:
 		file.store_string(JSON.stringify(data))
@@ -1980,6 +2014,10 @@ func _load_game() -> void:
 	var saved_relics: Dictionary = parsed.get("divine_relics", {})
 	for relic_key in divine_relics.keys():
 		divine_relics[relic_key] = clampi(int(saved_relics.get(relic_key, 0)), 0, 5)
+	divine_trials_claimed.clear()
+	for trial_key in parsed.get("divine_trials_claimed", []):
+		if str(trial_key) in ["titans", "athena", "hephaestus"]:
+			divine_trials_claimed.append(str(trial_key))
 	var saved_blessings: Dictionary = parsed.get("divine_blessings", {})
 	for god in divine_blessings.keys():
 		divine_blessings[god] = int(saved_blessings.get(god, 0))
@@ -2023,6 +2061,7 @@ func _load_game() -> void:
 			next_fragment_distance = (floor(distance_m / 100.0) + 1.0) * 100.0
 			offline_summary = "Hors ligne : +%.1f m / +%.1f effort / +%.1f savoir" % [offline_gain, offline_gain, offline_knowledge]
 	_process_milestones()
+	_process_divine_trials()
 	last_zone = int(distance_m / 500.0)
 	if is_instance_valid(events):
 		events.seen = parsed.get("seen_events", {})

@@ -1,3 +1,9 @@
+## V10.41 — Épreuves divines et héritage des ascensions
+- Ajout de trois épreuves permanentes débloquées après le premier prestige et réinitialisées à chaque nouvelle ascension : atteindre 3 000 m, conserver 120 savoir et développer quatre niveaux d’ingénierie.
+- Chaque épreuve accomplie accorde automatiquement deux faveurs divines supplémentaires ; la progression et les récompenses sont sauvegardées et les objectifs sont aussi vérifiés après les gains hors ligne.
+- Correction de l’affichage des retours à la ligne sur les boutons de reliques éternelles.
+- Les trois reliques permanentes de V10.40 restent achetables jusqu’au rang 5 et leurs effets sont conservés entre les ascensions.
+
 ## V10.40 — Héritage éternel des ascensions
 - Ajout d’un compteur d’ascensions sauvegardé et affiché lors du prestige.
 - Déblocage après le premier prestige de trois reliques permanentes achetables avec la faveur divine : Couronne du conquérant (+2 % force active/rang), Sablier des cycles (+2 % force passive/rang) et Tablette de mémoire (+2 % savoir/rang).

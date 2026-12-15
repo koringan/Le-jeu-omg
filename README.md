@@ -4,7 +4,7 @@ Jeu incremental 3D inspiré du mythe de Sisyphe, développé avec Godot 4.x.
 
 ## Version de travail
 
-**V10.40** — tutoriel de première partie, paramètres accessibles depuis la pause, progression active et passive, rocher physique, quatre biomes, quatre branches de compétences, spécialisations et maîtrises, synergies, automatisations visibles, événements mythologiques, prestige, sauvegarde et gains hors ligne.
+**V10.41** — tutoriel de première partie, paramètres accessibles depuis la pause, progression active et passive, rocher physique, quatre biomes, quatre branches de compétences, spécialisations et maîtrises, synergies, automatisations visibles, événements mythologiques, prestige, sauvegarde et gains hors ligne.
 
 Le projet Godot est dans [SISYPHUS_V9_2/](SISYPHUS_V9_2/). Le nom historique du dossier est conservé pour ne pas casser les chemins et les workflows.
 
@@ -17,7 +17,7 @@ Le projet Godot est dans [SISYPHUS_V9_2/](SISYPHUS_V9_2/). Le nom historique du 
 
 ## Build Windows
 
-Le workflow GitHub Actions produit une archive Windows 64 bits. [Télécharger le build V10.40](https://github.com/koringan/Le-jeu-omg/actions/runs/49586322623). Artefact d'environ 33,1 Mo, disponible jusqu'au 14 janvier 2027.
+Le workflow GitHub Actions produit une archive Windows 64 bits. [Télécharger le build V10.41](https://github.com/koringan/Le-jeu-omg/actions/runs/49586322623). Artefact d'environ 33,1 Mo, disponible jusqu'au 14 janvier 2027.
 
 ## État honnête
 

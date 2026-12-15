@@ -1,11 +1,22 @@
-# SISYPHUS – An Incremental Myth | V10.40
+# SISYPHUS – An Incremental Myth | V10.41
 
-## V10.40 — Longue ascension et événements garantis
+## V10.41 — Épreuves divines et héritage des ascensions
+- Ajout de trois épreuves permanentes débloquées après le premier prestige et réinitialisées à chaque nouvelle ascension : atteindre 3 000 m, conserver 120 savoir et développer quatre niveaux d’ingénierie.
+- Chaque épreuve accomplie accorde automatiquement deux faveurs divines supplémentaires ; la progression et les récompenses sont sauvegardées et les objectifs sont aussi vérifiés après les gains hors ligne.
+- Correction de l’affichage des retours à la ligne sur les boutons de reliques éternelles.
+- Les trois reliques permanentes de V10.40 restent achetables jusqu’au rang 5 et leurs effets sont conservés entre les ascensions.
+
+## V10.39 — Longue ascension et événements garantis
 - Ajout de cinq serments au-delà de 5 000 m, jusqu’à 15 000 m, avec récompenses croissantes en effort, savoir et éclats.
 - Ajout de trois événements mythologiques supplémentaires entre 5 500 et 6 500 m, avec choix et récompenses distincts.
 - Correction de progression : les événements franchis pendant les gains hors ligne ou par saut de distance sont désormais rejoués dans l’ordre, un par un, au lieu d’être perdus.
 - À la reprise d’une sauvegarde située loin dans l’ascension, le premier événement encore inédit est présenté automatiquement.
 
+
+## V10.40 — Héritage éternel des ascensions
+- Ajout d’un compteur d’ascensions sauvegardé et affiché lors du prestige.
+- Déblocage après le premier prestige de trois reliques permanentes achetables avec la faveur divine : Couronne du conquérant (+2 % force active/rang), Sablier des cycles (+2 % force passive/rang) et Tablette de mémoire (+2 % savoir/rang).
+- Chaque relique possède cinq rangs, avec un coût croissant ; les bonus s’appliquent aussi aux gains hors ligne et survivent aux prestiges.
 
 ## V10.38 — Tutoriel et paramètres
 - Tutoriel de première partie expliquant les commandes, les ressources, les améliorations, l'automatisation et le prestige ; son affichage est mémorisé.
@@ -109,6 +120,6 @@ Le preset Windows Desktop et le workflow GitHub Actions produisent une archive W
 ## État honnête du prototype
 Les personnages, rochers et décors sont des primitives générées par code. Le rocher utilise un corps rigide et une collision sur la rampe ; ses paramètres physiques sont encore à équilibrer en test de jeu. Les aides mécaniques sont une première automatisation visuelle rudimentaire ; les chaînes de machines et automatisations avancées restent à développer. Le prestige existe sous une première forme fonctionnelle. Il n'y a pas encore d'assets finaux, de rig/animations aboutis, de simulation physique des personnages et machines, ni de système audio final.
 
-L'archive `SISYPHUS_Godot_Starter_V8.zip` reste intacte à la racine du dépôt. La V10.40 est la version de travail actuelle dans `SISYPHUS_V9_2` ; la V9.1 et l'archive V8 sont conservées séparément.
+L'archive `SISYPHUS_Godot_Starter_V8.zip` reste intacte à la racine du dépôt. La V10.41 est la version de travail actuelle dans `SISYPHUS_V9_2` ; la V9.1 et l'archive V8 sont conservées séparément.
 
-**Dernière validation complète : V10.40** — import, analyse du projet, lancement de la scène en mode headless, export Windows 64 bits et publication de l'artefact réussis. Le comportement physique, l'équilibrage, le rendu, l'audio, le tutoriel et le placement des modèles restent à vérifier en session de jeu réelle. Aucun benchmark FPS ni test sur plusieurs configurations matérielles n'a encore été effectué.
+**Dernière validation complète : V10.41** — import, analyse du projet, lancement de la scène en mode headless, export Windows 64 bits et publication de l'artefact réussis. Le comportement physique, l'équilibrage, le rendu, l'audio, le tutoriel et le placement des modèles restent à vérifier en session de jeu réelle. Aucun benchmark FPS ni test sur plusieurs configurations matérielles n'a encore été effectué.
