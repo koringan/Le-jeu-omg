@@ -26,6 +26,7 @@ var guardian_nodes: Dictionary = {}
 var guardian_animated_parts: Array[Dictionary] = []
 var cliff_root: Node3D
 var slope_rock_root: Node3D
+var road_detail_root: Node3D
 var path_detail_root: Node3D
 var cliff_material: StandardMaterial3D
 var current_zone := 0
