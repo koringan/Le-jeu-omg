@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## V10.8 — Silhouettes propres aux biomes
+- Les Bois de l'Oubli disposent de conifères à plusieurs étages.
+- Les Marches de Cendre reçoivent des aiguilles et éclats de basalte.
+- Le Seuil des Dieux présente des colonnes et chapiteaux monumentaux.
+- Le décor n'est plus reconstruit à chaque palier de 500 m si le biome n'a pas changé.
+
+
 ## V10.7 — Biomes visuellement différenciés
 - Les stèles, arbres, rochers et brasiers adoptent une palette propre à chacune des quatre zones.
 - Le sentier volcanique reçoit une légère émission lumineuse et une rugosité spécifique.

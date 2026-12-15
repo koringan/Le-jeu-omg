@@ -58,7 +58,10 @@ func recycle_landmarks(player_z: float) -> void:
 			landmark.position.y = 0.6 + (1.0 - recycled_z) * tan(deg_to_rad(8.0))
 
 func set_zone(index: int) -> void:
-	current_zone = clampi(index, 0, ZONES.size() - 1)
+	var next_zone := clampi(index, 0, ZONES.size() - 1)
+	if next_zone == current_zone and landmark_root.get_child_count() > 0:
+		return
+	current_zone = next_zone
 	var z: Dictionary = ZONES[current_zone]
 	terrain_material.albedo_color = z.ground
 	terrain_material.roughness = 0.78 if current_zone == 2 else 0.96
@@ -109,6 +112,63 @@ func _add_landmark(index: int) -> void:
 	var wood_mat := StandardMaterial3D.new()
 	wood_mat.albedo_color = _palette("wood")
 	wood_mat.roughness = 1.0
+
+	# Chaque biome possède des silhouettes propres, pas seulement une teinte.
+	if current_zone == 1 and index % 4 == 1:
+		var trunk := MeshInstance3D.new()
+		var trunk_mesh := CylinderMesh.new()
+		trunk_mesh.top_radius = 0.12
+		trunk_mesh.bottom_radius = 0.22
+		trunk_mesh.height = 2.4
+		trunk.mesh = trunk_mesh
+		trunk.position.y = 1.2
+		trunk.material_override = wood_mat
+		root.add_child(trunk)
+		for tier in range(3):
+			var crown := MeshInstance3D.new()
+			var crown_mesh := CylinderMesh.new()
+			crown_mesh.top_radius = 0.0
+			crown_mesh.bottom_radius = 1.05 - float(tier) * 0.22
+			crown_mesh.height = 1.35
+			crown.mesh = crown_mesh
+			crown.position.y = 1.65 + float(tier) * 0.55
+			crown.material_override = dark_mat
+			root.add_child(crown)
+		return
+
+	if current_zone == 2 and index % 4 != 3:
+		for shard_index in range(3):
+			var shard := MeshInstance3D.new()
+			var shard_mesh := CylinderMesh.new()
+			shard_mesh.top_radius = 0.04
+			shard_mesh.bottom_radius = 0.42 + float(shard_index % 2) * 0.16
+			shard_mesh.height = 1.8 + float(shard_index % 2) * 0.8
+			shard.mesh = shard_mesh
+			shard.position = Vector3(-0.55 + float(shard_index) * 0.55, shard_mesh.height * 0.5, 0.0)
+			shard.rotation_degrees = Vector3(0.0, 0.0, -8.0 + float(shard_index) * 8.0)
+			shard.material_override = stone_mat if shard_index == 1 else dark_mat
+			root.add_child(shard)
+		return
+
+	if current_zone == 3 and index % 4 == 0:
+		var column := MeshInstance3D.new()
+		var column_mesh := CylinderMesh.new()
+		column_mesh.top_radius = 0.28
+		column_mesh.bottom_radius = 0.38
+		column_mesh.height = 3.8
+		column.mesh = column_mesh
+		column.position.y = 1.9
+		column.material_override = stone_mat
+		root.add_child(column)
+		var capital := MeshInstance3D.new()
+		var capital_mesh := BoxMesh.new()
+		capital_mesh.size = Vector3(1.0, 0.28, 1.0)
+		capital.mesh = capital_mesh
+		capital.position.y = 3.9
+		capital.material_override = stone_mat
+		root.add_child(capital)
+		return
+
 	if index % 4 == 0:
 		var pillar := MeshInstance3D.new()
 		var pillar_mesh := BoxMesh.new()
