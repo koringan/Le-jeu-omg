@@ -21,6 +21,11 @@ var stamina_recovery := 7.0
 var upgrade_levels := {"arms": 0, "method": 0, "rest": 0, "stonework": 0, "assistant": 0, "winch": 0, "scribe": 0}
 var last_zone := -1
 var sisyphus: Node3D
+var sisyphus_body: MeshInstance3D
+var sisyphus_left_arm: MeshInstance3D
+var sisyphus_right_arm: MeshInstance3D
+var sisyphus_left_leg: MeshInstance3D
+var sisyphus_right_leg: MeshInstance3D
 var boulder: RigidBody3D
 var last_boulder_z := -1.15
 var physical_speed := 0.0
@@ -155,14 +160,14 @@ func _build_sisyphus() -> void:
 	var body_mat := _material(Color("9a6948"))
 	var cloth_mat := _material(Color("b7a17b"))
 	var skin_mat := _material(Color("c99a72"))
-	var body := MeshInstance3D.new()
+	sisyphus_body = MeshInstance3D.new()
 	var body_mesh := CapsuleMesh.new()
 	body_mesh.radius = 0.38
 	body_mesh.height = 1.45
-	body.mesh = body_mesh
-	body.position.y = 0.95
-	body.material_override = cloth_mat
-	sisyphus.add_child(body)
+	sisyphus_body.mesh = body_mesh
+	sisyphus_body.position.y = 0.95
+	sisyphus_body.material_override = cloth_mat
+	sisyphus.add_child(sisyphus_body)
 	var head := MeshInstance3D.new()
 	var head_mesh := SphereMesh.new()
 	head_mesh.radius = 0.29
@@ -179,15 +184,34 @@ func _build_sisyphus() -> void:
 	hair.position = Vector3(0.0, 2.13, 0.0)
 	hair.material_override = body_mat
 	sisyphus.add_child(hair)
-	var arm := MeshInstance3D.new()
 	var arm_mesh := CapsuleMesh.new()
 	arm_mesh.radius = 0.13
 	arm_mesh.height = 0.9
-	arm.mesh = arm_mesh
-	arm.position = Vector3(0.48, 1.45, -0.45)
-	arm.rotation_degrees = Vector3(-48, 0, -35)
-	arm.material_override = skin_mat
-	sisyphus.add_child(arm)
+	sisyphus_left_arm = MeshInstance3D.new()
+	sisyphus_left_arm.mesh = arm_mesh
+	sisyphus_left_arm.position = Vector3(-0.43, 1.45, -0.48)
+	sisyphus_left_arm.rotation_degrees = Vector3(-48, 0, 35)
+	sisyphus_left_arm.material_override = skin_mat
+	sisyphus.add_child(sisyphus_left_arm)
+	sisyphus_right_arm = MeshInstance3D.new()
+	sisyphus_right_arm.mesh = arm_mesh
+	sisyphus_right_arm.position = Vector3(0.43, 1.45, -0.48)
+	sisyphus_right_arm.rotation_degrees = Vector3(-48, 0, -35)
+	sisyphus_right_arm.material_override = skin_mat
+	sisyphus.add_child(sisyphus_right_arm)
+	var leg_mesh := CapsuleMesh.new()
+	leg_mesh.radius = 0.16
+	leg_mesh.height = 0.9
+	sisyphus_left_leg = MeshInstance3D.new()
+	sisyphus_left_leg.mesh = leg_mesh
+	sisyphus_left_leg.position = Vector3(-0.22, 0.35, 0.12)
+	sisyphus_left_leg.material_override = body_mat
+	sisyphus.add_child(sisyphus_left_leg)
+	sisyphus_right_leg = MeshInstance3D.new()
+	sisyphus_right_leg.mesh = leg_mesh
+	sisyphus_right_leg.position = Vector3(0.22, 0.35, 0.12)
+	sisyphus_right_leg.material_override = body_mat
+	sisyphus.add_child(sisyphus_right_leg)
 	boulder = RigidBody3D.new()
 	boulder.name = "PhysicalBoulder"
 	boulder.mass = 1.0
@@ -354,8 +378,21 @@ func _animate_climb(delta: float, speed: float) -> void:
 	var rock_position := boulder.global_position
 	var bob := sin(Time.get_ticks_msec() * 0.012) * 0.035 if active_push and stamina > 0.0 and (not is_instance_valid(event_panel) or not event_panel.visible) else 0.0
 	if is_instance_valid(sisyphus):
-		sisyphus.global_position = rock_position + Vector3(-1.4, -1.475 + bob, 2.2)
-		sisyphus.rotation.x = deg_to_rad(-8.0) if active_push and stamina > 0.0 else 0.0
+		var pushing := active_push and stamina > 0.0 and (not is_instance_valid(event_panel) or not event_panel.visible)
+		var gait := sin(Time.get_ticks_msec() * (0.014 if pushing else 0.003))
+		sisyphus.global_position = rock_position + Vector3(-1.4, -1.475 + bob + (absf(gait) * 0.025 if pushing else 0.0), 2.2)
+		sisyphus.rotation.x = deg_to_rad(-10.0 if pushing else 0.0)
+		sisyphus.rotation.z = deg_to_rad(gait * 2.0) if pushing else 0.0
+		if is_instance_valid(sisyphus_body):
+			sisyphus_body.rotation.x = deg_to_rad(-8.0 if pushing else 0.0)
+		if is_instance_valid(sisyphus_left_arm):
+			sisyphus_left_arm.rotation_degrees = Vector3(-48.0 + (gait * 5.0 if pushing else 0.0), 0.0, 35.0 + (gait * 4.0 if pushing else 0.0))
+		if is_instance_valid(sisyphus_right_arm):
+			sisyphus_right_arm.rotation_degrees = Vector3(-48.0 - (gait * 5.0 if pushing else 0.0), 0.0, -35.0 - (gait * 4.0 if pushing else 0.0))
+		if is_instance_valid(sisyphus_left_leg):
+			sisyphus_left_leg.rotation.x = deg_to_rad(gait * 9.0 if pushing else 0.0)
+		if is_instance_valid(sisyphus_right_leg):
+			sisyphus_right_leg.rotation.x = deg_to_rad(-gait * 9.0 if pushing else 0.0)
 	for i in range(assistants.size()):
 		if is_instance_valid(assistants[i]):
 			assistants[i].global_position = rock_position + Vector3(1.4 + float(i % 3) * 0.65, -1.47, 1.8 + float(i / 3) * 0.55)
