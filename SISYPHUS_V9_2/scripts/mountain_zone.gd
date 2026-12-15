@@ -1,5 +1,7 @@
 extends Node3D
 
+# V11.3: add a monumental biome-specific gate to give the ascent a strong spatial landmark.
+
 # V11.1: add a continuous ancient stone road, inset paving and worn edge blocks.
 
 # V11.0: replace the bare mountain slab with sculpted cliff faces and instanced rocky slopes.
@@ -134,12 +136,90 @@ func set_zone(index: int) -> void:
 		child.queue_free()
 	for i in range(8):
 		_add_landmark(i)
+	_add_monumental_gate()
 	_rebuild_distant_ridges()
 	_rebuild_cliff_faces()
 	_rebuild_slope_rocks()
 	_rebuild_road_details()
 	print("Zone atteinte : ", z.name, " — ", z.detail)
 
+
+
+func _add_monumental_gate() -> void:
+	var gate := Node3D.new()
+	gate.name = "MonumentalAscentGate"
+	gate.position = Vector3(0.0, _surface_height(-48.0), -48.0)
+	landmark_root.add_child(gate)
+	var stone := _shared_material("stone")
+	var dark := _shared_material("dark")
+	var accent := _shared_material("flame")
+	# Two massive piers frame the path without narrowing the physics corridor.
+	for side in [-1.0, 1.0]:
+		var pier := MeshInstance3D.new()
+		var pier_mesh := CylinderMesh.new()
+		pier_mesh.top_radius = 0.34
+		pier_mesh.bottom_radius = 0.62
+		pier_mesh.height = 5.1
+		pier_mesh.radial_segments = 8
+		pier_mesh.rings = 2
+		pier_mesh.smooth_faces = false
+		pier.mesh = pier_mesh
+		pier.position = Vector3(side * 5.25, 2.55, 0.0)
+		pier.material_override = stone
+		gate.add_child(pier)
+		var base := MeshInstance3D.new()
+		var base_mesh := BoxMesh.new()
+		base_mesh.size = Vector3(1.35, 0.48, 1.25)
+		base.mesh = base_mesh
+		base.position = Vector3(side * 5.25, 0.25, 0.0)
+		base.material_override = dark
+		gate.add_child(base)
+		var capital := MeshInstance3D.new()
+		var capital_mesh := BoxMesh.new()
+		capital_mesh.size = Vector3(1.2, 0.42, 1.15)
+		capital.mesh = capital_mesh
+		capital.position = Vector3(side * 5.25, 5.05, 0.0)
+		capital.material_override = stone
+		gate.add_child(capital)
+		var sconce := MeshInstance3D.new()
+		var sconce_mesh := SphereMesh.new()
+		sconce_mesh.radius = 0.18
+		sconce_mesh.height = 0.36
+		sconce.mesh = sconce_mesh
+		sconce.position = Vector3(side * 5.25, 4.42, -0.5)
+		sconce.material_override = accent
+		gate.add_child(sconce)
+	var lintel := MeshInstance3D.new()
+	var lintel_mesh := BoxMesh.new()
+	lintel_mesh.size = Vector3(11.5, 0.72, 1.05)
+	lintel.mesh = lintel_mesh
+	lintel.position.y = 5.35
+	lintel.material_override = stone
+	gate.add_child(lintel)
+	var upper_crown := MeshInstance3D.new()
+	var crown_mesh := BoxMesh.new()
+	crown_mesh.size = Vector3(8.8, 0.32, 0.82)
+	upper_crown.mesh = crown_mesh
+	upper_crown.position = Vector3(0.0, 5.88, 0.0)
+	upper_crown.material_override = dark
+	gate.add_child(upper_crown)
+	var sigil_ring := MeshInstance3D.new()
+	var ring_mesh := TorusMesh.new()
+	ring_mesh.inner_radius = 0.38
+	ring_mesh.outer_radius = 0.52
+	sigil_ring.mesh = ring_mesh
+	sigil_ring.position = Vector3(0.0, 5.95, -0.58)
+	sigil_ring.rotation.x = deg_to_rad(90.0)
+	sigil_ring.material_override = accent
+	gate.add_child(sigil_ring)
+	var sigil_core := MeshInstance3D.new()
+	var core_mesh := SphereMesh.new()
+	core_mesh.radius = 0.22
+	core_mesh.height = 0.44
+	sigil_core.mesh = core_mesh
+	sigil_core.position = Vector3(0.0, 5.95, -0.58)
+	sigil_core.material_override = accent
+	gate.add_child(sigil_core)
 
 func _rebuild_distant_ridges() -> void:
 	for child in distant_ridge_root.get_children():
