@@ -131,7 +131,7 @@ func _build_world() -> void:
 
 func _build_sisyphus() -> void:
 	sisyphus = Node3D.new()
-	sisyphus.position = Vector3(-1.25, 1.0, 1.0)
+	sisyphus.position = Vector3(-1.25, 1.6, 1.0)
 	add_child(sisyphus)
 	var body_mat := _material(Color("9a6948"))
 	var cloth_mat := _material(Color("b7a17b"))
@@ -170,7 +170,7 @@ func _build_sisyphus() -> void:
 	arm.material_override = skin_mat
 	sisyphus.add_child(arm)
 	boulder = Node3D.new()
-	boulder.position = Vector3(0.15, 1.15, -1.15)
+	boulder.position = Vector3(0.15, 1.75, -1.15)
 	add_child(boulder)
 	var rock := MeshInstance3D.new()
 	var rock_mesh := SphereMesh.new()
@@ -306,25 +306,25 @@ func _animate_climb(delta: float, speed: float) -> void:
 	var climb_height := travel_offset * CLIMB_SLOPE
 	if is_instance_valid(sisyphus):
 		var bob := sin(Time.get_ticks_msec() * 0.012) * 0.035 if active_push and stamina > 0.0 and (not is_instance_valid(event_panel) or not event_panel.visible) else 0.0
-		sisyphus.position.y = 1.0 + bob + climb_height
+		sisyphus.position.y = 1.6 + bob + climb_height
 		sisyphus.position.z = 1.0 - travel_offset
 	if is_instance_valid(boulder):
-		boulder.position.y = 1.15 + climb_height
+		boulder.position.y = 1.75 + climb_height
 		boulder.position.z = -1.15 - travel_offset
 		boulder.rotation.x -= speed * delta * 0.8
 	for i in range(assistants.size()):
 		if is_instance_valid(assistants[i]):
-			assistants[i].position.y = climb_height + sin(Time.get_ticks_msec() * 0.006 + float(i)) * 0.025
+			assistants[i].position.y = 0.8 + climb_height + sin(Time.get_ticks_msec() * 0.006 + float(i)) * 0.025
 			assistants[i].position.z = 0.65 + float(i / 3) * 0.55 - travel_offset
 	for i in range(winches.size()):
 		if is_instance_valid(winches[i]):
-			winches[i].position.y = climb_height
+			winches[i].position.y = 0.8 + climb_height
 			winches[i].position.z = 0.2 + float(i / 2) * 1.0 - travel_offset
 	for drum in winch_drums:
 		if is_instance_valid(drum):
 			drum.rotation.x += speed * delta * 1.5
 	if is_instance_valid(scribe_station):
-		scribe_station.position.y = climb_height
+		scribe_station.position.y = 0.8 + climb_height
 		scribe_station.position.z = 0.4 - travel_offset
 	if is_instance_valid(follow_camera):
 		var camera_target_z := -7.0 - travel_offset
