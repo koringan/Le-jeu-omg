@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## V9.5 — Le premier retour du rocher
+- Prestige disponible à partir de 2 000 mètres.
+- Le joueur reçoit de la faveur divine selon la distance atteinte ; la faveur augmente durablement la force et la production passive.
+- Le prestige réinitialise les ressources temporaires, les améliorations et les événements de la montée, mais conserve la faveur divine.
+- Les aides mécaniques sont retirées proprement au prestige.
+- Les valeurs de production et de force sont maintenant sauvegardées pour conserver les bonus des choix narratifs.
+
 ## V9.4 — Premières aides mécaniques
 - Nouvelle amélioration achetable avec le savoir : Aide mécanique.
 - Chaque niveau ajoute un personnage secondaire visible près du rocher.
