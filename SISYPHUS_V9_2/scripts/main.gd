@@ -46,6 +46,9 @@ var winches: Array[Node3D] = []
 var winch_drums: Array[MeshInstance3D] = []
 var scribe_station: Node3D
 var follow_camera: Camera3D
+var world_environment: Environment
+var sky_material: ProceduralSkyMaterial
+var sun_light: DirectionalLight3D
 var camera_zoom := 1.0
 const CLIMB_SLOPE := 0.1405408
 const WORLD_UNITS_PER_METER := 0.08
@@ -66,6 +69,7 @@ func _ready() -> void:
 	events.event_requested.connect(_show_event)
 	_build_ui()
 	_load_game()
+	_apply_zone_atmosphere(last_zone)
 	_rebuild_assistants()
 	_rebuild_winches()
 	_rebuild_scribe_station()
@@ -113,6 +117,7 @@ func _process(delta: float) -> void:
 	if zone_index != last_zone:
 		last_zone = zone_index
 		zone.set_zone(zone_index)
+		_apply_zone_atmosphere(zone_index)
 		if zone_index > 0:
 			events.try_trigger(zone_index, self)
 	save_timer += delta
@@ -142,30 +147,86 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _build_world() -> void:
 	var env := WorldEnvironment.new()
-	var e := Environment.new()
-	e.background_mode = Environment.BG_SKY
+	world_environment = Environment.new()
+	world_environment.background_mode = Environment.BG_SKY
+	sky_material = ProceduralSkyMaterial.new()
+	sky_material.sky_top_color = Color("263c59")
+	sky_material.sky_horizon_color = Color("d69a72")
+	sky_material.ground_bottom_color = Color("171b24")
+	sky_material.ground_horizon_color = Color("8b6755")
 	var sky := Sky.new()
-	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color("263c59")
-	sky_mat.sky_horizon_color = Color("d69a72")
-	sky_mat.ground_bottom_color = Color("171b24")
-	sky_mat.ground_horizon_color = Color("8b6755")
-	sky.sky_material = sky_mat
-	e.sky = sky
-	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color("a9b5c5")
-	e.ambient_light_energy = 0.75
-	env.environment = e
+	sky.sky_material = sky_material
+	world_environment.sky = sky
+	world_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	world_environment.ambient_light_color = Color("a9b5c5")
+	world_environment.ambient_light_energy = 0.75
+	world_environment.fog_enabled = true
+	world_environment.fog_light_color = Color("b78a70")
+	world_environment.fog_density = 0.006
+	env.environment = world_environment
 	add_child(env)
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-38, -28, 0)
-	sun.light_energy = 1.4
-	add_child(sun)
+	sun_light = DirectionalLight3D.new()
+	sun_light.rotation_degrees = Vector3(-38, -28, 0)
+	sun_light.light_energy = 1.4
+	add_child(sun_light)
 	follow_camera = Camera3D.new()
 	follow_camera.position = Vector3(12, 9, 17)
 	follow_camera.look_at(Vector3(0, 2.5, -7), Vector3.UP)
 	follow_camera.current = true
 	add_child(follow_camera)
+
+func _apply_zone_atmosphere(zone_index: int) -> void:
+	if not is_instance_valid(world_environment) or not is_instance_valid(sky_material) or not is_instance_valid(sun_light):
+		return
+	var top_color := Color("263c59")
+	var horizon_color := Color("d69a72")
+	var ground_color := Color("171b24")
+	var ground_horizon := Color("8b6755")
+	var ambient_color := Color("a9b5c5")
+	var sun_color := Color("fff0d6")
+	var fog_color := Color("b78a70")
+	var fog_amount := 0.006
+	var sun_energy := 1.4
+	match clampi(zone_index, 0, 3):
+		1:
+			top_color = Color("1c3440")
+			horizon_color = Color("788a72")
+			ground_color = Color("111d20")
+			ground_horizon = Color("536451")
+			ambient_color = Color("8fa99b")
+			sun_color = Color("d7e5c4")
+			fog_color = Color("71866f")
+			fog_amount = 0.009
+			sun_energy = 1.05
+		2:
+			top_color = Color("201d2b")
+			horizon_color = Color("b34f3d")
+			ground_color = Color("160f18")
+			ground_horizon = Color("63333b")
+			ambient_color = Color("b99a9c")
+			sun_color = Color("ffb18b")
+			fog_color = Color("8b4546")
+			fog_amount = 0.012
+			sun_energy = 1.15
+		3:
+			top_color = Color("303d5c")
+			horizon_color = Color("c9d8e9")
+			ground_color = Color("252b3b")
+			ground_horizon = Color("9aa9bd")
+			ambient_color = Color("c7d4e8")
+			sun_color = Color("f1f3ff")
+			fog_color = Color("b8c6da")
+			fog_amount = 0.005
+			sun_energy = 1.65
+	sky_material.sky_top_color = top_color
+	sky_material.sky_horizon_color = horizon_color
+	sky_material.ground_bottom_color = ground_color
+	sky_material.ground_horizon_color = ground_horizon
+	world_environment.ambient_light_color = ambient_color
+	world_environment.fog_light_color = fog_color
+	world_environment.fog_density = fog_amount
+	sun_light.light_color = sun_color
+	sun_light.light_energy = sun_energy
 
 func _build_sisyphus() -> void:
 	sisyphus = Node3D.new()
@@ -652,6 +713,7 @@ func _perform_prestige() -> void:
 	last_zone = 0
 	if is_instance_valid(zone):
 		zone.set_zone(0)
+		_apply_zone_atmosphere(0)
 	offline_summary = "Les dieux ont fait choir le rocher. Faveur divine : +%d." % gained
 	_update_ui()
 	_save_game()

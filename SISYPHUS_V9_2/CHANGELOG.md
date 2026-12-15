@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## V10.9 — Atmosphères évolutives
+- Le ciel, l'horizon et les couleurs du sol lointain changent selon le biome.
+- Brouillard, lumière ambiante et teinte/intensité du soleil sont adaptés aux quatre zones.
+- L'atmosphère est restaurée correctement au chargement d'une sauvegarde et après un prestige.
+
+
 ## V10.8 — Silhouettes propres aux biomes
 - Les Bois de l'Oubli disposent de conifères à plusieurs étages.
 - Les Marches de Cendre reçoivent des aiguilles et éclats de basalte.
