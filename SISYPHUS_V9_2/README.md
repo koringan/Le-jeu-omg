@@ -1,8 +1,7 @@
-## V12.0 — Gardiens de la montagne
-- Ajoute quatre statues monumentales visibles sur le parcours : Atlas, Cerbère, la Sentinelle d’Athéna et le Gardien du Tartare.
-- Introduit quatre épreuves par ascension avec progression et récompenses en faveurs divines.
-- Le panneau de serment affiche le gardien en cours et la progression de son épreuve.
-- Les statues sont décoratives, sans collisions, placées à leurs distances de rencontre.
+## V12.1 — Identité et lisibilité des gardiens
+- Chaque gardien reçoit un nom flottant lisible, un sceau lumineux au sol et une aura colorée propre.
+- Les couleurs identifient les rencontres : or pour Atlas, rouge pour Cerbère, bronze pour Athéna, bleu spectral pour le Tartare.
+- Les lumières locales restent sans ombres et suivent le système de pulsation déjà optimisé.
 
 ## V10.63 — Épreuves de spécialisation
 - Chaque voie possède un objectif de prestige distinct : Champion (120 s de poussée active), Ingénieur (8 niveaux d’infrastructure), Chroniqueur (250 savoir et 2 niveaux de scribe), Oracle (3 bénédictions divines). Tous exigent 3 000 m.

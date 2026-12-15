@@ -406,6 +406,36 @@ func _build_guardians() -> void:
 				flame.radius = 0.48
 				flame.height = 0.9
 				_guardian_part(statue, flame, Vector3(0.78, 3.0, 0.0), Color("6f8fe0"), 0.0, true)
+		var title := "ATLAS"
+		var sigil_color := Color("d0a65e")
+		match str(data.id):
+			"Cerberus":
+				title = "CERBÈRE"
+				sigil_color = Color("ff634e")
+			"AthenaSentinel":
+				title = "SENTINELLE D’ATHÉNA"
+				sigil_color = Color("d4bd86")
+			"TartarusWarden":
+				title = "GARDIEN DU TARTARE"
+				sigil_color = Color("6f8fe0")
+		var ring_mesh := TorusMesh.new()
+		ring_mesh.inner_radius = 0.86
+		ring_mesh.outer_radius = 1.02
+		ring_mesh.rings = 24
+		ring_mesh.ring_segments = 8
+		var ring := _guardian_part(statue, ring_mesh, Vector3(0.0, 0.42, 0.0), sigil_color, 0.25, true)
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var nameplate := Label3D.new()
+		nameplate.text = title
+		nameplate.font_size = 42
+		nameplate.pixel_size = 0.005
+		nameplate.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		nameplate.position = Vector3(0.0, 5.35, 0.0)
+		nameplate.modulate = Color("f1dfbd")
+		nameplate.outline_size = 8
+		nameplate.outline_modulate = Color(0.02, 0.02, 0.025, 0.92)
+		statue.add_child(nameplate)
+		_add_omni_glow(statue, Vector3(0.0, 3.0, 0.0), sigil_color, 0.34, 6.0)
 
 func _build_path_details(path: MeshInstance3D) -> void:
 	path_detail_root = Node3D.new()

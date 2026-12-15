@@ -1,3 +1,8 @@
+# V12.1 — Identité visuelle des gardiens
+- Noms flottants en Label3D, sceaux au sol et auras ponctuelles colorées.
+- Palette propre à chaque gardien pour rendre les rencontres reconnaissables à distance.
+- Lumières limitées, sans ombres, avec pulsation douce.
+
 # V12.0 — Gardiens et épreuves de la montagne
 - Quatre statues monumentales : Atlas, Cerbère, Sentinelle d’Athéna et Gardien du Tartare.
 - Épreuves d’ascension cumulatives et récompenses : poussée active, élan, infrastructures et pactes divins.
