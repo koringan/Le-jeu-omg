@@ -1,3 +1,8 @@
+# V11.3 — Rocher low-poly sculpté
+- Remplace le rocher sphérique par un maillage icosaédrique subdivisé, irrégulier et à normales plates.
+- Conserve la collision physique sphérique pour la stabilité de la simulation.
+- Corrige l’en-tête du README de la branche active pour refléter le chantier visuel.
+
 # V11.2 — Identité visuelle de l’interface et monuments
 - Thème UI complet : panneaux sombres translucides, bordures bronze, boutons avec états, barres de progression assorties.
 - Ajoute des portes monumentales brisées et des stèles votives aux abords du chemin.

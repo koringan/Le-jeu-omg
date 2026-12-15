@@ -734,12 +734,7 @@ func _build_sisyphus() -> void:
 	rock_physics.bounce = 0.0
 	boulder.physics_material_override = rock_physics
 	var rock := MeshInstance3D.new()
-	var rock_mesh := SphereMesh.new()
-	rock_mesh.radius = 0.95
-	rock_mesh.height = 1.9
-	rock_mesh.radial_segments = 12
-	rock_mesh.rings = 7
-	rock.mesh = rock_mesh
+	rock.mesh = _create_faceted_boulder_mesh(0.95)
 	rock.scale = Vector3(1.0, 0.94, 1.08)
 	rock.material_override = _material(Color("77716a"))
 	boulder.add_child(rock)
@@ -805,6 +800,67 @@ func _build_sisyphus() -> void:
 	dust_mesh.height = 0.12
 	dust_particles.mesh = dust_mesh
 	boulder.add_child(dust_particles)
+
+func _create_faceted_boulder_mesh(radius: float) -> ArrayMesh:
+	# Subdivided icosahedron with deterministic radial distortion and flat normals.
+	var phi := (1.0 + sqrt(5.0)) * 0.5
+	var points: Array[Vector3] = [
+		Vector3(-1, phi, 0).normalized(), Vector3(1, phi, 0).normalized(),
+		Vector3(-1, -phi, 0).normalized(), Vector3(1, -phi, 0).normalized(),
+		Vector3(0, -1, phi).normalized(), Vector3(0, 1, phi).normalized(),
+		Vector3(0, -1, -phi).normalized(), Vector3(0, 1, -phi).normalized(),
+		Vector3(phi, 0, -1).normalized(), Vector3(phi, 0, 1).normalized(),
+		Vector3(-phi, 0, -1).normalized(), Vector3(-phi, 0, 1).normalized()
+	]
+	var faces: Array[Vector3i] = [
+		Vector3i(0, 11, 5), Vector3i(0, 5, 1), Vector3i(0, 1, 7), Vector3i(0, 7, 10), Vector3i(0, 10, 11),
+		Vector3i(1, 5, 9), Vector3i(5, 11, 4), Vector3i(11, 10, 2), Vector3i(10, 7, 6), Vector3i(7, 1, 8),
+		Vector3i(3, 9, 4), Vector3i(3, 4, 2), Vector3i(3, 2, 6), Vector3i(3, 6, 8), Vector3i(3, 8, 9),
+		Vector3i(4, 9, 5), Vector3i(2, 4, 11), Vector3i(6, 2, 10), Vector3i(8, 6, 7), Vector3i(9, 8, 1)
+	]
+	for _level in range(2):
+		var refined: Array[Vector3i] = []
+		for face in faces:
+			var ab := (points[face.x] + points[face.y]).normalized()
+			var bc := (points[face.y] + points[face.z]).normalized()
+			var ca := (points[face.z] + points[face.x]).normalized()
+			var ab_index := points.size()
+			points.append(ab)
+			var bc_index := points.size()
+			points.append(bc)
+			var ca_index := points.size()
+			points.append(ca)
+			refined.append(Vector3i(face.x, ab_index, ca_index))
+			refined.append(Vector3i(face.y, bc_index, ab_index))
+			refined.append(Vector3i(face.z, ca_index, bc_index))
+			refined.append(Vector3i(ab_index, bc_index, ca_index))
+		faces = refined
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for face in faces:
+		var a := points[face.x]
+		var b := points[face.y]
+		var d := points[face.z]
+		if (b - a).cross(d - a).dot(a + b + d) < 0.0:
+			var swap := b
+			b = d
+			d = swap
+		var va := _distort_rock_vertex(a, radius)
+		var vb := _distort_rock_vertex(b, radius)
+		var vd := _distort_rock_vertex(d, radius)
+		var normal := (vb - va).cross(vd - va).normalized()
+		surface.set_normal(normal)
+		surface.add_vertex(va)
+		surface.set_normal(normal)
+		surface.add_vertex(vb)
+		surface.set_normal(normal)
+		surface.add_vertex(vd)
+	return surface.commit()
+
+func _distort_rock_vertex(direction: Vector3, radius: float) -> Vector3:
+	var wave := sin(direction.x * 17.0 + direction.y * 11.0 + direction.z * 19.0) * 0.045
+	var secondary := cos(direction.x * 9.0 - direction.y * 15.0 + direction.z * 7.0) * 0.025
+	return direction.normalized() * radius * (1.0 + wave + secondary)
 
 func _material(color: Color) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
