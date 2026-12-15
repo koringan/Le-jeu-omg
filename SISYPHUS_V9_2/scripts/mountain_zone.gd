@@ -665,63 +665,85 @@ func _build_path_details(path: MeshInstance3D) -> void:
 func _surface_height(world_z: float) -> float:
 	return 0.6 + (1.0 - world_z) * tan(deg_to_rad(8.0))
 
-func _add_cliff_quad(surface: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, tint: Color) -> void:
-	surface.set_color(tint)
-	surface.add_vertex(a)
-	surface.set_color(tint.lightened(0.035))
-	surface.add_vertex(b)
-	surface.set_color(tint.darkened(0.025))
-	surface.add_vertex(c)
-	surface.set_color(tint.darkened(0.025))
-	surface.add_vertex(c)
-	surface.set_color(tint.lightened(0.035))
-	surface.add_vertex(b)
-	surface.set_color(tint)
-	surface.add_vertex(d)
+func _terrain_vertex_height(x: float, world_z: float, side: float, noise: FastNoiseLite, detail_noise: FastNoiseLite) -> float:
+	var u := clampf((absf(x) - 4.5) / 31.5, 0.0, 1.0)
+	var broad := noise.get_noise_2d(x * 0.075, world_z * 0.012)
+	var detail := detail_noise.get_noise_2d(x * 0.22, world_z * 0.045)
+	var ridge_profile := -0.7 - u * 7.5 + sin(u * PI) * 10.5
+	var broken_ridge := sin(world_z * 0.018 + side * 1.7) * (1.2 + u * 2.2)
+	return _surface_height(world_z) + ridge_profile + broad * (1.1 + u * 2.0) + detail * 0.42 + broken_ridge
 
 func _rebuild_cliff_faces() -> void:
 	for child in cliff_root.get_children():
 		child.queue_free()
+	# Continuous noise heightfield skirt; the main ramp keeps its stable collider.
+	var noise := FastNoiseLite.new()
+	noise.seed = 71391 + current_zone * 997
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	noise.frequency = 0.72
+	noise.fractal_octaves = 4
+	noise.fractal_gain = 0.52
+	noise.fractal_lacunarity = 2.0
+	var detail_noise := FastNoiseLite.new()
+	detail_noise.seed = 99173 + current_zone * 431
+	detail_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	detail_noise.frequency = 1.35
+	detail_noise.fractal_octaves = 2
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rock_tint := _palette("ridge")
-	var sun_tint := _palette("ridge_light")
-	var dark_tint := _palette("dark")
-	# A continuous, irregular silhouette on both sides of the playable road.
-	# Geometry is generated once per biome and remains outside the physics path.
+	var inner_tint := _palette("ridge_light")
+	var outer_tint := _palette("ridge")
+	var shadow_tint := _palette("dark")
+	var z_steps := 505
+	var x_steps := 18
 	for side in [-1.0, 1.0]:
-		var z := 120.0
-		var segment := 0
-		while z > -11980.0:
-			var next_z := maxf(-12000.0, z - 32.0)
-			var h0 := 4.0 + float((segment * 17 + (1 if side > 0.0 else 0)) % 9) * 0.78
-			var h1 := 4.0 + float((segment * 11 + 5) % 10) * 0.72
-			var crest_x0 := 8.0 + float((segment * 7) % 7) * 0.85
-			var crest_x1 := 8.0 + float((segment * 13 + 3) % 7) * 0.85
-			var inner0 := Vector3(side * 4.45, _surface_height(z) - 0.55, z)
-			var inner1 := Vector3(side * 4.45, _surface_height(next_z) - 0.55, next_z)
-			var crest0 := Vector3(side * crest_x0, _surface_height(z) + h0, z)
-			var crest1 := Vector3(side * crest_x1, _surface_height(next_z) + h1, next_z)
-			var outer0 := Vector3(side * 27.0, _surface_height(z) - 12.0, z)
-			var outer1 := Vector3(side * 27.0, _surface_height(next_z) - 12.0, next_z)
-			var foot0 := Vector3(side * 34.0, _surface_height(z) - 34.0, z)
-			var foot1 := Vector3(side * 34.0, _surface_height(next_z) - 34.0, next_z)
-			_add_cliff_quad(surface, inner0, crest0, crest1, inner1, sun_tint)
-			_add_cliff_quad(surface, crest0, outer0, outer1, crest1, rock_tint)
-			_add_cliff_quad(surface, outer0, foot0, foot1, outer1, dark_tint)
-			z = next_z
-			segment += 1
+		for zi in range(z_steps):
+			var z0 := 120.0 - float(zi) * 24.0
+			var z1 := maxf(-12000.0, z0 - 24.0)
+			for xi in range(x_steps):
+				var u0 := float(xi) / float(x_steps)
+				var u1 := float(xi + 1) / float(x_steps)
+				var x0 := side * (4.58 + u0 * 31.5)
+				var x1 := side * (4.58 + u1 * 31.5)
+				var p00 := Vector3(x0, _terrain_vertex_height(x0, z0, side, noise, detail_noise), z0)
+				var p10 := Vector3(x1, _terrain_vertex_height(x1, z0, side, noise, detail_noise), z0)
+				var p01 := Vector3(x0, _terrain_vertex_height(x0, z1, side, noise, detail_noise), z1)
+				var p11 := Vector3(x1, _terrain_vertex_height(x1, z1, side, noise, detail_noise), z1)
+				var tint0 := inner_tint.lerp(outer_tint, u0 * 0.72)
+				var tint1 := inner_tint.lerp(outer_tint, u1 * 0.72)
+				if u0 > 0.72:
+					tint0 = tint0.lerp(shadow_tint, (u0 - 0.72) * 0.8)
+				if u1 > 0.72:
+					tint1 = tint1.lerp(shadow_tint, (u1 - 0.72) * 0.8)
+				var points: Array[Vector3]
+				var colors: Array[Color]
+				if side > 0.0:
+					points = [p00, p10, p11, p00, p11, p01]
+					colors = [tint0, tint1, tint1, tint0, tint1, tint0]
+				else:
+					points = [p00, p11, p10, p00, p01, p11]
+					colors = [tint0, tint1, tint1, tint0, tint0, tint1]
+				for vertex_index in range(6):
+					if not points[vertex_index].is_finite():
+						push_warning("Sommet de terrain non fini ignoré.")
+						continue
+					surface.set_color(colors[vertex_index])
+					surface.add_vertex(points[vertex_index])
 	surface.generate_normals()
-	cliff_material = StandardMaterial3D.new()
-	cliff_material.vertex_color_use_as_albedo = true
-	cliff_material.roughness = 1.0
-	cliff_material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var cliffs := MeshInstance3D.new()
-	cliffs.name = "LayeredRockCliffs"
-	cliffs.mesh = surface.commit()
-	cliffs.material_override = cliff_material
-	cliffs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	cliff_root.add_child(cliffs)
+	var terrain_material := StandardMaterial3D.new()
+	terrain_material.vertex_color_use_as_albedo = true
+	terrain_material.roughness = 1.0
+	terrain_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	terrain_material.normal_enabled = true
+	terrain_material.normal_texture = biome_normal_texture
+	terrain_material.normal_scale = 0.12
+	var terrain_mesh := MeshInstance3D.new()
+	terrain_mesh.name = "ContinuousNoiseMountainTerrain"
+	terrain_mesh.mesh = surface.commit()
+	terrain_mesh.material_override = terrain_material
+	terrain_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	terrain_mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	cliff_root.add_child(terrain_mesh)
 
 func _rebuild_slope_rocks() -> void:
 	for child in slope_rock_root.get_children():

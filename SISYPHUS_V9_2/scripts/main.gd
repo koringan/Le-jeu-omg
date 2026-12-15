@@ -457,8 +457,8 @@ func _build_world() -> void:
 	follow_camera = Camera3D.new()
 	follow_camera.position = Vector3(8.5, 6.4, 13.5)
 	follow_camera.fov = 46.0
-	follow_camera.near = 0.05
-	follow_camera.far = 300.0
+	follow_camera.near = 0.12
+	follow_camera.far = 220.0
 	# La caméra doit appartenir à l'arbre avant look_at(), sinon son orientation
 	# n'est pas appliquée et elle peut regarder dans la mauvaise direction.
 	add_child(follow_camera)
@@ -466,8 +466,11 @@ func _build_world() -> void:
 	follow_camera.look_at_from_position(follow_camera.position, Vector3(0, 2.9, -6.5), Vector3.UP)
 	follow_camera.current = true
 	sun_light.shadow_enabled = true
-	sun_light.directional_shadow_max_distance = 85.0
-	sun_light.shadow_bias = 0.035
+	sun_light.directional_shadow_max_distance = 65.0
+	sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun_light.shadow_bias = 0.055
+	sun_light.shadow_normal_bias = 1.1
+	sun_light.shadow_opacity = 0.82
 	fill_light = DirectionalLight3D.new()
 	fill_light.name = "CoolSkyFill"
 	fill_light.rotation_degrees = Vector3(-18.0, 145.0, 0.0)
@@ -1376,16 +1379,16 @@ func _build_ui_theme() -> Theme:
 	panel_style.shadow_offset = Vector2(0.0, 3.0)
 	ui_theme.set_stylebox("panel", "PanelContainer", panel_style)
 	ui_theme.set_stylebox("panel", "Panel", panel_style)
-	ui_theme.set_stylebox("normal", "Button", _ui_button_style(Color("292a2b"), Color("806744")))
-	ui_theme.set_stylebox("hover", "Button", _ui_button_style(Color("454039"), Color("d0a45f")))
-	ui_theme.set_stylebox("pressed", "Button", _ui_button_style(Color("171d22"), Color("e0bd79")))
-	ui_theme.set_stylebox("disabled", "Button", _ui_button_style(Color("202326"), Color("49443b")))
+	ui_theme.set_stylebox("normal", "Button", _ui_button_style(Color("34302b"), Color("a98a5b")))
+	ui_theme.set_stylebox("hover", "Button", _ui_button_style(Color("514333"), Color("e2b96e")))
+	ui_theme.set_stylebox("pressed", "Button", _ui_button_style(Color("252c32"), Color("f0cb82")))
+	ui_theme.set_stylebox("disabled", "Button", _ui_button_style(Color("292b2d"), Color("686056")))
 	ui_theme.set_color("font_color", "Label", Color("eee4d2"))
 	ui_theme.set_color("font_shadow_color", "Label", Color(0.0, 0.0, 0.0, 0.5))
-	ui_theme.set_color("font_color", "Button", Color("f1e4ca"))
+	ui_theme.set_color("font_color", "Button", Color("fff3dc"))
 	ui_theme.set_color("font_hover_color", "Button", Color("fff2d6"))
 	ui_theme.set_color("font_pressed_color", "Button", Color("e5c27e"))
-	ui_theme.set_color("font_disabled_color", "Button", Color("89847b"))
+	ui_theme.set_color("font_disabled_color", "Button", Color("c4b9a5"))
 	var bar_background := StyleBoxFlat.new()
 	bar_background.bg_color = Color("171b20")
 	bar_background.set_corner_radius_all(5)
@@ -1405,7 +1408,7 @@ func _build_ui() -> void:
 	layer.add_child(ui_root)
 	var panel := PanelContainer.new()
 	panel.position = Vector2(18, 18)
-	panel.custom_minimum_size = Vector2(310, 395)
+	panel.custom_minimum_size = Vector2(326, 395)
 	ui_root.add_child(panel)
 	var milestone_panel := PanelContainer.new()
 	milestone_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -1527,11 +1530,13 @@ func _build_ui() -> void:
 	upgrade_scroll.add_child(upgrade_panel)
 	var heading := Label.new()
 	heading.text = "PROGRESSION"
-	heading.add_theme_font_size_override("font_size", 16)
+	heading.add_theme_font_size_override("font_size", 17)
+	heading.add_theme_color_override("font_color", Color("f2d5a0"))
 	upgrade_panel.add_child(heading)
 	var open_tree_button := Button.new()
 	open_tree_button.text = "OUVRIR L’ARBRE DE COMPÉTENCES"
-	open_tree_button.custom_minimum_size = Vector2(280, 52)
+	open_tree_button.custom_minimum_size = Vector2(292, 52)
+	open_tree_button.add_theme_font_size_override("font_size", 13)
 	open_tree_button.pressed.connect(_toggle_skill_tree)
 	upgrade_panel.add_child(open_tree_button)
 	var tree_hint := Label.new()
@@ -1549,7 +1554,7 @@ func _build_ui() -> void:
 		var mode_button := Button.new()
 		mode_button.text = str(mode_data.label)
 		mode_button.toggle_mode = true
-		mode_button.custom_minimum_size = Vector2(58, 30)
+		mode_button.custom_minimum_size = Vector2(64, 32)
 		mode_button.pressed.connect(_set_upgrade_purchase_mode.bind(str(mode_data.key)))
 		purchase_mode_buttons[str(mode_data.key)] = mode_button
 		purchase_mode_row.add_child(mode_button)
@@ -1693,7 +1698,7 @@ func _build_ui() -> void:
 	tutorial_title.add_theme_font_size_override("font_size", 22)
 	tutorial_box.add_child(tutorial_title)
 	var tutorial_copy := Label.new()
-	tutorial_copy.text = "Le rocher avance déjà tout seul. Maintiens le clic gauche ou ESPACE pour pousser plus fort, mais surveille ton endurance.\n\nLa poussée héroïque (MAJ) dépense 25 endurance et se recharge en 35 secondes.\n\nClic droit maintenu + glisser : tourner librement la caméra. Molette : zoom. R : recentrer la vue.\n\nAchète des améliorations dans Progression, puis ouvre l’arbre avec K. Les ateliers, assistants et treuils augmentent l’automatisation.\n\nÀ partir de 2 000 m, tu peux offrir ton ascension aux dieux pour obtenir une faveur permanente.\n\nÉchap : pause et paramètres."tutorial_copy.text = "Le rocher avance déjà tout seul. Maintiens le clic gauche ou ESPACE pour pousser plus fort, mais surveille ton endurance.\n\nLa poussée héroïque (MAJ) dépense 25 endurance et se recharge en 35 secondes.\n\nClic droit maintenu + glisser : tourner librement la caméra. Molette : zoom. R : recentrer la vue.\n\nAchète des améliorations dans Progression, puis ouvre l’arbre avec K. Les ateliers, assistants et treuils augmentent l’automatisation.\n\nÀ partir de 2 000 m, tu peux offrir ton ascension aux dieux pour obtenir une faveur permanente.\n\nF3 : afficher les FPS · Échap : pause et paramètres."
+	tutorial_copy.text = "Le rocher avance déjà tout seul. Maintiens le clic gauche ou ESPACE pour pousser plus fort, mais surveille ton endurance.\n\nLa poussée héroïque (MAJ) dépense 25 endurance et se recharge en 35 secondes.\n\nClic droit maintenu + glisser : tourner librement la caméra. Molette : zoom. R : recentrer la vue.\n\nAchète des améliorations dans Progression, puis ouvre l’arbre avec K. Les ateliers, assistants et treuils augmentent l’automatisation.\n\nÀ partir de 2 000 m, tu peux offrir ton ascension aux dieux pour obtenir une faveur permanente.\n\nF3 : afficher les FPS · Échap : pause et paramètres."
 	tutorial_copy.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tutorial_box.add_child(tutorial_copy)
 	var tutorial_button := Button.new()
