@@ -1,5 +1,7 @@
 extends Node3D
 
+# V10.28: permanent divine blessing branch funded by divine favor.
+
 # V10.27: keyboard shortcuts for the skill tree and overlay dismissal.
 
 # V10.26: dedicated three-branch skill tree screen.
@@ -52,6 +54,9 @@ var pause_button: Button
 var event_panel: PanelContainer
 var upgrade_panel: VBoxContainer
 var upgrade_button_refs: Dictionary = {}
+var divine_button_refs: Dictionary = {}
+var divine_blessings := {"zeus": 0, "athena": 0, "hephaestus": 0}
+var divine_favor_spent := 0
 var skill_tree_panel: PanelContainer
 var skill_tree_status: Label
 var event_title: Label
@@ -892,6 +897,11 @@ func _build_skill_tree(layer: CanvasLayer) -> void:
 	_add_skill_branch(branches, "III — SAVOIR & MÉMOIRE", "Le savoir survit au rocher.", [
 		{"key":"scribe", "name":"Scribe et chroniques", "icon":"✎", "detail":"Scribe visible et +0,12 savoir / seconde"}
 	])
+	_add_skill_branch(branches, "IV — PANTHÉON", "Les dieux prêtent leur puissance.", [
+		{"key":"divine_zeus", "name":"Foudre de Zeus", "icon":"ϟ", "detail":"+0,45 force active / niveau"},
+		{"key":"divine_athena", "name":"Sagesse d’Athéna", "icon":"✦", "detail":"+0,05 savoir / seconde"},
+		{"key":"divine_hephaestus", "name":"Forge d’Héphaïstos", "icon":"⚒", "detail":"+0,20 force passive / niveau"}
+	])
 	skill_tree_status = Label.new()
 	skill_tree_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	skill_tree_status.add_theme_font_size_override("font_size", 12)
@@ -937,7 +947,10 @@ func _add_skill_branch(parent: HBoxContainer, branch_title: String, branch_detai
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.pressed.connect(_buy_upgrade.bind(key))
 		column.add_child(button)
-		upgrade_button_refs[key] = button
+		if key.begins_with("divine_"):
+			divine_button_refs[key] = button
+		else:
+			upgrade_button_refs[key] = button
 
 func _toggle_skill_tree() -> void:
 	if not is_instance_valid(skill_tree_panel):
@@ -1062,6 +1075,9 @@ func _upgrade_description(key: String) -> String:
 	return "%s\nNiveau actuel : %d → %d\nEffet du prochain niveau : %s\nCoût : %s%s" % [display_name, level, level + 1, effect, cost, prerequisite_text]
 
 func _buy_upgrade(key: String) -> void:
+	if key.begins_with("divine_"):
+		_buy_divine_blessing(key.trim_prefix("divine_"))
+		return
 	if _upgrade_lock_reason(key) != "":
 		return
 	var level: int = int(upgrade_levels[key])
@@ -1105,6 +1121,29 @@ func _buy_upgrade(key: String) -> void:
 		_rebuild_winches()
 	elif key == "scribe":
 		_rebuild_scribe_station()
+	_play_sfx(purchase_sfx)
+	_update_ui()
+	_save_game()
+
+func _divine_blessing_cost(level: int) -> int:
+	return int(ceil(1.0 * pow(1.8, level)))
+
+func _buy_divine_blessing(god: String) -> void:
+	if not divine_blessings.has(god):
+		return
+	var level := int(divine_blessings[god])
+	var cost := _divine_blessing_cost(level)
+	if divine_favor - divine_favor_spent < cost:
+		return
+	divine_favor_spent += cost
+	divine_blessings[god] = level + 1
+	match god:
+		"zeus":
+			push_power += 0.45
+		"athena":
+			passive_knowledge += 0.05
+		"hephaestus":
+			passive_power += 0.20
 	_play_sfx(purchase_sfx)
 	_update_ui()
 	_save_game()
@@ -1244,7 +1283,18 @@ func _update_ui() -> void:
 		for key_variant in upgrade_levels.keys():
 			if _upgrade_lock_reason(str(key_variant)) == "":
 				unlocked += 1
-		skill_tree_status.text = "Nœuds accessibles : %d / 7    ·    Force : %d    ·    Ingénierie : %d    ·    Savoir : %d" % [unlocked, int(upgrade_levels["arms"]) + int(upgrade_levels["method"]) + int(upgrade_levels["rest"]), int(upgrade_levels["stonework"]) + int(upgrade_levels["assistant"]) + int(upgrade_levels["winch"]), int(upgrade_levels["scribe"])]
+		skill_tree_status.text = "Nœuds accessibles : %d / 7    ·    Faveur divine disponible : %d    ·    Force : %d    ·    Ingénierie : %d    ·    Savoir : %d" % [unlocked, divine_favor - divine_favor_spent, int(upgrade_levels["arms"]) + int(upgrade_levels["method"]) + int(upgrade_levels["rest"]), int(upgrade_levels["stonework"]) + int(upgrade_levels["assistant"]) + int(upgrade_levels["winch"]), int(upgrade_levels["scribe"])]
+	for divine_key_variant in divine_button_refs.keys():
+		var god_key := str(divine_key_variant).trim_prefix("divine_")
+		var divine_node_button := divine_button_refs[divine_key_variant] as Button
+		var divine_level := int(divine_blessings[god_key])
+		var divine_cost := _divine_blessing_cost(divine_level)
+		var divine_available := divine_favor - divine_favor_spent
+		var god_names := {"zeus":"Foudre de Zeus", "athena":"Sagesse d’Athéna", "hephaestus":"Forge d’Héphaïstos"}
+		var god_effects := {"zeus":"+0,45 force active", "athena":"+0,05 savoir / seconde", "hephaestus":"+0,20 force passive"}
+		divine_node_button.text = "%s\nNiveau %d  ·  %s\nCoût : %d faveur divine" % [god_names[god_key], divine_level, god_effects[god_key], divine_cost]
+		divine_node_button.tooltip_text = "%s\nNiveau actuel : %d → %d\nEffet : %s par niveau\nFaveur disponible : %d\nCoût : %d" % [god_names[god_key], divine_level, divine_level + 1, god_effects[god_key], divine_available, divine_cost]
+		divine_node_button.disabled = divine_available < divine_cost
 
 func _perform_prestige() -> void:
 	if distance_m < 2000.0:
@@ -1269,9 +1319,9 @@ func _perform_prestige() -> void:
 	stamina = 100.0
 	push_momentum = 0.0
 	active_push = false
-	push_power = 2.4 + float(divine_favor) * 0.08
-	passive_power = 0.18 + float(divine_favor) * 0.12
-	passive_knowledge = 0.04 + float(divine_favor) * 0.01
+	push_power = 2.4 + float(divine_favor) * 0.08 + float(divine_blessings["zeus"]) * 0.45
+	passive_power = 0.18 + float(divine_favor) * 0.12 + float(divine_blessings["hephaestus"]) * 0.20
+	passive_knowledge = 0.04 + float(divine_favor) * 0.01 + float(divine_blessings["athena"]) * 0.05
 	stamina_recovery = 7.0
 	upgrade_levels = {"arms": 0, "method": 0, "rest": 0, "stonework": 0, "assistant": 0, "winch": 0, "scribe": 0}
 	_rebuild_assistants()
@@ -1365,7 +1415,7 @@ func _choose_event(event_id: int, choice_index: int) -> void:
 	_save_game()
 
 func _save_game() -> void:
-	var data := {"distance_m": distance_m, "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "stone_fragments": stone_fragments, "stamina": stamina, "push_momentum": push_momentum, "upgrade_levels": upgrade_levels, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "milestones_claimed": milestone_claimed, "chronicle_entries": chronicle_entries, "saved_at": int(Time.get_unix_time_from_system())}
+	var data := {"distance_m": distance_m, "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "divine_favor_spent": divine_favor_spent, "divine_blessings": divine_blessings, "stone_fragments": stone_fragments, "stamina": stamina, "push_momentum": push_momentum, "upgrade_levels": upgrade_levels, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "milestones_claimed": milestone_claimed, "chronicle_entries": chronicle_entries, "saved_at": int(Time.get_unix_time_from_system())}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file:
 		file.store_string(JSON.stringify(data))
@@ -1382,6 +1432,10 @@ func _load_game() -> void:
 	effort = float(parsed.get("effort", 0.0))
 	knowledge = float(parsed.get("knowledge", 0.0))
 	divine_favor = int(parsed.get("divine_favor", 0))
+	divine_favor_spent = int(parsed.get("divine_favor_spent", 0))
+	var saved_blessings: Dictionary = parsed.get("divine_blessings", {})
+	for god in divine_blessings.keys():
+		divine_blessings[god] = int(saved_blessings.get(god, 0))
 	stone_fragments = int(parsed.get("stone_fragments", 0))
 	chronicle_entries.clear()
 	for entry in parsed.get("chronicle_entries", []):
@@ -1398,9 +1452,9 @@ func _load_game() -> void:
 		passive_knowledge = float(parsed.get("passive_knowledge", 0.04 + float(divine_favor) * 0.01))
 		stamina_recovery = float(parsed.get("stamina_recovery", 7.0))
 	else:
-		push_power = 2.4 + float(divine_favor) * 0.08 + float(upgrade_levels["arms"]) * 0.75
-		passive_power = 0.18 + float(divine_favor) * 0.12 + float(upgrade_levels["method"]) * 0.12 + float(upgrade_levels["stonework"]) * 0.18 + float(upgrade_levels["assistant"]) * 0.22 + float(upgrade_levels["winch"]) * 0.42
-		passive_knowledge = 0.04 + float(divine_favor) * 0.01 + float(upgrade_levels["scribe"]) * 0.12
+		push_power = 2.4 + float(divine_favor) * 0.08 + float(upgrade_levels["arms"]) * 0.75 + float(divine_blessings["zeus"]) * 0.45
+		passive_power = 0.18 + float(divine_favor) * 0.12 + float(upgrade_levels["method"]) * 0.12 + float(upgrade_levels["stonework"]) * 0.18 + float(upgrade_levels["assistant"]) * 0.22 + float(upgrade_levels["winch"]) * 0.42 + float(divine_blessings["hephaestus"]) * 0.20
+		passive_knowledge = 0.04 + float(divine_favor) * 0.01 + float(upgrade_levels["scribe"]) * 0.12 + float(divine_blessings["athena"]) * 0.05
 		stamina_recovery = 7.0 + float(upgrade_levels["rest"]) * 2.5
 	milestone_claimed.clear()
 	for milestone_value in parsed.get("milestones_claimed", []):
