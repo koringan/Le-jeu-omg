@@ -1,5 +1,10 @@
 # SISYPHUS – Journal des modifications
 
+## V10.22 — Retour visuel de l'élan
+- La poussière produite pendant la poussée devient progressivement plus dense avec l'élan.
+- Sa teinte évolue du beige minéral vers un doré chaud, donnant un retour visuel immédiat sur la montée en puissance.
+
+
 ## V10.21 — Élan de poussée
 - Ajout d'une jauge d'élan qui se charge progressivement pendant une poussée active.
 - L'élan augmente la force de poussée jusqu'à un bonus maximal de 35 %, puis retombe progressivement au repos, à l'épuisement ou pendant les événements.

@@ -117,6 +117,9 @@ func _physics_process(delta: float) -> void:
 	var can_push := active_push and stamina > 0.0 and (not is_instance_valid(event_panel) or not event_panel.visible)
 	if is_instance_valid(dust_particles):
 		dust_particles.emitting = can_push
+		# La poussière devient plus dense et plus chaude à mesure que l'élan monte.
+		dust_particles.amount = 24 + int(push_momentum * 0.16)
+		dust_particles.color = Color("b69a7c").lerp(Color("f1c47b"), push_momentum / 100.0)
 	var active_force := push_power * (1.0 + push_momentum * 0.0035) if can_push else 0.0
 	var uphill := Vector3(0.0, CLIMB_SLOPE, -1.0).normalized()
 	var gravity_value := float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.81))
