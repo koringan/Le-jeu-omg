@@ -41,7 +41,6 @@ var scribe_station: Node3D
 var follow_camera: Camera3D
 const CLIMB_SLOPE := 0.139173
 const WORLD_UNITS_PER_METER := 0.08
-const FORCE_SCALE := 0.02
 
 func _ready() -> void:
 	_build_world()
@@ -74,7 +73,7 @@ func _physics_process(delta: float) -> void:
 	var uphill := Vector3(0.0, CLIMB_SLOPE, -1.0).normalized()
 	var gravity_value := float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.81))
 	var gravity_along_slope := gravity_value * sin(atan(CLIMB_SLOPE))
-	var driving_force := gravity_along_slope + (passive_power + active_force) * FORCE_SCALE
+	var driving_force := gravity_along_slope + 0.08 + passive_power + active_force * 1.44
 	boulder.apply_central_force(uphill * driving_force)
 	var delta_world := last_boulder_z - boulder.global_position.z
 	if delta_world > 0.0:
@@ -190,8 +189,8 @@ func _build_sisyphus() -> void:
 	boulder.name = "PhysicalBoulder"
 	boulder.mass = 1.0
 	boulder.gravity_scale = 1.0
-	boulder.linear_damp = 0.25
-	boulder.angular_damp = 0.8
+	boulder.linear_damp = 18.0
+	boulder.angular_damp = 0.25
 	boulder.can_sleep = false
 	boulder.continuous_cd = true
 	boulder.position = Vector3(0.15, 1.84, -1.15)
@@ -202,7 +201,7 @@ func _build_sisyphus() -> void:
 	rock_collision.shape = rock_shape
 	boulder.add_child(rock_collision)
 	var rock_physics := PhysicsMaterial.new()
-	rock_physics.friction = 0.85
+	rock_physics.friction = 0.02
 	rock_physics.bounce = 0.0
 	boulder.physics_material_override = rock_physics
 	var rock := MeshInstance3D.new()
@@ -357,6 +356,8 @@ func _animate_climb(delta: float, speed: float) -> void:
 		var camera_position := rock_position + Vector3(12.0, 9.0, 18.0)
 		follow_camera.global_position = follow_camera.global_position.lerp(camera_position, clampf(delta * 2.5, 0.0, 1.0))
 		follow_camera.look_at(camera_target, Vector3.UP)
+	if is_instance_valid(zone):
+		zone.recycle_landmarks(rock_position.z)
 
 func _build_ui() -> void:
 	var layer := CanvasLayer.new()
