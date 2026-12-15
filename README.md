@@ -1,6 +1,10 @@
 # SISYPHUS — An Incremental Myth
 
-## Version de travail : V10.57
+## Version de travail : V10.58
+
+### V10.58 — Doctrines d’automatisation
+- Trois spécialisations exclusives des infrastructures, avec prérequis, coûts et bonus différents.
+- Choix unique par ascension, effets sur la production passive et le savoir, sauvegarde et remise à zéro au prestige.
 
 ### V10.57 — Récits de haute altitude
 - Quatre événements mythologiques supplémentaires jusqu’à 8 500 m, chacun avec deux choix et des récompenses distinctes.

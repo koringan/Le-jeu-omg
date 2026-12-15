@@ -91,6 +91,8 @@ var divine_trial_status: Label
 var divine_favor_spent := 0
 var specialization := ""
 var specialization_mastery := false
+var automation_doctrine := ""
+var automation_doctrine_buttons: Dictionary = {}
 var specialization_mastery_button: Button
 var heroic_burst_button: Button
 var heroic_burst_timer := 0.0
@@ -1370,6 +1372,9 @@ func _passive_force_multiplier() -> float:
 		result *= 1.12
 	if int(upgrade_levels["arms"]) >= 3 and int(upgrade_levels["method"]) >= 2:
 		result *= 1.08
+	match automation_doctrine:
+		"traction": result *= 1.28
+		"cooperative": result *= 1.18
 	result *= 1.0 + float(divine_relics["hourglass"]) * 0.02
 	return result
 
@@ -1387,6 +1392,8 @@ func _knowledge_multiplier() -> float:
 		result *= 1.25
 	if int(upgrade_levels["scribe"]) >= 2 and int(divine_blessings["athena"]) >= 1:
 		result *= 1.20
+	if automation_doctrine == "archive":
+		result *= 1.30
 	result *= 1.0 + float(divine_relics["tablet"]) * 0.02
 	return result
 
@@ -1396,6 +1403,8 @@ func _recovery_multiplier() -> float:
 		result *= 1.15
 	if int(upgrade_levels["rest"]) >= 2 and int(divine_blessings["zeus"]) >= 1:
 		result *= 1.10
+	if automation_doctrine == "cooperative":
+		result *= 1.15
 	return result
 
 func _active_synergy_names() -> Array[String]:
@@ -1514,6 +1523,21 @@ func _build_skill_tree(layer: CanvasLayer) -> void:
 	synergy_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	synergy_status.add_theme_font_size_override("font_size", 11)
 	root.add_child(synergy_status)
+	var doctrine_heading := Label.new()
+	doctrine_heading.text = "DOCTRINE D’AUTOMATISATION — choix unique à partir de 1 500 m"
+	doctrine_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	doctrine_heading.add_theme_color_override("font_color", Color("e0c18f"))
+	root.add_child(doctrine_heading)
+	var doctrine_row := HBoxContainer.new()
+	doctrine_row.add_theme_constant_override("separation", 8)
+	root.add_child(doctrine_row)
+	for doctrine_key in ["traction", "archive", "cooperative"]:
+		var doctrine_button := Button.new()
+		doctrine_button.custom_minimum_size = Vector2(0, 88)
+		doctrine_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		doctrine_button.pressed.connect(_choose_automation_doctrine.bind(doctrine_key))
+		doctrine_row.add_child(doctrine_button)
+		automation_doctrine_buttons[doctrine_key] = doctrine_button
 	skill_tree_status = Label.new()
 	skill_tree_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	skill_tree_status.add_theme_font_size_override("font_size", 12)
@@ -1563,6 +1587,39 @@ func _add_skill_branch(parent: HBoxContainer, branch_title: String, branch_detai
 			divine_button_refs[key] = button
 		else:
 			upgrade_button_refs[key] = button
+
+func _automation_doctrine_requirements(key: String) -> bool:
+	match key:
+		"traction":
+			return int(upgrade_levels["assistant"]) >= 1 and int(upgrade_levels["winch"]) >= 1
+		"archive":
+			return int(upgrade_levels["assistant"]) >= 1 and int(upgrade_levels["scribe"]) >= 1
+		"cooperative":
+			return int(upgrade_levels["stonework"]) >= 2 and int(upgrade_levels["assistant"]) >= 2 and int(upgrade_levels["winch"]) >= 1
+	return false
+
+func _choose_automation_doctrine(key: String) -> void:
+	if game_paused or distance_m < 1500.0 or automation_doctrine != "" or not _automation_doctrine_requirements(key):
+		return
+	match key:
+		"traction":
+			if stone_fragments < 12: return
+			stone_fragments -= 12
+		"archive":
+			if knowledge < 80.0: return
+			knowledge -= 80.0
+		"cooperative":
+			if stone_fragments < 18 or knowledge < 45.0: return
+			stone_fragments -= 18
+			knowledge -= 45.0
+	if key not in ["traction", "archive", "cooperative"]:
+		return
+	automation_doctrine = key
+	var doctrine_names := {"traction":"Chaîne de traction", "archive":"Cercle des archivistes", "cooperative":"Atelier coopératif"}
+	chronicle_entries.append("%.0f m — Doctrine adoptée : %s." % [distance_m, doctrine_names[key]])
+	_play_sfx(purchase_sfx)
+	_update_ui()
+	_save_game()
 
 func _toggle_skill_tree() -> void:
 	if not is_instance_valid(skill_tree_panel):
@@ -2059,6 +2116,27 @@ func _update_ui() -> void:
 	if is_instance_valid(synergy_status):
 		var active_synergies := _active_synergy_names()
 		synergy_status.text = "SYNERGIES : " + (" · ".join(active_synergies) if not active_synergies.is_empty() else "aucune — combine les branches pour en débloquer")
+		if automation_doctrine != "":
+			var doctrine_names := {"traction":"Chaîne de traction (+28 % force passive)", "archive":"Cercle des archivistes (+30 % savoir)", "cooperative":"Atelier coopératif (+18 % force passive, +15 % récupération)"}
+			synergy_status.text += "\nDOCTRINE ACTIVE : " + doctrine_names[automation_doctrine]
+	for doctrine_key_variant in automation_doctrine_buttons.keys():
+		var doctrine_key := str(doctrine_key_variant)
+		var doctrine_button := automation_doctrine_buttons[doctrine_key_variant] as Button
+		var doctrine_names := {"traction":"CHAÎNE DE TRACTION", "archive":"CERCLE DES ARCHIVISTES", "cooperative":"ATELIER COOPÉRATIF"}
+		var doctrine_effects := {"traction":"+28 % force passive\nPrérequis : aide + treuil\nCoût : 12 éclats", "archive":"+30 % production de savoir\nPrérequis : aide + scribe\nCoût : 80 savoir", "cooperative":"+18 % force passive · +15 % récupération\nPrérequis : atelier Nv.2 + aide Nv.2 + treuil\nCoût : 18 éclats + 45 savoir"}
+		var requirements_met := _automation_doctrine_requirements(doctrine_key)
+		var cost_met := false
+		match doctrine_key:
+			"traction": cost_met = stone_fragments >= 12
+			"archive": cost_met = knowledge >= 80.0
+			"cooperative": cost_met = stone_fragments >= 18 and knowledge >= 45.0
+		if automation_doctrine == doctrine_key:
+			doctrine_button.text = "✓ " + doctrine_names[doctrine_key] + "\nDOCTRINE ACTIVE\n" + doctrine_effects[doctrine_key]
+		elif automation_doctrine != "":
+			doctrine_button.text = doctrine_names[doctrine_key] + "\nUne doctrine par ascension\n" + doctrine_effects[doctrine_key]
+		else:
+			doctrine_button.text = doctrine_names[doctrine_key] + "\n" + doctrine_effects[doctrine_key]
+		doctrine_button.disabled = automation_doctrine != "" or distance_m < 1500.0 or not requirements_met or not cost_met
 	for relic_key_variant in relic_button_refs.keys():
 		var relic_key := str(relic_key_variant)
 		var relic_button := relic_button_refs[relic_key_variant] as Button
@@ -2141,6 +2219,7 @@ func _perform_prestige() -> void:
 	upgrade_levels = {"arms": 0, "method": 0, "rest": 0, "stonework": 0, "assistant": 0, "winch": 0, "scribe": 0}
 	specialization = ""
 	specialization_mastery = false
+	automation_doctrine = ""
 	_rebuild_assistants()
 	_rebuild_winches()
 	_rebuild_scribe_station()
@@ -2298,7 +2377,7 @@ func _choose_event(event_id: int, choice_index: int) -> void:
 	_save_game()
 
 func _save_game() -> void:
-	var data := {"ascension_count": ascension_count, "divine_relics": divine_relics, "divine_trials_claimed": divine_trials_claimed, "mountain_trials_claimed": mountain_trials_claimed, "lifetime_active_push_seconds": lifetime_active_push_seconds, "lifetime_stamina_recovered": lifetime_stamina_recovered, "lifetime_high_momentum_seconds": lifetime_high_momentum_seconds, "tutorial_seen": tutorial_seen, "shadows_enabled": shadows_enabled, "fullscreen_enabled": fullscreen_enabled, "audio_volume_step": audio_volume_step, "heroic_burst_cooldown": heroic_burst_cooldown, "specialization": specialization, "specialization_mastery": specialization_mastery, "distance_m": distance_m, "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "divine_favor_spent": divine_favor_spent, "divine_blessings": divine_blessings, "stone_fragments": stone_fragments, "stamina": stamina, "push_momentum": push_momentum, "upgrade_levels": upgrade_levels, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "milestones_claimed": milestone_claimed, "chronicle_entries": chronicle_entries, "saved_at": int(Time.get_unix_time_from_system())}
+	var data := {"ascension_count": ascension_count, "divine_relics": divine_relics, "divine_trials_claimed": divine_trials_claimed, "mountain_trials_claimed": mountain_trials_claimed, "lifetime_active_push_seconds": lifetime_active_push_seconds, "lifetime_stamina_recovered": lifetime_stamina_recovered, "lifetime_high_momentum_seconds": lifetime_high_momentum_seconds, "tutorial_seen": tutorial_seen, "shadows_enabled": shadows_enabled, "fullscreen_enabled": fullscreen_enabled, "audio_volume_step": audio_volume_step, "heroic_burst_cooldown": heroic_burst_cooldown, "specialization": specialization, "specialization_mastery": specialization_mastery, "automation_doctrine": automation_doctrine, "distance_m": distance_m, "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "divine_favor_spent": divine_favor_spent, "divine_blessings": divine_blessings, "stone_fragments": stone_fragments, "stamina": stamina, "push_momentum": push_momentum, "upgrade_levels": upgrade_levels, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "milestones_claimed": milestone_claimed, "chronicle_entries": chronicle_entries, "saved_at": int(Time.get_unix_time_from_system())}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file:
 		file.store_string(JSON.stringify(data))
@@ -2318,6 +2397,9 @@ func _load_game() -> void:
 	heroic_burst_cooldown = clampf(float(parsed.get("heroic_burst_cooldown", 0.0)), 0.0, 35.0)
 	specialization = str(parsed.get("specialization", ""))
 	specialization_mastery = bool(parsed.get("specialization_mastery", false))
+	automation_doctrine = str(parsed.get("automation_doctrine", ""))
+	if automation_doctrine not in ["", "traction", "archive", "cooperative"]:
+		automation_doctrine = ""
 	distance_m = float(parsed.get("distance_m", 0.0))
 	effort = float(parsed.get("effort", 0.0))
 	knowledge = float(parsed.get("knowledge", 0.0))

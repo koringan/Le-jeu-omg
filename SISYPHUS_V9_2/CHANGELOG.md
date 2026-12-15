@@ -1,3 +1,9 @@
+## V10.58 — Doctrines d’automatisation
+- Ajout de trois configurations exclusives qui spécialisent les infrastructures : traction, archivage du savoir ou coopération des ateliers.
+- Chaque doctrine exige des bâtiments précis, un seuil de 1 500 m et un investissement de ressources.
+- Les effets influencent aussi les gains hors ligne via les multiplicateurs de production existants.
+- Choix conservé dans la sauvegarde et réinitialisé au prestige.
+
 ## V10.57 — Récits au-delà du seuil
 - Ajout des événements 14 à 17 entre 7 000 et 8 500 m, avec quatre scènes mythologiques et huit choix de progression.
 - Récompenses diversifiées pour soutenir les spécialisations active, automatique et savoir.

@@ -1,4 +1,11 @@
-# SISYPHUS – An Incremental Myth | V10.57
+# SISYPHUS – An Incremental Myth | V10.58
+
+## V10.58 — Doctrines d’automatisation
+- À partir de 1 500 m, choix d’une doctrine unique par ascension, selon les infrastructures construites.
+- Chaîne de traction : aide + treuil, 12 éclats, +28 % de force passive.
+- Cercle des archivistes : aide + scribe, 80 savoir, +30 % de production de savoir.
+- Atelier coopératif : atelier Nv.2 + aide Nv.2 + treuil, 18 éclats + 45 savoir, +18 % force passive et +15 % récupération.
+- Choix inscrit dans la chronique, sauvegardé et réinitialisé au prestige.
 
 ## V10.57 — Quatre nouveaux récits de haute altitude
 - Événements 14 à 17 entre 7 000 et 8 500 m : jardins des Hespérides, labyrinthe de Dédale, miroir de Narcisse et porte du firmament.
