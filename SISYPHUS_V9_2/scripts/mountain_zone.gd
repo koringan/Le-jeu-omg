@@ -14,17 +14,28 @@ func build(_parent: Node) -> void:
 	terrain_material.roughness = 0.95
 	var path := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
-	mesh.size = Vector3(9, 1.2, 65)
+	mesh.size = Vector3(9, 1.2, 10000)
 	path.mesh = mesh
-	path.position = Vector3(0, 3.8, -25)
+	path.position = Vector3(0, 0.6 + 5001.0 * 0.139173, -5000)
 	path.rotation.x = deg_to_rad(8)
 	path.material_override = terrain_material
 	add_child(path)
+	var ramp_body := StaticBody3D.new()
+	ramp_body.name = "MountainCollision"
+	ramp_body.position = path.position
+	ramp_body.rotation = path.rotation
+	var ramp_collision := CollisionShape3D.new()
+	var ramp_shape := BoxShape3D.new()
+	ramp_shape.size = mesh.size
+	ramp_collision.shape = ramp_shape
+	ramp_body.add_child(ramp_collision)
+	add_child(ramp_body)
 	var mountain := MeshInstance3D.new()
 	var mountain_mesh := BoxMesh.new()
-	mountain_mesh.size = Vector3(48, 24, 75)
+	mountain_mesh.size = Vector3(48, 24, 10000)
 	mountain.mesh = mountain_mesh
-	mountain.position = Vector3(0, -12, -30)
+	mountain.position = path.position - Vector3(0, 12.6, 0)
+	mountain.rotation = path.rotation
 	mountain.material_override = terrain_material
 	add_child(mountain)
 	landmark_root = Node3D.new()
