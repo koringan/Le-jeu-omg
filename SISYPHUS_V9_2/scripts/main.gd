@@ -1,5 +1,7 @@
 extends Node3D
 
+# V10.27: keyboard shortcuts for the skill tree and overlay dismissal.
+
 # V10.26: dedicated three-branch skill tree screen.
 
 # V10.25: branching upgrades with enforced prerequisites.
@@ -189,9 +191,18 @@ func _input(event: InputEvent) -> void:
 		active_push = false
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
-		_toggle_pause()
-		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_ESCAPE:
+			if is_instance_valid(skill_tree_panel) and skill_tree_panel.visible:
+				_toggle_skill_tree()
+			elif is_instance_valid(chronicle_panel) and chronicle_panel.visible:
+				_toggle_chronicle()
+			else:
+				_toggle_pause()
+			return
+		if event.keycode == KEY_K and not game_paused:
+			_toggle_skill_tree()
+			return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		active_push = event.pressed
 	if event is InputEventMouseButton and event.pressed:
@@ -724,7 +735,7 @@ func _build_ui() -> void:
 	biome_bar.custom_minimum_size = Vector2(280, 9)
 	stats.add_child(biome_bar)
 	var hint := Label.new()
-	hint.text = "Maintenir clic gauche ou ESPACE : pousser  |  Molette : zoom  |  R : caméra  |  Échap : pause"
+	hint.text = "Clic / ESPACE : pousser  |  K : compétences  |  Molette : zoom  |  R : caméra  |  Échap : fermer / pause"
 	hint.position = Vector2(18, 345)
 	layer.add_child(hint)
 	pause_button = Button.new()
