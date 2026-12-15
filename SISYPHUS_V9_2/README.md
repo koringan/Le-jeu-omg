@@ -1,4 +1,9 @@
-# SISYPHUS – An Incremental Myth | V10.59
+# SISYPHUS – An Incremental Myth | V10.60
+
+## V10.60 — Récits liés aux infrastructures
+- Trois événements à 9 000, 9 500 et 10 000 m adaptent leur texte et leurs choix aux niveaux de l’atelier, à la doctrine et au réseau mécanique.
+- Les récompenses de la forge évoluent avec l’atelier ; le conseil divin spécialise la récompense selon la doctrine ; l’héritage tient compte du niveau cumulé des machines.
+- Les choix restent facultatifs et utilisent le système de sauvegarde et de chronique existant.
 
 ## V10.59 — Infrastructures vivantes
 - Atelier de pierre visible dès le premier niveau : établi et blocs, puis échafaudage, marteau animé et foyer émissif selon les niveaux.

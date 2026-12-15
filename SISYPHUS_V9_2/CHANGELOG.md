@@ -1,3 +1,7 @@
+## V10.60 — Récits liés aux infrastructures
+- Trois événements à 9 000, 9 500 et 10 000 m réagissent à l’atelier, à la doctrine d’automatisation et au réseau mécanique.
+- Récompenses conditionnelles : forge renforcée selon son niveau, bonus spécialisé selon la doctrine, héritage adapté au développement des machines.
+
 ## V10.59 — Infrastructures vivantes
 - Ajout d’un atelier de pierre évolutif et visible dans le monde, avec établi, blocs, échafaudage, marteau animé et foyer émissif.
 - Les treuils gagnent des renforts et engrenages selon leur niveau.

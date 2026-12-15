@@ -1,6 +1,9 @@
 # SISYPHUS — An Incremental Myth
 
-## Version de travail : V10.59
+## Version de travail : V10.60
+
+### V10.60 — Récits liés aux infrastructures
+- Événements 18–20 à 9 000–10 000 m : choix et récompenses adaptés à l’atelier, à la doctrine et au réseau mécanique.
 
 ### V10.59 — Infrastructures vivantes
 - Atelier de pierre visible et évolutif, renforts/engrenages sur les treuils, accumulation de livres autour du scribe.

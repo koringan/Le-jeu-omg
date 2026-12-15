@@ -20,6 +20,9 @@ const EVENTS := {
 	15: {"title":"Le labyrinthe de Dédale", "text":"Des couloirs mécaniques s’ouvrent sous le sentier. Dédale te propose de réveiller ses machines ou de concentrer leur ingénierie dans tes propres bras.", "choices":["Réactiver le mécanisme (+2 force passive, +20 éclats).", "Forger une nouvelle méthode (+5 force active, +500 effort)."]},
 	16: {"title":"Le miroir de Narcisse", "text":"Un miroir d’eau révèle toutes tes ascensions passées. Tu peux réclamer la reconnaissance des dieux ou comprendre enfin pourquoi le rocher revient toujours.", "choices":["Accepter le reflet (+7 faveurs divines).", "Déchiffrer le cycle (+320 savoir, +0,30 savoir/s)."]},
 	17: {"title":"La porte du firmament", "text":"À 8 500 mètres, la montagne s’ouvre sur une porte suspendue dans le ciel. Une dernière décision sépare la puissance brute de l’héritage que tu laisseras derrière toi.", "choices":["Laisser une trace éternelle (+8 faveurs, +0,35 savoir/s).", "Briser la porte (+6 force active, +3 force passive)."]}
+	18: {"title":"La forge des bâtisseurs", "text":"À 9 000 mètres, une forge antique reconnaît les machines que tu as construites. Son feu réagit à la qualité de ton atelier.", "choices":["Consacrer l’atelier (+force passive, éclats).", "Étudier les plans (+savoir, savoir/s)."]},
+	19: {"title":"Le conseil des mécanismes", "text":"À 9 500 mètres, les artisans divins débattent de la doctrine qui guide ton ascension.", "choices":["Renforcer la doctrine (+bonus lié à ton choix).", "Refuser toute doctrine (+faveur divine)."]},
+	20: {"title":"L’héritage de Sisyphe", "text":"À 10 000 mètres, tes constructions forment un réseau vivant. Les dieux proposent de le transmettre ou de le pousser jusqu’à ses limites.", "choices":["Transmettre le réseau (+savoir et récupération).", "Libérer toute la puissance (+force active et passive)."]}
 }
 var seen: Dictionary = {}
 

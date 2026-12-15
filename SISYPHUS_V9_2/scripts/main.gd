@@ -2470,6 +2470,39 @@ func _choose_event(event_id: int, choice_index: int) -> void:
 			else:
 				push_power += 6.0
 				passive_power += 3.0
+		18:
+			var workshop_level := int(upgrade_levels.get("stonework", 0))
+			if choice_index == 0:
+				passive_power += 2.2 if workshop_level >= 3 else 1.1
+				stone_fragments += 18 if workshop_level >= 3 else 9
+			else:
+				knowledge += 420.0
+				passive_knowledge += 0.38
+		19:
+			if choice_index == 0:
+				match automation_doctrine:
+					"traction":
+						passive_power += 2.0
+					"archive":
+						knowledge += 500.0
+						passive_knowledge += 0.45
+					"cooperative":
+						passive_power += 1.2
+						stamina_recovery += 1.0
+					_:
+						push_power += 2.5
+						passive_power += 0.8
+			else:
+				divine_favor += 5
+		20:
+			var network_level := int(upgrade_levels.get("assistant", 0)) + int(upgrade_levels.get("winch", 0)) + int(upgrade_levels.get("stonework", 0))
+			if choice_index == 0:
+				knowledge += 650.0
+				passive_knowledge += 0.55
+				stamina_recovery += 0.5 if network_level >= 8 else 0.25
+			else:
+				push_power += 8.0 if network_level >= 8 else 5.0
+				passive_power += 4.0 if network_level >= 8 else 2.0
 	event_panel.visible = false
 	_play_sfx(event_sfx)
 	# Si une progression hors ligne a franchi plusieurs zones, les événements
