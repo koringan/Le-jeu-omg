@@ -16,7 +16,7 @@ var active_push := false
 var push_power := 2.4
 var passive_power := 0.18
 var stamina_recovery := 7.0
-var upgrade_levels := {"arms": 0, "method": 0, "rest": 0, "stonework": 0}
+var upgrade_levels := {"arms": 0, "method": 0, "rest": 0, "stonework": 0, "assistant": 0}
 var last_zone := -1
 var sisyphus: Node3D
 var boulder: Node3D
@@ -164,6 +164,42 @@ func _material(color: Color) -> StandardMaterial3D:
 	mat.roughness = 0.92
 	return mat
 
+func _rebuild_assistants() -> void:
+	for helper in assistants:
+		if is_instance_valid(helper):
+			helper.queue_free()
+	assistants.clear()
+	for i in range(int(upgrade_levels.get("assistant", 0))):
+		var helper := Node3D.new()
+		helper.position = Vector3(1.55 + float(i % 3) * 0.65, 0.0, 0.65 + float(i / 3) * 0.55)
+		add_child(helper)
+		var tunic := MeshInstance3D.new()
+		var tunic_mesh := CapsuleMesh.new()
+		tunic_mesh.radius = 0.24
+		tunic_mesh.height = 0.95
+		tunic.mesh = tunic_mesh
+		tunic.position.y = 0.75
+		tunic.material_override = _material(Color("596b70"))
+		helper.add_child(tunic)
+		var head := MeshInstance3D.new()
+		var head_mesh := SphereMesh.new()
+		head_mesh.radius = 0.19
+		head_mesh.height = 0.38
+		head.mesh = head_mesh
+		head.position.y = 1.43
+		head.material_override = _material(Color("c99a72"))
+		helper.add_child(head)
+		var arm := MeshInstance3D.new()
+		var arm_mesh := CapsuleMesh.new()
+		arm_mesh.radius = 0.09
+		arm_mesh.height = 0.58
+		arm.mesh = arm_mesh
+		arm.position = Vector3(0.0, 1.0, -0.3)
+		arm.rotation_degrees = Vector3(-48, 0, 0)
+		arm.material_override = _material(Color("c99a72"))
+		helper.add_child(arm)
+		assistants.append(helper)
+
 func _animate_climb(delta: float, speed: float) -> void:
 	if is_instance_valid(sisyphus):
 		var bob := sin(Time.get_ticks_msec() * 0.012) * 0.035 if active_push and stamina > 0.0 else 0.0
@@ -171,6 +207,10 @@ func _animate_climb(delta: float, speed: float) -> void:
 	if is_instance_valid(boulder):
 		boulder.position.z = -1.15 - fmod(distance_m * 0.08, 3.0)
 		boulder.rotation.x -= speed * delta * 0.45
+	for i in range(assistants.size()):
+		if is_instance_valid(assistants[i]):
+			assistants[i].position.y = sin(Time.get_ticks_msec() * 0.006 + float(i)) * 0.025
+			assistants[i].position.z = 0.65 + float(i / 3) * 0.55 - fmod(distance_m * 0.08, 3.0)
 
 func _build_ui() -> void:
 	var layer := CanvasLayer.new()
@@ -196,7 +236,7 @@ func _build_ui() -> void:
 	layer.add_child(hint)
 	var upgrades := PanelContainer.new()
 	upgrades.position = Vector2(18, 215)
-	upgrades.custom_minimum_size = Vector2(310, 190)
+	upgrades.custom_minimum_size = Vector2(310, 260)
 	layer.add_child(upgrades)
 	upgrade_panel = VBoxContainer.new()
 	upgrades.add_child(upgrade_panel)
@@ -208,6 +248,7 @@ func _build_ui() -> void:
 	_add_upgrade_button("method", "Méthode de poussée")
 	_add_upgrade_button("rest", "Récupération")
 	_add_upgrade_button("stonework", "Atelier de pierre")
+	_add_upgrade_button("assistant", "Aide mécanique")
 	event_panel = PanelContainer.new()
 	event_panel.visible = false
 	event_panel.set_anchors_preset(Control.PRESET_CENTER)
@@ -239,6 +280,12 @@ func _buy_upgrade(key: String) -> void:
 			return
 		stone_fragments -= fragment_cost
 		passive_power += 0.18
+	elif key == "assistant":
+		var knowledge_cost := _assistant_cost(level)
+		if knowledge < knowledge_cost:
+			return
+		knowledge -= knowledge_cost
+		passive_power += 0.22
 	else:
 		var cost := _upgrade_cost(key, level)
 		if effort < cost:
@@ -249,8 +296,13 @@ func _buy_upgrade(key: String) -> void:
 			"method": passive_power += 0.12
 			"rest": stamina_recovery += 2.5
 	upgrade_levels[key] = level + 1
+	if key == "assistant":
+		_rebuild_assistants()
 	_update_ui()
 	_save_game()
+
+func _assistant_cost(level: int) -> int:
+	return int(ceil(10.0 * pow(1.7, level)))
 
 func _stonework_cost(level: int) -> int:
 	return int(ceil(3.0 * pow(1.8, level)))
@@ -274,11 +326,15 @@ func _update_ui() -> void:
 			elif child.text.begins_with("Méthode"): key = "method"
 			elif child.text.begins_with("Récupération"): key = "rest"
 			elif child.text.begins_with("Atelier de pierre"): key = "stonework"
+			elif child.text.begins_with("Aide mécanique"): key = "assistant"
 			if key != "":
 				var level: int = int(upgrade_levels[key])
 				if key == "stonework":
 					child.disabled = stone_fragments < _stonework_cost(level)
 					child.text = "Atelier de pierre Nv.%d — %d éclats" % [level, _stonework_cost(level)]
+				elif key == "assistant":
+					child.disabled = knowledge < _assistant_cost(level)
+					child.text = "Aide mécanique Nv.%d — %d savoir" % [level, _assistant_cost(level)]
 				else:
 					child.disabled = effort < _upgrade_cost(key, level)
 					var names := {"arms":"Bras endurcis", "method":"Méthode de poussée", "rest":"Récupération"}
@@ -343,6 +399,7 @@ func _load_game() -> void:
 	passive_power += float(upgrade_levels["method"]) * 0.12
 	stamina_recovery += float(upgrade_levels["rest"]) * 2.5
 	passive_power += float(upgrade_levels["stonework"]) * 0.18
+	passive_power += float(upgrade_levels["assistant"]) * 0.22
 	var saved_at := int(parsed.get("saved_at", 0))
 	if saved_at > 0:
 		var elapsed := clampf(float(Time.get_unix_time_from_system() - saved_at), 0.0, 28800.0)
