@@ -1,5 +1,12 @@
 # SISYPHUS – Journal des modifications
 
+## V10.23 — Événements mythologiques étendus
+- Ajout de quatre événements narratifs entre 2 500 et 4 000 mètres : le Fleuve des ombres, la Forge sous la montagne, le Jugement d’Athéna et le Dernier banquet.
+- Chaque choix apporte une conséquence durable ou immédiate : endurance, récupération, automatisation, force, savoir ou faveur divine.
+- Les événements utilisent le système de sauvegarde existant afin de ne pas se répéter après rechargement.
+- Agrandissement du panneau narratif pour accueillir les textes plus développés.
+
+
 ## V10.22 — Retour visuel de l'élan
 - La poussière produite pendant la poussée devient progressivement plus dense avec l'élan.
 - Sa teinte évolue du beige minéral vers un doré chaud, donnant un retour visuel immédiat sur la montée en puissance.

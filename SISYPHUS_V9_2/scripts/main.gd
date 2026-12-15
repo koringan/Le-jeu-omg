@@ -752,7 +752,7 @@ func _build_ui() -> void:
 	event_panel.visible = false
 	event_panel.set_anchors_preset(Control.PRESET_CENTER)
 	event_panel.position = Vector2(-260, -125)
-	event_panel.custom_minimum_size = Vector2(520, 250)
+	event_panel.custom_minimum_size = Vector2(560, 300)
 	layer.add_child(event_panel)
 	var event_box := VBoxContainer.new()
 	event_panel.add_child(event_box)
@@ -1092,6 +1092,34 @@ func _choose_event(event_id: int, choice_index: int) -> void:
 		4:
 			if choice_index == 0: effort += 80.0
 			else: knowledge += 30.0
+		5:
+			if choice_index == 0:
+				stamina = 100.0
+				stamina_recovery += 0.8
+			else:
+				knowledge += 45.0
+				passive_knowledge += 0.03
+		6:
+			if choice_index == 0:
+				passive_power += 0.18
+				stone_fragments += 3
+			else:
+				push_power += 1.4
+				effort += 100.0
+		7:
+			if choice_index == 0:
+				divine_favor += 1
+				push_power += 0.08
+				passive_power += 0.12
+			else:
+				knowledge += 70.0
+				passive_knowledge += 0.04
+		8:
+			if choice_index == 0:
+				divine_favor += 2
+			else:
+				stamina = 100.0
+				effort += 250.0
 	event_panel.visible = false
 	_play_sfx(event_sfx)
 	_update_ui()
