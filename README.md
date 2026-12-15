@@ -1,7 +1,7 @@
-## V11.7 — Matières procédurales par biome
-- Génère une texture minérale 128×128 déterministe, réutilisée sur la route, la montagne et les éléments de pierre.
-- Les teintes restent propres à chaque biome ; bruit multi-octave pour casser les aplats uniformes.
-- Coût limité à une texture partagée par biome, créée au changement de zone.
+## V11.8 — Relief de surface et normales minérales
+- Ajoute une normal map procédurale dérivée du même bruit que la texture albedo.
+- Active le relief sur la route, les falaises et les matériaux de pierre ; intensité modérée pour préserver la lisibilité.
+- Génère des mipmaps et corrige l’échelle UV pour éviter l’étirement sur les longues surfaces.
 
 ## V10.65 — Résonances divines
 - Combinaisons de pactes, spécialisations et doctrines avec bonus supplémentaires et contreparties atténuées.

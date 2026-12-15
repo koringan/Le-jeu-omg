@@ -22,6 +22,7 @@ var cliff_material: StandardMaterial3D
 var current_zone := 0
 var shared_materials: Dictionary = {}
 var biome_texture: Texture2D
+var biome_normal_texture: Texture2D
 
 func build(_parent: Node) -> void:
 	terrain_material = StandardMaterial3D.new()
@@ -102,10 +103,14 @@ func set_zone(index: int) -> void:
 	current_zone = next_zone
 	shared_materials.clear()
 	biome_texture = _build_biome_texture(current_zone)
+	biome_normal_texture = _build_biome_normal_texture(current_zone)
 	var z: Dictionary = ZONES[current_zone]
 	terrain_material.albedo_color = z.ground
 	terrain_material.albedo_texture = biome_texture
-	terrain_material.uv1_scale = Vector3(2.5, 2.5, 320.0)
+	terrain_material.normal_enabled = true
+	terrain_material.normal_texture = biome_normal_texture
+	terrain_material.normal_scale = 0.28
+	terrain_material.uv1_scale = Vector3(2.5, 320.0, 1.0)
 	terrain_material.roughness = 0.78 if current_zone == 2 else 0.96
 	terrain_material.emission_enabled = current_zone == 2
 	terrain_material.emission = Color("211019") if current_zone == 2 else Color.BLACK
@@ -329,6 +334,25 @@ func _build_biome_texture(zone_index: int) -> Texture2D:
 			var grain := sin(float(x) * 0.47 + sin(float(y) * 0.23)) * 0.025
 			var value := clampf(0.68 + sample * 0.25 + grain, 0.28, 1.0)
 			image.set_pixel(x, y, Color(value, value * 0.985, value * 0.96, 1.0))
+	image.generate_mipmaps()
+	return ImageTexture.create_from_image(image)
+
+func _build_biome_normal_texture(zone_index: int) -> Texture2D:
+	var noise := FastNoiseLite.new()
+	noise.seed = 110700 + zone_index * 7919
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	noise.frequency = 0.055
+	noise.fractal_octaves = 4
+	noise.fractal_gain = 0.52
+	noise.fractal_lacunarity = 2.0
+	var image := Image.create(128, 128, false, Image.FORMAT_RGBA8)
+	for y in range(128):
+		for x in range(128):
+			var dx := noise.get_noise_2d(float(x + 1), float(y)) - noise.get_noise_2d(float(x - 1), float(y))
+			var dy := noise.get_noise_2d(float(x), float(y + 1)) - noise.get_noise_2d(float(x), float(y - 1))
+			var normal := Vector3(-dx * 3.0, -dy * 3.0, 1.0).normalized()
+			image.set_pixel(x, y, Color(normal.x * 0.5 + 0.5, normal.y * 0.5 + 0.5, normal.z * 0.5 + 0.5, 1.0))
+	image.generate_mipmaps(true)
 	return ImageTexture.create_from_image(image)
 
 func _palette(role: String) -> Color:
@@ -636,7 +660,11 @@ func _shared_material(role: String) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.albedo_color = _palette(role)
 	material.albedo_texture = biome_texture
-	material.uv1_scale = Vector3(2.0, 2.0, 2.0)
+	material.uv1_scale = Vector3(2.0, 2.0, 1.0)
+	if role != "flame" and biome_normal_texture != null:
+		material.normal_enabled = true
+		material.normal_texture = biome_normal_texture
+		material.normal_scale = 0.2
 	material.roughness = 1.0
 	if role == "flame":
 		material.emission_enabled = true

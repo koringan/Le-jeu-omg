@@ -1,3 +1,8 @@
+# V11.8 — Relief minéral procédural
+- Génère une normal map à partir du bruit albedo du biome.
+- Applique un relief discret aux surfaces principales et aux pierres, avec intensité réduite pour les petits éléments.
+- Corrige les répétitions UV et génère les mipmaps des textures.
+
 # V11.7 — Textures procédurales minérales
 - Texture de bruit multi-octave 128×128 générée une fois par biome.
 - Réutilisation de la texture sur les surfaces de la route, la montagne et les matériaux de pierre.
