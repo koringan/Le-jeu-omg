@@ -75,6 +75,9 @@ var biome_effect_label: Label
 var biome_bar: ProgressBar
 var guardian_status_label: Label
 var guardian_progress_bar: ProgressBar
+var guardian_banner_label: Label
+var guardian_banner_timer := 0.0
+var guardian_impact_timer := 0.0
 var guardian_trials_claimed: Array[String] = []
 var guardian_trial_baselines: Dictionary = {}
 var prestige_button: Button
@@ -301,6 +304,12 @@ func _process(delta: float) -> void:
 	_process_divine_trials()
 	_process_mountain_trials()
 	_process_guardian_trials()
+	if guardian_banner_timer > 0.0:
+		guardian_banner_timer = maxf(0.0, guardian_banner_timer - delta)
+		if guardian_banner_timer <= 0.0 and is_instance_valid(guardian_banner_label):
+			guardian_banner_label.visible = false
+	if guardian_impact_timer > 0.0:
+		guardian_impact_timer = maxf(0.0, guardian_impact_timer - delta)
 	_animate_climb(delta, physical_speed)
 	var zone_index := int(distance_m / 500.0)
 	if zone_index != last_zone:
@@ -1248,6 +1257,9 @@ func _animate_climb(delta: float, speed: float) -> void:
 			atmosphere_particles.global_position = rock_position + Vector3(0.0, 4.0, 0.0)
 		var camera_target := rock_position + Vector3(0.0, 0.72, -1.0)
 		var camera_position := rock_position + Vector3(8.5, 6.4, 13.5) * camera_zoom
+		if guardian_impact_timer > 0.0:
+			var shake := guardian_impact_timer / 0.45 * 0.075
+			camera_position += Vector3(sin(float(Time.get_ticks_msec()) * 0.055) * shake, cos(float(Time.get_ticks_msec()) * 0.071) * shake * 0.65, 0.0)
 		follow_camera.global_position = follow_camera.global_position.lerp(camera_position, clampf(delta * 2.5, 0.0, 1.0))
 		follow_camera.look_at_from_position(follow_camera.global_position, camera_target, Vector3.UP)
 	if is_instance_valid(zone):
@@ -1339,6 +1351,17 @@ func _build_ui() -> void:
 	guardian_progress_bar.show_percentage = false
 	guardian_progress_bar.custom_minimum_size = Vector2(310, 8)
 	milestone_box.add_child(guardian_progress_bar)
+	guardian_banner_label = Label.new()
+	guardian_banner_label.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	guardian_banner_label.position = Vector2(0.0, 112.0)
+	guardian_banner_label.custom_minimum_size = Vector2(0.0, 44.0)
+	guardian_banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	guardian_banner_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	guardian_banner_label.add_theme_font_size_override("font_size", 24)
+	guardian_banner_label.add_theme_color_override("font_color", Color("f3d49a"))
+	guardian_banner_label.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.9))
+	guardian_banner_label.visible = false
+	ui_root.add_child(guardian_banner_label)
 	var stats := VBoxContainer.new()
 	panel.add_child(stats)
 	ui_label = Label.new()
@@ -2434,6 +2457,12 @@ func _process_guardian_trials() -> void:
 				zone.set_guardian_defeated(str(guardian_ids[key]))
 			var reward := int(trial.reward)
 			divine_favor += reward
+			if is_instance_valid(guardian_banner_label):
+				guardian_banner_label.text = "%s VAINCU — +%d FAVEURS DIVINES" % [str(trial.name).to_upper(), reward]
+				guardian_banner_label.modulate = Color.WHITE
+				guardian_banner_label.visible = true
+				guardian_banner_timer = 4.0
+				guardian_impact_timer = 0.45
 			chronicle_entries.append("%.0f m — Gardien vaincu : %s (+%d faveurs divines)." % [distance_m, str(trial.name), reward])
 			offline_summary = "%s vaincu — +%d faveurs divines." % [str(trial.name), reward]
 			_play_sfx(prestige_sfx)

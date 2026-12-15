@@ -1,3 +1,8 @@
+# V12.5 — Feedback de victoire des gardiens
+- Bannière centrée lors de la défaite d’un gardien, avec le nom et les faveurs gagnées.
+- Micro-secousse de caméra courte et amortie.
+- Disparition automatique de la bannière après quatre secondes.
+
 # V12.4 — Animation procédurale des gardiens
 - Pulsation de l’orbe d’Atlas, mouvements de têtes de Cerbère, oscillation de la lance d’Athéna et flottement de la flamme du Tartare.
 - Animations locales sans squelette, physique ou ombres supplémentaires.

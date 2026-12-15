@@ -1,7 +1,7 @@
-## V12.4 — Gardiens animés
-- Atlas fait pulser son orbe, les trois têtes de Cerbère bougent, la lance d’Athéna oscille et la flamme du Tartare flotte.
-- Animations procédurales légères, sans squelette ni simulation physique.
-- Les mouvements s’arrêtent quand le gardien est vaincu et reprennent après un nouveau prestige.
+## V12.5 — Récompense de rencontre
+- Une bannière cinématique annonce chaque gardien vaincu et la récompense obtenue.
+- Léger impact de caméra synchronisé à la victoire, puis retour au suivi normal.
+- La bannière disparaît automatiquement après quatre secondes et n’interrompt pas la simulation.
 
 ## V10.63 — Épreuves de spécialisation
 - Chaque voie possède un objectif de prestige distinct : Champion (120 s de poussée active), Ingénieur (8 niveaux d’infrastructure), Chroniqueur (250 savoir et 2 niveaux de scribe), Oracle (3 bénédictions divines). Tous exigent 3 000 m.
