@@ -12,6 +12,7 @@ const ZONES := [
 ]
 var terrain_material: StandardMaterial3D
 var landmark_root: Node3D
+var distant_ridge_root: Node3D
 var current_zone := 0
 var shared_materials: Dictionary = {}
 
@@ -50,6 +51,9 @@ func build(_parent: Node) -> void:
 	add_child(mountain)
 	landmark_root = Node3D.new()
 	add_child(landmark_root)
+	distant_ridge_root = Node3D.new()
+	distant_ridge_root.name = "DistantMountainRidges"
+	add_child(distant_ridge_root)
 	set_zone(0)
 
 func get_zone_name() -> String:
@@ -67,6 +71,12 @@ func recycle_landmarks(player_z: float) -> void:
 			var recycled_z := player_z - 55.0 - float(index) * 7.5
 			landmark.position.z = recycled_z
 			landmark.position.y = 0.6 + (1.0 - recycled_z) * tan(deg_to_rad(8.0))
+	for index in range(distant_ridge_root.get_child_count()):
+		var ridge := distant_ridge_root.get_child(index) as Node3D
+		if ridge.global_position.z > player_z + 18.0:
+			var recycled_z := player_z - 48.0 - float(index) * 34.0
+			ridge.position.z = recycled_z
+			ridge.position.y = 0.6 + (1.0 - recycled_z) * tan(deg_to_rad(8.0))
 
 func set_zone(index: int) -> void:
 	var next_zone := clampi(index, 0, ZONES.size() - 1)
@@ -86,7 +96,39 @@ func set_zone(index: int) -> void:
 		child.queue_free()
 	for i in range(8):
 		_add_landmark(i)
+	_rebuild_distant_ridges()
 	print("Zone atteinte : ", z.name, " — ", z.detail)
+
+
+func _rebuild_distant_ridges() -> void:
+	for child in distant_ridge_root.get_children():
+		distant_ridge_root.remove_child(child)
+		child.queue_free()
+	var ridge_mat := _shared_material("ridge")
+	var ridge_light_mat := _shared_material("ridge_light")
+	# Six low-poly formations recycle behind the camera: fixed mesh count,
+	# shared materials, no shadows and no per-frame geometry generation.
+	for index in range(6):
+		var group := Node3D.new()
+		group.name = "Ridge_%02d" % index
+		var side := -1.0 if index % 2 == 0 else 1.0
+		var ridge_z := -48.0 - float(index) * 34.0
+		group.position = Vector3(side * (24.5 + float(index % 3) * 2.0), 0.6 + (1.0 - ridge_z) * tan(deg_to_rad(8.0)), ridge_z)
+		distant_ridge_root.add_child(group)
+		for peak_index in range(3):
+			var peak := MeshInstance3D.new()
+			var peak_mesh := CylinderMesh.new()
+			peak_mesh.top_radius = 0.08
+			peak_mesh.bottom_radius = 7.0 + float((index + peak_index) % 3) * 2.0
+			peak_mesh.height = 13.0 + float((index * 2 + peak_index) % 4) * 4.0
+			peak_mesh.radial_segments = 5
+			peak_mesh.rings = 1
+			peak.mesh = peak_mesh
+			peak.position = Vector3((float(peak_index) - 1.0) * 6.0, peak_mesh.height * 0.5 - 1.0, -float(peak_index) * 2.5)
+			peak.rotation_degrees = Vector3(0.0, float((index * 37 + peak_index * 53) % 360), float(-7 + peak_index * 7))
+			peak.material_override = ridge_light_mat if peak_index == 1 else ridge_mat
+			peak.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			group.add_child(peak)
 
 func _palette(role: String) -> Color:
 	match current_zone:
@@ -108,6 +150,8 @@ func _palette(role: String) -> Color:
 				"dark": return Color("747d8d")
 				"wood": return Color("9296a0")
 				"flame": return Color("b9e8ff")
+	if role == "ridge": return Color("51483f")
+	if role == "ridge_light": return Color("75685b")
 	return Color("8a7767") if role == "stone" else Color("49443f") if role == "dark" else Color("514237") if role == "wood" else Color("ff9b52")
 
 func _add_landmark(index: int) -> void:

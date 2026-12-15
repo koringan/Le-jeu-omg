@@ -1,3 +1,8 @@
+## V10.46
+- Ajout de six formations montagneuses lointaines à silhouettes low-poly, recyclées au fil de l'ascension.
+- Reliefs différenciés par biome avec matériaux partagés ; ombres désactivées sur ces meshes de fond.
+- Nombre de formations et de meshes fixe : pas de génération continue pendant la partie.
+
 # V10.45 — Minéraux et fractures du rocher
 - Ajout de veines de fracture et de petits éclats de quartz fixés au rocher physique.
 - Matériaux réutilisés pour les détails, sans éclairage dynamique supplémentaire ni coût de simulation.

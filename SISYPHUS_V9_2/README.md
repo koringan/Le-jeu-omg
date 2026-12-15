@@ -1,4 +1,4 @@
-# SISYPHUS – An Incremental Myth | V10.45
+# SISYPHUS – An Incremental Myth | V10.46
 
 ## V10.43 — Silhouette et détails de Sisyphe
 - Refonte légère du personnage procédural : écharpe diagonale, broche, épaulières, brassards, genouillères et rivets en matériaux réutilisés.
@@ -134,3 +134,7 @@ Les personnages, rochers et décors sont des primitives générées par code. Le
 L'archive `SISYPHUS_Godot_Starter_V8.zip` reste intacte à la racine du dépôt. La V10.41 est la version de travail actuelle dans `SISYPHUS_V9_2` ; la V9.1 et l'archive V8 sont conservées séparément.
 
 **Dernière validation complète : V10.41** — import, analyse du projet, lancement de la scène en mode headless, export Windows 64 bits et publication de l'artefact réussis. Le comportement physique, l'équilibrage, le rendu, l'audio, le tutoriel et le placement des modèles restent à vérifier en session de jeu réelle. Aucun benchmark FPS ni test sur plusieurs configurations matérielles n'a encore été effectué.
+
+
+## V10.46 — Reliefs lointains
+Les crêtes montagneuses latérales ajoutent de la profondeur au paysage. Six formations low-poly sont recyclées derrière le joueur, leurs matériaux changent avec le biome et elles ne projettent pas d'ombres. Le nombre de meshes reste constant.
