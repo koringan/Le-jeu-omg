@@ -365,12 +365,7 @@ func _build_world() -> void:
 	world_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	world_environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	world_environment.tonemap_exposure = 1.08
-	world_environment.ssao_enabled = true
-	world_environment.ssao_radius = 1.45
-	world_environment.ssao_intensity = 1.15
-	world_environment.glow_enabled = true
-	world_environment.glow_intensity = 0.32
-	world_environment.glow_bloom = 0.08
+
 	world_environment.ambient_light_color = Color("a9b5c5")
 	world_environment.ambient_light_energy = 0.75
 	world_environment.fog_enabled = true
@@ -400,6 +395,13 @@ func _build_world() -> void:
 	sun_light.shadow_enabled = true
 	sun_light.directional_shadow_max_distance = 85.0
 	sun_light.shadow_bias = 0.035
+	var fill_light := DirectionalLight3D.new()
+	fill_light.name = "CoolSkyFill"
+	fill_light.rotation_degrees = Vector3(-18.0, 145.0, 0.0)
+	fill_light.light_color = Color("9aaec8")
+	fill_light.light_energy = 0.32
+	fill_light.shadow_enabled = false
+	add_child(fill_light)
 
 func _apply_zone_atmosphere(zone_index: int) -> void:
 	if not is_instance_valid(world_environment) or not is_instance_valid(sky_material) or not is_instance_valid(sun_light):
@@ -1232,8 +1234,11 @@ func _build_ui_theme() -> Theme:
 
 func _build_ui() -> void:
 	var layer := CanvasLayer.new()
-	layer.theme = _build_ui_theme()
 	add_child(layer)
+	var ui_root := Control.new()
+	ui_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ui_root.theme = _build_ui_theme()
+	layer.add_child(ui_root)
 	var panel := PanelContainer.new()
 	panel.position = Vector2(18, 18)
 	panel.custom_minimum_size = Vector2(310, 395)
@@ -1352,7 +1357,7 @@ func _build_ui() -> void:
 		{"key":"scribe", "title":"Scribe et chroniques"}
 	]:
 		_add_upgrade_button(str(upgrade.key), str(upgrade.title))
-	_build_skill_tree(layer)
+	_build_skill_tree(ui_root)
 	prestige_button = Button.new()
 	prestige_button.text = "Offrande aux dieux"
 	prestige_button.pressed.connect(_perform_prestige)
@@ -1722,7 +1727,7 @@ func _active_synergy_names() -> Array[String]:
 		names.append("Forge divine : +12 % passif")
 	return names
 
-func _build_skill_tree(layer: CanvasLayer) -> void:
+func _build_skill_tree(layer: Control) -> void:
 	skill_tree_panel = PanelContainer.new()
 	skill_tree_panel.visible = false
 	skill_tree_panel.set_anchors_preset(Control.PRESET_CENTER)

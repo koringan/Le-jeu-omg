@@ -1,4 +1,4 @@
-## V11.3 — Rocher facetté et identité visuelle
+## V11.4 — Interface et éclairage compatibles
 - Quatre événements supplémentaires entre 10 500 et 12 000 m, avec récompenses qui s’adaptent au pacte divin.
 - Les résonances de pacte actives accordent +2 faveurs supplémentaires au prestige à partir de 5 000 m ; bonus archivé dans le registre et les chroniques.
 - Quatre nouveaux serments prolongent la progression jusqu’à 30 000 m.

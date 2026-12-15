@@ -1,3 +1,9 @@
+# V11.4 — Correctifs UI et éclairage multi-renderer
+- Corrige l’application du thème : le thème est désormais porté par un Control racine, pas par CanvasLayer.
+- Retire les options SSAO non prises en charge par le renderer Compatibility.
+- Ajoute une lumière de remplissage sans ombres pour mieux détacher les silhouettes.
+- Conserve le rocher low-poly facetté introduit en V11.3.
+
 # V11.3 — Rocher low-poly sculpté
 - Remplace le rocher sphérique par un maillage icosaédrique subdivisé, irrégulier et à normales plates.
 - Conserve la collision physique sphérique pour la stabilité de la simulation.
