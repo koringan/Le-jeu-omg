@@ -2937,6 +2937,9 @@ func _perform_prestige() -> void:
 	pantheon_devotion["athena"] = mini(20, int(pantheon_devotion["athena"]) + athena_devotion_gain)
 	pantheon_devotion["hephaestus"] = mini(20, int(pantheon_devotion["hephaestus"]) + hephaestus_devotion_gain)
 	var pantheon_devotion_gained := {"zeus":zeus_devotion_gain, "athena":athena_devotion_gain, "hephaestus":hephaestus_devotion_gain}
+	if zeus_devotion_gain > 0: chronicle_entries.append("%.0f m — Dévotion à Zeus : rang permanent %d/20 (+0,5 %% poussée)." % [distance_m, int(pantheon_devotion["zeus"])])
+	if athena_devotion_gain > 0: chronicle_entries.append("%.0f m — Dévotion à Athéna : rang permanent %d/20 (+0,5 %% savoir)." % [distance_m, int(pantheon_devotion["athena"])])
+	if hephaestus_devotion_gain > 0: chronicle_entries.append("%.0f m — Dévotion à Héphaïstos : rang permanent %d/20 (+0,5 %% passif)." % [distance_m, int(pantheon_devotion["hephaestus"])])
 	var ascension_record := {"number": ascension_count + 1, "distance": distance_m, "specialization": specialization, "mastery": specialization_mastery, "doctrine": automation_doctrine, "infrastructure": infrastructure_levels, "guardians_defeated": guardian_trials_claimed.duplicate(), "guardian_count": guardian_trials_claimed.size(), "pantheon_devotion": pantheon_devotion.duplicate(), "pantheon_devotion_gained": pantheon_devotion_gained, "favor_gained": gained + specialization_trial_reward + pact_resonance_reward, "specialization_trial": specialization_trial_reward > 0, "divine_pact": divine_pact, "pact_resonance": _divine_pact_resonance(), "pact_resonance_reward": pact_resonance_reward}
 	ascension_records.push_front(ascension_record)
 	while ascension_records.size() > 12:
@@ -3333,6 +3336,7 @@ func _load_game() -> void:
 			distance_m += offline_gain
 			effort += offline_gain
 			knowledge += offline_knowledge
+			lifetime_knowledge_generated += offline_knowledge
 			stone_fragments += maxi(0, int(floor(distance_m / 100.0)) - int(floor(previous_distance / 100.0)))
 			# Le palier suivant doit tenir compte des mètres déjà gagnés hors ligne,
 			# sinon le premier traitement en jeu attribue une seconde fois les mêmes éclats.
