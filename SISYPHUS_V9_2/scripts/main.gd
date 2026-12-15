@@ -696,31 +696,39 @@ func _add_upgrade_button(key: String, title: String) -> void:
 
 func _upgrade_description(key: String) -> String:
 	var level := int(upgrade_levels.get(key, 0))
+	var display_name := key.capitalize()
 	var effect := ""
 	var cost := ""
 	match key:
 		"arms":
+			display_name = "Bras endurcis"
 			effect = "+0,75 force de poussée active par niveau."
 			cost = "%.0f effort" % _upgrade_cost(key, level)
 		"method":
+			display_name = "Méthode de poussée"
 			effect = "+0,12 force de progression automatique par niveau."
 			cost = "%.0f effort" % _upgrade_cost(key, level)
 		"rest":
+			display_name = "Récupération"
 			effect = "+2,5 endurance récupérée par seconde par niveau."
 			cost = "%.0f effort" % _upgrade_cost(key, level)
 		"stonework":
+			display_name = "Atelier de pierre"
 			effect = "+0,18 force automatique par niveau."
 			cost = "%d éclats de pierre" % _stonework_cost(level)
 		"assistant":
+			display_name = "Aide mécanique"
 			effect = "Ajoute un assistant visible et +0,22 force automatique."
 			cost = "%d savoir" % _assistant_cost(level)
 		"winch":
+			display_name = "Treuil de fortune"
 			effect = "Ajoute un treuil visible et +0,42 force automatique."
 			cost = "%d éclats de pierre" % _winch_cost(level)
 		"scribe":
+			display_name = "Scribe et chroniques"
 			effect = "Ajoute un scribe visible et +0,12 savoir par seconde."
 			cost = "%.0f effort" % _scribe_cost(level)
-	return "%s\nNiveau actuel : %d → %d\nEffet du prochain niveau : %s\nCoût : %s" % [key.capitalize(), level, level + 1, effect, cost]
+	return "%s\nNiveau actuel : %d → %d\nEffet du prochain niveau : %s\nCoût : %s" % [display_name, level, level + 1, effect, cost]
 
 func _buy_upgrade(key: String) -> void:
 	var level: int = int(upgrade_levels[key])
@@ -828,6 +836,7 @@ func _update_ui() -> void:
 			elif child.text.begins_with("Scribe et chroniques"): key = "scribe"
 			if key != "":
 				var level: int = int(upgrade_levels[key])
+				child.tooltip_text = _upgrade_description(key)
 				if key == "stonework":
 					child.disabled = stone_fragments < _stonework_cost(level)
 					child.text = "Atelier de pierre Nv.%d — %d éclats" % [level, _stonework_cost(level)]
