@@ -165,6 +165,8 @@ var camera_orbit_dragging := false
 var camera_orbit_sensitivity := 0.006
 var camera_lateral_offset := 0.0
 var camera_lateral_current := 0.0
+var camera_explore_offset := Vector3.ZERO
+var camera_explore_velocity := Vector3.ZERO
 var last_dust_amount := -1
 var last_dust_color := Color(-1.0, -1.0, -1.0)
 var last_dust_emitting := false
@@ -414,12 +416,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.keycode == KEY_SHIFT and not game_paused:
 			_activate_heroic_burst()
 			return
-		if event.keycode == KEY_LEFT or event.keycode == KEY_A:
-			camera_lateral_offset = clampf(camera_lateral_offset - 1.0, -5.0, 5.0)
-			return
-		if event.keycode == KEY_RIGHT or event.keycode == KEY_D:
-			camera_lateral_offset = clampf(camera_lateral_offset + 1.0, -5.0, 5.0)
-			return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if is_instance_valid(tutorial_panel) and tutorial_panel.visible:
 			return
@@ -431,6 +427,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		camera_orbit_yaw = 0.56
 		camera_orbit_pitch = 0.36
 		camera_lateral_offset = 0.0
+		camera_explore_offset = Vector3.ZERO
+		camera_explore_velocity = Vector3.ZERO
 
 func _build_world() -> void:
 	var env := WorldEnvironment.new()
@@ -1352,10 +1350,24 @@ func _animate_climb(delta: float, speed: float) -> void:
 		var camera_target := rock_position + Vector3(0.0, 0.72, -1.0)
 		var camera_direction := Vector3(sin(camera_orbit_yaw) * cos(camera_orbit_pitch), sin(camera_orbit_pitch), cos(camera_orbit_yaw) * cos(camera_orbit_pitch))
 		var camera_side := Vector3(cos(camera_orbit_yaw), 0.0, -sin(camera_orbit_yaw))
+		var camera_forward := Vector3(-sin(camera_orbit_yaw), 0.0, -cos(camera_orbit_yaw))
+		var explore_axis := Vector2.ZERO
+		if Input.is_key_pressed(KEY_Q) or Input.is_key_pressed(KEY_A): explore_axis.x -= 1.0
+		if Input.is_key_pressed(KEY_D): explore_axis.x += 1.0
+		if Input.is_key_pressed(KEY_Z) or Input.is_key_pressed(KEY_W): explore_axis.y += 1.0
+		if Input.is_key_pressed(KEY_S): explore_axis.y -= 1.0
+		if explore_axis.length_squared() > 1.0: explore_axis = explore_axis.normalized()
+		var desired_explore_velocity := (camera_side * explore_axis.x + camera_forward * explore_axis.y) * 5.4
+		camera_explore_velocity = camera_explore_velocity.move_toward(desired_explore_velocity, delta * 11.0)
+		camera_explore_offset += camera_explore_velocity * delta
+		if camera_explore_offset.length() > 12.0:
+			camera_explore_offset = camera_explore_offset.normalized() * 12.0
+			camera_explore_velocity = Vector3.ZERO
 		camera_lateral_current = move_toward(camera_lateral_current, camera_lateral_offset, delta * 4.0)
 		var lateral_shift := camera_side * camera_lateral_current
-		camera_target += lateral_shift
-		var camera_position := rock_position + lateral_shift + camera_direction * 17.45 * camera_zoom
+		var exploration_shift := camera_explore_offset + lateral_shift
+		camera_target += exploration_shift
+		var camera_position := rock_position + exploration_shift + camera_direction * 17.45 * camera_zoom
 		var camera_query := PhysicsRayQueryParameters3D.create(camera_target, camera_position)
 		if is_instance_valid(boulder):
 			camera_query.exclude = [boulder.get_rid()]
@@ -1385,8 +1397,8 @@ func _ui_button_style(fill: Color, outline: Color) -> StyleBoxFlat:
 func _build_ui_theme() -> Theme:
 	var ui_theme := Theme.new()
 	var panel_style := StyleBoxFlat.new()
-	panel_style.bg_color = Color(0.035, 0.045, 0.058, 0.93)
-	panel_style.border_color = Color("806744")
+	panel_style.bg_color = Color(0.035, 0.045, 0.058, 0.84)
+	panel_style.border_color = Color(0.63, 0.49, 0.30, 0.82)
 	panel_style.set_border_width_all(1)
 	panel_style.set_corner_radius_all(10)
 	panel_style.content_margin_left = 14.0
@@ -1468,6 +1480,7 @@ func _build_ui() -> void:
 	guardian_banner_label.visible = false
 	ui_root.add_child(guardian_banner_label)
 	var stats := VBoxContainer.new()
+	stats.add_theme_constant_override("separation", 8)
 	panel.add_child(stats)
 	ui_label = Label.new()
 	ui_label.add_theme_font_size_override("font_size", 17)
@@ -1519,10 +1532,21 @@ func _build_ui() -> void:
 	biome_bar.show_percentage = false
 	biome_bar.custom_minimum_size = Vector2(280, 9)
 	stats.add_child(biome_bar)
+	var hint_panel := PanelContainer.new()
+	hint_panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	hint_panel.offset_left = 18.0
+	hint_panel.offset_top = -42.0
+	hint_panel.offset_right = -18.0
+	hint_panel.offset_bottom = -10.0
+	hint_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui_root.add_child(hint_panel)
 	var hint := Label.new()
-	hint.text = "Clic / ESPACE : pousser  |  MAJ : poussée héroïque  |  K : compétences  |  Clic droit + glisser : orbiter  |  Molette : zoom  |  F3 : FPS  |  R : recentrer  |  Échap : pause"
-	hint.position = Vector2(18, 390)
-	ui_root.add_child(hint)
+	hint.text = "CLIC / ESPACE : POUSSER   ·   MAJ : HÉROÏQUE   ·   K : COMPÉTENCES   ·   CLIC DROIT : ORBITE   ·   ZQSD : EXPLORER   ·   MOLETTE : ZOOM   ·   F3 : FPS   ·   ÉCHAP : PAUSE"
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	hint.add_theme_font_size_override("font_size", 10)
+	hint.add_theme_color_override("font_color", Color("f0dfc2"))
+	hint_panel.add_child(hint)
 	performance_label = Label.new()
 	performance_label.position = Vector2(18, 18)
 	performance_label.add_theme_font_size_override("font_size", 12)
@@ -1545,6 +1569,7 @@ func _build_ui() -> void:
 	upgrade_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	upgrades.add_child(upgrade_scroll)
 	upgrade_panel = VBoxContainer.new()
+	upgrade_panel.add_theme_constant_override("separation", 7)
 	upgrade_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	upgrade_scroll.add_child(upgrade_panel)
 	var heading := Label.new()

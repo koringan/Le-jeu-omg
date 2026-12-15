@@ -34,6 +34,8 @@ var shared_materials: Dictionary = {}
 var decorative_lights: Array[OmniLight3D] = []
 var biome_texture: Texture2D
 var biome_normal_texture: Texture2D
+var terrain_shape_noise: FastNoiseLite
+var terrain_detail_noise: FastNoiseLite
 
 func build(_parent: Node) -> void:
 	terrain_material = StandardMaterial3D.new()
@@ -103,7 +105,7 @@ func recycle_landmarks(player_z: float) -> void:
 			# lorsque plusieurs éléments sont recyclés pendant la même image.
 			var recycled_z := player_z - 55.0 - float(index) * 7.5
 			landmark.position.z = recycled_z
-			landmark.position.y = 0.6 + (1.0 - recycled_z) * tan(deg_to_rad(8.0))
+			landmark.position.y = _terrain_height_at(landmark.position.x, recycled_z)
 	for index in range(distant_ridge_root.get_child_count()):
 		var ridge := distant_ridge_root.get_child(index) as Node3D
 		if ridge.global_position.z > player_z + 18.0:
@@ -116,6 +118,19 @@ func set_zone(index: int) -> void:
 	if next_zone == current_zone and landmark_root.get_child_count() > 0:
 		return
 	current_zone = next_zone
+	terrain_shape_noise = FastNoiseLite.new()
+	terrain_shape_noise.seed = 71391 + current_zone * 997
+	terrain_shape_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	terrain_shape_noise.frequency = 0.008
+	terrain_shape_noise.fractal_octaves = 4
+	terrain_shape_noise.fractal_gain = 0.48
+	terrain_shape_noise.fractal_lacunarity = 2.0
+	terrain_detail_noise = FastNoiseLite.new()
+	terrain_detail_noise.seed = 99173 + current_zone * 431
+	terrain_detail_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	terrain_detail_noise.frequency = 0.035
+	terrain_detail_noise.fractal_octaves = 2
+	terrain_detail_noise.fractal_gain = 0.42
 	shared_materials.clear()
 	decorative_lights.clear()
 	biome_texture = _build_biome_texture(current_zone)
@@ -164,21 +179,22 @@ func _add_monumental_gate() -> void:
 		pier_mesh.radial_segments = 8
 		pier_mesh.rings = 2
 		pier.mesh = pier_mesh
-		pier.position = Vector3(side * 5.25, 2.55, 0.0)
+		var ground_delta := _terrain_height_at(side * 5.25, -105.0) - _surface_height(-105.0)
+		pier.position = Vector3(side * 5.25, 2.55 + ground_delta, 0.0)
 		pier.material_override = stone
 		gate.add_child(pier)
 		var base := MeshInstance3D.new()
 		var base_mesh := BoxMesh.new()
 		base_mesh.size = Vector3(1.35, 0.48, 1.25)
 		base.mesh = base_mesh
-		base.position = Vector3(side * 5.25, 0.25, 0.0)
+		base.position = Vector3(side * 5.25, 0.25 + ground_delta, 0.0)
 		base.material_override = dark
 		gate.add_child(base)
 		var capital := MeshInstance3D.new()
 		var capital_mesh := BoxMesh.new()
 		capital_mesh.size = Vector3(1.2, 0.42, 1.15)
 		capital.mesh = capital_mesh
-		capital.position = Vector3(side * 5.25, 5.05, 0.0)
+		capital.position = Vector3(side * 5.25, 5.05 + ground_delta, 0.0)
 		capital.material_override = stone
 		gate.add_child(capital)
 		var sconce := MeshInstance3D.new()
@@ -186,7 +202,7 @@ func _add_monumental_gate() -> void:
 		sconce_mesh.radius = 0.18
 		sconce_mesh.height = 0.36
 		sconce.mesh = sconce_mesh
-		sconce.position = Vector3(side * 5.25, 4.42, -0.5)
+		sconce.position = Vector3(side * 5.25, 4.42 + ground_delta, -0.5)
 		sconce.material_override = accent
 		gate.add_child(sconce)
 	var lintel := MeshInstance3D.new()
@@ -601,46 +617,34 @@ func reset_guardians() -> void:
 	guardian_animated_parts.clear()
 	_build_guardians()
 
+func _path_center_x(local_z: float) -> float:
+	return sin(local_z * 0.00115) * 1.05 + sin(local_z * 0.0032 + 0.7) * 0.24
+
 func _build_path_details(path: MeshInstance3D) -> void:
 	path_detail_root = Node3D.new()
 	path_detail_root.name = "WornRoadSurface"
 	path_detail_root.position = path.position
 	path_detail_root.rotation = path.rotation
 	add_child(path_detail_root)
-	var edge_material := StandardMaterial3D.new()
-	edge_material.albedo_color = Color("51463e")
-	edge_material.roughness = 1.0
-	var edge_mesh := BoxMesh.new()
-	edge_mesh.size = Vector3(0.22, 0.22, 12000.0)
-	for side in [-1.0, 1.0]:
-		var edge := MeshInstance3D.new()
-		edge.mesh = edge_mesh
-		edge.position = Vector3(side * 4.38, 0.62, 0.0)
-		edge.material_override = edge_material
-		edge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		path_detail_root.add_child(edge)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 110011
 	var paving_mesh := BoxMesh.new()
 	paving_mesh.size = Vector3(1.0, 0.055, 1.0)
 	var paving_multi := MultiMesh.new()
 	paving_multi.transform_format = MultiMesh.TRANSFORM_3D
 	paving_multi.use_colors = true
 	paving_multi.mesh = paving_mesh
-	paving_multi.instance_count = 760
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 110011
+	paving_multi.instance_count = 1320
 	for index in range(paving_multi.instance_count):
-		var width := rng.randf_range(0.25, 1.35)
-		var depth := rng.randf_range(0.3, 1.8)
-		var scale := Vector3(width, rng.randf_range(0.45, 0.9), depth)
-		var x := rng.randf_range(-3.85, 3.85)
-		var world_z := rng.randf_range(-5990.0, 5990.0)
-		var y := 0.62 + rng.randf_range(0.0, 0.025)
-		var basis := Basis.IDENTITY.scaled(scale).rotated(Vector3.UP, rng.randf_range(-0.18, 0.18))
-		paving_multi.set_instance_transform(index, Transform3D(basis, Vector3(x, y, world_z)))
-		var stone_tone := rng.randf_range(0.78, 1.16)
-		paving_multi.set_instance_color(index, Color(stone_tone, stone_tone * 0.97, stone_tone * 0.91, 1.0))
+		var local_z := rng.randf_range(-5990.0, 5990.0)
+		var scale := Vector3(rng.randf_range(0.35, 1.5), rng.randf_range(0.45, 0.9), rng.randf_range(0.45, 1.8))
+		var x := _path_center_x(local_z) + rng.randf_range(-3.1, 3.1)
+		var basis := Basis.IDENTITY.scaled(scale).rotated(Vector3.UP, rng.randf_range(-0.2, 0.2))
+		paving_multi.set_instance_transform(index, Transform3D(basis, Vector3(x, 0.625 + rng.randf_range(0.0, 0.018), local_z)))
+		var tone := rng.randf_range(0.72, 1.12)
+		paving_multi.set_instance_color(index, Color(tone, tone * 0.97, tone * 0.91, 1.0))
 	var paving := MultiMeshInstance3D.new()
-	paving.name = "WeatheredPaving"
+	paving.name = "MeanderingWeatheredPaving"
 	paving.multimesh = paving_multi
 	var paving_material := StandardMaterial3D.new()
 	paving_material.albedo_color = Color("786b5d")
@@ -649,99 +653,130 @@ func _build_path_details(path: MeshInstance3D) -> void:
 	paving.material_override = paving_material
 	paving.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	path_detail_root.add_child(paving)
+	var wall_mesh := BoxMesh.new()
+	wall_mesh.size = Vector3(0.62, 0.32, 1.9)
+	var wall_multi := MultiMesh.new()
+	wall_multi.transform_format = MultiMesh.TRANSFORM_3D
+	wall_multi.use_colors = true
+	wall_multi.mesh = wall_mesh
+	wall_multi.instance_count = 1200
+	for index in range(600):
+		var local_z := 5990.0 - float(index) * 19.95
+		for side_index in range(2):
+			var side := -1.0 if side_index == 0 else 1.0
+			var x := _path_center_x(local_z) + side * rng.randf_range(4.35, 4.62)
+			var scale := Vector3(rng.randf_range(0.72, 1.22), rng.randf_range(0.7, 1.15), rng.randf_range(0.7, 1.35))
+			var basis := Basis.IDENTITY.scaled(scale).rotated(Vector3.UP, rng.randf_range(-0.12, 0.12))
+			var instance_index := index * 2 + side_index
+			wall_multi.set_instance_transform(instance_index, Transform3D(basis, Vector3(x, 0.67 + rng.randf_range(-0.035, 0.045), local_z)))
+			var tone := rng.randf_range(0.82, 1.12)
+			wall_multi.set_instance_color(instance_index, Color(tone, tone * 0.97, tone * 0.92, 1.0))
+	var wall_instance := MultiMeshInstance3D.new()
+	wall_instance.name = "BrokenDryStoneMurets"
+	wall_instance.multimesh = wall_multi
+	var wall_material := StandardMaterial3D.new()
+	wall_material.albedo_color = Color("8b7b6a")
+	wall_material.roughness = 1.0
+	wall_material.vertex_color_use_as_albedo = true
+	wall_instance.material_override = wall_material
+	wall_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	path_detail_root.add_child(wall_instance)
+	var track_mesh := BoxMesh.new()
+	track_mesh.size = Vector3(0.13, 0.014, 4.8)
+	var track_multi := MultiMesh.new()
+	track_multi.transform_format = MultiMesh.TRANSFORM_3D
+	track_multi.mesh = track_mesh
+	track_multi.instance_count = 900
+	for index in range(450):
+		var local_z := 5980.0 - float(index) * 26.55
+		for side_index in range(2):
+			var side := -1.0 if side_index == 0 else 1.0
+			var x := _path_center_x(local_z) + side * 1.05
+			track_multi.set_instance_transform(index * 2 + side_index, Transform3D(Basis.IDENTITY, Vector3(x, 0.646, local_z)))
+	var track := MultiMeshInstance3D.new()
+	track.name = "WornTrailTracks"
+	track.multimesh = track_multi
 	var track_material := StandardMaterial3D.new()
 	track_material.albedo_color = Color("51483f")
 	track_material.roughness = 1.0
-	for side in [-1.0, 1.0]:
-		var track := MeshInstance3D.new()
-		var track_mesh := BoxMesh.new()
-		track_mesh.size = Vector3(0.12, 0.012, 12000.0)
-		track.mesh = track_mesh
-		track.position = Vector3(side * 1.12, 0.635, 0.0)
-		track.material_override = track_material
-		track.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		path_detail_root.add_child(track)
+	track.material_override = track_material
+	track.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	path_detail_root.add_child(track)
 
 func _surface_height(world_z: float) -> float:
 	return 0.6 + (1.0 - world_z) * tan(deg_to_rad(8.0))
 
 func _terrain_vertex_height(x: float, world_z: float, side: float, noise: FastNoiseLite, detail_noise: FastNoiseLite) -> float:
 	var u := clampf((absf(x) - 4.5) / 31.5, 0.0, 1.0)
-	var broad := noise.get_noise_2d(x * 0.075, world_z * 0.012)
-	var detail := detail_noise.get_noise_2d(x * 0.22, world_z * 0.045)
-	var ridge_profile := -0.7 - u * 7.5 + sin(u * PI) * 10.5
-	var broken_ridge := sin(world_z * 0.018 + side * 1.7) * (1.2 + u * 2.2)
-	return _surface_height(world_z) + ridge_profile + broad * (1.1 + u * 2.0) + detail * 0.42 + broken_ridge
+	var broad := noise.get_noise_2d(x, world_z)
+	var detail := detail_noise.get_noise_2d(x, world_z)
+	var ridge_profile := -0.42 - u * 5.2 + sin(u * PI) * 7.2
+	var broken_ridge := sin(world_z * 0.0018 + side * 1.7) * (0.28 + u * 0.52)
+	return _surface_height(world_z) + ridge_profile + broad * (0.85 + u * 1.35) + detail * 0.20 + broken_ridge
+
+func _terrain_height_at(x: float, world_z: float) -> float:
+	if terrain_shape_noise == null or terrain_detail_noise == null:
+		return _surface_height(world_z)
+	return _terrain_vertex_height(x, world_z, -1.0 if x < 0.0 else 1.0, terrain_shape_noise, terrain_detail_noise)
 
 func _rebuild_cliff_faces() -> void:
 	for child in cliff_root.get_children():
 		child.queue_free()
-	# Continuous noise heightfield skirt; the main ramp keeps its stable collider.
-	var noise := FastNoiseLite.new()
-	noise.seed = 71391 + current_zone * 997
-	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
-	noise.frequency = 0.72
-	noise.fractal_octaves = 4
-	noise.fractal_gain = 0.52
-	noise.fractal_lacunarity = 2.0
-	var detail_noise := FastNoiseLite.new()
-	detail_noise.seed = 99173 + current_zone * 431
-	detail_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
-	detail_noise.frequency = 1.35
-	detail_noise.fractal_octaves = 2
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var inner_tint := _palette("ridge_light")
 	var outer_tint := _palette("ridge")
 	var shadow_tint := _palette("dark")
 	var z_steps := 505
-	var x_steps := 18
-	for side in [-1.0, 1.0]:
+	var x_steps := 24
+	var vertices_per_side := (z_steps + 1) * (x_steps + 1)
+	for side_index in range(2):
+		var side := -1.0 if side_index == 0 else 1.0
+		var vertex_base := side_index * vertices_per_side
+		for zi in range(z_steps + 1):
+			var world_z := 120.0 - float(zi) * 24.0
+			for xi in range(x_steps + 1):
+				var u := float(xi) / float(x_steps)
+				var x := side * (4.58 + u * 31.5)
+				var point := Vector3(x, _terrain_vertex_height(x, world_z, side, terrain_shape_noise, terrain_detail_noise), world_z)
+				var tint := inner_tint.lerp(outer_tint, u * 0.72)
+				if u > 0.72:
+					tint = tint.lerp(shadow_tint, (u - 0.72) * 0.8)
+				surface.set_uv(Vector2(x * 0.055, world_z * 0.012))
+				surface.set_color(tint)
+				surface.add_vertex(point)
 		for zi in range(z_steps):
-			var z0 := 120.0 - float(zi) * 24.0
-			var z1 := maxf(-12000.0, z0 - 24.0)
 			for xi in range(x_steps):
-				var u0 := float(xi) / float(x_steps)
-				var u1 := float(xi + 1) / float(x_steps)
-				var x0: float = side * (4.58 + u0 * 31.5)
-				var x1: float = side * (4.58 + u1 * 31.5)
-				var p00 := Vector3(x0, _terrain_vertex_height(x0, z0, side, noise, detail_noise), z0)
-				var p10 := Vector3(x1, _terrain_vertex_height(x1, z0, side, noise, detail_noise), z0)
-				var p01 := Vector3(x0, _terrain_vertex_height(x0, z1, side, noise, detail_noise), z1)
-				var p11 := Vector3(x1, _terrain_vertex_height(x1, z1, side, noise, detail_noise), z1)
-				var tint0 := inner_tint.lerp(outer_tint, u0 * 0.72)
-				var tint1 := inner_tint.lerp(outer_tint, u1 * 0.72)
-				if u0 > 0.72:
-					tint0 = tint0.lerp(shadow_tint, (u0 - 0.72) * 0.8)
-				if u1 > 0.72:
-					tint1 = tint1.lerp(shadow_tint, (u1 - 0.72) * 0.8)
-				var points: Array[Vector3]
-				var colors: Array[Color]
+				var i00 := vertex_base + zi * (x_steps + 1) + xi
+				var i10 := i00 + 1
+				var i01 := i00 + x_steps + 1
+				var i11 := i01 + 1
 				if side > 0.0:
-					points = [p00, p10, p11, p00, p11, p01]
-					colors = [tint0, tint1, tint1, tint0, tint1, tint0]
+					surface.add_index(i00)
+					surface.add_index(i10)
+					surface.add_index(i11)
+					surface.add_index(i00)
+					surface.add_index(i11)
+					surface.add_index(i01)
 				else:
-					points = [p00, p11, p10, p00, p01, p11]
-					colors = [tint0, tint1, tint1, tint0, tint0, tint1]
-				for vertex_index in range(6):
-					if not points[vertex_index].is_finite():
-						push_warning("Sommet de terrain non fini ignoré.")
-						continue
-					surface.set_uv(Vector2(points[vertex_index].x * 0.045, points[vertex_index].z * 0.018))
-					surface.set_color(colors[vertex_index])
-					surface.add_vertex(points[vertex_index])
+					surface.add_index(i00)
+					surface.add_index(i11)
+					surface.add_index(i10)
+					surface.add_index(i00)
+					surface.add_index(i01)
+					surface.add_index(i11)
 	surface.generate_normals()
-	var terrain_material := StandardMaterial3D.new()
-	terrain_material.vertex_color_use_as_albedo = true
-	terrain_material.roughness = 1.0
-	terrain_material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	terrain_material.normal_enabled = true
-	terrain_material.normal_texture = biome_normal_texture
-	terrain_material.normal_scale = 0.12
+	var terrain_surface_material := StandardMaterial3D.new()
+	terrain_surface_material.vertex_color_use_as_albedo = true
+	terrain_surface_material.roughness = 0.96
+	terrain_surface_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	terrain_surface_material.normal_enabled = true
+	terrain_surface_material.normal_texture = biome_normal_texture
+	terrain_surface_material.normal_scale = 0.08
 	var terrain_mesh := MeshInstance3D.new()
-	terrain_mesh.name = "ContinuousNoiseMountainTerrain"
+	terrain_mesh.name = "ContinuousSmoothedMountainTerrain"
 	terrain_mesh.mesh = surface.commit()
-	terrain_mesh.material_override = terrain_material
+	terrain_mesh.material_override = terrain_surface_material
 	terrain_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	terrain_mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	cliff_root.add_child(terrain_mesh)
@@ -752,20 +787,8 @@ func _rebuild_slope_rocks() -> void:
 	var rock_mesh := SphereMesh.new()
 	rock_mesh.radius = 0.72
 	rock_mesh.height = 1.18
-	rock_mesh.radial_segments = 6
-	rock_mesh.rings = 3
-	var rock_noise := FastNoiseLite.new()
-	rock_noise.seed = 71391 + current_zone * 997
-	rock_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
-	rock_noise.frequency = 0.72
-	rock_noise.fractal_octaves = 4
-	rock_noise.fractal_gain = 0.52
-	rock_noise.fractal_lacunarity = 2.0
-	var rock_detail_noise := FastNoiseLite.new()
-	rock_detail_noise.seed = 99173 + current_zone * 431
-	rock_detail_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
-	rock_detail_noise.frequency = 1.35
-	rock_detail_noise.fractal_octaves = 2
+	rock_mesh.radial_segments = 14
+	rock_mesh.rings = 8
 	var rock_material := StandardMaterial3D.new()
 	rock_material.albedo_color = Color.WHITE
 	rock_material.roughness = 1.0
@@ -774,22 +797,22 @@ func _rebuild_slope_rocks() -> void:
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.use_colors = true
 	multimesh.mesh = rock_mesh
-	multimesh.instance_count = 440
+	multimesh.instance_count = 520
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 110066 + current_zone * 7919
 	for index in range(multimesh.instance_count):
 		var side := -1.0 if index % 2 == 0 else 1.0
 		var world_z := rng.randf_range(-11900.0, 80.0)
-		var x_offset := rng.randf_range(5.8, 24.0)
-		var x := side * x_offset
-		var terrain_y := _terrain_vertex_height(x, world_z, side, rock_noise, rock_detail_noise) + 0.10
-		var scale := Vector3(rng.randf_range(0.55, 1.8), rng.randf_range(0.45, 1.15), rng.randf_range(0.55, 1.65))
+		var x := side * rng.randf_range(5.8, 34.0)
+		var scale := Vector3(rng.randf_range(0.62, 1.9), rng.randf_range(0.48, 1.2), rng.randf_range(0.62, 1.75))
+		var ground_y := _terrain_vertex_height(x, world_z, side, terrain_shape_noise, terrain_detail_noise)
+		var center_y := ground_y + 0.59 * scale.y - 0.035
 		var basis := Basis.IDENTITY.scaled(scale).rotated(Vector3.UP, rng.randf_range(0.0, TAU))
-		multimesh.set_instance_transform(index, Transform3D(basis, Vector3(x, terrain_y, world_z)))
-		var rock_tone := rng.randf_range(0.72, 1.18)
+		multimesh.set_instance_transform(index, Transform3D(basis, Vector3(x, center_y, world_z)))
+		var rock_tone := rng.randf_range(0.76, 1.14)
 		multimesh.set_instance_color(index, Color(rock_tone, rock_tone * 0.98, rock_tone * 0.94, 1.0))
 	var rocks := MultiMeshInstance3D.new()
-	rocks.name = "ScatteredLowPolyBoulders"
+	rocks.name = "SculptedSlopeBoulders"
 	rocks.multimesh = multimesh
 	rocks.material_override = rock_material
 	rocks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -872,6 +895,7 @@ func _palette(role: String) -> Color:
 				"dark": return Color("414b3c")
 				"wood": return Color("454d3b")
 				"flame": return Color("b8d28a")
+				"foliage": return Color("66734b")
 		2:
 			match role:
 				"paving_a": return Color("50434a")
@@ -883,6 +907,7 @@ func _palette(role: String) -> Color:
 				"dark": return Color("302a34")
 				"wood": return Color("493538")
 				"flame": return Color("ff542e")
+				"foliage": return Color("67513d")
 		3:
 			match role:
 				"paving_a": return Color("a6adbb")
@@ -894,11 +919,13 @@ func _palette(role: String) -> Color:
 				"dark": return Color("747d8d")
 				"wood": return Color("9296a0")
 				"flame": return Color("b9e8ff")
+				"foliage": return Color("8c9a9f")
 	if role == "paving_a": return Color("827365")
 	if role == "paving_b": return Color("6c6055")
 	if role == "curb": return Color("8b7b6a")
 	if role == "ridge": return Color("51483f")
 	if role == "ridge_light": return Color("75685b")
+	if role == "foliage": return Color("68734d")
 	return Color("8a7767") if role == "stone" else Color("49443f") if role == "dark" else Color("514237") if role == "wood" else Color("ff9b52")
 
 func _add_brazier(parent: Node3D, local_position: Vector3) -> void:
@@ -950,15 +977,92 @@ func _add_brazier(parent: Node3D, local_position: Vector3) -> void:
 	parent.add_child(ember)
 	_add_omni_glow(parent, local_position + Vector3(0.0, 0.95, 0.0), _palette("flame"), 0.48, 5.5)
 
+func _add_olive_tree(parent: Node3D, local_position: Vector3, tree_scale: float) -> void:
+	var wood := _shared_material("wood")
+	var foliage := _shared_material("foliage")
+	var trunk := MeshInstance3D.new()
+	var trunk_mesh := CylinderMesh.new()
+	trunk_mesh.top_radius = 0.10
+	trunk_mesh.bottom_radius = 0.24
+	trunk_mesh.height = 2.65
+	trunk_mesh.radial_segments = 12
+	trunk_mesh.rings = 3
+	trunk.mesh = trunk_mesh
+	trunk.position = local_position + Vector3(0.0, 1.28 * tree_scale, 0.0)
+	trunk.rotation.z = deg_to_rad(8.0)
+	trunk.scale = Vector3.ONE * tree_scale
+	trunk.material_override = wood
+	parent.add_child(trunk)
+	for branch_index in range(4):
+		var branch := MeshInstance3D.new()
+		var branch_mesh := CylinderMesh.new()
+		branch_mesh.top_radius = 0.045
+		branch_mesh.bottom_radius = 0.095
+		branch_mesh.height = 1.05
+		branch_mesh.radial_segments = 10
+		branch.mesh = branch_mesh
+		branch.position = local_position + Vector3(-0.34 + float(branch_index % 2) * 0.68, (1.65 + float(branch_index / 2) * 0.48) * tree_scale, 0.0)
+		branch.rotation_degrees = Vector3(0.0, float(branch_index) * 83.0, -42.0 if branch_index % 2 == 0 else 42.0)
+		branch.scale = Vector3.ONE * tree_scale
+		branch.material_override = wood
+		parent.add_child(branch)
+	var leaf_mesh := SphereMesh.new()
+	leaf_mesh.radial_segments = 14
+	leaf_mesh.rings = 8
+	leaf_mesh.radius = 0.72
+	leaf_mesh.height = 1.12
+	for leaf_index in range(7):
+		var leaf := MeshInstance3D.new()
+		leaf.mesh = leaf_mesh
+		var angle := TAU * float(leaf_index) / 7.0
+		leaf.position = local_position + Vector3(cos(angle) * 0.72, (2.35 + sin(float(leaf_index) * 1.7) * 0.18) * tree_scale, sin(angle) * 0.48)
+		leaf.scale = Vector3(1.0, 0.72, 0.86) * tree_scale
+		leaf.material_override = foliage
+		parent.add_child(leaf)
+
+func _add_dry_shrub(parent: Node3D, local_position: Vector3) -> void:
+	var foliage := _shared_material("foliage")
+	var wood := _shared_material("wood")
+	for branch_index in range(5):
+		var branch := MeshInstance3D.new()
+		var branch_mesh := CylinderMesh.new()
+		branch_mesh.top_radius = 0.015
+		branch_mesh.bottom_radius = 0.055
+		branch_mesh.height = 0.72 + float(branch_index % 3) * 0.12
+		branch_mesh.radial_segments = 8
+		branch.mesh = branch_mesh
+		branch.position = local_position + Vector3(cos(float(branch_index) * TAU / 5.0) * 0.22, 0.28, sin(float(branch_index) * TAU / 5.0) * 0.22)
+		branch.rotation.z = deg_to_rad(-22.0 + float(branch_index) * 9.0)
+		branch.material_override = wood
+		parent.add_child(branch)
+		var leaf := MeshInstance3D.new()
+		var leaf_mesh := SphereMesh.new()
+		leaf_mesh.radial_segments = 10
+		leaf_mesh.rings = 6
+		leaf_mesh.radius = 0.25
+		leaf_mesh.height = 0.46
+		leaf.mesh = leaf_mesh
+		leaf.position = branch.position + Vector3(0.0, 0.42, 0.0)
+		leaf.scale = Vector3(1.0, 0.65, 0.85)
+		leaf.material_override = foliage
+		parent.add_child(leaf)
+
 func _add_landmark(index: int) -> void:
 	var root := Node3D.new()
 	var landmark_z := -index * 7.5 - 2.0
-	root.position = Vector3(-5.4 if index % 2 == 0 else 5.4, 0.6 + (1.0 - landmark_z) * tan(deg_to_rad(8.0)), landmark_z)
+	var landmark_x := -5.4 if index % 2 == 0 else 5.4
+	root.position = Vector3(landmark_x, _terrain_height_at(landmark_x, landmark_z), landmark_z)
 	landmark_root.add_child(root)
 	var stone_mat := _shared_material("stone")
 	var dark_mat := _shared_material("dark")
 	var wood_mat := _shared_material("wood")
+	if index % 4 == 1:
+		var tree_side := -1.0 if landmark_x < 0.0 else 1.0
+		var tree_x := tree_side * 1.25
+		var tree_y := _terrain_height_at(landmark_x + tree_x, landmark_z) - root.position.y
+		_add_olive_tree(root, Vector3(tree_x, tree_y, 0.0), 0.9 + float(index % 3) * 0.12)
 	if index % 4 == 2:
+		_add_dry_shrub(root, Vector3.ZERO)
 		_add_brazier(root, Vector3.ZERO)
 
 	if index % 8 == 6:
