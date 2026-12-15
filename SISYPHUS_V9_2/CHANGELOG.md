@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## V10.13 — Interface adaptée aux petits écrans
+- Le panneau de statistiques dispose maintenant de son propre espace vertical.
+- Les commandes ne chevauchent plus les statistiques.
+- Les améliorations sont placées dans une zone défilable pour rester accessibles sur les résolutions modestes.
+
+
 ## V10.12 — Préparation du build Windows
 - Ajout d'un preset d'export Godot « Windows Desktop » en 64 bits.
 - Ajout d'un workflow GitHub Actions manuel et déclenchable sur les changements du projet pour produire un exécutable et publier une archive en artefact.

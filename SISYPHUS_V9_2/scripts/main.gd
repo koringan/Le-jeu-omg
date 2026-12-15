@@ -532,7 +532,7 @@ func _build_ui() -> void:
 	add_child(layer)
 	var panel := PanelContainer.new()
 	panel.position = Vector2(18, 18)
-	panel.custom_minimum_size = Vector2(310, 180)
+	panel.custom_minimum_size = Vector2(310, 285)
 	layer.add_child(panel)
 	var stats := VBoxContainer.new()
 	panel.add_child(stats)
@@ -570,14 +570,19 @@ func _build_ui() -> void:
 	stats.add_child(biome_bar)
 	var hint := Label.new()
 	hint.text = "Maintenir clic gauche ou ESPACE : pousser  |  Molette : zoom  |  R : réinitialiser caméra"
-	hint.position = Vector2(18, 170)
+	hint.position = Vector2(18, 310)
 	layer.add_child(hint)
 	var upgrades := PanelContainer.new()
-	upgrades.position = Vector2(18, 215)
-	upgrades.custom_minimum_size = Vector2(310, 360)
+	upgrades.position = Vector2(18, 340)
+	upgrades.custom_minimum_size = Vector2(310, 350)
 	layer.add_child(upgrades)
+	var upgrade_scroll := ScrollContainer.new()
+	upgrade_scroll.custom_minimum_size = Vector2(300, 340)
+	upgrade_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	upgrades.add_child(upgrade_scroll)
 	upgrade_panel = VBoxContainer.new()
-	upgrades.add_child(upgrade_panel)
+	upgrade_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	upgrade_scroll.add_child(upgrade_panel)
 	var heading := Label.new()
 	heading.text = "AMÉLIORATIONS"
 	heading.add_theme_font_size_override("font_size", 16)
