@@ -1,4 +1,4 @@
-# SISYPHUS – An Incremental Myth | V10.43
+# SISYPHUS – An Incremental Myth | V10.44
 
 ## V10.43 — Silhouette et détails de Sisyphe
 - Refonte légère du personnage procédural : écharpe diagonale, broche, épaulières, brassards, genouillères et rivets en matériaux réutilisés.

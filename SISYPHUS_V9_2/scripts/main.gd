@@ -1,6 +1,6 @@
 extends Node3D
 
-# V10.43: refine Sisyphus with layered clothing, facial details and animated accessories.
+# V10.44: add a lightweight wind-reactive trailing sash cloth to Sisyphus.
 
 # V10.41: add repeatable divine trials and polish permanent ascension progression.
 
@@ -54,6 +54,7 @@ var sisyphus_right_arm: MeshInstance3D
 var sisyphus_left_leg: MeshInstance3D
 var sisyphus_right_leg: MeshInstance3D
 var sisyphus_sash: MeshInstance3D
+var sisyphus_sash_tail: MeshInstance3D
 var boulder: RigidBody3D
 var dust_particles: CPUParticles3D
 var last_boulder_z := -1.15
@@ -513,6 +514,16 @@ func _build_sisyphus() -> void:
 	sisyphus_sash.rotation.z = deg_to_rad(-31.0)
 	sisyphus_sash.material_override = _material(Color("8c4939"))
 	sisyphus.add_child(sisyphus_sash)
+	# Pan de tissu libre derrière l’épaule : silhouette plus vivante sans squelette ni shader.
+	sisyphus_sash_tail = MeshInstance3D.new()
+	var sash_tail_mesh := CapsuleMesh.new()
+	sash_tail_mesh.radius = 0.075
+	sash_tail_mesh.height = 0.72
+	sisyphus_sash_tail.mesh = sash_tail_mesh
+	sisyphus_sash_tail.position = Vector3(-0.2, 1.18, 0.28)
+	sisyphus_sash_tail.rotation = Vector3(deg_to_rad(-18.0), 0.0, deg_to_rad(24.0))
+	sisyphus_sash_tail.material_override = _material(Color("8c4939"))
+	sisyphus.add_child(sisyphus_sash_tail)
 	var sash_pin := MeshInstance3D.new()
 	var pin_mesh := SphereMesh.new()
 	pin_mesh.radius = 0.105
@@ -858,6 +869,10 @@ func _animate_climb(delta: float, speed: float) -> void:
 			sisyphus_body.rotation.x = deg_to_rad(-8.0 if pushing else 0.0)
 		if is_instance_valid(sisyphus_sash):
 			sisyphus_sash.rotation.z = deg_to_rad(-31.0 + (gait * 2.2 if pushing else sin(Time.get_ticks_msec() * 0.002) * 0.6))
+		if is_instance_valid(sisyphus_sash_tail):
+			var cloth_wind := sin(float(Time.get_ticks_msec()) * 0.0032)
+			sisyphus_sash_tail.rotation.z = deg_to_rad(24.0 + cloth_wind * (8.0 if pushing else 3.0) + (gait * 5.0 if pushing else 0.0))
+			sisyphus_sash_tail.rotation.x = deg_to_rad(-18.0 + cloth_wind * 5.0 + (7.0 if heroic_burst_timer > 0.0 else 0.0))
 		if is_instance_valid(sisyphus_left_arm):
 			sisyphus_left_arm.rotation_degrees = Vector3(-48.0 + (gait * 5.0 if pushing else 0.0), 0.0, 35.0 + (gait * 4.0 if pushing else 0.0))
 		if is_instance_valid(sisyphus_right_arm):

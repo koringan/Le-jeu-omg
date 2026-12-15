@@ -1,3 +1,7 @@
+# V10.44 — Tissu vivant et finition du personnage
+- Ajout d’un pan d’écharpe arrière animé par le vent et le mouvement de poussée, avec une réaction renforcée pendant la poussée héroïque.
+- Animation procédurale à faible coût : un seul mesh supplémentaire, sans squelette, simulation de tissu ni shader dédié.
+
 ## V10.43 — Silhouette et détails de Sisyphe
 - Refonte légère du personnage procédural : écharpe diagonale, broche, épaulières, brassards, genouillères et rivets en matériaux réutilisés.
 - Ajout de détails faciaux lisibles (yeux, sourcils, nez et oreilles) pour mieux identifier son orientation vers le rocher.
