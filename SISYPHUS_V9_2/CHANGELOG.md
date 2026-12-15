@@ -1,106 +1,110 @@
-# V10.51 — Correctifs runtime Godot 4.4
+## V10.53 — fix caméra de démarrage Windows
+- Ajout de la caméra à l'arbre de scène avant son orientation avec `look_at()`.
+- Corrige l'avertissement `Node not inside tree` et garantit que la caméra regarde la zone de jeu au lancement.
+
+# V10.53 — Correctifs runtime Godot 4.4
 - Suppression de la propriété inexistante `Environment.fog_depth_enabled` ; le brouillard de profondeur est activé par `fog_enabled`.
 - Affectation du mesh de poussière via `CPUParticles3D.mesh` (et non `draw_pass_1`, réservé à `GPUParticles3D`).
 - Validation headless stricte conservée pour empêcher la publication d'un build avec erreurs runtime.
 
-## V10.50 — Réparation du démarrage Godot
+## V10.53 — Réparation du démarrage Godot
 - Correction de trois erreurs GDScript bloquantes : comparaison de couleurs, orientation quaternion des câbles et code d'interface d'améliorations replacé dans des fonctions valides.
 - Restauration des sept boutons d'amélioration dans le panneau de progression.
 - La CI échoue maintenant explicitement si Godot signale une erreur GDScript pendant l'import ou le lancement réel de la scène.
 
-## V10.49 — Correction du terrain de départ et test de lancement
+## V10.53 — Correction du terrain de départ et test de lancement
 - Correction d'un défaut géométrique : la rampe et sa collision s'arrêtaient avant la position initiale du rocher. Leur longueur passe à 12 000 unités, en conservant le même plan incliné et le même point de référence.
 - Le test CI lance désormais réellement la scène pendant 120 images au lieu de s'arrêter après cinq.
 - Cette correction cible le rocher qui tombait hors de la piste ; le rendu sur la machine Windows doit encore être confirmé en jeu.
 
-## V10.48 — Poussée incarnée et fatigue visible
+## V10.53 — Poussée incarnée et fatigue visible
 - Animation de Sisyphe désormais progressive : il entre et sort de l'effort avec une transition fluide au lieu de basculer instantanément entre deux poses.
 - Inclinaison du corps, cadence des jambes et mouvement des bras réagissent à la vitesse physique réelle du rocher.
 - Une endurance basse modifie sa posture pour rendre l'épuisement lisible ; au repos, une respiration discrète évite une silhouette figée.
 - Animation procédurale légère, sans squelette, simulation de tissu ni calcul physique supplémentaire.
 
-## V10.47
+## V10.53
 - Réglage de la brume de profondeur par biome pour mieux séparer premier plan, crêtes et horizon.
 - Couleurs des reliefs lointains adaptées aux palettes des quatre régions.
 - Aucun brouillard volumétrique ni lumière supplémentaire ; paramètres natifs de l'environnement Godot.
 
-## V10.46
+## V10.53
 - Ajout de six formations montagneuses lointaines à silhouettes low-poly, recyclées au fil de l'ascension.
 - Reliefs différenciés par biome avec matériaux partagés ; ombres désactivées sur ces meshes de fond.
 - Nombre de formations et de meshes fixe : pas de génération continue pendant la partie.
 
-# V10.45 — Minéraux et fractures du rocher
+# V10.53 — Minéraux et fractures du rocher
 - Ajout de veines de fracture et de petits éclats de quartz fixés au rocher physique.
 - Matériaux réutilisés pour les détails, sans éclairage dynamique supplémentaire ni coût de simulation.
 
-# V10.44 — Tissu vivant et finition du personnage
+# V10.53 — Tissu vivant et finition du personnage
 - Ajout d’un pan d’écharpe arrière animé par le vent et le mouvement de poussée, avec une réaction renforcée pendant la poussée héroïque.
 - Animation procédurale à faible coût : un seul mesh supplémentaire, sans squelette, simulation de tissu ni shader dédié.
 
-## V10.43 — Silhouette et détails de Sisyphe
+## V10.53 — Silhouette et détails de Sisyphe
 - Refonte légère du personnage procédural : écharpe diagonale, broche, épaulières, brassards, genouillères et rivets en matériaux réutilisés.
 - Ajout de détails faciaux lisibles (yeux, sourcils, nez et oreilles) pour mieux identifier son orientation vers le rocher.
 - L’écharpe accompagne le cycle de poussée avec une oscillation discrète ; aucune ressource externe ni squelette coûteux ajouté.
 
-## V10.42 — Identité visuelle des biomes et lisibilité de l’arbre
+## V10.53 — Identité visuelle des biomes et lisibilité de l’arbre
 - Renforcement des silhouettes propres à chaque région : obélisques et sigils dans les Marches des Exilés, veines incandescentes dans les Marches de Cendre et arches de colonnes au Seuil des Dieux.
 - Ajout d’accents émissifs réutilisant les matériaux partagés du biome pour limiter les allocations et conserver un coût de rendu maîtrisé.
 - L’arbre de compétences dispose désormais d’une zone défilante afin d’éviter que ses sections inférieures soient coupées selon la résolution.
 - Correction définitive du retour à la ligne des boutons de reliques et clarification de l’objectif de savoir détenu.
 
-## V10.41 — Épreuves divines et héritage des ascensions
+## V10.53 — Épreuves divines et héritage des ascensions
 - Ajout de trois épreuves permanentes débloquées après le premier prestige et réinitialisées à chaque nouvelle ascension : atteindre 3 000 m, conserver 120 savoir et développer quatre niveaux d’ingénierie.
 - Chaque épreuve accomplie accorde automatiquement deux faveurs divines supplémentaires ; la progression et les récompenses sont sauvegardées et les objectifs sont aussi vérifiés après les gains hors ligne.
 - Correction de l’affichage des retours à la ligne sur les boutons de reliques éternelles.
-- Les trois reliques permanentes de V10.40 restent achetables jusqu’au rang 5 et leurs effets sont conservés entre les ascensions.
+- Les trois reliques permanentes de V10.53 restent achetables jusqu’au rang 5 et leurs effets sont conservés entre les ascensions.
 
-## V10.40 — Héritage éternel des ascensions
+## V10.53 — Héritage éternel des ascensions
 - Ajout d’un compteur d’ascensions sauvegardé et affiché lors du prestige.
 - Déblocage après le premier prestige de trois reliques permanentes achetables avec la faveur divine : Couronne du conquérant (+2 % force active/rang), Sablier des cycles (+2 % force passive/rang) et Tablette de mémoire (+2 % savoir/rang).
 - Chaque relique possède cinq rangs, avec un coût croissant ; les bonus s’appliquent aussi aux gains hors ligne et survivent aux prestiges.
 - Les anciennes sauvegardes restent compatibles : elles commencent avec zéro ascension comptabilisée et aucune relique.
 
-## V10.39 — Longue ascension et événements garantis
+## V10.53 — Longue ascension et événements garantis
 - Cinq nouveaux serments de progression : 6 000, 7 500, 10 000, 12 500 et 15 000 mètres, avec récompenses croissantes.
 - Trois événements supplémentaires : Les chaînes d’Atlas, La bibliothèque engloutie et Le jugement des immortels.
 - Le gestionnaire d’événements parcourt désormais les événements non vus jusqu’à la zone atteinte et n’en déclenche qu’un à la fois. Les événements sautés pendant une progression hors ligne ne sont plus perdus ; ils se présentent successivement après chaque choix.
 - La reprise d’une sauvegarde avancée déclenche le premier événement manquant.
 
-## V10.38 — Tutoriel et paramètres
+## V10.53 — Tutoriel et paramètres
 - Ajout d'un tutoriel de première partie avec commandes, ressources, améliorations, automatisation et prestige ; son affichage est mémorisé.
 - Ajout de paramètres accessibles depuis la pause : ombres, mode fenêtré/plein écran et volume des effets sonores.
 - Sauvegarde des préférences et garde de compatibilité pour l'exécution headless.
 
-## V10.36 — Automatisations vivantes
+## V10.53 — Automatisations vivantes
 - Animation procédurale des bras des aides mécaniques, avec des phases décalées.
 - Ajout d'un bras animé pour le scribe afin de matérialiser sa production de savoir.
 - Animations réalisées par transformées légères, sans squelette ni ressource externe.
 
-## V10.35 — Cohérence de l’interface
+## V10.53 — Cohérence de l’interface
 - Correction du texte d’aide de l’arbre de compétences : quatre branches sont désormais annoncées, avec les sept compétences et le Panthéon.
 
-## V10.34 — Dernier acte de l’ascension
+## V10.53 — Dernier acte de l’ascension
 - Ajout de deux événements mythologiques aux paliers de 4 500 m et 5 000 m.
 - Récompenses alternatives en faveur divine, savoir, force ou automatisation.
 - Ajout du serment final à 5 000 m avec récompenses dédiées.
 
-## V10.33 — Feedback visuel de la capacité héroïque
+## V10.53 — Feedback visuel de la capacité héroïque
 - Intensification temporaire de la poussière et de sa couleur pendant la capacité.
 - Animation corporelle accélérée et accentuée durant la poussée héroïque.
 
-## V10.32 — Poussée héroïque
+## V10.53 — Poussée héroïque
 - Capacité active de 5 secondes : +80 % de force active et charge d’élan accélérée.
 - Coût de 25 endurance, recharge de 35 secondes, déclenchement par MAJ ou bouton HUD.
 - Recharge sauvegardée, décomptée hors ligne et réinitialisée au prestige.
 
-## V10.31 — Maîtrises de spécialisation
+## V10.53 — Maîtrises de spécialisation
 - Ajout d’une maîtrise propre à chaque spécialisation, accessible à 1 000 m et achetable avec une ressource dédiée.
 - Les effets modifient réellement la consommation d’endurance, la synergie des machines, les gains narratifs ou les bonus divins.
 - La maîtrise est persistante dans la sauvegarde et réinitialisée lors du prestige.
 
 # SISYPHUS – Journal des modifications
 
-## V10.30 — Synergies et spécialisations
+## V10.53 — Synergies et spécialisations
 - Ajout de quatre spécialisations exclusives par ascension, disponibles à partir de 500 m : Champion, Ingénieur, Chroniqueur et Élu des dieux.
 - Le choix est conservé dans la sauvegarde et réinitialisé lors d'un prestige, ce qui encourage à tester une autre orientation au cycle suivant.
 - Ajout de six synergies croisées entre Force, Ingénierie, Savoir et Panthéon, avec bonus multiplicatifs réels.
@@ -110,7 +114,7 @@
 - Compatibilité des anciennes sauvegardes conservée : toute sauvegarde sans spécialisation démarre avec un choix disponible dès 500 m.
 
 
-## V10.29 — Première passe performance et rendu
+## V10.53 — Première passe performance et rendu
 - Rafraîchissement HUD limité à 10 Hz ; simulation, progression et physique restent indépendantes de cette fréquence.
 - Mise à jour des propriétés de particules limitée à 10 Hz et conditionnée aux changements de valeur.
 - Matériaux de décor partagés au sein de chaque biome, au lieu de créer des copies pour chaque repère.
@@ -118,137 +122,137 @@
 - Renderer Compatibility conservé pour éviter d'imposer un GPU plus récent avant d'avoir des benchmarks comparatifs.
 
 
-## V10.28 — Branche permanente du Panthéon
+## V10.53 — Branche permanente du Panthéon
 - Ajout de trois bénédictions achetables avec la faveur divine : Zeus (+0,45 force active/niveau), Athéna (+0,05 savoir/s), Héphaïstos (+0,20 force passive/niveau).
 - La faveur dépensée est suivie séparément de la faveur totale : les bonus globaux de prestige ne diminuent pas lorsqu'une bénédiction est achetée.
 - Les bénédictions sont sauvegardées et persistent après chaque prestige ; leurs bonus sont réappliqués lors d'une nouvelle ascension.
 - Les anciennes sauvegardes restent compatibles.
 
 
-## V10.27 — Raccourcis de navigation
+## V10.53 — Raccourcis de navigation
 - La touche K ouvre ou ferme directement l'arbre de compétences.
 - Échap ferme d'abord l'arbre ou les chroniques ouverts ; sinon, la touche conserve son rôle de pause.
 - L'aide de commandes en jeu est actualisée.
 
 
-## V10.26 — Écran dédié de l'arbre de compétences
+## V10.53 — Écran dédié de l'arbre de compétences
 - Remplacement de la liste d'améliorations par un bouton Progression qui ouvre un écran d'arbre dédié.
 - Présentation en trois colonnes thématiques avec nœuds interactifs, connecteurs de prérequis, niveaux, effets, coûts et état de disponibilité.
 - Les achats utilisent le système de compétences existant et conservent les sauvegardes précédentes.
 
 
-## V10.25 — Premier véritable arbre de compétences
+## V10.53 — Premier véritable arbre de compétences
 - Réorganisation des sept améliorations en trois branches : Force & Endurance, Ingénierie & Automatisation, Savoir & Mémoire.
 - Ajout de prérequis entre les nœuds : la Méthode demande Bras niveau 2, la Récupération Bras niveau 1, les Assistants Atelier niveau 1, et les Treuils Atelier niveau 2 + Assistant niveau 1.
 - Les achats verrouillés sont bloqués côté logique, pas seulement visuellement ; les infobulles expliquent les prérequis.
 - Les niveaux déjà sauvegardés sont conservés et les anciennes sauvegardes restent compatibles.
 
 
-## V10.24 — Journal des chroniques
+## V10.53 — Journal des chroniques
 - Ajout d'un panneau Chroniques accessible depuis l'interface.
 - Historique des choix faits lors des huit événements narratifs et des prestiges.
 - Conservation des 40 entrées les plus récentes, sauvegardées dans la sauvegarde JSON existante.
 - Les anciennes sauvegardes restent compatibles : le journal démarre vide si aucune entrée n'existe.
 
 
-## V10.23 — Événements mythologiques étendus
+## V10.53 — Événements mythologiques étendus
 - Ajout de quatre événements narratifs entre 2 500 et 4 000 mètres : le Fleuve des ombres, la Forge sous la montagne, le Jugement d’Athéna et le Dernier banquet.
 - Chaque choix apporte une conséquence durable ou immédiate : endurance, récupération, automatisation, force, savoir ou faveur divine.
 - Les événements utilisent le système de sauvegarde existant afin de ne pas se répéter après rechargement.
 - Agrandissement du panneau narratif pour accueillir les textes plus développés.
 
 
-## V10.22 — Retour visuel de l'élan
+## V10.53 — Retour visuel de l'élan
 - La poussière produite pendant la poussée devient progressivement plus dense avec l'élan.
 - Sa teinte évolue du beige minéral vers un doré chaud, donnant un retour visuel immédiat sur la montée en puissance.
 
 
-## V10.21 — Élan de poussée
+## V10.53 — Élan de poussée
 - Ajout d'une jauge d'élan qui se charge progressivement pendant une poussée active.
 - L'élan augmente la force de poussée jusqu'à un bonus maximal de 35 %, puis retombe progressivement au repos, à l'épuisement ou pendant les événements.
 - La valeur est sauvegardée et restaurée ; elle revient à zéro lors d'un prestige.
 - Ajout d'un indicateur HUD dédié et ajustement vertical des panneaux pour conserver la lisibilité.
 
 
-## V10.15 — Pause physique fiable
+## V10.53 — Pause physique fiable
 - Le rocher rigide est désormais explicitement gelé pendant la pause : la gravité ne peut plus le faire dériver hors écran.
 - La perte de focus de la fenêtre déclenche une pause automatique et coupe la poussée.
 - La reprise réactive la simulation et sauvegarde l'état.
 
 
-## V10.14 — Pause et sauvegarde manuelle
+## V10.53 — Pause et sauvegarde manuelle
 - Ajout d'une pause accessible avec Échap ou le bouton dédié.
 - La simulation physique, la progression passive et la consommation/récupération d'endurance sont suspendues pendant la pause.
 - Ajout d'une sauvegarde manuelle depuis le panneau de pause, avec confirmation visuelle.
 - Reprise automatique de la sauvegarde lors de la fermeture du panneau.
 
 
-## V10.13 — Interface adaptée aux petits écrans
+## V10.53 — Interface adaptée aux petits écrans
 - Le panneau de statistiques dispose maintenant de son propre espace vertical.
 - Les commandes ne chevauchent plus les statistiques.
 - Les améliorations sont placées dans une zone défilable pour rester accessibles sur les résolutions modestes.
 
 
-## V10.12 — Préparation du build Windows
+## V10.53 — Préparation du build Windows
 - Ajout d'un preset d'export Godot « Windows Desktop » en 64 bits.
 - Ajout d'un workflow GitHub Actions manuel et déclenchable sur les changements du projet pour produire un exécutable et publier une archive en artefact.
 - Le paquet Windows n'est pas déclaré prêt tant que le workflow d'export n'a pas été exécuté avec succès.
 
 
-## V10.11 — Lisibilité des biomes
+## V10.53 — Lisibilité des biomes
 - Affichage permanent du nom de la zone traversée.
 - Barre de progression vers le biome suivant, basée sur les seuils réels de 500 mètres.
 - Le Seuil des Dieux est explicitement identifié comme dernière étape.
 - Le nom et le descriptif du biome sont accessibles depuis le script de zone.
 
 
-## V10.10 — Premiers retours sonores
+## V10.53 — Premiers retours sonores
 - Génération procédurale de trois sons courts et originaux : achat, choix narratif et prestige.
 - Les effets sont intégrés directement au projet, sans dépendance à des fichiers audio externes.
 - Volume des effets volontairement modéré.
 
 
-## V10.9 — Atmosphères évolutives
+## V10.53 — Atmosphères évolutives
 - Le ciel, l'horizon et les couleurs du sol lointain changent selon le biome.
 - Brouillard, lumière ambiante et teinte/intensité du soleil sont adaptés aux quatre zones.
 - L'atmosphère est restaurée correctement au chargement d'une sauvegarde et après un prestige.
 
 
-## V10.8 — Silhouettes propres aux biomes
+## V10.53 — Silhouettes propres aux biomes
 - Les Bois de l'Oubli disposent de conifères à plusieurs étages.
 - Les Marches de Cendre reçoivent des aiguilles et éclats de basalte.
 - Le Seuil des Dieux présente des colonnes et chapiteaux monumentaux.
 - Le décor n'est plus reconstruit à chaque palier de 500 m si le biome n'a pas changé.
 
 
-## V10.7 — Biomes visuellement différenciés
+## V10.53 — Biomes visuellement différenciés
 - Les stèles, arbres, rochers et brasiers adoptent une palette propre à chacune des quatre zones.
 - Le sentier volcanique reçoit une légère émission lumineuse et une rugosité spécifique.
 - Les repères sont reconstruits au changement de biome pour appliquer immédiatement la nouvelle palette.
 
 
-## V10.6 — Lisibilité de la boucle incrémentale
+## V10.53 — Lisibilité de la boucle incrémentale
 - Ajout d'un indicateur clair de l'état de Sisyphe : poussée active, repos automatique ou épuisement.
 - Ajout d'une barre montrant la progression vers le prochain éclat de pierre, obtenu tous les 100 mètres.
 - Ces indicateurs sont actualisés avec les valeurs réelles de la progression.
 
-## V10.5 — Correction des éclats hors ligne
+## V10.53 — Correction des éclats hors ligne
 - Après l'attribution des gains hors ligne, le prochain seuil d'éclats est recalculé à partir de la distance mise à jour.
 - Évite que le premier cycle de jeu attribue une seconde fois les mêmes éclats.
 
-## V10.4 — Alignement des personnages et machines sur la pente
+## V10.53 — Alignement des personnages et machines sur la pente
 - Recalage vertical de Sisyphe, des aides mécaniques, des treuils et du poste du scribe sur la surface inclinée.
 
-## V10.3 — Recyclage des décors fiabilisé
+## V10.53 — Recyclage des décors fiabilisé
 - Les repères replacés simultanément reçoivent des positions distinctes.
 
-## V10.2 — Décor vivant et caméra réglable
+## V10.53 — Décor vivant et caméra réglable
 - Stèles, arbres morts, amas rocheux, brasiers et zoom caméra.
 
-## V10.1 — Animation corporelle de Sisyphe
+## V10.53 — Animation corporelle de Sisyphe
 - Deux bras, deux jambes et animation procédurale de poussée.
 
-## V10.0 — Rocher physique et montée continue
+## V10.53 — Rocher physique et montée continue
 - Rocher RigidBody3D, collision sphérique, sentier incliné et progression mesurée sur le mouvement physique.
 
 ## V9.9 — Pente et suivi de caméra
@@ -280,32 +284,32 @@
 - Archive V8 conservée.
 
 
-## V10.16
+## V10.53
 - Ajout d'infobulles détaillées aux sept améliorations : effet exact du prochain niveau, niveau actuel/suivant et coût dans la ressource correspondante.
 - Boutons d'amélioration élargis et extensibles dans le panneau défilant pour améliorer la lisibilité.
 
 
-## V10.17
+## V10.53
 - Ajout de six serments d'ascension à 250, 750, 1 250, 1 750, 2 500 et 4 000 mètres.
 - Chaque serment accorde une récompense en effort, savoir et/ou éclats de pierre ; la progression est visible dans le HUD.
 - Les serments accomplis sont sauvegardés, les seuils franchis hors ligne sont attribués au chargement, et le prestige réinitialise les serments pour le cycle suivant.
 
 
-## V10.18
+## V10.53
 - Enrichissement du modèle procédural de Sisyphe : tunique évasée, ceinture, boucle, ourlet, barbe, couronne de laurier et sandales.
 - Conservation de l'animation de poussée existante et des points d'ancrage des bras/jambes.
 
 
-## V10.19
+## V10.53
 - Déplacement du suivi des serments dans un panneau indépendant en haut à droite pour éviter la surcharge du panneau de statistiques.
 - Affichage de la récompense exacte du prochain serment directement dans le panneau.
 - Documentation et numéros de version synchronisés.
 
 
-## V10.20
+## V10.53
 - Ajout d'un effet de poussière CPU au contact du rocher pendant les poussées actives.
 - Les particules sont coupées lorsque Sisyphe cesse de pousser ou lorsque le jeu est en pause.
 
 
-## V10.37
+## V10.53
 - Câbles dynamiques reliant les treuils au rocher ; rotation des tambours synchronisée avec la vitesse d'ascension.

@@ -345,12 +345,14 @@ func _build_world() -> void:
 	add_child(sun_light)
 	follow_camera = Camera3D.new()
 	follow_camera.position = Vector3(12, 9, 17)
-	follow_camera.look_at(Vector3(0, 2.5, -7), Vector3.UP)
-	follow_camera.current = true
 	follow_camera.fov = 52.0
 	follow_camera.near = 0.05
 	follow_camera.far = 300.0
+	# La caméra doit appartenir à l'arbre avant look_at(), sinon son orientation
+	# n'est pas appliquée et elle peut regarder dans la mauvaise direction.
 	add_child(follow_camera)
+	follow_camera.look_at(Vector3(0, 2.5, -7), Vector3.UP)
+	follow_camera.current = true
 	sun_light.shadow_enabled = true
 	sun_light.directional_shadow_max_distance = 85.0
 	sun_light.shadow_bias = 0.035

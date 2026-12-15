@@ -1,21 +1,21 @@
 # SISYPHUS — An Incremental Myth
 
-## Version de travail : V10.51
+## Version de travail : V10.53
 
 Prototype incrémental 3D sous Godot 4.x. Le projet actif se trouve dans `SISYPHUS_V9_2/` (nom historique conservé pour les chemins).
 
-### V10.48
+### V10.53
 - Animation de poussée progressive et synchronisée avec la vitesse réelle du rocher.
 - Posture de fatigue à faible endurance et respiration légère au repos.
 - Animation procédurale légère, sans squelette ni simulation coûteuse.
 
-### V10.47
+### V10.53
 - Brume de profondeur adaptée à chacun des quatre biomes.
 - Crêtes lointaines teintées selon la palette de la région.
 - Réglages d'environnement natifs, sans brouillard volumétrique ni lumière additionnelle.
 
 ### Dernier build Windows validé
-Le build Windows V10.51 sera publié après validation du démarrage headless et de l'export.
+Le build Windows V10.53 sera publié après validation du démarrage headless et de l'export.
 
 ### Lancer le jeu
 Ouvrir `SISYPHUS_V9_2/project.godot` avec Godot 4.4.1 ou compatible, puis lancer la scène principale. Clic gauche ou ESPACE pour pousser, MAJ pour la poussée héroïque, K pour l'arbre de compétences, molette pour zoomer, R pour recentrer et Échap pour pause.
