@@ -36,6 +36,8 @@ var assistants: Array[Node3D] = []
 var winches: Array[Node3D] = []
 var winch_drums: Array[MeshInstance3D] = []
 var scribe_station: Node3D
+var follow_camera: Camera3D
+const CLIMB_SLOPE := 0.139173
 
 func _ready() -> void:
 	_build_world()
@@ -121,11 +123,11 @@ func _build_world() -> void:
 	sun.rotation_degrees = Vector3(-38, -28, 0)
 	sun.light_energy = 1.4
 	add_child(sun)
-	var camera := Camera3D.new()
-	camera.position = Vector3(12, 9, 17)
-	camera.look_at(Vector3(0, 2.5, -7), Vector3.UP)
-	camera.current = true
-	add_child(camera)
+	follow_camera = Camera3D.new()
+	follow_camera.position = Vector3(12, 9, 17)
+	follow_camera.look_at(Vector3(0, 2.5, -7), Vector3.UP)
+	follow_camera.current = true
+	add_child(follow_camera)
 
 func _build_sisyphus() -> void:
 	sisyphus = Node3D.new()
@@ -300,26 +302,34 @@ func _rebuild_winches() -> void:
 		winch_drums.append(drum)
 
 func _animate_climb(delta: float, speed: float) -> void:
-	var travel_offset := fmod(distance_m * 0.08, 3.0)
+	var travel_offset := fmod(distance_m * 0.08, 24.0)
+	var climb_height := travel_offset * CLIMB_SLOPE
 	if is_instance_valid(sisyphus):
 		var bob := sin(Time.get_ticks_msec() * 0.012) * 0.035 if active_push and stamina > 0.0 and (not is_instance_valid(event_panel) or not event_panel.visible) else 0.0
-		sisyphus.position.y = 1.0 + bob
+		sisyphus.position.y = 1.0 + bob + climb_height
 		sisyphus.position.z = 1.0 - travel_offset
 	if is_instance_valid(boulder):
+		boulder.position.y = 1.15 + climb_height
 		boulder.position.z = -1.15 - travel_offset
-		boulder.rotation.x -= speed * delta * 0.45
+		boulder.rotation.x -= speed * delta * 0.8
 	for i in range(assistants.size()):
 		if is_instance_valid(assistants[i]):
-			assistants[i].position.y = sin(Time.get_ticks_msec() * 0.006 + float(i)) * 0.025
+			assistants[i].position.y = climb_height + sin(Time.get_ticks_msec() * 0.006 + float(i)) * 0.025
 			assistants[i].position.z = 0.65 + float(i / 3) * 0.55 - travel_offset
 	for i in range(winches.size()):
 		if is_instance_valid(winches[i]):
+			winches[i].position.y = climb_height
 			winches[i].position.z = 0.2 + float(i / 2) * 1.0 - travel_offset
 	for drum in winch_drums:
 		if is_instance_valid(drum):
 			drum.rotation.x += speed * delta * 1.5
 	if is_instance_valid(scribe_station):
+		scribe_station.position.y = climb_height
 		scribe_station.position.z = 0.4 - travel_offset
+	if is_instance_valid(follow_camera):
+		var camera_target_z := -7.0 - travel_offset
+		follow_camera.position = follow_camera.position.lerp(Vector3(12.0, 9.0 + climb_height, 17.0 - travel_offset), clampf(delta * 2.5, 0.0, 1.0))
+		follow_camera.look_at(Vector3(0.0, 2.5 + climb_height, camera_target_z), Vector3.UP)
 
 func _build_ui() -> void:
 	var layer := CanvasLayer.new()
