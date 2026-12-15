@@ -21,6 +21,7 @@ var path_detail_root: Node3D
 var cliff_material: StandardMaterial3D
 var current_zone := 0
 var shared_materials: Dictionary = {}
+var decorative_lights: Array[OmniLight3D] = []
 var biome_texture: Texture2D
 var biome_normal_texture: Texture2D
 
@@ -102,6 +103,7 @@ func set_zone(index: int) -> void:
 		return
 	current_zone = next_zone
 	shared_materials.clear()
+	decorative_lights.clear()
 	biome_texture = _build_biome_texture(current_zone)
 	biome_normal_texture = _build_biome_normal_texture(current_zone)
 	var z: Dictionary = ZONES[current_zone]
@@ -248,6 +250,18 @@ func _add_distant_biome_landmark(group: Node3D, index: int, ridge_mat: StandardM
 			lintel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			group.add_child(lintel)
 
+func _process(_delta: float) -> void:
+	var pulse_time := float(Time.get_ticks_msec()) * 0.003
+	for index in range(decorative_lights.size()):
+		var light := decorative_lights[index]
+		if not is_instance_valid(light):
+			continue
+		var base_energy := float(light.get_meta("base_energy", light.light_energy))
+		light.light_energy = base_energy * (0.88 + 0.14 * sin(pulse_time + float(index) * 1.71))
+	if shared_materials.has("flame"):
+		var flame_material := shared_materials["flame"] as StandardMaterial3D
+		flame_material.emission_energy_multiplier = 1.3 + 0.18 * sin(pulse_time * 1.35)
+
 func _add_omni_glow(parent: Node3D, local_position: Vector3, color: Color, energy: float, light_range: float) -> void:
 	var glow := OmniLight3D.new()
 	glow.position = local_position
@@ -255,7 +269,9 @@ func _add_omni_glow(parent: Node3D, local_position: Vector3, color: Color, energ
 	glow.light_energy = energy
 	glow.omni_range = light_range
 	glow.shadow_enabled = false
+	glow.set_meta("base_energy", energy)
 	parent.add_child(glow)
+	decorative_lights.append(glow)
 
 func _build_path_details(path: MeshInstance3D) -> void:
 	path_detail_root = Node3D.new()

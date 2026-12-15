@@ -1,7 +1,7 @@
-## V11.11 — Silhouettes lointaines propres aux biomes
-- Le relief distant reçoit des repères architecturaux distincts : obélisques, grands arbres, aiguilles volcaniques et temples.
-- Les silhouettes sont reconstruites au changement de biome, sans collision ni ombres.
-- Renforce la profondeur et l’identité de chaque région sans alourdir la scène proche.
+## V11.12 — Vent, braises et lumières vivantes
+- Les braises et autels pulsent légèrement, avec une intensité synchronisée entre matériau émissif et lumière locale.
+- Les particules atmosphériques adoptent un mouvement propre à chaque biome : vent latéral, convection volcanique ou poussière froide.
+- Les effets restent limités à quelques lumières sans ombres et au système de particules déjà en place.
 
 ## V10.63 — Épreuves de spécialisation
 - Chaque voie possède un objectif de prestige distinct : Champion (120 s de poussée active), Ingénieur (8 niveaux d’infrastructure), Chroniqueur (250 savoir et 2 niveaux de scribe), Oracle (3 bénédictions divines). Tous exigent 3 000 m.

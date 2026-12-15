@@ -1,7 +1,7 @@
-## V11.11 — Silhouettes lointaines propres aux biomes
-- Le relief distant reçoit des repères architecturaux distincts : obélisques, grands arbres, aiguilles volcaniques et temples.
-- Les silhouettes sont reconstruites au changement de biome, sans collision ni ombres.
-- Renforce la profondeur et l’identité de chaque région sans alourdir la scène proche.
+## V11.12 — Vent, braises et lumières vivantes
+- Les braises et autels pulsent légèrement, avec une intensité synchronisée entre matériau émissif et lumière locale.
+- Les particules atmosphériques adoptent un mouvement propre à chaque biome : vent latéral, convection volcanique ou poussière froide.
+- Les effets restent limités à quelques lumières sans ombres et au système de particules déjà en place.
 
 ## V10.65 — Résonances divines
 - Combinaisons de pactes, spécialisations et doctrines avec bonus supplémentaires et contreparties atténuées.

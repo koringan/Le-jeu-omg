@@ -1,3 +1,8 @@
+# V11.12 — Effets atmosphériques animés
+- Flicker doux des sources lumineuses locales et des matériaux émissifs.
+- Vent et convection différenciés pour les particules des quatre biomes.
+- Aucune ombre locale ni émission de particules supplémentaire.
+
 # V11.11 — Horizons et silhouettes de biome
 - Ajoute des repères distants propres à chaque région : obélisques, pins géants, aiguilles volcaniques et portiques de marbre.
 - Géométrie légère, sans collisions ni ombres, reconstruite uniquement lors du changement de zone.

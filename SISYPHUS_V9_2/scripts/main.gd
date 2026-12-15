@@ -484,10 +484,18 @@ func _apply_zone_atmosphere(zone_index: int) -> void:
 	fill_light.light_energy = fill_energy
 	if is_instance_valid(atmosphere_particles):
 		match clampi(zone_index, 0, 3):
-			1: atmosphere_particles.color = Color("b9c9a0")
-			2: atmosphere_particles.color = Color("ff875f")
-			3: atmosphere_particles.color = Color("dce8f4")
-			_: atmosphere_particles.color = Color("d6b38b")
+			1:
+				atmosphere_particles.color = Color("b9c9a0")
+				atmosphere_particles.gravity = Vector3(0.0, 0.08, 0.42)
+			2:
+				atmosphere_particles.color = Color("ff875f")
+				atmosphere_particles.gravity = Vector3(0.0, 0.72, 0.0)
+			3:
+				atmosphere_particles.color = Color("dce8f4")
+				atmosphere_particles.gravity = Vector3(0.0, -0.04, 0.08)
+			_:
+				atmosphere_particles.color = Color("d6b38b")
+				atmosphere_particles.gravity = Vector3(0.0, 0.12, 0.0)
 
 
 func _build_audio() -> void:
