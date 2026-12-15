@@ -1,3 +1,8 @@
+# V12.4 — Animation procédurale des gardiens
+- Pulsation de l’orbe d’Atlas, mouvements de têtes de Cerbère, oscillation de la lance d’Athéna et flottement de la flamme du Tartare.
+- Animations locales sans squelette, physique ou ombres supplémentaires.
+- Les animations se figent à la défaite et sont réinitialisées au prestige.
+
 # V12.3 — Défis propres à chaque rencontre
 - Les compteurs de chaque épreuve démarrent au déblocage du gardien.
 - Atlas : 90 secondes de poussée active ; Cerbère : 30 secondes d’élan élevé.

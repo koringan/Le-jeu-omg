@@ -1,8 +1,7 @@
-## V12.3 — Épreuves déclenchées par les gardiens
-- Chaque épreuve commence lorsque le gardien devient accessible, pas depuis le début de l’ascension.
-- Atlas demande 90 s de poussée active après sa rencontre ; Cerbère, 30 s d’élan élevé.
-- La Sentinelle exige deux niveaux d’infrastructure et un niveau de scribe supplémentaires ; le Tartare, deux bénédictions supplémentaires et un pacte.
-- Les points de départ sont sauvegardés pour éviter les progrès rétroactifs et les réinitialisations abusives.
+## V12.4 — Gardiens animés
+- Atlas fait pulser son orbe, les trois têtes de Cerbère bougent, la lance d’Athéna oscille et la flamme du Tartare flotte.
+- Animations procédurales légères, sans squelette ni simulation physique.
+- Les mouvements s’arrêtent quand le gardien est vaincu et reprennent après un nouveau prestige.
 
 ## V10.65 — Résonances divines
 - Combinaisons de pactes, spécialisations et doctrines avec bonus supplémentaires et contreparties atténuées.

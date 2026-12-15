@@ -19,6 +19,7 @@ var landmark_root: Node3D
 var distant_ridge_root: Node3D
 var guardian_root: Node3D
 var guardian_nodes: Dictionary = {}
+var guardian_animated_parts: Array[Dictionary] = []
 var cliff_root: Node3D
 var slope_rock_root: Node3D
 var path_detail_root: Node3D
@@ -266,6 +267,26 @@ func _process(_delta: float) -> void:
 	if shared_materials.has("flame"):
 		var flame_material := shared_materials["flame"] as StandardMaterial3D
 		flame_material.emission_energy_multiplier = 1.3 + 0.18 * sin(pulse_time * 1.35)
+	var guardian_time := float(Time.get_ticks_msec()) * 0.001
+	for animation in guardian_animated_parts:
+		var guardian_id := str(animation.get("guardian", ""))
+		var statue := guardian_nodes.get(guardian_id) as Node3D
+		var animated_node := animation.get("node") as Node3D
+		if not is_instance_valid(statue) or not is_instance_valid(animated_node) or bool(statue.get_meta("defeated", false)):
+			continue
+		var phase := float(animation.get("phase", 0.0))
+		match str(animation.get("kind", "")):
+			"pulse":
+				var base_scale: Vector3 = animation.get("base_scale", Vector3.ONE)
+				animated_node.scale = base_scale * (1.0 + 0.055 * sin(guardian_time * 2.1 + phase))
+			"snarl":
+				animated_node.rotation.z = float(animation.get("base_rotation", 0.0)) + sin(guardian_time * 1.5 + phase) * 0.075
+			"sway":
+				animated_node.rotation.z = float(animation.get("base_rotation", 0.0)) + sin(guardian_time * 0.8 + phase) * 0.04
+			"float":
+				var base_scale: Vector3 = animation.get("base_scale", Vector3.ONE)
+				animated_node.position.y = float(animation.get("base_y", 3.0)) + sin(guardian_time * 1.2 + phase) * 0.13
+				animated_node.scale = base_scale * (1.0 + 0.045 * sin(guardian_time * 1.7 + phase))
 
 func _add_omni_glow(parent: Node3D, local_position: Vector3, color: Color, energy: float, light_range: float) -> void:
 	var glow := OmniLight3D.new()
@@ -295,6 +316,7 @@ func _guardian_part(parent: Node3D, mesh: Mesh, local_position: Vector3, color: 
 	return part
 
 func _build_guardians() -> void:
+	guardian_animated_parts.clear()
 	guardian_root = Node3D.new()
 	guardian_root.name = "MountainGuardians"
 	add_child(guardian_root)
@@ -342,7 +364,8 @@ func _build_guardians() -> void:
 				var orb := SphereMesh.new()
 				orb.radius = 0.62
 				orb.height = 1.24
-				_guardian_part(statue, orb, Vector3(0.0, 4.05, -0.05), Color("d0a65e"), 0.45, true)
+				var orb_part := _guardian_part(statue, orb, Vector3(0.0, 4.05, -0.05), Color("d0a65e"), 0.45, true)
+				guardian_animated_parts.append({"node":orb_part, "guardian":"Atlas", "kind":"pulse", "base_scale":orb_part.scale, "phase":0.0})
 			"Cerberus":
 				var body := CapsuleMesh.new()
 				body.radius = 0.62
@@ -359,7 +382,8 @@ func _build_guardians() -> void:
 					var head := SphereMesh.new()
 					head.radius = 0.36
 					head.height = 0.72
-					_guardian_part(statue, head, Vector3(side * 0.58, 2.42, -0.48), Color("4a3c43"))
+					var head_part := _guardian_part(statue, head, Vector3(side * 0.58, 2.42, -0.48), Color("4a3c43"))
+					guardian_animated_parts.append({"node":head_part, "guardian":"Cerberus", "kind":"snarl", "base_rotation":head_part.rotation.z, "phase":float(head_index) * 0.9})
 					for eye_side in [-1.0, 1.0]:
 						var eye := SphereMesh.new()
 						eye.radius = 0.055
@@ -391,6 +415,7 @@ func _build_guardians() -> void:
 				spear.height = 3.8
 				var spear_part := _guardian_part(statue, spear, Vector3(0.98, 2.0, 0.0), Color("b9a06c"), 0.78)
 				spear_part.rotation.z = deg_to_rad(-5.0)
+				guardian_animated_parts.append({"node":spear_part, "guardian":"AthenaSentinel", "kind":"sway", "base_rotation":spear_part.rotation.z, "phase":0.7})
 			"TartarusWarden":
 				var body := CapsuleMesh.new()
 				body.radius = 0.58
@@ -407,7 +432,8 @@ func _build_guardians() -> void:
 				var flame := SphereMesh.new()
 				flame.radius = 0.48
 				flame.height = 0.9
-				_guardian_part(statue, flame, Vector3(0.78, 3.0, 0.0), Color("6f8fe0"), 0.0, true)
+				var flame_part := _guardian_part(statue, flame, Vector3(0.78, 3.0, 0.0), Color("6f8fe0"), 0.0, true)
+				guardian_animated_parts.append({"node":flame_part, "guardian":"TartarusWarden", "kind":"float", "base_y":flame_part.position.y, "base_scale":flame_part.scale, "phase":1.4})
 		var title := "ATLAS"
 		var sigil_color := Color("d0a65e")
 		match str(data.id):
@@ -486,6 +512,7 @@ func reset_guardians() -> void:
 						decorative_lights.erase(child)
 		guardian_root.queue_free()
 	guardian_nodes.clear()
+	guardian_animated_parts.clear()
 	_build_guardians()
 
 func _build_path_details(path: MeshInstance3D) -> void:
