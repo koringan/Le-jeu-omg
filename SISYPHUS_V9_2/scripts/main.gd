@@ -28,6 +28,7 @@ var event_title: Label
 var event_text: Label
 var event_buttons: HBoxContainer
 var save_timer := 0.0
+var offline_summary := ""
 
 func _ready() -> void:
 	_build_world()
@@ -318,7 +319,7 @@ func _choose_event(event_id: int, choice_index: int) -> void:
 	_save_game()
 
 func _save_game() -> void:
-	var data := {"distance_m": distance_m, "effort": effort, "knowledge": knowledge, "stone_fragments": stone_fragments, "stamina": stamina, "upgrade_levels": upgrade_levels, "seen_events": events.seen if is_instance_valid(events) else {}}
+	var data := {"distance_m": distance_m, "effort": effort, "knowledge": knowledge, "stone_fragments": stone_fragments, "stamina": stamina, "upgrade_levels": upgrade_levels, "seen_events": events.seen if is_instance_valid(events) else {}, "saved_at": int(Time.get_unix_time_from_system())}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file:
 		file.store_string(JSON.stringify(data))
@@ -342,6 +343,16 @@ func _load_game() -> void:
 	passive_power += float(upgrade_levels["method"]) * 0.12
 	stamina_recovery += float(upgrade_levels["rest"]) * 2.5
 	passive_power += float(upgrade_levels["stonework"]) * 0.18
+	var saved_at := int(parsed.get("saved_at", 0))
+	if saved_at > 0:
+		var elapsed := clampf(float(Time.get_unix_time_from_system() - saved_at), 0.0, 28800.0)
+		if elapsed >= 60.0:
+			var previous_distance := distance_m
+			var offline_gain := passive_power * elapsed
+			distance_m += offline_gain
+			effort += offline_gain
+			stone_fragments += maxi(0, int(floor(distance_m / 100.0)) - int(floor(previous_distance / 100.0)))
+			offline_summary = "Hors ligne : +%.1f m / +%.1f effort" % [offline_gain, offline_gain]
 	last_zone = int(distance_m / 500.0)
 	if is_instance_valid(events):
 		events.seen = parsed.get("seen_events", {})
