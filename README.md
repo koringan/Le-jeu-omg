@@ -1,6 +1,6 @@
 # SISYPHUS — An Incremental Myth
 
-## Version de travail : V10.61
+## Version de travail : V10.62
 
 ### V10.60 — Récits liés aux infrastructures
 - Événements 18–20 à 9 000–10 000 m : choix et récompenses adaptés à l’atelier, à la doctrine et au réseau mécanique.

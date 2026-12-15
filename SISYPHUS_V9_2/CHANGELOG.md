@@ -1,3 +1,8 @@
+## V10.62 — Registre des ascensions
+- Archivage persistant des 12 dernières ascensions : distance, voie, maîtrise, doctrine, infrastructures et faveur gagnée.
+- Affichage des 5 dernières traces dans l’arbre de compétences.
+- Chargement rétrocompatible des sauvegardes antérieures.
+
 ## V10.61 — Mémoire des ascensions
 - La spécialisation de l’ascension terminée gagne un rang permanent au prestige, jusqu’à 10 rangs par voie.
 - Chaque voie renforce durablement son domaine ; les rangs sont sauvegardés et visibles dans l’arbre.

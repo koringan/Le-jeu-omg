@@ -82,6 +82,8 @@ var divine_blessings := {"zeus": 0, "athena": 0, "hephaestus": 0}
 var ascension_count := 0
 var divine_relics := {"laurel": 0, "hourglass": 0, "tablet": 0}
 var ascension_legacy := {"champion": 0, "engineer": 0, "chronicler": 0, "oracle": 0}
+var ascension_records: Array[Dictionary] = []
+var ascension_history_label: Label
 var legacy_status_label: Label
 var relic_button_refs: Dictionary = {}
 var divine_trials_claimed: Array[String] = []
@@ -1583,6 +1585,11 @@ func _build_skill_tree(layer: CanvasLayer) -> void:
 	legacy_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	legacy_status_label.add_theme_color_override("font_color", Color("c9b58e"))
 	root.add_child(legacy_status_label)
+	ascension_history_label = Label.new()
+	ascension_history_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	ascension_history_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ascension_history_label.add_theme_color_override("font_color", Color("b9aa91"))
+	root.add_child(ascension_history_label)
 	specialization_mastery_button = Button.new()
 	specialization_mastery_button.custom_minimum_size = Vector2(0, 58)
 	specialization_mastery_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2087,6 +2094,22 @@ func _update_ui() -> void:
 	if not is_instance_valid(ui_label):
 		return
 	if is_instance_valid(legacy_status_label):
+		legacy_status_label.text = "MÉMOIRE DES ASCENSIONS — Champion %d/10 · Ingénieur %d/10 · Chroniqueur %d/10 · Oracle %d/10\\nChaque rang hérité est permanent : +2,5 %% à sa voie (Oracle +1 %% à tout ; Champion +1,5 %% récupération)." % [int(ascension_legacy["champion"]), int(ascension_legacy["engineer"]), int(ascension_legacy["chronicler"]), int(ascension_legacy["oracle"])]
+	if is_instance_valid(ascension_history_label):
+		var history_lines: Array[String] = ["REGISTRE DES ASCENSIONS — les 5 dernières traces"]
+		var shown := mini(5, ascension_records.size())
+		if shown == 0:
+			history_lines.append("Aucun prestige enregistré. Le premier héritage attend le sommet.")
+		else:
+			var spec_names := {"champion":"Champion", "engineer":"Ingénieur", "chronicler":"Chroniqueur", "oracle":"Oracle"}
+			var doctrine_names := {"traction":"Traction", "archive":"Archivistes", "cooperative":"Coopérative", "":"Sans doctrine"}
+			for i in range(shown):
+				var record: Dictionary = ascension_records[i]
+				var spec_name := str(spec_names.get(str(record.get("specialization", "")), "Sans spécialisation"))
+				var doctrine_name := str(doctrine_names.get(str(record.get("doctrine", "")), "Sans doctrine"))
+				var mastery_mark := " · maîtrise" if bool(record.get("mastery", false)) else ""
+				history_lines.append("#%d · %.0f m · %s%s · %s · %d niveaux d’infrastructure" % [int(record.get("number", 0)), float(record.get("distance", 0.0)), spec_name, mastery_mark, doctrine_name, int(record.get("infrastructure", 0))])
+		ascension_history_label.text = "\\n".join(history_lines)
 		legacy_status_label.text = "MÉMOIRE DES ASCENSIONS — Champion %d/10 · Ingénieur %d/10 · Chroniqueur %d/10 · Oracle %d/10\nChaque rang hérité est permanent : +2,5 %% à sa voie (Oracle +1 %% à tout ; Champion +1,5 %% récupération)." % [int(ascension_legacy["champion"]), int(ascension_legacy["engineer"]), int(ascension_legacy["chronicler"]), int(ascension_legacy["oracle"])]
 	ui_label.text = "SISYPHE\nDistance : %.1f m\nVitesse : %.2f m/s\nEffort : %.1f\nSavoir : %.1f (+%.2f/s)\nÉclats : %d\nFaveur divine : %d\n%s" % [distance_m, physical_speed, effort, knowledge, passive_knowledge, stone_fragments, divine_favor, offline_summary]
 	stamina_bar.value = stamina
@@ -2301,6 +2324,12 @@ func _perform_prestige() -> void:
 	if distance_m < 2000.0:
 		return
 	var gained := maxi(1, int(floor(sqrt(distance_m / 1000.0))))
+	var infrastructure_levels := int(upgrade_levels["stonework"]) + int(upgrade_levels["assistant"]) + int(upgrade_levels["winch"])
+	var ascension_record := {"number": ascension_count + 1, "distance": distance_m, "specialization": specialization, "mastery": specialization_mastery, "doctrine": automation_doctrine, "infrastructure": infrastructure_levels, "favor_gained": gained}
+	ascension_records.push_front(ascension_record)
+	while ascension_records.size() > 12:
+		ascension_records.pop_back()
+	chronicle_entries.append("%.0f m — Registre : ascension #%d archivée (%s, %d niveaux d’infrastructure)." % [distance_m, ascension_count + 1, _specialization_name(), infrastructure_levels])
 	if specialization != "" and ascension_legacy.has(specialization):
 		ascension_legacy[specialization] = mini(10, int(ascension_legacy[specialization]) + 1)
 		chronicle_entries.append("%.0f m — Héritage : la voie %s gagne un rang permanent (%d/10)." % [distance_m, specialization, ascension_legacy[specialization]])
@@ -2529,7 +2558,7 @@ func _choose_event(event_id: int, choice_index: int) -> void:
 	_save_game()
 
 func _save_game() -> void:
-	var data := {"ascension_count": ascension_count, "ascension_legacy": ascension_legacy, "divine_relics": divine_relics, "divine_trials_claimed": divine_trials_claimed, "mountain_trials_claimed": mountain_trials_claimed, "lifetime_active_push_seconds": lifetime_active_push_seconds, "lifetime_stamina_recovered": lifetime_stamina_recovered, "lifetime_high_momentum_seconds": lifetime_high_momentum_seconds, "tutorial_seen": tutorial_seen, "shadows_enabled": shadows_enabled, "fullscreen_enabled": fullscreen_enabled, "audio_volume_step": audio_volume_step, "heroic_burst_cooldown": heroic_burst_cooldown, "specialization": specialization, "specialization_mastery": specialization_mastery, "automation_doctrine": automation_doctrine, "distance_m": distance_m, "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "divine_favor_spent": divine_favor_spent, "divine_blessings": divine_blessings, "stone_fragments": stone_fragments, "stamina": stamina, "push_momentum": push_momentum, "upgrade_levels": upgrade_levels, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "milestones_claimed": milestone_claimed, "chronicle_entries": chronicle_entries, "saved_at": int(Time.get_unix_time_from_system())}
+	var data := {"ascension_count": ascension_count, "ascension_legacy": ascension_legacy, "ascension_records": ascension_records, "divine_relics": divine_relics, "divine_trials_claimed": divine_trials_claimed, "mountain_trials_claimed": mountain_trials_claimed, "lifetime_active_push_seconds": lifetime_active_push_seconds, "lifetime_stamina_recovered": lifetime_stamina_recovered, "lifetime_high_momentum_seconds": lifetime_high_momentum_seconds, "tutorial_seen": tutorial_seen, "shadows_enabled": shadows_enabled, "fullscreen_enabled": fullscreen_enabled, "audio_volume_step": audio_volume_step, "heroic_burst_cooldown": heroic_burst_cooldown, "specialization": specialization, "specialization_mastery": specialization_mastery, "automation_doctrine": automation_doctrine, "distance_m": distance_m, "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "divine_favor_spent": divine_favor_spent, "divine_blessings": divine_blessings, "stone_fragments": stone_fragments, "stamina": stamina, "push_momentum": push_momentum, "upgrade_levels": upgrade_levels, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "milestones_claimed": milestone_claimed, "chronicle_entries": chronicle_entries, "saved_at": int(Time.get_unix_time_from_system())}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file:
 		file.store_string(JSON.stringify(data))
@@ -2558,6 +2587,12 @@ func _load_game() -> void:
 	divine_favor = int(parsed.get("divine_favor", 0))
 	divine_favor_spent = int(parsed.get("divine_favor_spent", 0))
 	ascension_count = maxi(0, int(parsed.get("ascension_count", 0)))
+	ascension_records.clear()
+	for record_variant in parsed.get("ascension_records", []):
+		if typeof(record_variant) == TYPE_DICTIONARY:
+			ascension_records.append(record_variant)
+	while ascension_records.size() > 12:
+		ascension_records.pop_back()
 	var saved_legacy: Dictionary = parsed.get("ascension_legacy", {})
 	for legacy_key in ascension_legacy.keys():
 		ascension_legacy[legacy_key] = clampi(int(saved_legacy.get(legacy_key, 0)), 0, 10)

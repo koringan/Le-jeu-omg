@@ -1,6 +1,11 @@
-# SISYPHUS – An Incremental Myth | V10.61
+## V10.62 — Registre des ascensions
+- Chaque prestige archive la distance, la spécialisation, la maîtrise, la doctrine, les niveaux d’infrastructure et la faveur gagnée.
+- Le registre conserve les 12 dernières ascensions dans la sauvegarde et affiche les 5 plus récentes dans l’arbre de compétences.
+- Les archives sont conservées entre les prestiges et les anciennes sauvegardes restent compatibles.
 
-## V10.61 — Mémoire des ascensions
+# SISYPHUS – An Incremental Myth | V10.62
+
+## V10.62 — Mémoire des ascensions
 - Au prestige, la spécialisation de l’ascension achevée gagne un rang d’héritage permanent (maximum 10 par voie).
 - Champion : +2,5 % force active et +1,5 % récupération par rang ; Ingénieur : +2,5 % force passive ; Chroniqueur : +2,5 % savoir ; Oracle : +1 % à force active, passive et savoir.
 - Héritages sauvegardés, conservés entre les prestiges et affichés dans l’arbre de compétences.
