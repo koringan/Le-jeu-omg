@@ -43,6 +43,8 @@ func _ready() -> void:
 	events.event_requested.connect(_show_event)
 	_build_ui()
 	_load_game()
+	_rebuild_assistants()
+	_rebuild_winches()
 	_update_ui()
 
 func _notification(what: int) -> void:
@@ -358,7 +360,8 @@ func _buy_upgrade(key: String) -> void:
 	upgrade_levels[key] = level + 1
 	if key == "assistant":
 		_rebuild_assistants()
-	_rebuild_winches()
+	elif key == "winch":
+		_rebuild_winches()
 	_update_ui()
 	_save_game()
 
@@ -427,7 +430,7 @@ func _perform_prestige() -> void:
 	push_power = 2.4 + float(divine_favor) * 0.08
 	passive_power = 0.18 + float(divine_favor) * 0.12
 	stamina_recovery = 7.0
-	upgrade_levels = {"arms": 0, "method": 0, "rest": 0, "stonework": 0, "assistant": 0}
+	upgrade_levels = {"arms": 0, "method": 0, "rest": 0, "stonework": 0, "assistant": 0, "winch": 0}
 	_rebuild_assistants()
 	_rebuild_winches()
 	if is_instance_valid(events):
