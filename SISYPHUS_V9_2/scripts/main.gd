@@ -1117,6 +1117,9 @@ func _choose_event(event_id: int, choice_index: int) -> void:
 		8:
 			if choice_index == 0:
 				divine_favor += 2
+				push_power += 0.16
+				passive_power += 0.24
+				passive_knowledge += 0.02
 			else:
 				stamina = 100.0
 				effort += 250.0
