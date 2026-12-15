@@ -21,7 +21,9 @@ var stamina_recovery := 7.0
 var upgrade_levels := {"arms": 0, "method": 0, "rest": 0, "stonework": 0, "assistant": 0, "winch": 0, "scribe": 0}
 var last_zone := -1
 var sisyphus: Node3D
-var boulder: Node3D
+var boulder: RigidBody3D
+var last_boulder_z := -1.15
+var physical_speed := 0.0
 var ui_label: Label
 var stamina_bar: ProgressBar
 var prestige_button: Button
@@ -38,6 +40,9 @@ var winch_drums: Array[MeshInstance3D] = []
 var scribe_station: Node3D
 var follow_camera: Camera3D
 const CLIMB_SLOPE := 0.139173
+const WORLD_UNITS_PER_METER := 0.08
+const FORCE_SCALE := 0.02
+const GRAVITY_ALONG_SLOPE := 9.81 * sin(atan(CLIMB_SLOPE))
 
 func _ready() -> void:
 	_build_world()
@@ -62,22 +67,33 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		active_push = false
 
-func _process(delta: float) -> void:
-	var active_force := 0.0
-	if active_push and stamina > 0.0 and (not is_instance_valid(event_panel) or not event_panel.visible):
-		active_force = push_power
+func _physics_process(delta: float) -> void:
+	if not is_instance_valid(boulder):
+		return
+	var can_push := active_push and stamina > 0.0 and (not is_instance_valid(event_panel) or not event_panel.visible)
+	var active_force := push_power if can_push else 0.0
+	var uphill := Vector3(0.0, CLIMB_SLOPE, -1.0).normalized()
+	var driving_force := GRAVITY_ALONG_SLOPE + (passive_power + active_force) * FORCE_SCALE
+	boulder.apply_central_force(uphill * driving_force)
+	var delta_world := last_boulder_z - boulder.global_position.z
+	if delta_world > 0.0:
+		var gained_distance := delta_world / WORLD_UNITS_PER_METER
+		distance_m += gained_distance
+		effort += gained_distance
+		physical_speed = gained_distance / maxf(delta, 0.0001)
+	last_boulder_z = boulder.global_position.z
+	if can_push:
 		stamina = maxf(0.0, stamina - 17.0 * delta)
-	else:
+
+func _process(delta: float) -> void:
+	if not active_push or stamina <= 0.0 or (is_instance_valid(event_panel) and event_panel.visible):
 		stamina = minf(100.0, stamina + stamina_recovery * delta)
-	var speed := passive_power + active_force
-	distance_m += speed * delta
-	effort += speed * delta
 	knowledge += passive_knowledge * delta
 	if distance_m >= next_fragment_distance:
 		var gained := int(floor(distance_m / 100.0)) - int(floor((next_fragment_distance - 100.0) / 100.0))
 		stone_fragments += maxi(1, gained)
 		next_fragment_distance = (floor(distance_m / 100.0) + 1.0) * 100.0
-	_animate_climb(delta, speed)
+	_animate_climb(delta, physical_speed)
 	var zone_index := int(distance_m / 500.0)
 	if zone_index != last_zone:
 		last_zone = zone_index
@@ -131,7 +147,7 @@ func _build_world() -> void:
 
 func _build_sisyphus() -> void:
 	sisyphus = Node3D.new()
-	sisyphus.position = Vector3(-1.25, 1.6, 1.0)
+	sisyphus.position = Vector3(-1.25, 0.6, 1.0)
 	add_child(sisyphus)
 	var body_mat := _material(Color("9a6948"))
 	var cloth_mat := _material(Color("b7a17b"))
@@ -169,9 +185,21 @@ func _build_sisyphus() -> void:
 	arm.rotation_degrees = Vector3(-48, 0, -35)
 	arm.material_override = skin_mat
 	sisyphus.add_child(arm)
-	boulder = Node3D.new()
-	boulder.position = Vector3(0.15, 1.75, -1.15)
+	boulder = RigidBody3D.new()
+	boulder.name = "PhysicalBoulder"
+	boulder.mass = 1.0
+	boulder.gravity_scale = 1.0
+	boulder.linear_damp = 0.25
+	boulder.angular_damp = 0.8
+	boulder.can_sleep = false
+	boulder.continuous_cd = true
+	boulder.position = Vector3(0.15, 1.84, -1.15)
 	add_child(boulder)
+	var rock_collision := CollisionShape3D.new()
+	var rock_shape := SphereShape3D.new()
+	rock_shape.radius = 0.95
+	rock_collision.shape = rock_shape
+	boulder.add_child(rock_collision)
 	var rock := MeshInstance3D.new()
 	var rock_mesh := SphereMesh.new()
 	rock_mesh.radius = 0.95
@@ -302,34 +330,28 @@ func _rebuild_winches() -> void:
 		winch_drums.append(drum)
 
 func _animate_climb(delta: float, speed: float) -> void:
-	var travel_offset := fmod(distance_m * 0.08, 24.0)
-	var climb_height := travel_offset * CLIMB_SLOPE
+	if not is_instance_valid(boulder):
+		return
+	var rock_position := boulder.global_position
+	var bob := sin(Time.get_ticks_msec() * 0.012) * 0.035 if active_push and stamina > 0.0 and (not is_instance_valid(event_panel) or not event_panel.visible) else 0.0
 	if is_instance_valid(sisyphus):
-		var bob := sin(Time.get_ticks_msec() * 0.012) * 0.035 if active_push and stamina > 0.0 and (not is_instance_valid(event_panel) or not event_panel.visible) else 0.0
-		sisyphus.position.y = 1.6 + bob + climb_height
-		sisyphus.position.z = 1.0 - travel_offset
-	if is_instance_valid(boulder):
-		boulder.position.y = 1.75 + climb_height
-		boulder.position.z = -1.15 - travel_offset
-		boulder.rotation.x -= speed * delta * 0.8
+		sisyphus.global_position = rock_position + Vector3(-1.4, -0.85 + bob, 2.2)
 	for i in range(assistants.size()):
 		if is_instance_valid(assistants[i]):
-			assistants[i].position.y = 0.8 + climb_height + sin(Time.get_ticks_msec() * 0.006 + float(i)) * 0.025
-			assistants[i].position.z = 0.65 + float(i / 3) * 0.55 - travel_offset
+			assistants[i].global_position = rock_position + Vector3(1.4 + float(i % 3) * 0.65, -0.9, 1.8 + float(i / 3) * 0.55)
 	for i in range(winches.size()):
 		if is_instance_valid(winches[i]):
-			winches[i].position.y = 0.8 + climb_height
-			winches[i].position.z = 0.2 + float(i / 2) * 1.0 - travel_offset
+			winches[i].global_position = rock_position + Vector3(-2.5 - float(i % 2) * 0.8, -0.95, 1.3 + float(i / 2) * 1.0)
 	for drum in winch_drums:
 		if is_instance_valid(drum):
 			drum.rotation.x += speed * delta * 1.5
 	if is_instance_valid(scribe_station):
-		scribe_station.position.y = 0.8 + climb_height
-		scribe_station.position.z = 0.4 - travel_offset
+		scribe_station.global_position = rock_position + Vector3(3.0, -0.95, 2.4)
 	if is_instance_valid(follow_camera):
-		var camera_target_z := -7.0 - travel_offset
-		follow_camera.position = follow_camera.position.lerp(Vector3(12.0, 9.0 + climb_height, 17.0 - travel_offset), clampf(delta * 2.5, 0.0, 1.0))
-		follow_camera.look_at(Vector3(0.0, 2.5 + climb_height, camera_target_z), Vector3.UP)
+		var camera_target := rock_position + Vector3(0.0, 0.4, 0.0)
+		var camera_position := rock_position + Vector3(12.0, 9.0, 18.0)
+		follow_camera.global_position = follow_camera.global_position.lerp(camera_position, clampf(delta * 2.5, 0.0, 1.0))
+		follow_camera.look_at(camera_target, Vector3.UP)
 
 func _build_ui() -> void:
 	var layer := CanvasLayer.new()
@@ -465,7 +487,7 @@ func _upgrade_cost(key: String, level: int) -> float:
 func _update_ui() -> void:
 	if not is_instance_valid(ui_label):
 		return
-	ui_label.text = "SISYPHE\nDistance : %.1f m\nEffort : %.1f\nSavoir : %.1f (+%.2f/s)\nÉclats : %d\nFaveur divine : %d\n%s" % [distance_m, effort, knowledge, passive_knowledge, stone_fragments, divine_favor, offline_summary]
+	ui_label.text = "SISYPHE\nDistance : %.1f m\nVitesse : %.2f m/s\nEffort : %.1f\nSavoir : %.1f (+%.2f/s)\nÉclats : %d\nFaveur divine : %d\n%s" % [distance_m, physical_speed, effort, knowledge, passive_knowledge, stone_fragments, divine_favor, offline_summary]
 	stamina_bar.value = stamina
 	if is_instance_valid(prestige_button):
 		prestige_button.visible = distance_m >= 2000.0
@@ -570,7 +592,9 @@ func _save_game() -> void:
 		file.store_string(JSON.stringify(data))
 
 func _load_game() -> void:
-	if not FileAccess.file_exists(SAVE_PATH): return
+	if not FileAccess.file_exists(SAVE_PATH):
+		last_boulder_z = boulder.global_position.z
+		return
 	var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
 	if file == null: return
 	var parsed = JSON.parse_string(file.get_as_text())
@@ -612,3 +636,8 @@ func _load_game() -> void:
 		events.seen = parsed.get("seen_events", {})
 	if is_instance_valid(zone):
 		zone.set_zone(last_zone)
+	var restored_z := -1.15 - distance_m * WORLD_UNITS_PER_METER
+	var restored_surface := 0.6 + (1.0 - restored_z) * CLIMB_SLOPE
+	boulder.global_position = Vector3(0.15, restored_surface + 1.2, restored_z)
+	boulder.linear_velocity = Vector3.ZERO
+	last_boulder_z = restored_z
