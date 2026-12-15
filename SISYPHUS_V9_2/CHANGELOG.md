@@ -1,3 +1,7 @@
+# V11.11 — Horizons et silhouettes de biome
+- Ajoute des repères distants propres à chaque région : obélisques, pins géants, aiguilles volcaniques et portiques de marbre.
+- Géométrie légère, sans collisions ni ombres, reconstruite uniquement lors du changement de zone.
+
 # V11.10 — Caméra et composition
 - Caméra plus proche et plus basse pour augmenter la lisibilité du personnage et du rocher.
 - Point de visée rééquilibré et suivi toujours interpolé.

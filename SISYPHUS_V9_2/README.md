@@ -1,7 +1,7 @@
-## V11.10 — Cadrage cinématique
-- Rapproche la caméra et abaisse légèrement son angle pour donner plus de présence à Sisyphe et au rocher.
-- Rééquilibre le point de visée pour garder le rocher et le personnage ensemble dans le cadre.
-- Conserve le zoom réglable et le suivi lissé.
+## V11.11 — Silhouettes lointaines propres aux biomes
+- Le relief distant reçoit des repères architecturaux distincts : obélisques, grands arbres, aiguilles volcaniques et temples.
+- Les silhouettes sont reconstruites au changement de biome, sans collision ni ombres.
+- Renforce la profondeur et l’identité de chaque région sans alourdir la scène proche.
 
 ## V10.63 — Épreuves de spécialisation
 - Chaque voie possède un objectif de prestige distinct : Champion (120 s de poussée active), Ingénieur (8 niveaux d’infrastructure), Chroniqueur (250 savoir et 2 niveaux de scribe), Oracle (3 bénédictions divines). Tous exigent 3 000 m.

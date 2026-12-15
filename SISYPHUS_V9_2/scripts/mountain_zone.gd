@@ -156,7 +156,97 @@ func _rebuild_distant_ridges() -> void:
 			peak.material_override = ridge_light_mat if peak_index == 1 else ridge_mat
 			peak.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			group.add_child(peak)
+		_add_distant_biome_landmark(group, index, ridge_mat, ridge_light_mat)
 
+func _add_distant_biome_landmark(group: Node3D, index: int, ridge_mat: StandardMaterial3D, ridge_light_mat: StandardMaterial3D) -> void:
+	match current_zone:
+		0:
+			var obelisk := MeshInstance3D.new()
+			var obelisk_mesh := CylinderMesh.new()
+			obelisk_mesh.top_radius = 0.035
+			obelisk_mesh.bottom_radius = 0.82
+			obelisk_mesh.height = 8.5 + float(index % 3)
+			obelisk_mesh.radial_segments = 5
+			obelisk.mesh = obelisk_mesh
+			obelisk.position = Vector3(0.0, obelisk_mesh.height * 0.5, -2.0)
+			obelisk.material_override = ridge_light_mat
+			obelisk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			group.add_child(obelisk)
+			var fallen := MeshInstance3D.new()
+			var fallen_mesh := BoxMesh.new()
+			fallen_mesh.size = Vector3(2.4, 0.42, 0.55)
+			fallen.mesh = fallen_mesh
+			fallen.position = Vector3(1.7, 0.7, 0.5)
+			fallen.rotation.z = deg_to_rad(24.0)
+			fallen.material_override = ridge_mat
+			fallen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			group.add_child(fallen)
+		1:
+			var trunk := MeshInstance3D.new()
+			var trunk_mesh := CylinderMesh.new()
+			trunk_mesh.top_radius = 0.18
+			trunk_mesh.bottom_radius = 0.46
+			trunk_mesh.height = 10.0
+			trunk_mesh.radial_segments = 6
+			trunk.mesh = trunk_mesh
+			trunk.position.y = 5.0
+			trunk.material_override = ridge_mat
+			trunk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			group.add_child(trunk)
+			for tier in range(3):
+				var canopy := MeshInstance3D.new()
+				var canopy_mesh := CylinderMesh.new()
+				canopy_mesh.top_radius = 0.0
+				canopy_mesh.bottom_radius = 3.5 - float(tier) * 0.75
+				canopy_mesh.height = 4.2
+				canopy_mesh.radial_segments = 6
+				canopy.mesh = canopy_mesh
+				canopy.position.y = 5.5 + float(tier) * 2.1
+				canopy.material_override = ridge_light_mat if tier == 1 else ridge_mat
+				canopy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				group.add_child(canopy)
+		2:
+			var spire := MeshInstance3D.new()
+			var spire_mesh := CylinderMesh.new()
+			spire_mesh.top_radius = 0.025
+			spire_mesh.bottom_radius = 3.0
+			spire_mesh.height = 13.0
+			spire_mesh.radial_segments = 5
+			spire.mesh = spire_mesh
+			spire.position.y = 6.5
+			spire.material_override = ridge_mat
+			spire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			group.add_child(spire)
+			var ember := MeshInstance3D.new()
+			var ember_mesh := SphereMesh.new()
+			ember_mesh.radius = 0.72
+			ember_mesh.height = 1.2
+			ember.mesh = ember_mesh
+			ember.position = Vector3(0.0, 4.5, -0.5)
+			ember.material_override = _shared_material("flame")
+			ember.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			group.add_child(ember)
+		3:
+			for side in [-1.0, 1.0]:
+				var column := MeshInstance3D.new()
+				var column_mesh := CylinderMesh.new()
+				column_mesh.top_radius = 0.3
+				column_mesh.bottom_radius = 0.48
+				column_mesh.height = 8.0
+				column_mesh.radial_segments = 8
+				column.mesh = column_mesh
+				column.position = Vector3(side * 1.8, 4.0, 0.0)
+				column.material_override = ridge_light_mat
+				column.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				group.add_child(column)
+			var lintel := MeshInstance3D.new()
+			var lintel_mesh := BoxMesh.new()
+			lintel_mesh.size = Vector3(4.5, 0.62, 1.1)
+			lintel.mesh = lintel_mesh
+			lintel.position.y = 8.2
+			lintel.material_override = ridge_light_mat
+			lintel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			group.add_child(lintel)
 
 func _add_omni_glow(parent: Node3D, local_position: Vector3, color: Color, energy: float, light_range: float) -> void:
 	var glow := OmniLight3D.new()
