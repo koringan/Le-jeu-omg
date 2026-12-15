@@ -17,6 +17,13 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Inspect preserved V8 starter
+        run: |
+          echo "=== V8 archive inventory ==="
+          unzip -l SISYPHUS_Godot_Starter_V8.zip
+          mkdir -p /tmp/sisyphus-v8
+          unzip -q SISYPHUS_Godot_Starter_V8.zip -d /tmp/sisyphus-v8
+          find /tmp/sisyphus-v8 -type f \( -name "*.gd" -o -name "*.tscn" -o -name "project.godot" \) -print -exec sh -c 'echo "--- $1"; sed -n "1,260p" "$1"' _ {} \;
       - name: Import and parse project
         run: |
           docker run --rm \
