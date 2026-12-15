@@ -462,22 +462,28 @@ func set_guardian_defeated(guardian_id: String) -> void:
 				material.albedo_color = material.albedo_color.lerp(Color("77747a"), 0.42)
 				if material.emission_enabled:
 					material.emission_energy_multiplier *= 0.22
-		var rubble_mesh := SphereMesh.new()
-		rubble_mesh.radius = 0.28
-		rubble_mesh.height = 0.42
-		var rubble := MeshInstance3D.new()
-		rubble.mesh = rubble_mesh
-		rubble.position = Vector3(0.9 if guardian_id in ["Atlas", "AthenaSentinel"] else -0.9, 0.28, 0.3)
-		rubble.scale = Vector3(1.2, 0.65, 0.85)
-		var rubble_material := StandardMaterial3D.new()
-		rubble_material.albedo_color = Color("77747a")
-		rubble_material.roughness = 1.0
-		rubble.material_override = rubble_material
-		rubble.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		statue.add_child(rubble)
+	var rubble_mesh := SphereMesh.new()
+	rubble_mesh.radius = 0.28
+	rubble_mesh.height = 0.42
+	var rubble := MeshInstance3D.new()
+	rubble.mesh = rubble_mesh
+	rubble.position = Vector3(0.9 if guardian_id in ["Atlas", "AthenaSentinel"] else -0.9, 0.28, 0.3)
+	rubble.scale = Vector3(1.2, 0.65, 0.85)
+	var rubble_material := StandardMaterial3D.new()
+	rubble_material.albedo_color = Color("77747a")
+	rubble_material.roughness = 1.0
+	rubble.material_override = rubble_material
+	rubble.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	statue.add_child(rubble)
 
 func reset_guardians() -> void:
 	if is_instance_valid(guardian_root):
+		for guardian_variant in guardian_nodes.values():
+			var guardian := guardian_variant as Node3D
+			if is_instance_valid(guardian):
+				for child in guardian.get_children():
+					if child is OmniLight3D:
+						decorative_lights.erase(child)
 		guardian_root.queue_free()
 	guardian_nodes.clear()
 	_build_guardians()
