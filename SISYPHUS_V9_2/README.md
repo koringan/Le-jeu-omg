@@ -1,11 +1,16 @@
-## V10.62 — Registre des ascensions
+## V10.63 — Épreuves de spécialisation
+- Chaque voie possède un objectif de prestige distinct : Champion (120 s de poussée active), Ingénieur (8 niveaux d’infrastructure), Chroniqueur (250 savoir et 2 niveaux de scribe), Oracle (3 bénédictions divines). Tous exigent 3 000 m.
+- L’objectif est affiché dans l’arbre de compétences. Sa réussite accorde +2 faveurs divines au prestige ; le prestige reste disponible même si l’épreuve échoue.
+- Le résultat et la récompense sont archivés dans le registre des ascensions.
+
+## V10.63 — Registre des ascensions
 - Chaque prestige archive la distance, la spécialisation, la maîtrise, la doctrine, les niveaux d’infrastructure et la faveur gagnée.
 - Le registre conserve les 12 dernières ascensions dans la sauvegarde et affiche les 5 plus récentes dans l’arbre de compétences.
 - Les archives sont conservées entre les prestiges et les anciennes sauvegardes restent compatibles.
 
-# SISYPHUS – An Incremental Myth | V10.62
+# SISYPHUS – An Incremental Myth | V10.63
 
-## V10.62 — Mémoire des ascensions
+## V10.63 — Mémoire des ascensions
 - Au prestige, la spécialisation de l’ascension achevée gagne un rang d’héritage permanent (maximum 10 par voie).
 - Champion : +2,5 % force active et +1,5 % récupération par rang ; Ingénieur : +2,5 % force passive ; Chroniqueur : +2,5 % savoir ; Oracle : +1 % à force active, passive et savoir.
 - Héritages sauvegardés, conservés entre les prestiges et affichés dans l’arbre de compétences.

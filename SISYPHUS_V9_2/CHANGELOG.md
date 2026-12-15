@@ -1,4 +1,9 @@
-## V10.62 — Registre des ascensions
+## V10.63 — Épreuves de spécialisation
+- Quatre objectifs de prestige adaptés à la spécialisation active.
+- Indicateur de progression dans l’arbre de compétences et bonus de +2 faveurs divines en cas de réussite.
+- Le registre mémorise si l’épreuve a été réussie et la faveur totale obtenue.
+
+## V10.63 — Registre des ascensions
 - Archivage persistant des 12 dernières ascensions : distance, voie, maîtrise, doctrine, infrastructures et faveur gagnée.
 - Affichage des 5 dernières traces dans l’arbre de compétences.
 - Chargement rétrocompatible des sauvegardes antérieures.

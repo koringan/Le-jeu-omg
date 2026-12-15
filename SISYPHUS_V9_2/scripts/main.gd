@@ -84,6 +84,7 @@ var divine_relics := {"laurel": 0, "hourglass": 0, "tablet": 0}
 var ascension_legacy := {"champion": 0, "engineer": 0, "chronicler": 0, "oracle": 0}
 var ascension_records: Array[Dictionary] = []
 var ascension_history_label: Label
+var specialization_trial_label: Label
 var legacy_status_label: Label
 var relic_button_refs: Dictionary = {}
 var divine_trials_claimed: Array[String] = []
@@ -1374,6 +1375,35 @@ func _specialization_name() -> String:
 	var names := {"": "Aucune — choix disponible à 500 m", "champion":"Champion", "engineer":"Ingénieur", "chronicler":"Chroniqueur", "oracle":"Élu des dieux"}
 	return str(names.get(specialization, "Aucune"))
 
+func _specialization_trial_status() -> String:
+	match specialization:
+		"champion":
+			return "ÉPREUVE DU CHAMPION — 3 000 m et 120 s de poussée active · +2 faveurs"
+		"engineer":
+			var levels := int(upgrade_levels["stonework"]) + int(upgrade_levels["assistant"]) + int(upgrade_levels["winch"])
+			return "ÉPREUVE DE L’INGÉNIEUR — 3 000 m et 8 niveaux d’infrastructure · %d/8 · +2 faveurs" % mini(levels, 8)
+		"chronicler":
+			return "ÉPREUVE DU CHRONIQUEUR — 3 000 m, 250 savoir détenu et 2 niveaux de scribe · +2 faveurs"
+		"oracle":
+			var blessings := int(divine_blessings["zeus"]) + int(divine_blessings["athena"]) + int(divine_blessings["hephaestus"])
+			return "ÉPREUVE DE L’ORACLE — 3 000 m et 3 bénédictions divines · %d/3 · +2 faveurs" % mini(blessings, 3)
+		_:
+			return "ÉPREUVES DE SPÉCIALISATION — choisis une voie à 500 m pour révéler ton objectif de prestige."
+
+func _specialization_trial_completed() -> bool:
+	if distance_m < 3000.0:
+		return false
+	match specialization:
+		"champion":
+			return lifetime_active_push_seconds >= 120.0
+		"engineer":
+			return int(upgrade_levels["stonework"]) + int(upgrade_levels["assistant"]) + int(upgrade_levels["winch"]) >= 8
+		"chronicler":
+			return knowledge >= 250.0 and int(upgrade_levels["scribe"]) >= 2
+		"oracle":
+			return int(divine_blessings["zeus"]) + int(divine_blessings["athena"]) + int(divine_blessings["hephaestus"]) >= 3
+	return false
+
 func _choose_specialization(key: String) -> void:
 	if specialization != "" or distance_m < 500.0 or game_paused:
 		return
@@ -1585,6 +1615,11 @@ func _build_skill_tree(layer: CanvasLayer) -> void:
 	legacy_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	legacy_status_label.add_theme_color_override("font_color", Color("c9b58e"))
 	root.add_child(legacy_status_label)
+	specialization_trial_label = Label.new()
+	specialization_trial_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	specialization_trial_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	specialization_trial_label.add_theme_color_override("font_color", Color("e2c58d"))
+	root.add_child(specialization_trial_label)
 	ascension_history_label = Label.new()
 	ascension_history_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	ascension_history_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -2095,6 +2130,8 @@ func _update_ui() -> void:
 		return
 	if is_instance_valid(legacy_status_label):
 		legacy_status_label.text = "MÉMOIRE DES ASCENSIONS — Champion %d/10 · Ingénieur %d/10 · Chroniqueur %d/10 · Oracle %d/10\nChaque rang hérité est permanent : +2,5 %% à sa voie (Oracle +1 %% à tout ; Champion +1,5 %% récupération)." % [int(ascension_legacy["champion"]), int(ascension_legacy["engineer"]), int(ascension_legacy["chronicler"]), int(ascension_legacy["oracle"])]
+	if is_instance_valid(specialization_trial_label):
+		specialization_trial_label.text = _specialization_trial_status() + ("\\n✓ ÉPREUVE ACCOMPLIE — +2 faveurs au prochain prestige" if _specialization_trial_completed() else "\\nÉpreuve non terminée : le prestige reste possible sans bonus.")
 	if is_instance_valid(ascension_history_label):
 		var history_lines: Array[String] = ["REGISTRE DES ASCENSIONS — les 5 dernières traces"]
 		var shown := mini(5, ascension_records.size())
@@ -2323,8 +2360,9 @@ func _perform_prestige() -> void:
 	if distance_m < 2000.0:
 		return
 	var gained := maxi(1, int(floor(sqrt(distance_m / 1000.0))))
+	var specialization_trial_reward := 2 if _specialization_trial_completed() else 0
 	var infrastructure_levels := int(upgrade_levels["stonework"]) + int(upgrade_levels["assistant"]) + int(upgrade_levels["winch"])
-	var ascension_record := {"number": ascension_count + 1, "distance": distance_m, "specialization": specialization, "mastery": specialization_mastery, "doctrine": automation_doctrine, "infrastructure": infrastructure_levels, "favor_gained": gained}
+	var ascension_record := {"number": ascension_count + 1, "distance": distance_m, "specialization": specialization, "mastery": specialization_mastery, "doctrine": automation_doctrine, "infrastructure": infrastructure_levels, "favor_gained": gained + specialization_trial_reward, "specialization_trial": specialization_trial_reward > 0}
 	ascension_records.push_front(ascension_record)
 	while ascension_records.size() > 12:
 		ascension_records.pop_back()
@@ -2332,8 +2370,10 @@ func _perform_prestige() -> void:
 	if specialization != "" and ascension_legacy.has(specialization):
 		ascension_legacy[specialization] = mini(10, int(ascension_legacy[specialization]) + 1)
 		chronicle_entries.append("%.0f m — Héritage : la voie %s gagne un rang permanent (%d/10)." % [distance_m, specialization, ascension_legacy[specialization]])
-	chronicle_entries.append("%.0f m — Prestige : les dieux accordent %d faveur(s) divine(s)." % [distance_m, gained])
-	divine_favor += gained
+	if specialization_trial_reward > 0:
+		chronicle_entries.append("%.0f m — Épreuve de spécialisation accomplie : +2 faveurs divines permanentes pour cette ascension." % distance_m)
+	chronicle_entries.append("%.0f m — Prestige : les dieux accordent %d faveur(s) divine(s)." % [distance_m, gained + specialization_trial_reward])
+	divine_favor += gained + specialization_trial_reward
 	ascension_count += 1
 	divine_trials_claimed.clear()
 	mountain_trials_claimed.clear()
