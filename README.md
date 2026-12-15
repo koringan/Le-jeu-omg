@@ -4,7 +4,7 @@ Prototype d'un incremental 3D inspiré du mythe de Sisyphe, développé avec God
 
 ## Versions disponibles
 
-- **[V9.5 – Prototype en cours](SISYPHUS_V9_2/)** : version à ouvrir dans Godot. Inclut progression active/passive, endurance, améliorations, événements narratifs, éclats dépensables, gains hors ligne, aides mécaniques et premier prestige.
+- **[V9.6 – Prototype en cours](SISYPHUS_V9_2/)** : version à ouvrir dans Godot. Inclut progression active/passive, endurance, améliorations, événements narratifs, éclats dépensables, gains hors ligne, aides mécaniques et premier prestige.
 - [V9.1 – Prototype initial](SISYPHUS_V9_1/) : conservé pour comparaison.
 - `SISYPHUS_Godot_Starter_V8.zip` : archive source originale, conservée intacte.
 
