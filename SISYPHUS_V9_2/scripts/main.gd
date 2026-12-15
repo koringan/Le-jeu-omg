@@ -178,7 +178,11 @@ const MILESTONES := [
 	{"distance":7500, "name":"Le poids du ciel", "effort":1200.0, "knowledge":140.0, "fragments":20},
 	{"distance":10000, "name":"Le firmament fendu", "effort":1800.0, "knowledge":220.0, "fragments":30},
 	{"distance":12500, "name":"L’ultime mesure", "effort":2500.0, "knowledge":320.0, "fragments":45},
-	{"distance":15000, "name":"Le sommet impossible", "effort":4000.0, "knowledge":500.0, "fragments":65}
+	{"distance":15000, "name":"Le sommet impossible", "effort":4000.0, "knowledge":500.0, "fragments":65},
+	{"distance":17500, "name":"La couronne des Titans", "effort":5200.0, "knowledge":650.0, "fragments":85},
+	{"distance":20000, "name":"Le serment des immortels", "effort":7000.0, "knowledge":900.0, "fragments":110},
+	{"distance":25000, "name":"La dernière frontière", "effort":10000.0, "knowledge":1300.0, "fragments":150},
+	{"distance":30000, "name":"L’éternité de Sisyphe", "effort":15000.0, "knowledge":2000.0, "fragments":220}
 ]
 
 func _ready() -> void:
@@ -2444,8 +2448,9 @@ func _perform_prestige() -> void:
 		return
 	var gained := maxi(1, int(floor(sqrt(distance_m / 1000.0))))
 	var specialization_trial_reward := 2 if _specialization_trial_completed() else 0
+	var pact_resonance_reward := 2 if divine_pact != "" and _divine_pact_resonance() and distance_m >= 5000.0 else 0
 	var infrastructure_levels := int(upgrade_levels["stonework"]) + int(upgrade_levels["assistant"]) + int(upgrade_levels["winch"])
-	var ascension_record := {"number": ascension_count + 1, "distance": distance_m, "specialization": specialization, "mastery": specialization_mastery, "doctrine": automation_doctrine, "infrastructure": infrastructure_levels, "favor_gained": gained + specialization_trial_reward, "specialization_trial": specialization_trial_reward > 0, "divine_pact": divine_pact}
+	var ascension_record := {"number": ascension_count + 1, "distance": distance_m, "specialization": specialization, "mastery": specialization_mastery, "doctrine": automation_doctrine, "infrastructure": infrastructure_levels, "favor_gained": gained + specialization_trial_reward + pact_resonance_reward, "specialization_trial": specialization_trial_reward > 0, "divine_pact": divine_pact, "pact_resonance": _divine_pact_resonance(), "pact_resonance_reward": pact_resonance_reward}
 	ascension_records.push_front(ascension_record)
 	while ascension_records.size() > 12:
 		ascension_records.pop_back()
@@ -2455,8 +2460,11 @@ func _perform_prestige() -> void:
 		chronicle_entries.append("%.0f m — Héritage : la voie %s gagne un rang permanent (%d/10)." % [distance_m, specialization, ascension_legacy[specialization]])
 	if specialization_trial_reward > 0:
 		chronicle_entries.append("%.0f m — Épreuve de spécialisation accomplie : +2 faveurs divines permanentes pour cette ascension." % distance_m)
-	chronicle_entries.append("%.0f m — Prestige : les dieux accordent %d faveur(s) divine(s)." % [distance_m, gained + specialization_trial_reward])
-	divine_favor += gained + specialization_trial_reward
+	if pact_resonance_reward > 0:
+		chronicle_entries.append("%.0f m — Résonance du pacte divin : +2 faveurs de prestige supplémentaires." % distance_m)
+	var total_prestige_reward := gained + specialization_trial_reward + pact_resonance_reward
+	chronicle_entries.append("%.0f m — Prestige : les dieux accordent %d faveur(s) divine(s)." % [distance_m, total_prestige_reward])
+	divine_favor += total_prestige_reward
 	ascension_count += 1
 	divine_trials_claimed.clear()
 	mountain_trials_claimed.clear()
@@ -2671,6 +2679,50 @@ func _choose_event(event_id: int, choice_index: int) -> void:
 			else:
 				push_power += 8.0 if network_level >= 8 else 5.0
 				passive_power += 4.0 if network_level >= 8 else 2.0
+		21:
+			if choice_index == 0:
+				match divine_pact:
+					"zeus": push_power += 12.0
+					"athena":
+						knowledge += 900.0
+						passive_knowledge += 0.70
+					"hephaestus": passive_power += 6.0
+					_:
+						push_power += 4.0
+						passive_power += 2.0
+						knowledge += 250.0
+			else:
+				divine_favor += 6
+		22:
+			if choice_index == 0:
+				stamina = 100.0
+				stamina_recovery += 1.5
+				push_momentum = 100.0
+			else:
+				knowledge += 1200.0
+				passive_knowledge += 0.8
+		23:
+			if choice_index == 0:
+				divine_favor += 10
+				if divine_pact == "zeus":
+					push_power += 8.0
+				elif divine_pact == "athena":
+					passive_knowledge += 0.6
+				elif divine_pact == "hephaestus":
+					passive_power += 5.0
+				else:
+					push_power += 3.0
+					passive_power += 2.0
+			else:
+				stone_fragments += 120
+				knowledge += 1500.0
+		24:
+			if choice_index == 0:
+				push_power += 15.0
+				passive_power += 8.0
+			else:
+				divine_favor += 12
+				passive_knowledge += 1.0
 	event_panel.visible = false
 	_play_sfx(event_sfx)
 	# Si une progression hors ligne a franchi plusieurs zones, les événements
