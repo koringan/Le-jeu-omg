@@ -346,7 +346,7 @@ func _animate_climb(delta: float, speed: float) -> void:
 		sisyphus.rotation.x = deg_to_rad(-8.0) if active_push and stamina > 0.0 else 0.0
 	for i in range(assistants.size()):
 		if is_instance_valid(assistants[i]):
-			assistants[i].global_position = rock_position + Vector3(1.4 + float(i % 3) * 0.65, -1.25, 1.8 + float(i / 3) * 0.55)
+			assistants[i].global_position = rock_position + Vector3(1.4 + float(i % 3) * 0.65, -1.47, 1.8 + float(i / 3) * 0.55)
 	for i in range(winches.size()):
 		if is_instance_valid(winches[i]):
 			winches[i].global_position = rock_position + Vector3(-2.5 - float(i % 2) * 0.8, -1.25, 1.3 + float(i / 2) * 1.0)
