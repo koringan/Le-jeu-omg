@@ -1,3 +1,8 @@
+## V10.50 — Réparation du démarrage Godot
+- Correction de trois erreurs GDScript bloquantes : comparaison de couleurs, orientation quaternion des câbles et code d'interface d'améliorations replacé dans des fonctions valides.
+- Restauration des sept boutons d'amélioration dans le panneau de progression.
+- La CI échoue maintenant explicitement si Godot signale une erreur GDScript pendant l'import ou le lancement réel de la scène.
+
 ## V10.49 — Correction du terrain de départ et test de lancement
 - Correction d'un défaut géométrique : la rampe et sa collision s'arrêtaient avant la position initiale du rocher. Leur longueur passe à 12 000 unités, en conservant le même plan incliné et le même point de référence.
 - Le test CI lance désormais réellement la scène pendant 120 images au lieu de s'arrêter après cinq.

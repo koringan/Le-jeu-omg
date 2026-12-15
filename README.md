@@ -1,6 +1,6 @@
 # SISYPHUS — An Incremental Myth
 
-## Version de travail : V10.49
+## Version de travail : V10.50
 
 Prototype incrémental 3D sous Godot 4.x. Le projet actif se trouve dans `SISYPHUS_V9_2/` (nom historique conservé pour les chemins).
 

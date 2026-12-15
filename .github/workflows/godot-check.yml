@@ -28,17 +28,26 @@ jobs:
           mkdir -p /tmp/sisyphus-v8
           unzip -q SISYPHUS_Godot_Starter_V8.zip -d /tmp/sisyphus-v8
           find /tmp/sisyphus-v8 -type f \( -name "*.gd" -o -name "*.tscn" -o -name "project.godot" \) -print -exec sh -c 'echo "--- $1"; sed -n "1,260p" "$1"' _ {} \;
-      - name: Import and parse project
+      - name: Import, parse and launch scene
+        shell: bash
         run: |
+          set -o pipefail
           docker run --rm \
             -v "${GITHUB_WORKSPACE}:/project" \
             -w /project \
             barichello/godot-ci:4.4.1 \
-            godot --headless --editor --path SISYPHUS_V9_2 --quit
-      - name: Launch scene headlessly
-        run: |
+            godot --headless --editor --path SISYPHUS_V9_2 --quit 2>&1 | tee /tmp/sisyphus-import.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR: Failed to load script" /tmp/sisyphus-import.log; then
+            echo "Le projet contient des erreurs GDScript."
+            exit 1
+          fi
           docker run --rm \
             -v "${GITHUB_WORKSPACE}:/project" \
             -w /project \
             barichello/godot-ci:4.4.1 \
-            godot --headless --path SISYPHUS_V9_2 --quit-after 120
+            godot --headless --path SISYPHUS_V9_2 --quit-after 120 2>&1 | tee /tmp/sisyphus-runtime.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR: Failed to load script" /tmp/sisyphus-runtime.log; then
+            echo "La scène ne démarre pas proprement."
+            exit 1
+          fi
+          grep -q "Zone atteinte" /tmp/sisyphus-runtime.log

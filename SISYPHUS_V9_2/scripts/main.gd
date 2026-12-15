@@ -215,7 +215,7 @@ func _physics_process(delta: float) -> void:
 			var target_color := Color("b69a7c").lerp(Color("f1c47b"), push_momentum / 100.0)
 			if heroic_burst_timer > 0.0:
 				target_color = target_color.lerp(Color("fff0b0"), 0.7)
-			if target_color.distance_squared_to(last_dust_color) > 0.001:
+			if target_color != last_dust_color:
 				last_dust_color = target_color
 				dust_particles.color = target_color
 	var burst_multiplier := 1.8 if heroic_burst_timer > 0.0 else 1.0
@@ -966,7 +966,7 @@ func _animate_climb(delta: float, speed: float) -> void:
 			var cable_vector := cable_end - cable_start
 			var cable_length := cable_vector.length()
 			cable.position = (cable_start + cable_end) * 0.5
-			cable.rotation = Basis(Vector3.UP, cable_vector.normalized()).get_euler()
+			cable.quaternion = Quaternion(Vector3.UP, cable_vector.normalized())
 			cable.scale = Vector3.ONE
 			cable.scale.y = maxf(0.1, cable_length)
 	if is_instance_valid(scribe_station):
@@ -1088,6 +1088,16 @@ func _build_ui() -> void:
 	tree_hint.text = "4 branches · 7 compétences + Panthéon · prérequis"
 	tree_hint.add_theme_font_size_override("font_size", 11)
 	upgrade_panel.add_child(tree_hint)
+	for upgrade in [
+		{"key":"arms", "title":"Bras endurcis"},
+		{"key":"method", "title":"Méthode de poussée"},
+		{"key":"rest", "title":"Récupération"},
+		{"key":"stonework", "title":"Atelier de pierre"},
+		{"key":"assistant", "title":"Aides mécaniques"},
+		{"key":"winch", "title":"Treuil de fortune"},
+		{"key":"scribe", "title":"Scribe et chroniques"}
+	]:
+		_add_upgrade_button(str(upgrade.key), str(upgrade.title))
 	_build_skill_tree(layer)
 	prestige_button = Button.new()
 	prestige_button.text = "Offrande aux dieux"
@@ -1604,11 +1614,20 @@ func _save_from_pause() -> void:
 	if is_instance_valid(pause_status_label):
 		pause_status_label.text = "Sauvegarde effectuée. Tu peux reprendre."
 
+func _add_upgrade_button(key: String, title: String) -> void:
 	var heading := Label.new()
 	heading.text = title
 	heading.add_theme_font_size_override("font_size", 13)
 	heading.add_theme_color_override("font_color", Color("d7b27c"))
 	upgrade_panel.add_child(heading)
+	var button := Button.new()
+	button.text = title
+	button.tooltip_text = _upgrade_description(key)
+	button.custom_minimum_size = Vector2(280, 38)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.pressed.connect(_buy_upgrade.bind(key))
+	upgrade_panel.add_child(button)
+	upgrade_button_refs[key] = button
 
 func _upgrade_lock_reason(key: String) -> String:
 	match key:
@@ -1628,14 +1647,7 @@ func _upgrade_lock_reason(key: String) -> String:
 				return "Prérequis : Aide mécanique niveau 1."
 	return ""
 
-	var button := Button.new()
-	button.text = title
-	button.tooltip_text = _upgrade_description(key)
-	button.custom_minimum_size = Vector2(280, 38)
-	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.pressed.connect(_buy_upgrade.bind(key))
-	upgrade_panel.add_child(button)
-	upgrade_button_refs[key] = button
+
 
 func _upgrade_description(key: String) -> String:
 	var level := int(upgrade_levels.get(key, 0))
