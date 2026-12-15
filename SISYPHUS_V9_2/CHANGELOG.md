@@ -1,12 +1,16 @@
 # Journal des modifications
 
+## V10.6 — Lisibilité de la boucle incrémentale
+- Ajout d'un indicateur clair de l'état de Sisyphe : poussée active, repos automatique ou épuisement.
+- Ajout d'une barre montrant la progression vers le prochain éclat de pierre, obtenu tous les 100 mètres.
+- Ces indicateurs sont actualisés avec les valeurs réelles de la progression.
+
 ## V10.5 — Correction des éclats hors ligne
 - Après l'attribution des gains hors ligne, le prochain seuil d'éclats est recalculé à partir de la distance mise à jour.
-- Évite que le premier cycle de jeu attribue une seconde fois les éclats gagnés pendant l'absence.
+- Évite que le premier cycle de jeu attribue une seconde fois les mêmes éclats.
 
 ## V10.4 — Alignement des personnages et machines sur la pente
 - Recalage vertical de Sisyphe, des aides mécaniques, des treuils et du poste du scribe sur la surface inclinée.
-- Décalages verticaux centralisés dans des constantes.
 
 ## V10.3 — Recyclage des décors fiabilisé
 - Les repères replacés simultanément reçoivent des positions distinctes.

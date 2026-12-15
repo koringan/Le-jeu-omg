@@ -31,6 +31,8 @@ var last_boulder_z := -1.15
 var physical_speed := 0.0
 var ui_label: Label
 var stamina_bar: ProgressBar
+var fragment_bar: ProgressBar
+var push_status_label: Label
 var prestige_button: Button
 var event_panel: PanelContainer
 var upgrade_panel: VBoxContainer
@@ -442,6 +444,20 @@ func _build_ui() -> void:
 	stamina_bar.show_percentage = true
 	stamina_bar.custom_minimum_size = Vector2(280, 18)
 	stats.add_child(stamina_bar)
+	push_status_label = Label.new()
+	push_status_label.text = "AU REPOS"
+	push_status_label.add_theme_font_size_override("font_size", 13)
+	stats.add_child(push_status_label)
+	var fragment_label := Label.new()
+	fragment_label.text = "Progression vers le prochain éclat"
+	fragment_label.add_theme_font_size_override("font_size", 12)
+	stats.add_child(fragment_label)
+	fragment_bar = ProgressBar.new()
+	fragment_bar.min_value = 0.0
+	fragment_bar.max_value = 100.0
+	fragment_bar.show_percentage = false
+	fragment_bar.custom_minimum_size = Vector2(280, 12)
+	stats.add_child(fragment_bar)
 	var hint := Label.new()
 	hint.text = "Maintenir clic gauche ou ESPACE : pousser  |  Molette : zoom  |  R : réinitialiser caméra"
 	hint.position = Vector2(18, 170)
@@ -560,6 +576,17 @@ func _update_ui() -> void:
 		return
 	ui_label.text = "SISYPHE\nDistance : %.1f m\nVitesse : %.2f m/s\nEffort : %.1f\nSavoir : %.1f (+%.2f/s)\nÉclats : %d\nFaveur divine : %d\n%s" % [distance_m, physical_speed, effort, knowledge, passive_knowledge, stone_fragments, divine_favor, offline_summary]
 	stamina_bar.value = stamina
+	fragment_bar.value = fposmod(distance_m, 100.0)
+	var is_push_effective := active_push and stamina > 0.0 and (not is_instance_valid(event_panel) or not event_panel.visible)
+	if is_push_effective:
+		push_status_label.text = "POUSSÉE ACTIVE — effort accéléré"
+		push_status_label.add_theme_color_override("font_color", Color("e6a56d"))
+	elif stamina <= 0.0:
+		push_status_label.text = "ÉPUISÉ — récupération en cours"
+		push_status_label.add_theme_color_override("font_color", Color("d97868"))
+	else:
+		push_status_label.text = "AU REPOS — progression automatique"
+		push_status_label.add_theme_color_override("font_color", Color("9cc6a0"))
 	if is_instance_valid(prestige_button):
 		prestige_button.visible = distance_m >= 2000.0
 		prestige_button.disabled = distance_m < 2000.0
