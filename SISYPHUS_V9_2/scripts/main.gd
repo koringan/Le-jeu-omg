@@ -163,8 +163,6 @@ var camera_orbit_yaw := 0.56
 var camera_orbit_pitch := 0.36
 var camera_orbit_dragging := false
 var camera_orbit_sensitivity := 0.006
-var camera_lateral_offset := 0.0
-var camera_lateral_current := 0.0
 var camera_explore_offset := Vector3.ZERO
 var camera_explore_velocity := Vector3.ZERO
 var last_dust_amount := -1
@@ -426,7 +424,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		camera_zoom = 1.0
 		camera_orbit_yaw = 0.56
 		camera_orbit_pitch = 0.36
-		camera_lateral_offset = 0.0
 		camera_explore_offset = Vector3.ZERO
 		camera_explore_velocity = Vector3.ZERO
 
@@ -1363,9 +1360,7 @@ func _animate_climb(delta: float, speed: float) -> void:
 		if camera_explore_offset.length() > 12.0:
 			camera_explore_offset = camera_explore_offset.normalized() * 12.0
 			camera_explore_velocity = Vector3.ZERO
-		camera_lateral_current = move_toward(camera_lateral_current, camera_lateral_offset, delta * 4.0)
-		var lateral_shift := camera_side * camera_lateral_current
-		var exploration_shift := camera_explore_offset + lateral_shift
+		var exploration_shift := camera_explore_offset
 		camera_target += exploration_shift
 		var camera_position := rock_position + exploration_shift + camera_direction * 17.45 * camera_zoom
 		var camera_query := PhysicsRayQueryParameters3D.create(camera_target, camera_position)
@@ -1541,7 +1536,7 @@ func _build_ui() -> void:
 	hint_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui_root.add_child(hint_panel)
 	var hint := Label.new()
-	hint.text = "CLIC / ESPACE : POUSSER   ·   MAJ : HÉROÏQUE   ·   K : COMPÉTENCES   ·   CLIC DROIT : ORBITE   ·   ZQSD : EXPLORER   ·   MOLETTE : ZOOM   ·   F3 : FPS   ·   ÉCHAP : PAUSE"
+	hint.text = "CLIC / ESPACE : POUSSER   ·   MAJ : HÉROÏQUE   ·   K : COMPÉTENCES   ·   CLIC DROIT : ORBITE   ·   ZQSD : EXPLORER   ·   MOLETTE : ZOOM   ·   R : RECENTRER   ·   F3 : FPS   ·   ÉCHAP : PAUSE"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	hint.add_theme_font_size_override("font_size", 10)
@@ -1742,7 +1737,7 @@ func _build_ui() -> void:
 	tutorial_title.add_theme_font_size_override("font_size", 22)
 	tutorial_box.add_child(tutorial_title)
 	var tutorial_copy := Label.new()
-	tutorial_copy.text = "Le rocher avance déjà tout seul. Maintiens le clic gauche ou ESPACE pour pousser plus fort, mais surveille ton endurance.\n\nLa poussée héroïque (MAJ) dépense 25 endurance et se recharge en 35 secondes.\n\nClic droit maintenu + glisser : tourner la caméra. Flèches ←/→ ou A/D : décaler la vue latéralement. Molette : zoom. R : recentrer.\n\nAchète des améliorations dans Progression, puis ouvre l’arbre avec K. Les ateliers, assistants et treuils augmentent l’automatisation.\n\nÀ partir de 2 000 m, tu peux offrir ton ascension aux dieux pour obtenir une faveur permanente.\n\nF3 : afficher les FPS · Échap : pause et paramètres."
+	tutorial_copy.text = "Le rocher avance déjà tout seul. Maintiens le clic gauche ou ESPACE pour pousser plus fort, mais surveille ton endurance.\n\nLa poussée héroïque (MAJ) dépense 25 endurance et se recharge en 35 secondes.\n\nClic droit maintenu + glisser : tourner la caméra. ZQSD (ou WASD) : déplacer doucement la caméra autour de la zone, dans un rayon maximal de 12 m. Molette : zoom. R : recentrer.\n\nAchète des améliorations dans Progression, puis ouvre l’arbre avec K. Les ateliers, assistants et treuils augmentent l’automatisation.\n\nÀ partir de 2 000 m, tu peux offrir ton ascension aux dieux pour obtenir une faveur permanente.\n\nF3 : afficher les FPS · Échap : pause et paramètres."
 	tutorial_copy.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tutorial_box.add_child(tutorial_copy)
 	var tutorial_button := Button.new()
