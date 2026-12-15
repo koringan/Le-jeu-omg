@@ -81,6 +81,8 @@ var divine_button_refs: Dictionary = {}
 var divine_blessings := {"zeus": 0, "athena": 0, "hephaestus": 0}
 var ascension_count := 0
 var divine_relics := {"laurel": 0, "hourglass": 0, "tablet": 0}
+var ascension_legacy := {"champion": 0, "engineer": 0, "chronicler": 0, "oracle": 0}
+var legacy_status_label: Label
 var relic_button_refs: Dictionary = {}
 var divine_trials_claimed: Array[String] = []
 var mountain_trials_claimed: Array[String] = []
@@ -1444,6 +1446,7 @@ func _biome_effect_description() -> String:
 
 func _active_force_multiplier() -> float:
 	var result := _biome_active_multiplier()
+	result *= 1.0 + float(ascension_legacy["champion"]) * 0.025 + float(ascension_legacy["oracle"]) * 0.01
 	if specialization == "champion":
 		result *= 1.20
 	elif specialization == "oracle":
@@ -1459,6 +1462,7 @@ func _active_force_multiplier() -> float:
 
 func _passive_force_multiplier() -> float:
 	var result := _biome_passive_multiplier()
+	result *= 1.0 + float(ascension_legacy["engineer"]) * 0.025 + float(ascension_legacy["oracle"]) * 0.01
 	if specialization == "engineer":
 		result *= 1.20
 		if specialization_mastery and int(upgrade_levels["assistant"]) >= 1 and int(upgrade_levels["winch"]) >= 1:
@@ -1481,6 +1485,7 @@ func _passive_force_multiplier() -> float:
 
 func _knowledge_multiplier() -> float:
 	var result := _biome_knowledge_multiplier()
+	result *= 1.0 + float(ascension_legacy["chronicler"]) * 0.025 + float(ascension_legacy["oracle"]) * 0.01
 	if specialization == "chronicler":
 		result *= 1.25
 		if specialization_mastery:
@@ -1500,6 +1505,7 @@ func _knowledge_multiplier() -> float:
 
 func _recovery_multiplier() -> float:
 	var result := _biome_recovery_multiplier()
+	result *= 1.0 + float(ascension_legacy["champion"]) * 0.015
 	if specialization == "champion":
 		result *= 1.15
 	if int(upgrade_levels["rest"]) >= 2 and int(divine_blessings["zeus"]) >= 1:
@@ -1572,6 +1578,11 @@ func _build_skill_tree(layer: CanvasLayer) -> void:
 		choice_button.pressed.connect(_choose_specialization.bind(str(choice.key)))
 		specialization_row.add_child(choice_button)
 		specialization_button_refs[str(choice.key)] = choice_button
+	legacy_status_label = Label.new()
+	legacy_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	legacy_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	legacy_status_label.add_theme_color_override("font_color", Color("c9b58e"))
+	root.add_child(legacy_status_label)
 	specialization_mastery_button = Button.new()
 	specialization_mastery_button.custom_minimum_size = Vector2(0, 58)
 	specialization_mastery_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2075,6 +2086,8 @@ func _activate_heroic_burst() -> void:
 func _update_ui() -> void:
 	if not is_instance_valid(ui_label):
 		return
+	if is_instance_valid(legacy_status_label):
+		legacy_status_label.text = "MÉMOIRE DES ASCENSIONS — Champion %d/10 · Ingénieur %d/10 · Chroniqueur %d/10 · Oracle %d/10\nChaque rang hérité est permanent : +2,5 %% à sa voie (Oracle +1 %% à tout ; Champion +1,5 %% récupération)." % [int(ascension_legacy["champion"]), int(ascension_legacy["engineer"]), int(ascension_legacy["chronicler"]), int(ascension_legacy["oracle"])]
 	ui_label.text = "SISYPHE\nDistance : %.1f m\nVitesse : %.2f m/s\nEffort : %.1f\nSavoir : %.1f (+%.2f/s)\nÉclats : %d\nFaveur divine : %d\n%s" % [distance_m, physical_speed, effort, knowledge, passive_knowledge, stone_fragments, divine_favor, offline_summary]
 	stamina_bar.value = stamina
 	if is_instance_valid(heroic_burst_button):
@@ -2288,6 +2301,9 @@ func _perform_prestige() -> void:
 	if distance_m < 2000.0:
 		return
 	var gained := maxi(1, int(floor(sqrt(distance_m / 1000.0))))
+	if specialization != "" and ascension_legacy.has(specialization):
+		ascension_legacy[specialization] = mini(10, int(ascension_legacy[specialization]) + 1)
+		chronicle_entries.append("%.0f m — Héritage : la voie %s gagne un rang permanent (%d/10)." % [distance_m, specialization, ascension_legacy[specialization]])
 	chronicle_entries.append("%.0f m — Prestige : les dieux accordent %d faveur(s) divine(s)." % [distance_m, gained])
 	divine_favor += gained
 	ascension_count += 1
@@ -2513,7 +2529,7 @@ func _choose_event(event_id: int, choice_index: int) -> void:
 	_save_game()
 
 func _save_game() -> void:
-	var data := {"ascension_count": ascension_count, "divine_relics": divine_relics, "divine_trials_claimed": divine_trials_claimed, "mountain_trials_claimed": mountain_trials_claimed, "lifetime_active_push_seconds": lifetime_active_push_seconds, "lifetime_stamina_recovered": lifetime_stamina_recovered, "lifetime_high_momentum_seconds": lifetime_high_momentum_seconds, "tutorial_seen": tutorial_seen, "shadows_enabled": shadows_enabled, "fullscreen_enabled": fullscreen_enabled, "audio_volume_step": audio_volume_step, "heroic_burst_cooldown": heroic_burst_cooldown, "specialization": specialization, "specialization_mastery": specialization_mastery, "automation_doctrine": automation_doctrine, "distance_m": distance_m, "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "divine_favor_spent": divine_favor_spent, "divine_blessings": divine_blessings, "stone_fragments": stone_fragments, "stamina": stamina, "push_momentum": push_momentum, "upgrade_levels": upgrade_levels, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "milestones_claimed": milestone_claimed, "chronicle_entries": chronicle_entries, "saved_at": int(Time.get_unix_time_from_system())}
+	var data := {"ascension_count": ascension_count, "ascension_legacy": ascension_legacy, "divine_relics": divine_relics, "divine_trials_claimed": divine_trials_claimed, "mountain_trials_claimed": mountain_trials_claimed, "lifetime_active_push_seconds": lifetime_active_push_seconds, "lifetime_stamina_recovered": lifetime_stamina_recovered, "lifetime_high_momentum_seconds": lifetime_high_momentum_seconds, "tutorial_seen": tutorial_seen, "shadows_enabled": shadows_enabled, "fullscreen_enabled": fullscreen_enabled, "audio_volume_step": audio_volume_step, "heroic_burst_cooldown": heroic_burst_cooldown, "specialization": specialization, "specialization_mastery": specialization_mastery, "automation_doctrine": automation_doctrine, "distance_m": distance_m, "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "divine_favor_spent": divine_favor_spent, "divine_blessings": divine_blessings, "stone_fragments": stone_fragments, "stamina": stamina, "push_momentum": push_momentum, "upgrade_levels": upgrade_levels, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "milestones_claimed": milestone_claimed, "chronicle_entries": chronicle_entries, "saved_at": int(Time.get_unix_time_from_system())}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file:
 		file.store_string(JSON.stringify(data))
@@ -2542,6 +2558,9 @@ func _load_game() -> void:
 	divine_favor = int(parsed.get("divine_favor", 0))
 	divine_favor_spent = int(parsed.get("divine_favor_spent", 0))
 	ascension_count = maxi(0, int(parsed.get("ascension_count", 0)))
+	var saved_legacy: Dictionary = parsed.get("ascension_legacy", {})
+	for legacy_key in ascension_legacy.keys():
+		ascension_legacy[legacy_key] = clampi(int(saved_legacy.get(legacy_key, 0)), 0, 10)
 	var saved_relics: Dictionary = parsed.get("divine_relics", {})
 	for relic_key in divine_relics.keys():
 		divine_relics[relic_key] = clampi(int(saved_relics.get(relic_key, 0)), 0, 5)

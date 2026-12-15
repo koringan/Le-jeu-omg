@@ -1,3 +1,7 @@
+## V10.61 — Mémoire des ascensions
+- La spécialisation de l’ascension terminée gagne un rang permanent au prestige, jusqu’à 10 rangs par voie.
+- Chaque voie renforce durablement son domaine ; les rangs sont sauvegardés et visibles dans l’arbre.
+
 ## V10.60 — Récits liés aux infrastructures
 - Trois événements à 9 000, 9 500 et 10 000 m réagissent à l’atelier, à la doctrine d’automatisation et au réseau mécanique.
 - Récompenses conditionnelles : forge renforcée selon son niveau, bonus spécialisé selon la doctrine, héritage adapté au développement des machines.

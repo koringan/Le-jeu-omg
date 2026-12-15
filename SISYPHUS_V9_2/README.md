@@ -1,4 +1,9 @@
-# SISYPHUS – An Incremental Myth | V10.60
+# SISYPHUS – An Incremental Myth | V10.61
+
+## V10.61 — Mémoire des ascensions
+- Au prestige, la spécialisation de l’ascension achevée gagne un rang d’héritage permanent (maximum 10 par voie).
+- Champion : +2,5 % force active et +1,5 % récupération par rang ; Ingénieur : +2,5 % force passive ; Chroniqueur : +2,5 % savoir ; Oracle : +1 % à force active, passive et savoir.
+- Héritages sauvegardés, conservés entre les prestiges et affichés dans l’arbre de compétences.
 
 ## V10.60 — Récits liés aux infrastructures
 - Trois événements à 9 000, 9 500 et 10 000 m adaptent leur texte et leurs choix aux niveaux de l’atelier, à la doctrine et au réseau mécanique.
