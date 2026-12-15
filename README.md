@@ -1,7 +1,8 @@
-## V14.1 — Épreuve finale de l’Apothéose
-- Débloquée à 15 000 m avec au moins 5 rangs de dévotion auprès de chacun des trois dieux.
-- Récompense unique et permanente : +10 faveurs divines et +5 % à la poussée, à l’automatisation et au savoir.
-- L’Apothéose est sauvegardée et affichée dans le Panthéon ; elle survit à tous les prestiges.
+## V15.0 — Finition, qualité graphique et sauvegarde robuste
+- Ajoute trois préréglages graphiques : faible, équilibré et élevé, qui adaptent ombres, particules et brouillard.
+- Les paramètres sont sauvegardés et restaurés au lancement.
+- La sauvegarde écrit d’abord un fichier temporaire, conserve un backup et restaure celui-ci si le remplacement échoue.
+- Au chargement, le jeu tente automatiquement le backup si le fichier principal est absent ou invalide.
 
 ## V10.65 — Résonances divines
 - Combinaisons de pactes, spécialisations et doctrines avec bonus supplémentaires et contreparties atténuées.

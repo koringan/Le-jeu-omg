@@ -171,6 +171,8 @@ var pause_panel: PanelContainer
 var pause_status_label: Label
 var settings_panel: PanelContainer
 var settings_status_label: Label
+var settings_quality_option: OptionButton
+var quality_preset := 1
 var settings_shadows_button: Button
 var settings_fullscreen_button: Button
 var settings_audio_button: Button
@@ -1610,7 +1612,7 @@ func _build_ui() -> void:
 	settings_panel.visible = false
 	settings_panel.set_anchors_preset(Control.PRESET_CENTER)
 	settings_panel.position = Vector2(-210, -155)
-	settings_panel.custom_minimum_size = Vector2(420, 310)
+	settings_panel.custom_minimum_size = Vector2(420, 360)
 	settings_panel.z_index = 25
 	ui_root.add_child(settings_panel)
 	var settings_box := VBoxContainer.new()
@@ -1623,6 +1625,15 @@ func _build_ui() -> void:
 	settings_status_label = Label.new()
 	settings_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	settings_box.add_child(settings_status_label)
+	var quality_label := Label.new()
+	quality_label.text = "Qualité graphique"
+	settings_box.add_child(quality_label)
+	settings_quality_option = OptionButton.new()
+	settings_quality_option.add_item("Faible — performances", 0)
+	settings_quality_option.add_item("Équilibrée", 1)
+	settings_quality_option.add_item("Élevée — détails", 2)
+	settings_quality_option.item_selected.connect(_set_quality_preset)
+	settings_box.add_child(settings_quality_option)
 	settings_shadows_button = Button.new()
 	settings_shadows_button.pressed.connect(_toggle_shadows)
 	settings_box.add_child(settings_shadows_button)
@@ -2214,19 +2225,35 @@ func _toggle_settings() -> void:
 	_refresh_settings_ui()
 
 func _refresh_settings_ui() -> void:
+	if is_instance_valid(settings_quality_option):
+		settings_quality_option.select(clampi(quality_preset, 0, 2))
 	if is_instance_valid(settings_shadows_button):
-		settings_shadows_button.text = "Ombres : " + ("activées" if shadows_enabled else "désactivées")
+		settings_shadows_button.text = "Ombres : " + ("activées" if shadows_enabled and quality_preset > 0 else "désactivées")
 	if is_instance_valid(settings_fullscreen_button):
 		settings_fullscreen_button.text = "Affichage : " + ("plein écran" if fullscreen_enabled else "fenêtré")
 	if is_instance_valid(settings_audio_button):
 		var volume_labels := ["Muet", "Faible", "Normal", "Fort"]
 		settings_audio_button.text = "Volume des effets : " + volume_labels[clampi(audio_volume_step, 0, 3)]
 	if is_instance_valid(settings_status_label):
-		settings_status_label.text = "Les réglages sont appliqués immédiatement et sauvegardés automatiquement. Le mode fenêtré est recommandé pour le premier lancement."
+		settings_status_label.text = "Qualité faible : moins de particules et sans ombres. Élevée : davantage de détails. Les réglages sont sauvegardés automatiquement."
+
+func _set_quality_preset(index: int) -> void:
+	quality_preset = clampi(index, 0, 2)
+	_apply_display_settings()
+	_save_game()
 
 func _apply_display_settings() -> void:
+	var particle_amounts := [14, 30, 48]
+	var atmosphere_amounts := [8, 16, 28]
+	var fog_densities := [0.0045, 0.006, 0.0075]
 	if is_instance_valid(sun_light):
-		sun_light.shadow_enabled = shadows_enabled
+		sun_light.shadow_enabled = shadows_enabled and quality_preset > 0
+	if is_instance_valid(dust_particles):
+		dust_particles.amount = particle_amounts[quality_preset]
+	if is_instance_valid(atmosphere_particles):
+		atmosphere_particles.amount = atmosphere_amounts[quality_preset]
+	if is_instance_valid(world_environment):
+		world_environment.fog_density = fog_densities[quality_preset]
 	if is_instance_valid(sfx_player):
 		var volume_values := [-80.0, -18.0, -10.0, -4.0]
 		sfx_player.volume_db = volume_values[clampi(audio_volume_step, 0, 3)]
@@ -3274,19 +3301,53 @@ func _choose_event(event_id: int, choice_index: int) -> void:
 	_save_game()
 
 func _save_game() -> void:
-	var data := {"divine_pact": divine_pact, "ascension_count": ascension_count, "ascension_legacy": ascension_legacy, "ascension_records": ascension_records, "divine_relics": divine_relics, "divine_trials_claimed": divine_trials_claimed, "mountain_trials_claimed": mountain_trials_claimed, "guardian_trials_claimed": guardian_trials_claimed, "guardian_trial_baselines": guardian_trial_baselines, "upgrade_purchase_mode": upgrade_purchase_mode, "pantheon_devotion": pantheon_devotion, "apotheosis_claimed": apotheosis_claimed, "lifetime_knowledge_generated": lifetime_knowledge_generated, "lifetime_active_push_seconds": lifetime_active_push_seconds, "lifetime_stamina_recovered": lifetime_stamina_recovered, "lifetime_high_momentum_seconds": lifetime_high_momentum_seconds, "tutorial_seen": tutorial_seen, "shadows_enabled": shadows_enabled, "fullscreen_enabled": fullscreen_enabled, "audio_volume_step": audio_volume_step, "heroic_burst_cooldown": heroic_burst_cooldown, "specialization": specialization, "specialization_mastery": specialization_mastery, "automation_doctrine": automation_doctrine, "distance_m": distance_m, "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "divine_favor_spent": divine_favor_spent, "divine_blessings": divine_blessings, "stone_fragments": stone_fragments, "stamina": stamina, "push_momentum": push_momentum, "upgrade_levels": upgrade_levels, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "milestones_claimed": milestone_claimed, "chronicle_entries": chronicle_entries, "saved_at": int(Time.get_unix_time_from_system())}
-	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-	if file:
-		file.store_string(JSON.stringify(data))
+	var data := {"divine_pact": divine_pact, "ascension_count": ascension_count, "ascension_legacy": ascension_legacy, "ascension_records": ascension_records, "divine_relics": divine_relics, "divine_trials_claimed": divine_trials_claimed, "mountain_trials_claimed": mountain_trials_claimed, "guardian_trials_claimed": guardian_trials_claimed, "guardian_trial_baselines": guardian_trial_baselines, "upgrade_purchase_mode": upgrade_purchase_mode, "pantheon_devotion": pantheon_devotion, "apotheosis_claimed": apotheosis_claimed, "lifetime_knowledge_generated": lifetime_knowledge_generated, "lifetime_active_push_seconds": lifetime_active_push_seconds, "lifetime_stamina_recovered": lifetime_stamina_recovered, "lifetime_high_momentum_seconds": lifetime_high_momentum_seconds, "tutorial_seen": tutorial_seen, "shadows_enabled": shadows_enabled, "fullscreen_enabled": fullscreen_enabled, "audio_volume_step": audio_volume_step, "quality_preset": quality_preset, "heroic_burst_cooldown": heroic_burst_cooldown, "specialization": specialization, "specialization_mastery": specialization_mastery, "automation_doctrine": automation_doctrine, "distance_m": distance_m, "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "divine_favor_spent": divine_favor_spent, "divine_blessings": divine_blessings, "stone_fragments": stone_fragments, "stamina": stamina, "push_momentum": push_momentum, "upgrade_levels": upgrade_levels, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "milestones_claimed": milestone_claimed, "chronicle_entries": chronicle_entries, "saved_at": int(Time.get_unix_time_from_system())}
+	var temp_path := SAVE_PATH + ".tmp"
+	var temp_file := FileAccess.open(temp_path, FileAccess.WRITE)
+	if temp_file == null:
+		push_warning("Impossible d’ouvrir le fichier temporaire de sauvegarde.")
+		return
+	temp_file.store_string(JSON.stringify(data))
+	temp_file.flush()
+	temp_file.close()
+	var save_absolute := ProjectSettings.globalize_path(SAVE_PATH)
+	var temp_absolute := ProjectSettings.globalize_path(temp_path)
+	var backup_path := SAVE_PATH + ".bak"
+	var backup_absolute := ProjectSettings.globalize_path(backup_path)
+	if FileAccess.file_exists(SAVE_PATH):
+		if FileAccess.file_exists(backup_path):
+			DirAccess.remove_absolute(backup_absolute)
+		var backup_error := DirAccess.rename_absolute(save_absolute, backup_absolute)
+		if backup_error != OK:
+			push_warning("La sauvegarde précédente n’a pas pu être déplacée vers le backup.")
+			return
+	var save_error := DirAccess.rename_absolute(temp_absolute, save_absolute)
+	if save_error != OK:
+		if FileAccess.file_exists(backup_path):
+			DirAccess.rename_absolute(backup_absolute, save_absolute)
+		push_warning("Échec du remplacement de la sauvegarde ; restauration du backup tentée.")
 
 func _load_game() -> void:
-	if not FileAccess.file_exists(SAVE_PATH):
+	var parsed: Dictionary = {}
+	var loaded_backup := false
+	for candidate_path in [SAVE_PATH, SAVE_PATH + ".bak"]:
+		if not FileAccess.file_exists(candidate_path):
+			continue
+		var candidate_file := FileAccess.open(candidate_path, FileAccess.READ)
+		if candidate_file == null:
+			continue
+		var candidate_data = JSON.parse_string(candidate_file.get_as_text())
+		candidate_file.close()
+		if typeof(candidate_data) == TYPE_DICTIONARY:
+			parsed = candidate_data
+			loaded_backup = candidate_path != SAVE_PATH
+			break
+	if parsed.is_empty():
 		last_boulder_z = boulder.global_position.z
 		return
-	var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
-	if file == null: return
-	var parsed = JSON.parse_string(file.get_as_text())
-	if typeof(parsed) != TYPE_DICTIONARY: return
+	if loaded_backup:
+		print("Sauvegarde principale invalide : restauration depuis le backup.")
+	quality_preset = clampi(int(parsed.get("quality_preset", 1)), 0, 2)
 	tutorial_seen = bool(parsed.get("tutorial_seen", false))
 	shadows_enabled = bool(parsed.get("shadows_enabled", true))
 	fullscreen_enabled = bool(parsed.get("fullscreen_enabled", false))

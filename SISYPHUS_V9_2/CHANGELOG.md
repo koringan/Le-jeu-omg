@@ -1,3 +1,9 @@
+# V15.0 — Qualité graphique et sauvegarde
+- Trois préréglages de qualité : faible (particules réduites, ombres désactivées), équilibrée et élevée.
+- Sauvegarde atomique via fichier temporaire et backup `.bak`.
+- Restauration automatique du backup si le fichier principal est illisible.
+- Paramètres de qualité persistés.
+
 # V14.1 — Apothéose finale
 - Condition : atteindre 15 000 m et obtenir 5 rangs de dévotion pour Zeus, Athéna et Héphaïstos.
 - Récompense unique : +10 faveurs divines et +5 % permanent à toutes les voies de production.
