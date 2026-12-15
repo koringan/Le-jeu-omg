@@ -2094,7 +2094,7 @@ func _update_ui() -> void:
 	if not is_instance_valid(ui_label):
 		return
 	if is_instance_valid(legacy_status_label):
-		legacy_status_label.text = "MÉMOIRE DES ASCENSIONS — Champion %d/10 · Ingénieur %d/10 · Chroniqueur %d/10 · Oracle %d/10\\nChaque rang hérité est permanent : +2,5 %% à sa voie (Oracle +1 %% à tout ; Champion +1,5 %% récupération)." % [int(ascension_legacy["champion"]), int(ascension_legacy["engineer"]), int(ascension_legacy["chronicler"]), int(ascension_legacy["oracle"])]
+		legacy_status_label.text = "MÉMOIRE DES ASCENSIONS — Champion %d/10 · Ingénieur %d/10 · Chroniqueur %d/10 · Oracle %d/10\nChaque rang hérité est permanent : +2,5 %% à sa voie (Oracle +1 %% à tout ; Champion +1,5 %% récupération)." % [int(ascension_legacy["champion"]), int(ascension_legacy["engineer"]), int(ascension_legacy["chronicler"]), int(ascension_legacy["oracle"])]
 	if is_instance_valid(ascension_history_label):
 		var history_lines: Array[String] = ["REGISTRE DES ASCENSIONS — les 5 dernières traces"]
 		var shown := mini(5, ascension_records.size())
@@ -2109,8 +2109,7 @@ func _update_ui() -> void:
 				var doctrine_name := str(doctrine_names.get(str(record.get("doctrine", "")), "Sans doctrine"))
 				var mastery_mark := " · maîtrise" if bool(record.get("mastery", false)) else ""
 				history_lines.append("#%d · %.0f m · %s%s · %s · %d niveaux d’infrastructure" % [int(record.get("number", 0)), float(record.get("distance", 0.0)), spec_name, mastery_mark, doctrine_name, int(record.get("infrastructure", 0))])
-		ascension_history_label.text = "\\n".join(history_lines)
-		legacy_status_label.text = "MÉMOIRE DES ASCENSIONS — Champion %d/10 · Ingénieur %d/10 · Chroniqueur %d/10 · Oracle %d/10\nChaque rang hérité est permanent : +2,5 %% à sa voie (Oracle +1 %% à tout ; Champion +1,5 %% récupération)." % [int(ascension_legacy["champion"]), int(ascension_legacy["engineer"]), int(ascension_legacy["chronicler"]), int(ascension_legacy["oracle"])]
+		ascension_history_label.text = "\n".join(history_lines)
 	ui_label.text = "SISYPHE\nDistance : %.1f m\nVitesse : %.2f m/s\nEffort : %.1f\nSavoir : %.1f (+%.2f/s)\nÉclats : %d\nFaveur divine : %d\n%s" % [distance_m, physical_speed, effort, knowledge, passive_knowledge, stone_fragments, divine_favor, offline_summary]
 	stamina_bar.value = stamina
 	if is_instance_valid(heroic_burst_button):
