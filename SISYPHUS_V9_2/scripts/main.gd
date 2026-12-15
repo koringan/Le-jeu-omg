@@ -16,8 +16,9 @@ var stamina := 100.0
 var active_push := false
 var push_power := 2.4
 var passive_power := 0.18
+var passive_knowledge := 0.04
 var stamina_recovery := 7.0
-var upgrade_levels := {"arms": 0, "method": 0, "rest": 0, "stonework": 0, "assistant": 0, "winch": 0}
+var upgrade_levels := {"arms": 0, "method": 0, "rest": 0, "stonework": 0, "assistant": 0, "winch": 0, "scribe": 0}
 var last_zone := -1
 var sisyphus: Node3D
 var boulder: Node3D
@@ -34,6 +35,7 @@ var offline_summary := ""
 var assistants: Array[Node3D] = []
 var winches: Array[Node3D] = []
 var winch_drums: Array[MeshInstance3D] = []
+var scribe_station: Node3D
 
 func _ready() -> void:
 	_build_world()
@@ -48,6 +50,7 @@ func _ready() -> void:
 	_load_game()
 	_rebuild_assistants()
 	_rebuild_winches()
+	_rebuild_scribe_station()
 	_update_ui()
 
 func _notification(what: int) -> void:
@@ -67,6 +70,7 @@ func _process(delta: float) -> void:
 	var speed := passive_power + active_force
 	distance_m += speed * delta
 	effort += speed * delta
+	knowledge += passive_knowledge * delta
 	if distance_m >= next_fragment_distance:
 		var gained := int(floor(distance_m / 100.0)) - int(floor((next_fragment_distance - 100.0) / 100.0))
 		stone_fragments += maxi(1, gained)
@@ -216,6 +220,47 @@ func _rebuild_assistants() -> void:
 		helper.add_child(arm)
 		assistants.append(helper)
 
+func _rebuild_scribe_station() -> void:
+	if is_instance_valid(scribe_station):
+		scribe_station.queue_free()
+	scribe_station = null
+	if int(upgrade_levels.get("scribe", 0)) <= 0:
+		return
+	scribe_station = Node3D.new()
+	scribe_station.position = Vector3(3.0, 0.0, 0.4)
+	add_child(scribe_station)
+	var desk := MeshInstance3D.new()
+	var desk_mesh := BoxMesh.new()
+	desk_mesh.size = Vector3(1.35, 0.18, 0.72)
+	desk.mesh = desk_mesh
+	desk.position.y = 0.72
+	desk.material_override = _material(Color("78553d"))
+	scribe_station.add_child(desk)
+	var leg_mesh := BoxMesh.new()
+	leg_mesh.size = Vector3(0.12, 0.72, 0.12)
+	for x in [-0.52, 0.52]:
+		for z in [-0.24, 0.24]:
+			var leg := MeshInstance3D.new()
+			leg.mesh = leg_mesh
+			leg.position = Vector3(x, 0.36, z)
+			leg.material_override = _material(Color("60442f"))
+			scribe_station.add_child(leg)
+	var scroll := MeshInstance3D.new()
+	var scroll_mesh := BoxMesh.new()
+	scroll_mesh.size = Vector3(0.48, 0.035, 0.34)
+	scroll.mesh = scroll_mesh
+	scroll.position = Vector3(0.0, 0.83, -0.04)
+	scroll.material_override = _material(Color("d8c69b"))
+	scribe_station.add_child(scroll)
+	var scribe := MeshInstance3D.new()
+	var scribe_mesh := CapsuleMesh.new()
+	scribe_mesh.radius = 0.2
+	scribe_mesh.height = 0.95
+	scribe.mesh = scribe_mesh
+	scribe.position = Vector3(0.0, 0.65, 0.78)
+	scribe.material_override = _material(Color("64767b"))
+	scribe_station.add_child(scribe)
+
 func _rebuild_winches() -> void:
 	for machine in winches:
 		if is_instance_valid(machine):
@@ -273,6 +318,8 @@ func _animate_climb(delta: float, speed: float) -> void:
 	for drum in winch_drums:
 		if is_instance_valid(drum):
 			drum.rotation.x += speed * delta * 1.5
+	if is_instance_valid(scribe_station):
+		scribe_station.position.z = 0.4 - travel_offset
 
 func _build_ui() -> void:
 	var layer := CanvasLayer.new()
@@ -312,6 +359,7 @@ func _build_ui() -> void:
 	_add_upgrade_button("stonework", "Atelier de pierre")
 	_add_upgrade_button("assistant", "Aide mécanique")
 	_add_upgrade_button("winch", "Treuil de fortune")
+	_add_upgrade_button("scribe", "Scribe et chroniques")
 	prestige_button = Button.new()
 	prestige_button.text = "Offrande aux dieux"
 	prestige_button.pressed.connect(_perform_prestige)
@@ -360,6 +408,12 @@ func _buy_upgrade(key: String) -> void:
 			return
 		stone_fragments -= winch_cost
 		passive_power += 0.42
+	elif key == "scribe":
+		var scribe_cost := _scribe_cost(level)
+		if effort < scribe_cost:
+			return
+		effort -= scribe_cost
+		passive_knowledge += 0.12
 	else:
 		var cost := _upgrade_cost(key, level)
 		if effort < cost:
@@ -374,6 +428,8 @@ func _buy_upgrade(key: String) -> void:
 		_rebuild_assistants()
 	elif key == "winch":
 		_rebuild_winches()
+	elif key == "scribe":
+		_rebuild_scribe_station()
 	_update_ui()
 	_save_game()
 
@@ -386,6 +442,9 @@ func _assistant_cost(level: int) -> int:
 func _stonework_cost(level: int) -> int:
 	return int(ceil(3.0 * pow(1.8, level)))
 
+func _scribe_cost(level: int) -> float:
+	return 70.0 * pow(1.9, level)
+
 func _upgrade_cost(key: String, level: int) -> float:
 	var base := 25.0
 	match key:
@@ -396,7 +455,7 @@ func _upgrade_cost(key: String, level: int) -> float:
 func _update_ui() -> void:
 	if not is_instance_valid(ui_label):
 		return
-	ui_label.text = "SISYPHE\nDistance : %.1f m\nEffort : %.1f\nSavoir : %.1f\nÉclats : %d\nFaveur divine : %d\n%s" % [distance_m, effort, knowledge, stone_fragments, divine_favor, offline_summary]
+	ui_label.text = "SISYPHE\nDistance : %.1f m\nEffort : %.1f\nSavoir : %.1f (+%.2f/s)\nÉclats : %d\nFaveur divine : %d\n%s" % [distance_m, effort, knowledge, passive_knowledge, stone_fragments, divine_favor, offline_summary]
 	stamina_bar.value = stamina
 	if is_instance_valid(prestige_button):
 		prestige_button.visible = distance_m >= 2000.0
@@ -411,6 +470,7 @@ func _update_ui() -> void:
 			elif child.text.begins_with("Atelier de pierre"): key = "stonework"
 			elif child.text.begins_with("Aide mécanique"): key = "assistant"
 			elif child.text.begins_with("Treuil de fortune"): key = "winch"
+			elif child.text.begins_with("Scribe et chroniques"): key = "scribe"
 			if key != "":
 				var level: int = int(upgrade_levels[key])
 				if key == "stonework":
@@ -422,6 +482,9 @@ func _update_ui() -> void:
 				elif key == "winch":
 					child.disabled = stone_fragments < _winch_cost(level)
 					child.text = "Treuil de fortune Nv.%d — %d éclats" % [level, _winch_cost(level)]
+				elif key == "scribe":
+					child.disabled = effort < _scribe_cost(level)
+					child.text = "Scribe et chroniques Nv.%d — %.0f effort" % [level, _scribe_cost(level)]
 				else:
 					child.disabled = effort < _upgrade_cost(key, level)
 					var names := {"arms":"Bras endurcis", "method":"Méthode de poussée", "rest":"Récupération"}
@@ -441,10 +504,12 @@ func _perform_prestige() -> void:
 	active_push = false
 	push_power = 2.4 + float(divine_favor) * 0.08
 	passive_power = 0.18 + float(divine_favor) * 0.12
+	passive_knowledge = 0.04 + float(divine_favor) * 0.01
 	stamina_recovery = 7.0
 	upgrade_levels = {"arms": 0, "method": 0, "rest": 0, "stonework": 0, "assistant": 0, "winch": 0}
 	_rebuild_assistants()
 	_rebuild_winches()
+	_rebuild_scribe_station()
 	if is_instance_valid(events):
 		events.seen.clear()
 	last_zone = 0
@@ -489,7 +554,7 @@ func _choose_event(event_id: int, choice_index: int) -> void:
 	_save_game()
 
 func _save_game() -> void:
-	var data := {"distance_m": distance_m, "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "stone_fragments": stone_fragments, "stamina": stamina, "upgrade_levels": upgrade_levels, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "stamina_recovery": stamina_recovery, "saved_at": int(Time.get_unix_time_from_system())}
+	var data := {"distance_m": distance_m, "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "stone_fragments": stone_fragments, "stamina": stamina, "upgrade_levels": upgrade_levels, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "saved_at": int(Time.get_unix_time_from_system())}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file:
 		file.store_string(JSON.stringify(data))
@@ -513,10 +578,12 @@ func _load_game() -> void:
 	if parsed.has("push_power") and parsed.has("passive_power") and parsed.has("stamina_recovery"):
 		push_power = float(parsed.get("push_power", 2.4))
 		passive_power = float(parsed.get("passive_power", 0.18))
+		passive_knowledge = float(parsed.get("passive_knowledge", 0.04 + float(divine_favor) * 0.01))
 		stamina_recovery = float(parsed.get("stamina_recovery", 7.0))
 	else:
 		push_power = 2.4 + float(divine_favor) * 0.08 + float(upgrade_levels["arms"]) * 0.75
 		passive_power = 0.18 + float(divine_favor) * 0.12 + float(upgrade_levels["method"]) * 0.12 + float(upgrade_levels["stonework"]) * 0.18 + float(upgrade_levels["assistant"]) * 0.22 + float(upgrade_levels["winch"]) * 0.42
+		passive_knowledge = 0.04 + float(divine_favor) * 0.01 + float(upgrade_levels["scribe"]) * 0.12
 		stamina_recovery = 7.0 + float(upgrade_levels["rest"]) * 2.5
 	var saved_at := int(parsed.get("saved_at", 0))
 	if saved_at > 0:
