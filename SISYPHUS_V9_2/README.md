@@ -5,10 +5,10 @@ Prototype Godot 4.x d'un incremental 3D inspiré du mythe de Sisyphe.
 ## Boucle actuellement implémentée
 - Progression automatique lente, même sans interaction.
 - Poussée active au clic gauche ou avec ESPACE, limitée par l'endurance.
-- Trois améliorations : force, production passive et récupération.
+- Quatre améliorations : force, production passive, récupération et Atelier de pierre (acheté avec les éclats).
 - Ressources : effort disponible, savoir et éclats de pierre (1 palier tous les 100 mètres).
 - Quatre événements narratifs déclenchés par les zones, avec choix et conséquences.
-- Sauvegarde JSON automatique toutes les 15 secondes, après les choix/achats, avec restauration des événements déjà vus.
+- Sauvegarde JSON automatique toutes les 15 secondes, après les choix/achats et à la fermeture, avec restauration des événements déjà vus.
 - Quatre zones visuelles temporaires qui changent avec la distance.
 
 ## Lancer
