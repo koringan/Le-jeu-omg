@@ -45,6 +45,7 @@ var prestige_button: Button
 var pause_button: Button
 var event_panel: PanelContainer
 var upgrade_panel: VBoxContainer
+var upgrade_button_refs: Dictionary = {}
 var event_title: Label
 var event_text: Label
 var event_buttons: HBoxContainer
@@ -742,12 +743,15 @@ func _build_ui() -> void:
 	heading.text = "AMÉLIORATIONS"
 	heading.add_theme_font_size_override("font_size", 16)
 	upgrade_panel.add_child(heading)
+	_add_upgrade_branch_heading("I — FORCE & ENDURANCE")
 	_add_upgrade_button("arms", "Bras endurcis")
 	_add_upgrade_button("method", "Méthode de poussée")
 	_add_upgrade_button("rest", "Récupération")
+	_add_upgrade_branch_heading("II — INGÉNIERIE & AUTOMATISATION")
 	_add_upgrade_button("stonework", "Atelier de pierre")
 	_add_upgrade_button("assistant", "Aide mécanique")
 	_add_upgrade_button("winch", "Treuil de fortune")
+	_add_upgrade_branch_heading("III — SAVOIR & MÉMOIRE")
 	_add_upgrade_button("scribe", "Scribe et chroniques")
 	prestige_button = Button.new()
 	prestige_button.text = "Offrande aux dieux"
@@ -877,6 +881,31 @@ func _save_from_pause() -> void:
 	if is_instance_valid(pause_status_label):
 		pause_status_label.text = "Sauvegarde effectuée. Tu peux reprendre."
 
+func _add_upgrade_branch_heading(title: String) -> void:
+	var heading := Label.new()
+	heading.text = title
+	heading.add_theme_font_size_override("font_size", 13)
+	heading.add_theme_color_override("font_color", Color("d7b27c"))
+	upgrade_panel.add_child(heading)
+
+func _upgrade_lock_reason(key: String) -> String:
+	match key:
+		"method":
+			if int(upgrade_levels.get("arms", 0)) < 2:
+				return "Prérequis : Bras endurcis niveau 2."
+		"rest":
+			if int(upgrade_levels.get("arms", 0)) < 1:
+				return "Prérequis : Bras endurcis niveau 1."
+		"assistant":
+			if int(upgrade_levels.get("stonework", 0)) < 1:
+				return "Prérequis : Atelier de pierre niveau 1."
+		"winch":
+			if int(upgrade_levels.get("stonework", 0)) < 2:
+				return "Prérequis : Atelier de pierre niveau 2."
+			if int(upgrade_levels.get("assistant", 0)) < 1:
+				return "Prérequis : Aide mécanique niveau 1."
+	return ""
+
 func _add_upgrade_button(key: String, title: String) -> void:
 	var button := Button.new()
 	button.text = title
@@ -885,6 +914,7 @@ func _add_upgrade_button(key: String, title: String) -> void:
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.pressed.connect(_buy_upgrade.bind(key))
 	upgrade_panel.add_child(button)
+	upgrade_button_refs[key] = button
 
 func _upgrade_description(key: String) -> String:
 	var level := int(upgrade_levels.get(key, 0))
@@ -920,9 +950,13 @@ func _upgrade_description(key: String) -> String:
 			display_name = "Scribe et chroniques"
 			effect = "Ajoute un scribe visible et +0,12 savoir par seconde."
 			cost = "%.0f effort" % _scribe_cost(level)
-	return "%s\nNiveau actuel : %d → %d\nEffet du prochain niveau : %s\nCoût : %s" % [display_name, level, level + 1, effect, cost]
+	var lock_reason := _upgrade_lock_reason(key)
+	var prerequisite_text := "\n" + lock_reason if lock_reason != "" else ""
+	return "%s\nNiveau actuel : %d → %d\nEffet du prochain niveau : %s\nCoût : %s%s" % [display_name, level, level + 1, effect, cost, prerequisite_text]
 
 func _buy_upgrade(key: String) -> void:
+	if _upgrade_lock_reason(key) != "":
+		return
 	var level: int = int(upgrade_levels[key])
 	if key == "stonework":
 		var fragment_cost := _stonework_cost(level)
@@ -1051,35 +1085,48 @@ func _update_ui() -> void:
 		prestige_button.visible = distance_m >= 2000.0
 		prestige_button.disabled = distance_m < 2000.0
 		prestige_button.text = "Offrande — gagner %d faveur divine" % maxi(1, int(floor(sqrt(distance_m / 1000.0))))
-	for child in upgrade_panel.get_children():
-		if child is Button:
-			var key := ""
-			if child.text.begins_with("Bras endurcis"): key = "arms"
-			elif child.text.begins_with("Méthode"): key = "method"
-			elif child.text.begins_with("Récupération"): key = "rest"
-			elif child.text.begins_with("Atelier de pierre"): key = "stonework"
-			elif child.text.begins_with("Aide mécanique"): key = "assistant"
-			elif child.text.begins_with("Treuil de fortune"): key = "winch"
-			elif child.text.begins_with("Scribe et chroniques"): key = "scribe"
-			if key != "":
-				var level: int = int(upgrade_levels[key])
-				child.tooltip_text = _upgrade_description(key)
-				if key == "stonework":
-					child.disabled = stone_fragments < _stonework_cost(level)
-					child.text = "Atelier de pierre Nv.%d — %d éclats" % [level, _stonework_cost(level)]
-				elif key == "assistant":
-					child.disabled = knowledge < _assistant_cost(level)
-					child.text = "Aide mécanique Nv.%d — %d savoir" % [level, _assistant_cost(level)]
-				elif key == "winch":
-					child.disabled = stone_fragments < _winch_cost(level)
-					child.text = "Treuil de fortune Nv.%d — %d éclats" % [level, _winch_cost(level)]
-				elif key == "scribe":
-					child.disabled = effort < _scribe_cost(level)
-					child.text = "Scribe et chroniques Nv.%d — %.0f effort" % [level, _scribe_cost(level)]
-				else:
-					child.disabled = effort < _upgrade_cost(key, level)
-					var names := {"arms":"Bras endurcis", "method":"Méthode de poussée", "rest":"Récupération"}
-					child.text = "%s Nv.%d — coût %.0f" % [names[key], level, _upgrade_cost(key, level)]
+	for key_variant in upgrade_button_refs.keys():
+		var key := str(key_variant)
+		var button := upgrade_button_refs[key] as Button
+		if not is_instance_valid(button):
+			continue
+		var level: int = int(upgrade_levels[key])
+		var lock_reason := _upgrade_lock_reason(key)
+		button.tooltip_text = _upgrade_description(key)
+		var affordable := false
+		var cost_label := ""
+		match key:
+			"stonework":
+				var cost := _stonework_cost(level)
+				affordable = stone_fragments >= cost
+				cost_label = "%d éclats" % cost
+				button.text = "Atelier de pierre Nv.%d — %s" % [level, cost_label]
+			"assistant":
+				var cost := _assistant_cost(level)
+				affordable = knowledge >= cost
+				cost_label = "%d savoir" % cost
+				button.text = "Aide mécanique Nv.%d — %s" % [level, cost_label]
+			"winch":
+				var cost := _winch_cost(level)
+				affordable = stone_fragments >= cost
+				cost_label = "%d éclats" % cost
+				button.text = "Treuil de fortune Nv.%d — %s" % [level, cost_label]
+			"scribe":
+				var cost := _scribe_cost(level)
+				affordable = effort >= cost
+				cost_label = "%.0f effort" % cost
+				button.text = "Scribe et chroniques Nv.%d — %s" % [level, cost_label]
+			_:
+				var cost := _upgrade_cost(key, level)
+				affordable = effort >= cost
+				cost_label = "%.0f effort" % cost
+				var names := {"arms":"Bras endurcis", "method":"Méthode de poussée", "rest":"Récupération"}
+				button.text = "%s Nv.%d — %s" % [names[key], level, cost_label]
+		if lock_reason != "":
+			button.text = "VERROUILLÉ — " + button.text
+			button.disabled = true
+		else:
+			button.disabled = not affordable
 
 func _perform_prestige() -> void:
 	if distance_m < 2000.0:

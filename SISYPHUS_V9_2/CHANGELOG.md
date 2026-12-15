@@ -1,5 +1,12 @@
 # SISYPHUS – Journal des modifications
 
+## V10.25 — Premier véritable arbre de compétences
+- Réorganisation des sept améliorations en trois branches : Force & Endurance, Ingénierie & Automatisation, Savoir & Mémoire.
+- Ajout de prérequis entre les nœuds : la Méthode demande Bras niveau 2, la Récupération Bras niveau 1, les Assistants Atelier niveau 1, et les Treuils Atelier niveau 2 + Assistant niveau 1.
+- Les achats verrouillés sont bloqués côté logique, pas seulement visuellement ; les infobulles expliquent les prérequis.
+- Les niveaux déjà sauvegardés sont conservés et les anciennes sauvegardes restent compatibles.
+
+
 ## V10.24 — Journal des chroniques
 - Ajout d'un panneau Chroniques accessible depuis l'interface.
 - Historique des choix faits lors des huit événements narratifs et des prestiges.
