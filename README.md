@@ -1,8 +1,7 @@
-## V14.0 — Dévotion permanente au Panthéon
-- Chaque ascension peut gagner un rang permanent auprès de Zeus, Athéna et Héphaïstos.
-- Zeus : 300 s de poussée active ; Athéna : 1 500 savoir générés ; Héphaïstos : 8 niveaux d’infrastructure.
-- Chaque rang apporte +0,5 % à sa voie, avec un plafond de 20 rangs par dieu.
-- Les compteurs de savoir sont sauvegardés et incluent les gains hors ligne ; les rangs survivent au prestige.
+## V14.1 — Épreuve finale de l’Apothéose
+- Débloquée à 15 000 m avec au moins 5 rangs de dévotion auprès de chacun des trois dieux.
+- Récompense unique et permanente : +10 faveurs divines et +5 % à la poussée, à l’automatisation et au savoir.
+- L’Apothéose est sauvegardée et affichée dans le Panthéon ; elle survit à tous les prestiges.
 
 ## V10.65 — Résonances divines
 - Combinaisons de pactes, spécialisations et doctrines avec bonus supplémentaires et contreparties atténuées.

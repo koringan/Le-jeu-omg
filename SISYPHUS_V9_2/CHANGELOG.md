@@ -1,3 +1,8 @@
+# V14.1 — Apothéose finale
+- Condition : atteindre 15 000 m et obtenir 5 rangs de dévotion pour Zeus, Athéna et Héphaïstos.
+- Récompense unique : +10 faveurs divines et +5 % permanent à toutes les voies de production.
+- Sauvegarde permanente, non réinitialisée au prestige.
+
 # V14.0 — Dévotion permanente au Panthéon
 - Zeus : +1 rang par ascension avec au moins 300 secondes de poussée active.
 - Athéna : +1 rang avec 1 500 savoir générés sur l’ascension.
