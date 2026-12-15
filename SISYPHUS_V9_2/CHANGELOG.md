@@ -1,3 +1,9 @@
+## V10.59 — Infrastructures vivantes
+- Ajout d’un atelier de pierre évolutif et visible dans le monde, avec établi, blocs, échafaudage, marteau animé et foyer émissif.
+- Les treuils gagnent des renforts et engrenages selon leur niveau.
+- Les livres s’accumulent autour du scribe selon son niveau.
+- Les éléments sont reconstruits lors des achats/chargements, puis simplement animés ou déplacés pendant la simulation.
+
 ## V10.58 — Doctrines d’automatisation
 - Ajout de trois configurations exclusives qui spécialisent les infrastructures : traction, archivage du savoir ou coopération des ateliers.
 - Chaque doctrine exige des bâtiments précis, un seuil de 1 500 m et un investissement de ressources.

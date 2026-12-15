@@ -1,4 +1,10 @@
-# SISYPHUS – An Incremental Myth | V10.58
+# SISYPHUS – An Incremental Myth | V10.59
+
+## V10.59 — Infrastructures vivantes
+- Atelier de pierre visible dès le premier niveau : établi et blocs, puis échafaudage, marteau animé et foyer émissif selon les niveaux.
+- Treuils renforcés visuellement à partir des niveaux 2 et 3 (renforts et engrenages).
+- Scribe entouré de livres qui s’accumulent avec ses niveaux.
+- Géométrie reconstruite uniquement lors d’un achat/chargement ; animation légère pendant la simulation.
 
 ## V10.58 — Doctrines d’automatisation
 - À partir de 1 500 m, choix d’une doctrine unique par ascension, selon les infrastructures construites.

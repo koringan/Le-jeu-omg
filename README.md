@@ -1,6 +1,10 @@
 # SISYPHUS — An Incremental Myth
 
-## Version de travail : V10.58
+## Version de travail : V10.59
+
+### V10.59 — Infrastructures vivantes
+- Atelier de pierre visible et évolutif, renforts/engrenages sur les treuils, accumulation de livres autour du scribe.
+- Construction ponctuelle et animation légère pour limiter le coût par frame.
 
 ### V10.58 — Doctrines d’automatisation
 - Trois spécialisations exclusives des infrastructures, avec prérequis, coûts et bonus différents.
