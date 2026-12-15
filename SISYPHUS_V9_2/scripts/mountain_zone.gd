@@ -333,10 +333,10 @@ func _build_guardians() -> void:
 					arm.height = 1.8
 					var arm_part := _guardian_part(statue, arm, Vector3(side * 0.86, 2.45, -0.05), Color("777a80"))
 					arm_part.rotation.z = deg_to_rad(-side * 38.0)
-				var wrist := SphereMesh.new()
-				wrist.radius = 0.22
-				wrist.height = 0.44
-				_guardian_part(statue, wrist, Vector3(side * 0.92, 3.15, -0.08), Color("8a8b8b"))
+					var wrist := SphereMesh.new()
+					wrist.radius = 0.22
+					wrist.height = 0.44
+					_guardian_part(statue, wrist, Vector3(side * 0.92, 3.15, -0.08), Color("8a8b8b"))
 				var orb := SphereMesh.new()
 				orb.radius = 0.62
 				orb.height = 1.24
