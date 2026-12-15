@@ -1,6 +1,11 @@
-# SISYPHUS – An Incremental Myth | V10.31
+# SISYPHUS – An Incremental Myth | V10.32
 
 Prototype Godot 4.x d'un incremental 3D inspiré du mythe de Sisyphe.
+
+## V10.32 — Poussée héroïque
+- Nouvelle capacité active déclenchée avec MAJ ou le bouton dédié : Sisyphe pousse automatiquement pendant 5 secondes avec +80 % de force active et une charge d’élan accélérée.
+- Activation : 25 points d’endurance ; recharge : 35 secondes. La capacité ne peut pas être lancée pendant un événement ou une pause.
+- La recharge restante est sauvegardée et diminue également pendant les gains hors ligne ; le prestige réinitialise la capacité.
 
 ## Maîtrises de spécialisation V10.31
 - Chaque spécialisation dispose d’une maîtrise exclusive, débloquée à 1 000 m et achetée avec sa ressource dédiée.

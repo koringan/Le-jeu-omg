@@ -62,6 +62,9 @@ var divine_favor_spent := 0
 var specialization := ""
 var specialization_mastery := false
 var specialization_mastery_button: Button
+var heroic_burst_button: Button
+var heroic_burst_timer := 0.0
+var heroic_burst_cooldown := 0.0
 var specialization_button_refs: Dictionary = {}
 var synergy_status: Label
 var skill_tree_panel: PanelContainer
@@ -146,7 +149,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if not is_instance_valid(boulder):
 		return
-	var can_push := active_push and stamina > 0.0 and (not is_instance_valid(event_panel) or not event_panel.visible)
+	var can_push := (active_push or heroic_burst_timer > 0.0) and stamina > 0.0 and (not is_instance_valid(event_panel) or not event_panel.visible)
 	if is_instance_valid(dust_particles):
 		if can_push != last_dust_emitting:
 			last_dust_emitting = can_push
@@ -164,7 +167,8 @@ func _physics_process(delta: float) -> void:
 			if target_color.distance_squared_to(last_dust_color) > 0.001:
 				last_dust_color = target_color
 				dust_particles.color = target_color
-	var active_force := push_power * _active_force_multiplier() * (1.0 + push_momentum * 0.0035) if can_push else 0.0
+	var burst_multiplier := 1.8 if heroic_burst_timer > 0.0 else 1.0
+	var active_force := push_power * _active_force_multiplier() * (1.0 + push_momentum * 0.0035) * burst_multiplier if can_push else 0.0
 	var uphill := Vector3(0.0, CLIMB_SLOPE, -1.0).normalized()
 	var gravity_value := float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.81))
 	var gravity_along_slope := gravity_value * sin(atan(CLIMB_SLOPE))
@@ -186,9 +190,11 @@ func _physics_process(delta: float) -> void:
 func _process(delta: float) -> void:
 	if game_paused:
 		return
-	var effective_push := active_push and stamina > 0.0 and (not is_instance_valid(event_panel) or not event_panel.visible)
+	var effective_push := (active_push or heroic_burst_timer > 0.0) and stamina > 0.0 and (not is_instance_valid(event_panel) or not event_panel.visible)
+	heroic_burst_timer = maxf(0.0, heroic_burst_timer - delta)
+	heroic_burst_cooldown = maxf(0.0, heroic_burst_cooldown - delta)
 	if effective_push:
-		push_momentum = minf(100.0, push_momentum + 24.0 * delta)
+		push_momentum = minf(100.0, push_momentum + (36.0 if heroic_burst_timer > 0.0 else 24.0) * delta)
 	else:
 		push_momentum = maxf(0.0, push_momentum - 18.0 * delta)
 	if not effective_push:
@@ -234,6 +240,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		if event.keycode == KEY_K and not game_paused:
 			_toggle_skill_tree()
+			return
+		if event.keycode == KEY_SHIFT and not game_paused:
+			_activate_heroic_burst()
 			return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		active_push = event.pressed
@@ -710,7 +719,7 @@ func _build_ui() -> void:
 	add_child(layer)
 	var panel := PanelContainer.new()
 	panel.position = Vector2(18, 18)
-	panel.custom_minimum_size = Vector2(310, 320)
+	panel.custom_minimum_size = Vector2(310, 365)
 	layer.add_child(panel)
 	var milestone_panel := PanelContainer.new()
 	milestone_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -753,6 +762,10 @@ func _build_ui() -> void:
 	push_status_label.text = "AU REPOS"
 	push_status_label.add_theme_font_size_override("font_size", 13)
 	stats.add_child(push_status_label)
+	heroic_burst_button = Button.new()
+	heroic_burst_button.custom_minimum_size = Vector2(280, 38)
+	heroic_burst_button.pressed.connect(_activate_heroic_burst)
+	stats.add_child(heroic_burst_button)
 	var fragment_label := Label.new()
 	fragment_label.text = "Progression vers le prochain éclat"
 	fragment_label.add_theme_font_size_override("font_size", 12)
@@ -773,8 +786,8 @@ func _build_ui() -> void:
 	biome_bar.custom_minimum_size = Vector2(280, 9)
 	stats.add_child(biome_bar)
 	var hint := Label.new()
-	hint.text = "Clic / ESPACE : pousser  |  K : compétences  |  Molette : zoom  |  R : caméra  |  Échap : fermer / pause"
-	hint.position = Vector2(18, 345)
+	hint.text = "Clic / ESPACE : pousser  |  MAJ : poussée héroïque  |  K : compétences  |  Molette : zoom  |  R : caméra  |  Échap : pause"
+	hint.position = Vector2(18, 390)
 	layer.add_child(hint)
 	pause_button = Button.new()
 	pause_button.text = "PAUSE"
@@ -784,7 +797,7 @@ func _build_ui() -> void:
 	pause_button.pressed.connect(_toggle_pause)
 	layer.add_child(pause_button)
 	var upgrades := PanelContainer.new()
-	upgrades.position = Vector2(18, 375)
+	upgrades.position = Vector2(18, 420)
 	upgrades.custom_minimum_size = Vector2(310, 350)
 	layer.add_child(upgrades)
 	var upgrade_scroll := ScrollContainer.new()
@@ -1358,11 +1371,33 @@ func _process_milestones() -> void:
 			milestone_notice = "SERMENT ACCOMPLI : %s — récompense reçue." % str(milestone.name)
 			_play_sfx(event_sfx)
 
+func _activate_heroic_burst() -> void:
+	if game_paused or heroic_burst_cooldown > 0.0 or heroic_burst_timer > 0.0 or stamina < 25.0:
+		return
+	if is_instance_valid(event_panel) and event_panel.visible:
+		return
+	stamina -= 25.0
+	heroic_burst_timer = 5.0
+	heroic_burst_cooldown = 35.0
+	_play_sfx(_create_tone(180.0, 0.32, 0.42))
+	_update_ui()
+	_save_game()
+
 func _update_ui() -> void:
 	if not is_instance_valid(ui_label):
 		return
 	ui_label.text = "SISYPHE\nDistance : %.1f m\nVitesse : %.2f m/s\nEffort : %.1f\nSavoir : %.1f (+%.2f/s)\nÉclats : %d\nFaveur divine : %d\n%s" % [distance_m, physical_speed, effort, knowledge, passive_knowledge, stone_fragments, divine_favor, offline_summary]
 	stamina_bar.value = stamina
+	if is_instance_valid(heroic_burst_button):
+		if heroic_burst_timer > 0.0:
+			heroic_burst_button.text = "POUSSÉE HÉROÏQUE — %.1f s" % heroic_burst_timer
+			heroic_burst_button.disabled = true
+		elif heroic_burst_cooldown > 0.0:
+			heroic_burst_button.text = "POUSSÉE HÉROÏQUE — recharge %.0f s" % heroic_burst_cooldown
+			heroic_burst_button.disabled = true
+		else:
+			heroic_burst_button.text = "POUSSÉE HÉROÏQUE — 25 endurance · MAJ"
+			heroic_burst_button.disabled = game_paused or stamina < 25.0 or (is_instance_valid(event_panel) and event_panel.visible)
 	if is_instance_valid(momentum_bar) and is_instance_valid(momentum_label):
 		momentum_bar.value = push_momentum
 		momentum_label.text = "ÉLAN : %.0f%% — force active +%.0f%%" % [push_momentum, push_momentum * 0.35]
@@ -1397,7 +1432,7 @@ func _update_ui() -> void:
 			if milestone_notice != "":
 				milestone_label.text += "\n" + milestone_notice
 			milestone_bar.value = progress * 100.0
-	var is_push_effective := active_push and stamina > 0.0 and (not is_instance_valid(event_panel) or not event_panel.visible)
+	var is_push_effective := (active_push or heroic_burst_timer > 0.0) and stamina > 0.0 and (not is_instance_valid(event_panel) or not event_panel.visible)
 	if is_push_effective:
 		push_status_label.text = "POUSSÉE ACTIVE — effort accéléré"
 		push_status_label.add_theme_color_override("font_color", Color("e6a56d"))
@@ -1528,6 +1563,8 @@ func _perform_prestige() -> void:
 	milestone_notice = ""
 	stamina = 100.0
 	push_momentum = 0.0
+	heroic_burst_timer = 0.0
+	heroic_burst_cooldown = 0.0
 	active_push = false
 	push_power = 2.4 + float(divine_favor) * 0.08 + float(divine_blessings["zeus"]) * 0.45
 	passive_power = 0.18 + float(divine_favor) * 0.12 + float(divine_blessings["hephaestus"]) * 0.20
@@ -1629,7 +1666,7 @@ func _choose_event(event_id: int, choice_index: int) -> void:
 	_save_game()
 
 func _save_game() -> void:
-	var data := {"specialization": specialization, "specialization_mastery": specialization_mastery, "distance_m": distance_m, "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "divine_favor_spent": divine_favor_spent, "divine_blessings": divine_blessings, "stone_fragments": stone_fragments, "stamina": stamina, "push_momentum": push_momentum, "upgrade_levels": upgrade_levels, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "milestones_claimed": milestone_claimed, "chronicle_entries": chronicle_entries, "saved_at": int(Time.get_unix_time_from_system())}
+	var data := {"heroic_burst_cooldown": heroic_burst_cooldown, "specialization": specialization, "specialization_mastery": specialization_mastery, "distance_m": distance_m, "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "divine_favor_spent": divine_favor_spent, "divine_blessings": divine_blessings, "stone_fragments": stone_fragments, "stamina": stamina, "push_momentum": push_momentum, "upgrade_levels": upgrade_levels, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "milestones_claimed": milestone_claimed, "chronicle_entries": chronicle_entries, "saved_at": int(Time.get_unix_time_from_system())}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file:
 		file.store_string(JSON.stringify(data))
@@ -1642,6 +1679,7 @@ func _load_game() -> void:
 	if file == null: return
 	var parsed = JSON.parse_string(file.get_as_text())
 	if typeof(parsed) != TYPE_DICTIONARY: return
+	heroic_burst_cooldown = clampf(float(parsed.get("heroic_burst_cooldown", 0.0)), 0.0, 35.0)
 	specialization = str(parsed.get("specialization", ""))
 	specialization_mastery = bool(parsed.get("specialization_mastery", false))
 	distance_m = float(parsed.get("distance_m", 0.0))
@@ -1678,6 +1716,7 @@ func _load_game() -> void:
 	var saved_at := int(parsed.get("saved_at", 0))
 	if saved_at > 0:
 		var elapsed := clampf(float(Time.get_unix_time_from_system() - saved_at), 0.0, 28800.0)
+		heroic_burst_cooldown = maxf(0.0, heroic_burst_cooldown - elapsed)
 		if elapsed >= 60.0:
 			var previous_distance := distance_m
 			var offline_gain := passive_power * _passive_force_multiplier() * elapsed

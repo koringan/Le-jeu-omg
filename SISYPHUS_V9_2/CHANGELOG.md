@@ -1,3 +1,8 @@
+## V10.32 — Poussée héroïque
+- Capacité active de 5 secondes : +80 % de force active et charge d’élan accélérée.
+- Coût de 25 endurance, recharge de 35 secondes, déclenchement par MAJ ou bouton HUD.
+- Recharge sauvegardée, décomptée hors ligne et réinitialisée au prestige.
+
 ## V10.31 — Maîtrises de spécialisation
 - Ajout d’une maîtrise propre à chaque spécialisation, accessible à 1 000 m et achetable avec une ressource dédiée.
 - Les effets modifient réellement la consommation d’endurance, la synergie des machines, les gains narratifs ou les bonus divins.
