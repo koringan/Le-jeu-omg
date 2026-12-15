@@ -27,6 +27,7 @@ var sisyphus_right_arm: MeshInstance3D
 var sisyphus_left_leg: MeshInstance3D
 var sisyphus_right_leg: MeshInstance3D
 var boulder: RigidBody3D
+var dust_particles: CPUParticles3D
 var last_boulder_z := -1.15
 var physical_speed := 0.0
 var ui_label: Label
@@ -111,6 +112,8 @@ func _physics_process(delta: float) -> void:
 	if not is_instance_valid(boulder):
 		return
 	var can_push := active_push and stamina > 0.0 and (not is_instance_valid(event_panel) or not event_panel.visible)
+	if is_instance_valid(dust_particles):
+		dust_particles.emitting = can_push
 	var active_force := push_power if can_push else 0.0
 	var uphill := Vector3(0.0, CLIMB_SLOPE, -1.0).normalized()
 	var gravity_value := float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.81))
@@ -446,6 +449,27 @@ func _build_sisyphus() -> void:
 		facet.position = facet_data
 		facet.material_override = rock_facets
 		boulder.add_child(facet)
+	dust_particles = CPUParticles3D.new()
+	dust_particles.name = "PushingDust"
+	dust_particles.amount = 28
+	dust_particles.lifetime = 0.7
+	dust_particles.emitting = false
+	dust_particles.position = Vector3(0.0, -0.74, 0.28)
+	dust_particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	dust_particles.emission_box_extents = Vector3(0.62, 0.07, 0.32)
+	dust_particles.direction = Vector3(0.0, 0.45, 1.0)
+	dust_particles.spread = 42.0
+	dust_particles.gravity = Vector3(0.0, -2.2, 0.0)
+	dust_particles.initial_velocity_min = 0.35
+	dust_particles.initial_velocity_max = 1.05
+	dust_particles.scale_amount_min = 0.3
+	dust_particles.scale_amount_max = 0.85
+	dust_particles.color = Color("b69a7c")
+	var dust_mesh := SphereMesh.new()
+	dust_mesh.radius = 0.07
+	dust_mesh.height = 0.12
+	dust_particles.draw_pass_1 = dust_mesh
+	boulder.add_child(dust_particles)
 
 func _material(color: Color) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
@@ -757,6 +781,8 @@ func _set_pause_state(paused: bool) -> void:
 	# le corps rigide doit être explicitement gelé pendant la pause.
 	if is_instance_valid(boulder):
 		boulder.freeze = game_paused
+	if is_instance_valid(dust_particles) and game_paused:
+		dust_particles.emitting = false
 	if is_instance_valid(pause_panel):
 		pause_panel.visible = game_paused
 	if is_instance_valid(pause_button):

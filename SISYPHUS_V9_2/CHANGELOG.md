@@ -130,3 +130,8 @@
 - Déplacement du suivi des serments dans un panneau indépendant en haut à droite pour éviter la surcharge du panneau de statistiques.
 - Affichage de la récompense exacte du prochain serment directement dans le panneau.
 - Documentation et numéros de version synchronisés.
+
+
+## V10.20
+- Ajout d'un effet de poussière CPU au contact du rocher pendant les poussées actives.
+- Les particules sont coupées lorsque Sisyphe cesse de pousser ou lorsque le jeu est en pause.
