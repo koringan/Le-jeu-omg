@@ -1,3 +1,9 @@
+## V10.42 — Identité visuelle des biomes et lisibilité de l’arbre
+- Renforcement des silhouettes propres à chaque région : obélisques et sigils dans les Marches des Exilés, veines incandescentes dans les Marches de Cendre et arches de colonnes au Seuil des Dieux.
+- Ajout d’accents émissifs réutilisant les matériaux partagés du biome pour limiter les allocations et conserver un coût de rendu maîtrisé.
+- L’arbre de compétences dispose désormais d’une zone défilante afin d’éviter que ses sections inférieures soient coupées selon la résolution.
+- Correction définitive du retour à la ligne des boutons de reliques et clarification de l’objectif de savoir détenu.
+
 ## V10.41 — Épreuves divines et héritage des ascensions
 - Ajout de trois épreuves permanentes débloquées après le premier prestige et réinitialisées à chaque nouvelle ascension : atteindre 3 000 m, conserver 120 savoir et développer quatre niveaux d’ingénierie.
 - Chaque épreuve accomplie accorde automatiquement deux faveurs divines supplémentaires ; la progression et les récompenses sont sauvegardées et les objectifs sont aussi vérifiés après les gains hors ligne.

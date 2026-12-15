@@ -1,5 +1,7 @@
 extends Node3D
 
+# V10.42: add distinct landmark silhouettes and emissive biome accents.
+
 # V10.29: reuse biome materials across landmark meshes.
 
 const ZONES := [
@@ -140,6 +142,33 @@ func _add_landmark(index: int) -> void:
 			root.add_child(crown)
 		return
 
+	if current_zone == 0 and index % 4 == 0:
+		var obelisk := MeshInstance3D.new()
+		var obelisk_mesh := CylinderMesh.new()
+		obelisk_mesh.top_radius = 0.035
+		obelisk_mesh.bottom_radius = 0.42
+		obelisk_mesh.height = 3.6
+		obelisk.mesh = obelisk_mesh
+		obelisk.position.y = 1.8
+		obelisk.material_override = dark_mat
+		root.add_child(obelisk)
+		var crown := MeshInstance3D.new()
+		var crown_mesh := BoxMesh.new()
+		crown_mesh.size = Vector3(0.72, 0.16, 0.72)
+		crown.mesh = crown_mesh
+		crown.position.y = 3.15
+		crown.material_override = stone_mat
+		root.add_child(crown)
+		var sigil := MeshInstance3D.new()
+		var sigil_mesh := SphereMesh.new()
+		sigil_mesh.radius = 0.16
+		sigil_mesh.height = 0.32
+		sigil.mesh = sigil_mesh
+		sigil.position = Vector3(0.0, 3.42, 0.0)
+		sigil.material_override = _shared_material("flame")
+		root.add_child(sigil)
+		return
+
 	if current_zone == 2 and index % 4 != 3:
 		for shard_index in range(3):
 			var shard := MeshInstance3D.new()
@@ -152,6 +181,15 @@ func _add_landmark(index: int) -> void:
 			shard.rotation_degrees = Vector3(0.0, 0.0, -8.0 + float(shard_index) * 8.0)
 			shard.material_override = stone_mat if shard_index == 1 else dark_mat
 			root.add_child(shard)
+		var lava_vein := MeshInstance3D.new()
+		var lava_mesh := SphereMesh.new()
+		lava_mesh.radius = 0.62
+		lava_mesh.height = 0.22
+		lava_vein.mesh = lava_mesh
+		lava_vein.position = Vector3(0.0, 0.12, -0.18)
+		lava_vein.scale = Vector3(1.35, 0.8, 0.9)
+		lava_vein.material_override = _shared_material("flame")
+		root.add_child(lava_vein)
 		return
 
 	if current_zone == 3 and index % 4 == 0:
@@ -164,6 +202,22 @@ func _add_landmark(index: int) -> void:
 		column.position.y = 1.9
 		column.material_override = stone_mat
 		root.add_child(column)
+		var second_column := MeshInstance3D.new()
+		var second_mesh := CylinderMesh.new()
+		second_mesh.top_radius = 0.24
+		second_mesh.bottom_radius = 0.32
+		second_mesh.height = 3.0
+		second_column.mesh = second_mesh
+		second_column.position = Vector3(1.35, 1.5, 0.0)
+		second_column.material_override = stone_mat
+		root.add_child(second_column)
+		var lintel := MeshInstance3D.new()
+		var lintel_mesh := BoxMesh.new()
+		lintel_mesh.size = Vector3(2.0, 0.32, 0.75)
+		lintel.mesh = lintel_mesh
+		lintel.position = Vector3(0.68, 3.45, 0.0)
+		lintel.material_override = stone_mat
+		root.add_child(lintel)
 		var capital := MeshInstance3D.new()
 		var capital_mesh := BoxMesh.new()
 		capital_mesh.size = Vector3(1.0, 0.28, 1.0)

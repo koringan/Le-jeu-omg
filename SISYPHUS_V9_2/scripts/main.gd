@@ -1,6 +1,10 @@
 extends Node3D
 
-# V10.41: add repeatable divine trials and polish permanent ascension progression.\n\n# V10.35: clarify the four-branch progression interface.
+# V10.42: improve biome silhouettes, atmosphere and progression interface readability.
+
+# V10.41: add repeatable divine trials and polish permanent ascension progression.
+
+# V10.35: clarify the four-branch progression interface.
 
 # V10.34: extend the ascent with two late-game mythic events and a final oath.
 
@@ -1180,8 +1184,13 @@ func _build_skill_tree(layer: CanvasLayer) -> void:
 	skill_tree_panel.custom_minimum_size = Vector2(1120, 730)
 	skill_tree_panel.z_index = 25
 	layer.add_child(skill_tree_panel)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	skill_tree_panel.add_child(scroll)
 	var root := VBoxContainer.new()
-	skill_tree_panel.add_child(root)
+	root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(root)
 	var title := Label.new()
 	title.text = "ARBRE DE COMPÉTENCES — L’ASCENSION DE SISYPHE"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1797,14 +1806,14 @@ func _update_ui() -> void:
 		var relic_cost := _relic_cost(relic_level)
 		var relic_names := {"laurel":"COURONNE DU CONQUÉRANT", "hourglass":"SABLIER DES CYCLES", "tablet":"TABLETTE DE MÉMOIRE"}
 		var relic_effects := {"laurel":"+2 % force active / rang", "hourglass":"+2 % force passive / rang", "tablet":"+2 % savoir / rang"}
-		relic_button.text = "%s\nRang %d / 5 · %s\\n%s" % [relic_names[relic_key], relic_level, relic_effects[relic_key], ("MAXIMUM ATTEINT" if relic_level >= 5 else ("Coût : %d faveur" % relic_cost))]
+		relic_button.text = "%s\nRang %d / 5 · %s\n%s" % [relic_names[relic_key], relic_level, relic_effects[relic_key], ("MAXIMUM ATTEINT" if relic_level >= 5 else ("Coût : %d faveur" % relic_cost))]
 		relic_button.tooltip_text = "Relique permanente : %s. Déblocage après le premier prestige. Bonus conservé entre les ascensions." % relic_names[relic_key]
 		relic_button.disabled = ascension_count < 1 or relic_level >= 5 or divine_favor - divine_favor_spent < relic_cost
 	if is_instance_valid(divine_trial_status):
 		var engineering_levels := int(upgrade_levels["stonework"]) + int(upgrade_levels["assistant"]) + int(upgrade_levels["winch"])
 		var trial_lines := ["ÉPREUVES DIVINES — +2 faveurs chacune, une fois par ascension"]
 		trial_lines.append("%s Épreuve des Titans : %.0f / 3 000 m" % ["✓" if divine_trials_claimed.has("titans") else "○", minf(distance_m, 3000.0)])
-		trial_lines.append("%s Archives d’Athéna : %.0f / 120 savoir" % ["✓" if divine_trials_claimed.has("athena") else "○", minf(knowledge, 120.0)])
+		trial_lines.append("%s Archives d’Athéna : %.0f / 120 savoir détenu" % ["✓" if divine_trials_claimed.has("athena") else "○", minf(knowledge, 120.0)])
 		trial_lines.append("%s Forge d’Héphaïstos : %d / 4 niveaux d’ingénierie" % ["✓" if divine_trials_claimed.has("hephaestus") else "○", mini(engineering_levels, 4)])
 		if ascension_count < 1:
 			trial_lines.append("Débloquées après ton premier prestige.")
