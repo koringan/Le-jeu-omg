@@ -558,14 +558,43 @@ func _build_sisyphus() -> void:
 	var cloth_mat := _material(Color("b7a17b"))
 	var skin_mat := _material(Color("c99a72"))
 	sisyphus_body = MeshInstance3D.new()
-	var body_mesh := CapsuleMesh.new()
-	body_mesh.radius = 0.43
-	body_mesh.height = 1.52
+	var body_mesh := CylinderMesh.new()
+	body_mesh.top_radius = 0.34
+	body_mesh.bottom_radius = 0.47
+	body_mesh.height = 1.48
+	body_mesh.radial_segments = 9
+	body_mesh.rings = 2
+	body_mesh.smooth_faces = false
 	sisyphus_body.scale = Vector3(0.9, 1.0, 0.82)
 	sisyphus_body.mesh = body_mesh
-	sisyphus_body.position.y = 0.95
+	sisyphus_body.position.y = 0.98
 	sisyphus_body.material_override = cloth_mat
 	sisyphus.add_child(sisyphus_body)
+	# A separate flared lower tunic gives the body a readable ancient Greek silhouette.
+	var skirt := MeshInstance3D.new()
+	var skirt_mesh := CylinderMesh.new()
+	skirt_mesh.top_radius = 0.34
+	skirt_mesh.bottom_radius = 0.51
+	skirt_mesh.height = 0.54
+	skirt_mesh.radial_segments = 9
+	skirt_mesh.rings = 1
+	skirt_mesh.smooth_faces = false
+	skirt.mesh = skirt_mesh
+	skirt.position.y = 0.43
+	skirt.scale = Vector3(0.9, 1.0, 0.82)
+	skirt.material_override = _material(Color("a88e68"))
+	sisyphus.add_child(skirt)
+	var pleat_mat := _material(Color("80684f"))
+	for pleat_index in range(5):
+		var pleat := MeshInstance3D.new()
+		var pleat_mesh := BoxMesh.new()
+		pleat_mesh.size = Vector3(0.035, 0.37, 0.025)
+		pleat.mesh = pleat_mesh
+		var pleat_x := -0.25 + float(pleat_index) * 0.125
+		pleat.position = Vector3(pleat_x, 0.43, -0.414 + absf(pleat_x) * 0.12)
+		pleat.rotation.z = deg_to_rad(pleat_x * 24.0)
+		pleat.material_override = pleat_mat
+		sisyphus.add_child(pleat)
 	var head := MeshInstance3D.new()
 	var head_mesh := SphereMesh.new()
 	head_mesh.radius = 0.29
