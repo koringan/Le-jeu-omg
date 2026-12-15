@@ -28,6 +28,10 @@ func build(_parent: Node) -> void:
 	var ramp_shape := BoxShape3D.new()
 	ramp_shape.size = mesh.size
 	ramp_collision.shape = ramp_shape
+	var ramp_physics := PhysicsMaterial.new()
+	ramp_physics.friction = 0.85
+	ramp_physics.bounce = 0.0
+	ramp_body.physics_material_override = ramp_physics
 	ramp_body.add_child(ramp_collision)
 	add_child(ramp_body)
 	var mountain := MeshInstance3D.new()
