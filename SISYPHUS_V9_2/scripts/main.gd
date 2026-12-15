@@ -708,6 +708,9 @@ func _load_game() -> void:
 			effort += offline_gain
 			knowledge += offline_knowledge
 			stone_fragments += maxi(0, int(floor(distance_m / 100.0)) - int(floor(previous_distance / 100.0)))
+			# Le palier suivant doit tenir compte des mètres déjà gagnés hors ligne,
+			# sinon le premier traitement en jeu attribue une seconde fois les mêmes éclats.
+			next_fragment_distance = (floor(distance_m / 100.0) + 1.0) * 100.0
 			offline_summary = "Hors ligne : +%.1f m / +%.1f effort / +%.1f savoir" % [offline_gain, offline_gain, offline_knowledge]
 	last_zone = int(distance_m / 500.0)
 	if is_instance_valid(events):

@@ -1,37 +1,33 @@
 # Journal des modifications
 
+## V10.5 — Correction des éclats hors ligne
+- Après l'attribution des gains hors ligne, le prochain seuil d'éclats est recalculé à partir de la distance mise à jour.
+- Évite que le premier cycle de jeu attribue une seconde fois les éclats gagnés pendant l'absence.
+
 ## V10.4 — Alignement des personnages et machines sur la pente
-- Recalage vertical de Sisyphe pour que le bas des jambes rejoigne le sentier au lieu de s'y enfoncer.
-- Recalage des aides mécaniques, des treuils et du poste du scribe sur la même surface inclinée.
-- Centralisation des quatre décalages verticaux dans des constantes pour faciliter les ajustements.
-- Métadonnées du projet et documentation mises à jour.
+- Recalage vertical de Sisyphe, des aides mécaniques, des treuils et du poste du scribe sur la surface inclinée.
+- Décalages verticaux centralisés dans des constantes.
 
 ## V10.3 — Recyclage des décors fiabilisé
-- Correction du recyclage simultané des repères : plusieurs éléments replacés pendant la même image ne se retrouvent plus tous à la même coordonnée.
-- Chaque repère reçoit un emplacement distinct en conservant l'espacement de la file de décor.
+- Les repères replacés simultanément reçoivent des positions distinctes.
 
 ## V10.2 — Décor vivant et caméra réglable
-- Stèles, arbres morts, amas de rochers et brasiers.
-- Zoom de caméra à la molette ; touche R pour retrouver le cadrage initial.
+- Stèles, arbres morts, amas rocheux, brasiers et zoom caméra.
 
 ## V10.1 — Animation corporelle de Sisyphe
-- Deux bras distincts et deux jambes visibles.
-- Animation procédurale synchronisée avec la poussée.
+- Deux bras, deux jambes et animation procédurale de poussée.
 
 ## V10.0 — Rocher physique et montée continue
-- Rocher RigidBody3D, collision sphérique et sentier incliné avec collision statique.
-- Distance et vitesse calculées depuis le mouvement physique réel.
+- Rocher RigidBody3D, collision sphérique, sentier incliné et progression mesurée sur le mouvement physique.
 
 ## V9.9 — Pente et suivi de caméra
 - Sentier incliné, groupe suivi par la caméra et repères recalés sur la pente.
 
 ## V9.8 — Scribe et chroniques
-- Production continue de savoir et poste de scribe visible.
-- Production de savoir prise en compte hors ligne et dans la sauvegarde.
+- Production continue de savoir et poste de scribe visible, y compris hors ligne.
 
 ## V9.7 — Fiabilisation des automatisations
-- Listes typées pour aides, treuils et tambours.
-- Poussée suspendue pendant les événements narratifs.
+- Listes typées et poussée suspendue pendant les événements.
 
 ## V9.6 — Treuil de fortune
 - Treuil visible avec tambour animé, achetable avec les éclats.
