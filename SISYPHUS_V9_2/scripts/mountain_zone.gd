@@ -17,6 +17,7 @@ var landmark_root: Node3D
 var distant_ridge_root: Node3D
 var cliff_root: Node3D
 var slope_rock_root: Node3D
+var path_detail_root: Node3D
 var cliff_material: StandardMaterial3D
 var current_zone := 0
 var shared_materials: Dictionary = {}
@@ -49,6 +50,7 @@ func build(_parent: Node) -> void:
 	ramp_body.physics_material_override = ramp_physics
 	ramp_body.add_child(ramp_collision)
 	add_child(ramp_body)
+	_build_path_details(path)
 	var mountain := MeshInstance3D.new()
 	var mountain_mesh := BoxMesh.new()
 	mountain_mesh.size = Vector3(48, 24, 12000)
@@ -146,6 +148,63 @@ func _rebuild_distant_ridges() -> void:
 			peak.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			group.add_child(peak)
 
+
+func _build_path_details(path: MeshInstance3D) -> void:
+	path_detail_root = Node3D.new()
+	path_detail_root.name = "WornRoadSurface"
+	path_detail_root.position = path.position
+	path_detail_root.rotation = path.rotation
+	add_child(path_detail_root)
+	var edge_material := StandardMaterial3D.new()
+	edge_material.albedo_color = Color("51463e")
+	edge_material.roughness = 1.0
+	var edge_mesh := BoxMesh.new()
+	edge_mesh.size = Vector3(0.22, 0.22, 12000.0)
+	for side in [-1.0, 1.0]:
+		var edge := MeshInstance3D.new()
+		edge.mesh = edge_mesh
+		edge.position = Vector3(side * 4.38, 0.62, 0.0)
+		edge.material_override = edge_material
+		edge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		path_detail_root.add_child(edge)
+	var paving_mesh := BoxMesh.new()
+	paving_mesh.size = Vector3(1.0, 0.055, 1.0)
+	var paving_multi := MultiMesh.new()
+	paving_multi.transform_format = MultiMesh.TRANSFORM_3D
+	paving_multi.mesh = paving_mesh
+	paving_multi.instance_count = 760
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 110011
+	for index in range(paving_multi.instance_count):
+		var width := rng.randf_range(0.25, 1.35)
+		var depth := rng.randf_range(0.3, 1.8)
+		var scale := Vector3(width, rng.randf_range(0.45, 0.9), depth)
+		var x := rng.randf_range(-3.85, 3.85)
+		var world_z := rng.randf_range(-5990.0, 5990.0)
+		var y := 0.62 + rng.randf_range(0.0, 0.025)
+		var basis := Basis.IDENTITY.scaled(scale).rotated(Vector3.UP, rng.randf_range(-0.18, 0.18))
+		paving_multi.set_instance_transform(index, Transform3D(basis, Vector3(x, y, world_z)))
+	var paving := MultiMeshInstance3D.new()
+	paving.name = "WeatheredPaving"
+	paving.multimesh = paving_multi
+	var paving_material := StandardMaterial3D.new()
+	paving_material.albedo_color = Color("786b5d")
+	paving_material.roughness = 1.0
+	paving.material_override = paving_material
+	paving.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	path_detail_root.add_child(paving)
+	var track_material := StandardMaterial3D.new()
+	track_material.albedo_color = Color("51483f")
+	track_material.roughness = 1.0
+	for side in [-1.0, 1.0]:
+		var track := MeshInstance3D.new()
+		var track_mesh := BoxMesh.new()
+		track_mesh.size = Vector3(0.12, 0.012, 12000.0)
+		track.mesh = track_mesh
+		track.position = Vector3(side * 1.12, 0.635, 0.0)
+		track.material_override = track_material
+		track.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		path_detail_root.add_child(track)
 
 func _surface_height(world_z: float) -> float:
 	return 0.6 + (1.0 - world_z) * tan(deg_to_rad(8.0))

@@ -363,6 +363,14 @@ func _build_world() -> void:
 	sky.sky_material = sky_material
 	world_environment.sky = sky
 	world_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	world_environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	world_environment.tonemap_exposure = 1.08
+	world_environment.ssao_enabled = true
+	world_environment.ssao_radius = 1.45
+	world_environment.ssao_intensity = 1.15
+	world_environment.glow_enabled = true
+	world_environment.glow_intensity = 0.32
+	world_environment.glow_bloom = 0.08
 	world_environment.ambient_light_color = Color("a9b5c5")
 	world_environment.ambient_light_energy = 0.75
 	world_environment.fog_enabled = true
@@ -379,15 +387,15 @@ func _build_world() -> void:
 	sun_light.light_energy = 1.4
 	add_child(sun_light)
 	follow_camera = Camera3D.new()
-	follow_camera.position = Vector3(12, 9, 17)
-	follow_camera.fov = 52.0
+	follow_camera.position = Vector3(10, 8, 15)
+	follow_camera.fov = 48.0
 	follow_camera.near = 0.05
 	follow_camera.far = 300.0
 	# La caméra doit appartenir à l'arbre avant look_at(), sinon son orientation
 	# n'est pas appliquée et elle peut regarder dans la mauvaise direction.
 	add_child(follow_camera)
 	# look_at_from_position fonctionne même pendant une construction différée.
-	follow_camera.look_at_from_position(follow_camera.position, Vector3(0, 2.5, -7), Vector3.UP)
+	follow_camera.look_at_from_position(follow_camera.position, Vector3(0, 2.8, -7), Vector3.UP)
 	follow_camera.current = true
 	sun_light.shadow_enabled = true
 	sun_light.directional_shadow_max_distance = 85.0
@@ -497,10 +505,10 @@ func _build_sisyphus() -> void:
 	var cloth_mat := _material(Color("b7a17b"))
 	var skin_mat := _material(Color("c99a72"))
 	sisyphus_body = MeshInstance3D.new()
-	var body_mesh := CylinderMesh.new()
-	body_mesh.top_radius = 0.34
-	body_mesh.bottom_radius = 0.47
-	body_mesh.height = 1.42
+	var body_mesh := CapsuleMesh.new()
+	body_mesh.radius = 0.43
+	body_mesh.height = 1.52
+	sisyphus_body.scale = Vector3(0.9, 1.0, 0.82)
 	sisyphus_body.mesh = body_mesh
 	sisyphus_body.position.y = 0.95
 	sisyphus_body.material_override = cloth_mat
@@ -729,6 +737,8 @@ func _build_sisyphus() -> void:
 	var rock_mesh := SphereMesh.new()
 	rock_mesh.radius = 0.95
 	rock_mesh.height = 1.9
+	rock_mesh.radial_segments = 12
+	rock_mesh.rings = 7
 	rock.mesh = rock_mesh
 	rock.scale = Vector3(1.0, 0.94, 1.08)
 	rock.material_override = _material(Color("77716a"))
@@ -1109,8 +1119,8 @@ func _animate_climb(delta: float, speed: float) -> void:
 			var writing_cycle := sin(float(Time.get_ticks_msec()) * 0.032)
 			scribe_arm.rotation_degrees = Vector3(-58.0 + writing_cycle * 4.0, 0.0, -12.0 + writing_cycle * 13.0)
 	if is_instance_valid(follow_camera) and follow_camera.is_inside_tree():
-		var camera_target := rock_position + Vector3(0.0, 0.4, 0.0)
-		var camera_position := rock_position + Vector3(12.0, 9.0, 18.0) * camera_zoom
+		var camera_target := rock_position + Vector3(0.0, 0.65, -1.2)
+		var camera_position := rock_position + Vector3(10.0, 8.0, 15.0) * camera_zoom
 		follow_camera.global_position = follow_camera.global_position.lerp(camera_position, clampf(delta * 2.5, 0.0, 1.0))
 		follow_camera.look_at_from_position(follow_camera.global_position, camera_target, Vector3.UP)
 	if is_instance_valid(zone):
