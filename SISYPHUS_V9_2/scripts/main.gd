@@ -44,6 +44,7 @@ var winches: Array[Node3D] = []
 var winch_drums: Array[MeshInstance3D] = []
 var scribe_station: Node3D
 var follow_camera: Camera3D
+var camera_zoom := 1.0
 const CLIMB_SLOPE := 0.1405408
 const WORLD_UNITS_PER_METER := 0.08
 const WORLD_Z_PER_METER := 0.0792208
@@ -123,8 +124,15 @@ func _input(event: InputEvent) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		active_push = event.pressed
+	if event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			camera_zoom = maxf(0.65, camera_zoom - 0.08)
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			camera_zoom = minf(1.7, camera_zoom + 0.08)
 	if event is InputEventKey and event.keycode == KEY_SPACE:
 		active_push = event.pressed
+	if event is InputEventKey and event.pressed and event.keycode == KEY_R:
+		camera_zoom = 1.0
 
 func _build_world() -> void:
 	var env := WorldEnvironment.new()
@@ -406,7 +414,7 @@ func _animate_climb(delta: float, speed: float) -> void:
 		scribe_station.global_position = rock_position + Vector3(3.0, -1.25, 2.4)
 	if is_instance_valid(follow_camera):
 		var camera_target := rock_position + Vector3(0.0, 0.4, 0.0)
-		var camera_position := rock_position + Vector3(12.0, 9.0, 18.0)
+		var camera_position := rock_position + Vector3(12.0, 9.0, 18.0) * camera_zoom
 		follow_camera.global_position = follow_camera.global_position.lerp(camera_position, clampf(delta * 2.5, 0.0, 1.0))
 		follow_camera.look_at(camera_target, Vector3.UP)
 	if is_instance_valid(zone):
@@ -431,7 +439,7 @@ func _build_ui() -> void:
 	stamina_bar.custom_minimum_size = Vector2(280, 18)
 	stats.add_child(stamina_bar)
 	var hint := Label.new()
-	hint.text = "Maintenir clic gauche ou ESPACE : pousser"
+	hint.text = "Maintenir clic gauche ou ESPACE : pousser  |  Molette : zoom  |  R : réinitialiser caméra"
 	hint.position = Vector2(18, 170)
 	layer.add_child(hint)
 	var upgrades := PanelContainer.new()
