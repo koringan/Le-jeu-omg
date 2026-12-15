@@ -112,6 +112,16 @@ var last_dust_emitting := false
 var game_paused := false
 var pause_panel: PanelContainer
 var pause_status_label: Label
+var settings_panel: PanelContainer
+var settings_status_label: Label
+var settings_shadows_button: Button
+var settings_fullscreen_button: Button
+var settings_audio_button: Button
+var tutorial_panel: PanelContainer
+var tutorial_seen := false
+var shadows_enabled := true
+var fullscreen_enabled := false
+var audio_volume_step := 2
 var chronicle_button: Button
 var chronicle_panel: PanelContainer
 var chronicle_text: Label
@@ -146,6 +156,9 @@ func _ready() -> void:
 	_build_ui()
 	_load_game()
 	_apply_zone_atmosphere(last_zone)
+	_apply_display_settings()
+	if not tutorial_seen and is_instance_valid(tutorial_panel):
+		tutorial_panel.visible = true
 	_rebuild_assistants()
 	_rebuild_winches()
 	_rebuild_scribe_station()
@@ -245,8 +258,13 @@ func _input(event: InputEvent) -> void:
 		active_push = false
 
 func _unhandled_input(event: InputEvent) -> void:
+	if is_instance_valid(tutorial_panel) and tutorial_panel.visible:
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ESCAPE:
+			if is_instance_valid(settings_panel) and settings_panel.visible:
+				_toggle_settings()
+				return
 			if is_instance_valid(skill_tree_panel) and skill_tree_panel.visible:
 				_toggle_skill_tree()
 			elif is_instance_valid(chronicle_panel) and chronicle_panel.visible:
@@ -261,6 +279,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_activate_heroic_burst()
 			return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if is_instance_valid(tutorial_panel) and tutorial_panel.visible:
+			return
 		active_push = event.pressed
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
@@ -925,6 +945,66 @@ func _build_ui() -> void:
 	save_button.text = "Sauvegarder maintenant"
 	save_button.pressed.connect(_save_from_pause)
 	pause_box.add_child(save_button)
+	var settings_button := Button.new()
+	settings_button.text = "Paramètres"
+	settings_button.pressed.connect(_toggle_settings)
+	pause_box.add_child(settings_button)
+
+	settings_panel = PanelContainer.new()
+	settings_panel.visible = false
+	settings_panel.set_anchors_preset(Control.PRESET_CENTER)
+	settings_panel.position = Vector2(-210, -155)
+	settings_panel.custom_minimum_size = Vector2(420, 310)
+	settings_panel.z_index = 25
+	layer.add_child(settings_panel)
+	var settings_box := VBoxContainer.new()
+	settings_panel.add_child(settings_box)
+	var settings_heading := Label.new()
+	settings_heading.text = "PARAMÈTRES"
+	settings_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	settings_heading.add_theme_font_size_override("font_size", 21)
+	settings_box.add_child(settings_heading)
+	settings_status_label = Label.new()
+	settings_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	settings_box.add_child(settings_status_label)
+	settings_shadows_button = Button.new()
+	settings_shadows_button.pressed.connect(_toggle_shadows)
+	settings_box.add_child(settings_shadows_button)
+	settings_fullscreen_button = Button.new()
+	settings_fullscreen_button.pressed.connect(_toggle_fullscreen)
+	settings_box.add_child(settings_fullscreen_button)
+	settings_audio_button = Button.new()
+	settings_audio_button.pressed.connect(_cycle_audio_volume)
+	settings_box.add_child(settings_audio_button)
+	var close_settings_button := Button.new()
+	close_settings_button.text = "Retour à la pause"
+	close_settings_button.pressed.connect(_toggle_settings)
+	settings_box.add_child(close_settings_button)
+	_refresh_settings_ui()
+
+	tutorial_panel = PanelContainer.new()
+	tutorial_panel.visible = false
+	tutorial_panel.set_anchors_preset(Control.PRESET_CENTER)
+	tutorial_panel.position = Vector2(-270, -180)
+	tutorial_panel.custom_minimum_size = Vector2(540, 360)
+	tutorial_panel.z_index = 40
+	layer.add_child(tutorial_panel)
+	var tutorial_box := VBoxContainer.new()
+	tutorial_panel.add_child(tutorial_box)
+	var tutorial_title := Label.new()
+	tutorial_title.text = "SISYPHE — PREMIERS PAS"
+	tutorial_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tutorial_title.add_theme_font_size_override("font_size", 22)
+	tutorial_box.add_child(tutorial_title)
+	var tutorial_copy := Label.new()
+	tutorial_copy.text = "Le rocher avance déjà tout seul. Maintiens le clic gauche ou ESPACE pour pousser plus fort, mais surveille ton endurance.\n\nLa poussée héroïque (MAJ) dépense 25 endurance et se recharge en 35 secondes.\n\nAchète des améliorations dans Progression, puis ouvre l’arbre avec K. Les ateliers, assistants et treuils augmentent l’automatisation.\n\nÀ partir de 2 000 m, tu peux offrir ton ascension aux dieux pour obtenir une faveur permanente.\n\nMolette : zoom · R : recentrer · Échap : pause et paramètres."
+	tutorial_copy.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tutorial_box.add_child(tutorial_copy)
+	var tutorial_button := Button.new()
+	tutorial_button.text = "Compris — commencer l’ascension"
+	tutorial_button.custom_minimum_size = Vector2(0, 42)
+	tutorial_button.pressed.connect(_dismiss_tutorial)
+	tutorial_box.add_child(tutorial_button)
 
 	chronicle_button = Button.new()
 	chronicle_button.text = "CHRONIQUES"
@@ -1229,6 +1309,55 @@ func _refresh_chronicle() -> void:
 func _toggle_pause() -> void:
 	_set_pause_state(not game_paused)
 
+func _dismiss_tutorial() -> void:
+	tutorial_seen = true
+	if is_instance_valid(tutorial_panel):
+		tutorial_panel.visible = false
+	_save_game()
+
+func _toggle_settings() -> void:
+	if not game_paused or not is_instance_valid(settings_panel):
+		return
+	settings_panel.visible = not settings_panel.visible
+	if is_instance_valid(pause_panel):
+		pause_panel.visible = not settings_panel.visible
+	_refresh_settings_ui()
+
+func _refresh_settings_ui() -> void:
+	if is_instance_valid(settings_shadows_button):
+		settings_shadows_button.text = "Ombres : " + ("activées" if shadows_enabled else "désactivées")
+	if is_instance_valid(settings_fullscreen_button):
+		settings_fullscreen_button.text = "Affichage : " + ("plein écran" if fullscreen_enabled else "fenêtré")
+	if is_instance_valid(settings_audio_button):
+		var volume_labels := ["Muet", "Faible", "Normal", "Fort"]
+		settings_audio_button.text = "Volume des effets : " + volume_labels[clampi(audio_volume_step, 0, 3)]
+	if is_instance_valid(settings_status_label):
+		settings_status_label.text = "Les réglages sont appliqués immédiatement et sauvegardés automatiquement. Le mode fenêtré est recommandé pour le premier lancement."
+
+func _apply_display_settings() -> void:
+	if is_instance_valid(sun_light):
+		sun_light.shadow_enabled = shadows_enabled
+	if is_instance_valid(sfx_player):
+		var volume_values := [-80.0, -18.0, -10.0, -4.0]
+		sfx_player.volume_db = volume_values[clampi(audio_volume_step, 0, 3)]
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen_enabled else DisplayServer.WINDOW_MODE_WINDOWED)
+	_refresh_settings_ui()
+
+func _toggle_shadows() -> void:
+	shadows_enabled = not shadows_enabled
+	_apply_display_settings()
+	_save_game()
+
+func _toggle_fullscreen() -> void:
+	fullscreen_enabled = not fullscreen_enabled
+	_apply_display_settings()
+	_save_game()
+
+func _cycle_audio_volume() -> void:
+	audio_volume_step = (audio_volume_step + 1) % 4
+	_apply_display_settings()
+	_save_game()
+
 func _set_pause_state(paused: bool) -> void:
 	game_paused = paused
 	active_push = false
@@ -1239,7 +1368,9 @@ func _set_pause_state(paused: bool) -> void:
 	if is_instance_valid(dust_particles) and game_paused:
 		dust_particles.emitting = false
 	if is_instance_valid(pause_panel):
-		pause_panel.visible = game_paused
+		pause_panel.visible = game_paused and (not is_instance_valid(settings_panel) or not settings_panel.visible)
+	if is_instance_valid(settings_panel) and not game_paused:
+		settings_panel.visible = false
 	if is_instance_valid(pause_button):
 		pause_button.text = "REPRENDRE" if game_paused else "PAUSE"
 	if game_paused and is_instance_valid(pause_status_label):
@@ -1736,7 +1867,7 @@ func _choose_event(event_id: int, choice_index: int) -> void:
 	_save_game()
 
 func _save_game() -> void:
-	var data := {"heroic_burst_cooldown": heroic_burst_cooldown, "specialization": specialization, "specialization_mastery": specialization_mastery, "distance_m": distance_m, "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "divine_favor_spent": divine_favor_spent, "divine_blessings": divine_blessings, "stone_fragments": stone_fragments, "stamina": stamina, "push_momentum": push_momentum, "upgrade_levels": upgrade_levels, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "milestones_claimed": milestone_claimed, "chronicle_entries": chronicle_entries, "saved_at": int(Time.get_unix_time_from_system())}
+	var data := {"tutorial_seen": tutorial_seen, "shadows_enabled": shadows_enabled, "fullscreen_enabled": fullscreen_enabled, "audio_volume_step": audio_volume_step, "heroic_burst_cooldown": heroic_burst_cooldown, "specialization": specialization, "specialization_mastery": specialization_mastery, "distance_m": distance_m, "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "divine_favor_spent": divine_favor_spent, "divine_blessings": divine_blessings, "stone_fragments": stone_fragments, "stamina": stamina, "push_momentum": push_momentum, "upgrade_levels": upgrade_levels, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "milestones_claimed": milestone_claimed, "chronicle_entries": chronicle_entries, "saved_at": int(Time.get_unix_time_from_system())}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file:
 		file.store_string(JSON.stringify(data))
@@ -1749,6 +1880,9 @@ func _load_game() -> void:
 	if file == null: return
 	var parsed = JSON.parse_string(file.get_as_text())
 	if typeof(parsed) != TYPE_DICTIONARY: return
+	tutorial_seen = bool(parsed.get("tutorial_seen", false))
+	shadows_enabled = bool(parsed.get("shadows_enabled", true))
+	fullscreen_enabled = bool(parsed.get("fullscreen_enabled", false))	audio_volume_step = clampi(int(parsed.get("audio_volume_step", 2)), 0, 3)
 	heroic_burst_cooldown = clampf(float(parsed.get("heroic_burst_cooldown", 0.0)), 0.0, 35.0)
 	specialization = str(parsed.get("specialization", ""))
 	specialization_mastery = bool(parsed.get("specialization_mastery", false))
