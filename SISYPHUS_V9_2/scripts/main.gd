@@ -1,5 +1,7 @@
 extends Node3D
 
+# V10.30: cross-branch synergies and per-ascent specialization choices.
+
 # V10.29: reduce per-frame UI and particle work; enable bounded directional shadows.
 
 # V10.27: keyboard shortcuts for the skill tree and overlay dismissal.
@@ -57,6 +59,9 @@ var upgrade_button_refs: Dictionary = {}
 var divine_button_refs: Dictionary = {}
 var divine_blessings := {"zeus": 0, "athena": 0, "hephaestus": 0}
 var divine_favor_spent := 0
+var specialization := ""
+var specialization_button_refs: Dictionary = {}
+var synergy_status: Label
 var skill_tree_panel: PanelContainer
 var skill_tree_status: Label
 var event_title: Label
@@ -157,11 +162,11 @@ func _physics_process(delta: float) -> void:
 			if target_color.distance_squared_to(last_dust_color) > 0.001:
 				last_dust_color = target_color
 				dust_particles.color = target_color
-	var active_force := push_power * (1.0 + push_momentum * 0.0035) if can_push else 0.0
+	var active_force := push_power * _active_force_multiplier() * (1.0 + push_momentum * 0.0035) if can_push else 0.0
 	var uphill := Vector3(0.0, CLIMB_SLOPE, -1.0).normalized()
 	var gravity_value := float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.81))
 	var gravity_along_slope := gravity_value * sin(atan(CLIMB_SLOPE))
-	var driving_force := gravity_along_slope + 0.27 + passive_power + active_force * 1.44
+	var driving_force := gravity_along_slope + 0.27 + passive_power * _passive_force_multiplier() + active_force * 1.44
 	boulder.apply_central_force(uphill * driving_force)
 	var delta_world := last_boulder_z - boulder.global_position.z
 	if delta_world > 0.0:
@@ -184,8 +189,8 @@ func _process(delta: float) -> void:
 	else:
 		push_momentum = maxf(0.0, push_momentum - 18.0 * delta)
 	if not effective_push:
-		stamina = minf(100.0, stamina + stamina_recovery * delta)
-	knowledge += passive_knowledge * delta
+		stamina = minf(100.0, stamina + stamina_recovery * _recovery_multiplier() * delta)
+	knowledge += passive_knowledge * _knowledge_multiplier() * delta
 	if distance_m >= next_fragment_distance:
 		var gained := int(floor(distance_m / 100.0)) - int(floor((next_fragment_distance - 100.0) / 100.0))
 		stone_fragments += maxi(1, gained)
@@ -884,6 +889,84 @@ func _build_ui() -> void:
 	close_chronicle.pressed.connect(_toggle_chronicle)
 	chronicle_box.add_child(close_chronicle)
 
+func _specialization_name() -> String:
+	var names := {"": "Aucune — choix disponible à 500 m", "champion":"Champion", "engineer":"Ingénieur", "chronicler":"Chroniqueur", "oracle":"Élu des dieux"}
+	return str(names.get(specialization, "Aucune"))
+
+func _choose_specialization(key: String) -> void:
+	if specialization != "" or distance_m < 500.0 or game_paused:
+		return
+	if not ["champion", "engineer", "chronicler", "oracle"].has(key):
+		return
+	specialization = key
+	var names := {"champion":"Champion", "engineer":"Ingénieur", "chronicler":"Chroniqueur", "oracle":"Élu des dieux"}
+	chronicle_entries.append("%.0f m — Spécialisation choisie : %s." % [distance_m, names[key]])
+	_play_sfx(event_sfx)
+	_update_ui()
+	_save_game()
+
+func _active_force_multiplier() -> float:
+	var result := 1.0
+	if specialization == "champion":
+		result *= 1.20
+	elif specialization == "oracle":
+		result *= 1.10
+	if int(upgrade_levels["arms"]) >= 3 and int(upgrade_levels["method"]) >= 2:
+		result *= 1.12
+	if int(upgrade_levels["rest"]) >= 2 and int(divine_blessings["zeus"]) >= 1:
+		result *= 1.05
+	return result
+
+func _passive_force_multiplier() -> float:
+	var result := 1.0
+	if specialization == "engineer":
+		result *= 1.20
+	elif specialization == "oracle":
+		result *= 1.10
+	if int(upgrade_levels["stonework"]) >= 2 and int(upgrade_levels["assistant"]) >= 1:
+		result *= 1.15
+	if int(upgrade_levels["winch"]) >= 1 and int(divine_blessings["hephaestus"]) >= 1:
+		result *= 1.12
+	if int(upgrade_levels["arms"]) >= 3 and int(upgrade_levels["method"]) >= 2:
+		result *= 1.08
+	return result
+
+func _knowledge_multiplier() -> float:
+	var result := 1.0
+	if specialization == "chronicler":
+		result *= 1.25
+	elif specialization == "oracle":
+		result *= 1.10
+	if int(upgrade_levels["assistant"]) >= 1 and int(upgrade_levels["scribe"]) >= 1:
+		result *= 1.25
+	if int(upgrade_levels["scribe"]) >= 2 and int(divine_blessings["athena"]) >= 1:
+		result *= 1.20
+	return result
+
+func _recovery_multiplier() -> float:
+	var result := 1.0
+	if specialization == "champion":
+		result *= 1.15
+	if int(upgrade_levels["rest"]) >= 2 and int(divine_blessings["zeus"]) >= 1:
+		result *= 1.10
+	return result
+
+func _active_synergy_names() -> Array[String]:
+	var names: Array[String] = []
+	if int(upgrade_levels["arms"]) >= 3 and int(upgrade_levels["method"]) >= 2:
+		names.append("Levier parfait : +12 % actif / +8 % passif")
+	if int(upgrade_levels["stonework"]) >= 2 and int(upgrade_levels["assistant"]) >= 1:
+		names.append("Atelier vivant : +15 % passif")
+	if int(upgrade_levels["assistant"]) >= 1 and int(upgrade_levels["scribe"]) >= 1:
+		names.append("Transmission : +25 % savoir")
+	if int(upgrade_levels["scribe"]) >= 2 and int(divine_blessings["athena"]) >= 1:
+		names.append("Oracle d’Athéna : +20 % savoir")
+	if int(upgrade_levels["rest"]) >= 2 and int(divine_blessings["zeus"]) >= 1:
+		names.append("Ferveur électrique : +5 % actif / +10 % récupération")
+	if int(upgrade_levels["winch"]) >= 1 and int(divine_blessings["hephaestus"]) >= 1:
+		names.append("Forge divine : +12 % passif")
+	return names
+
 func _build_skill_tree(layer: CanvasLayer) -> void:
 	skill_tree_panel = PanelContainer.new()
 	skill_tree_panel.visible = false
@@ -905,6 +988,28 @@ func _build_skill_tree(layer: CanvasLayer) -> void:
 	subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	subtitle.add_theme_font_size_override("font_size", 12)
 	root.add_child(subtitle)
+	var specialization_heading := Label.new()
+	specialization_heading.text = "CHOISIS TA SPÉCIALISATION — déblocage à 500 m, un choix par ascension"
+	specialization_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	specialization_heading.add_theme_color_override("font_color", Color("e0c18f"))
+	root.add_child(specialization_heading)
+	var specialization_row := HBoxContainer.new()
+	specialization_row.add_theme_constant_override("separation", 6)
+	root.add_child(specialization_row)
+	var specialization_data := [
+		{"key":"champion", "name":"CHAMPION", "detail":"+20 % poussée · +15 % récupération"},
+		{"key":"engineer", "name":"INGÉNIEUR", "detail":"+20 % force automatique"},
+		{"key":"chronicler", "name":"CHRONIQUEUR", "detail":"+25 % production de savoir"},
+		{"key":"oracle", "name":"ÉLU DES DIEUX", "detail":"+10 % force et savoir"}
+	]
+	for choice in specialization_data:
+		var choice_button := Button.new()
+		choice_button.text = "%s\n%s" % [choice.name, choice.detail]
+		choice_button.custom_minimum_size = Vector2(0, 62)
+		choice_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		choice_button.pressed.connect(_choose_specialization.bind(str(choice.key)))
+		specialization_row.add_child(choice_button)
+		specialization_button_refs[str(choice.key)] = choice_button
 	var branches := HBoxContainer.new()
 	branches.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	branches.add_theme_constant_override("separation", 12)
@@ -927,6 +1032,11 @@ func _build_skill_tree(layer: CanvasLayer) -> void:
 		{"key":"divine_athena", "name":"Sagesse d’Athéna", "icon":"✦", "detail":"+0,05 savoir / seconde"},
 		{"key":"divine_hephaestus", "name":"Forge d’Héphaïstos", "icon":"⚒", "detail":"+0,20 force passive / niveau"}
 	])
+	synergy_status = Label.new()
+	synergy_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	synergy_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	synergy_status.add_theme_font_size_override("font_size", 11)
+	root.add_child(synergy_status)
 	skill_tree_status = Label.new()
 	skill_tree_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	skill_tree_status.add_theme_font_size_override("font_size", 12)
@@ -1309,7 +1419,20 @@ func _update_ui() -> void:
 		for key_variant in upgrade_levels.keys():
 			if _upgrade_lock_reason(str(key_variant)) == "":
 				unlocked += 1
-		skill_tree_status.text = "Nœuds accessibles : %d / 7    ·    Faveur divine disponible : %d    ·    Force : %d    ·    Ingénierie : %d    ·    Savoir : %d" % [unlocked, divine_favor - divine_favor_spent, int(upgrade_levels["arms"]) + int(upgrade_levels["method"]) + int(upgrade_levels["rest"]), int(upgrade_levels["stonework"]) + int(upgrade_levels["assistant"]) + int(upgrade_levels["winch"]), int(upgrade_levels["scribe"])]
+		skill_tree_status.text = "Nœuds accessibles : %d / 7    ·    Faveur disponible : %d    ·    Spécialisation : %s" % [unlocked, divine_favor - divine_favor_spent, _specialization_name()]
+	for choice_key_variant in specialization_button_refs.keys():
+		var choice_key := str(choice_key_variant)
+		var choice_button := specialization_button_refs[choice_key_variant] as Button
+		var choice_names := {"champion":"CHAMPION", "engineer":"INGÉNIEUR", "chronicler":"CHRONIQUEUR", "oracle":"ÉLU DES DIEUX"}
+		var choice_effects := {"champion":"+20 % poussée · +15 % récupération", "engineer":"+20 % force automatique", "chronicler":"+25 % savoir", "oracle":"+10 % force et savoir"}
+		if specialization == choice_key:
+			choice_button.text = "✓ %s\n%s\nCHOISI" % [choice_names[choice_key], choice_effects[choice_key]]
+		else:
+			choice_button.text = "%s\n%s" % [choice_names[choice_key], choice_effects[choice_key]]
+		choice_button.disabled = specialization != "" or distance_m < 500.0
+	if is_instance_valid(synergy_status):
+		var active_synergies := _active_synergy_names()
+		synergy_status.text = "SYNERGIES : " + (" · ".join(active_synergies) if not active_synergies.is_empty() else "aucune — combine les branches pour en débloquer")
 	for divine_key_variant in divine_button_refs.keys():
 		var god_key := str(divine_key_variant).trim_prefix("divine_")
 		var divine_node_button := divine_button_refs[divine_key_variant] as Button
@@ -1350,6 +1473,7 @@ func _perform_prestige() -> void:
 	passive_knowledge = 0.04 + float(divine_favor) * 0.01 + float(divine_blessings["athena"]) * 0.05
 	stamina_recovery = 7.0
 	upgrade_levels = {"arms": 0, "method": 0, "rest": 0, "stonework": 0, "assistant": 0, "winch": 0, "scribe": 0}
+	specialization = ""
 	_rebuild_assistants()
 	_rebuild_winches()
 	_rebuild_scribe_station()
@@ -1441,7 +1565,7 @@ func _choose_event(event_id: int, choice_index: int) -> void:
 	_save_game()
 
 func _save_game() -> void:
-	var data := {"distance_m": distance_m, "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "divine_favor_spent": divine_favor_spent, "divine_blessings": divine_blessings, "stone_fragments": stone_fragments, "stamina": stamina, "push_momentum": push_momentum, "upgrade_levels": upgrade_levels, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "milestones_claimed": milestone_claimed, "chronicle_entries": chronicle_entries, "saved_at": int(Time.get_unix_time_from_system())}
+	var data := {"specialization": specialization, "distance_m": distance_m, "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "divine_favor_spent": divine_favor_spent, "divine_blessings": divine_blessings, "stone_fragments": stone_fragments, "stamina": stamina, "push_momentum": push_momentum, "upgrade_levels": upgrade_levels, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "milestones_claimed": milestone_claimed, "chronicle_entries": chronicle_entries, "saved_at": int(Time.get_unix_time_from_system())}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file:
 		file.store_string(JSON.stringify(data))
@@ -1454,6 +1578,7 @@ func _load_game() -> void:
 	if file == null: return
 	var parsed = JSON.parse_string(file.get_as_text())
 	if typeof(parsed) != TYPE_DICTIONARY: return
+	specialization = str(parsed.get("specialization", ""))
 	distance_m = float(parsed.get("distance_m", 0.0))
 	effort = float(parsed.get("effort", 0.0))
 	knowledge = float(parsed.get("knowledge", 0.0))
@@ -1490,8 +1615,8 @@ func _load_game() -> void:
 		var elapsed := clampf(float(Time.get_unix_time_from_system() - saved_at), 0.0, 28800.0)
 		if elapsed >= 60.0:
 			var previous_distance := distance_m
-			var offline_gain := passive_power * elapsed
-			var offline_knowledge := passive_knowledge * elapsed
+			var offline_gain := passive_power * _passive_force_multiplier() * elapsed
+			var offline_knowledge := passive_knowledge * _knowledge_multiplier() * elapsed
 			distance_m += offline_gain
 			effort += offline_gain
 			knowledge += offline_knowledge
