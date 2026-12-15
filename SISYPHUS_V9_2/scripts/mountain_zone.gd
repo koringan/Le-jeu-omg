@@ -21,7 +21,10 @@ func build(_parent: Node) -> void:
 	terrain_material.roughness = 0.95
 	var path := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
-	mesh.size = Vector3(9, 1.2, 10000)
+	# Le bord haut de la rampe doit dépasser le point de départ du rocher.
+	# À 10 000 unités, l'extrémité se trouvait vers z = -51 : le rocher
+	# démarrait à z = -1, hors de la surface et de sa collision.
+	mesh.size = Vector3(9, 1.2, 12000)
 	path.mesh = mesh
 	path.position = Vector3(0, 0.6 + tan(deg_to_rad(8.0)) * 5001.0 - cos(deg_to_rad(8.0)) * 0.6, -5000)
 	path.rotation.x = deg_to_rad(8)
@@ -43,7 +46,7 @@ func build(_parent: Node) -> void:
 	add_child(ramp_body)
 	var mountain := MeshInstance3D.new()
 	var mountain_mesh := BoxMesh.new()
-	mountain_mesh.size = Vector3(48, 24, 10000)
+	mountain_mesh.size = Vector3(48, 24, 12000)
 	mountain.mesh = mountain_mesh
 	mountain.position = path.position - Vector3(0, 12.6, 0)
 	mountain.rotation = path.rotation

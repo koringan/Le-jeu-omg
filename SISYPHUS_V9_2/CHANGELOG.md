@@ -1,3 +1,8 @@
+## V10.49 — Correction du terrain de départ et test de lancement
+- Correction d'un défaut géométrique : la rampe et sa collision s'arrêtaient avant la position initiale du rocher. Leur longueur passe à 12 000 unités, en conservant le même plan incliné et le même point de référence.
+- Le test CI lance désormais réellement la scène pendant 120 images au lieu de s'arrêter après cinq.
+- Cette correction cible le rocher qui tombait hors de la piste ; le rendu sur la machine Windows doit encore être confirmé en jeu.
+
 ## V10.48 — Poussée incarnée et fatigue visible
 - Animation de Sisyphe désormais progressive : il entre et sort de l'effort avec une transition fluide au lieu de basculer instantanément entre deux poses.
 - Inclinaison du corps, cadence des jambes et mouvement des bras réagissent à la vitesse physique réelle du rocher.

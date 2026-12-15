@@ -41,4 +41,4 @@ jobs:
             -v "${GITHUB_WORKSPACE}:/project" \
             -w /project \
             barichello/godot-ci:4.4.1 \
-            godot --headless --path SISYPHUS_V9_2 --quit-after 5
+            godot --headless --path SISYPHUS_V9_2 --quit-after 120

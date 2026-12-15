@@ -1,4 +1,4 @@
-# SISYPHUS – An Incremental Myth | V10.48
+# SISYPHUS – An Incremental Myth | V10.49
 
 ## V10.48 — Poussée incarnée et fatigue visible
 - Transition fluide entre repos et poussée ; l'animation suit la vitesse réelle du rocher.
