@@ -1,3 +1,9 @@
+# V14.0 — Dévotion permanente au Panthéon
+- Zeus : +1 rang par ascension avec au moins 300 secondes de poussée active.
+- Athéna : +1 rang avec 1 500 savoir générés sur l’ascension.
+- Héphaïstos : +1 rang avec 8 niveaux d’infrastructure.
+- Chaque rang donne +0,5 % à sa voie, maximum 20 par dieu ; sauvegarde permanente.
+
 # V13.2 — Modes d’achat x1 / x5 / MAX
 - Achat groupé pour les améliorations : le coût est recalculé niveau par niveau et respecte les verrous.
 - Reconstruction des stations effectuée une seule fois après la transaction.

@@ -85,6 +85,8 @@ var purchase_mode_buttons: Dictionary = {}
 var guardian_banner_timer := 0.0
 var guardian_impact_timer := 0.0
 var guardian_trials_claimed: Array[String] = []
+var pantheon_devotion: Dictionary = {"zeus":0, "athena":0, "hephaestus":0}
+var lifetime_knowledge_generated := 0.0
 var guardian_trial_baselines: Dictionary = {}
 var prestige_button: Button
 var pause_button: Button
@@ -103,6 +105,7 @@ var ascension_records: Array[Dictionary] = []
 var ascension_history_label: Label
 var specialization_trial_label: Label
 var legacy_status_label: Label
+var pantheon_devotion_label: Label
 var relic_button_refs: Dictionary = {}
 var divine_trials_claimed: Array[String] = []
 var mountain_trials_claimed: Array[String] = []
@@ -301,7 +304,9 @@ func _process(delta: float) -> void:
 		var recovered_stamina := minf(100.0 - stamina, stamina_recovery * _recovery_multiplier() * delta)
 		stamina += recovered_stamina
 		lifetime_stamina_recovered += recovered_stamina
-	knowledge += passive_knowledge * _knowledge_multiplier() * delta
+	var generated_knowledge := passive_knowledge * _knowledge_multiplier() * delta
+	knowledge += generated_knowledge
+	lifetime_knowledge_generated += generated_knowledge
 	if distance_m >= next_fragment_distance:
 		var gained := int(floor(distance_m / 100.0)) - int(floor((next_fragment_distance - 100.0) / 100.0))
 		stone_fragments += maxi(1, gained)
@@ -1814,6 +1819,7 @@ func _active_force_multiplier() -> float:
 	elif divine_pact == "athena":
 		result *= 0.92
 	result *= 1.0 + float(divine_relics["laurel"]) * 0.02
+	result *= 1.0 + float(pantheon_devotion["zeus"]) * 0.005
 	return result
 
 func _passive_force_multiplier() -> float:
@@ -1841,6 +1847,7 @@ func _passive_force_multiplier() -> float:
 		if _divine_pact_resonance():
 			result *= 1.12
 	result *= 1.0 + float(divine_relics["hourglass"]) * 0.02
+	result *= 1.0 + float(pantheon_devotion["hephaestus"]) * 0.005
 	return result
 
 func _knowledge_multiplier() -> float:
@@ -1865,6 +1872,7 @@ func _knowledge_multiplier() -> float:
 		if _divine_pact_resonance():
 			result *= 1.15
 	result *= 1.0 + float(divine_relics["tablet"]) * 0.02
+	result *= 1.0 + float(pantheon_devotion["athena"]) * 0.005
 	return result
 
 func _recovery_multiplier() -> float:
@@ -1951,6 +1959,11 @@ func _build_skill_tree(layer: Control) -> void:
 	legacy_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	legacy_status_label.add_theme_color_override("font_color", Color("c9b58e"))
 	root.add_child(legacy_status_label)
+	pantheon_devotion_label = Label.new()
+	pantheon_devotion_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pantheon_devotion_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	pantheon_devotion_label.add_theme_color_override("font_color", Color("e0c18f"))
+	root.add_child(pantheon_devotion_label)
 	specialization_trial_label = Label.new()
 	specialization_trial_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	specialization_trial_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -2605,6 +2618,7 @@ func _update_ui() -> void:
 		return
 	if is_instance_valid(legacy_status_label):
 		legacy_status_label.text = "MÉMOIRE DES ASCENSIONS — Champion %d/10 · Ingénieur %d/10 · Chroniqueur %d/10 · Oracle %d/10\nChaque rang hérité est permanent : +2,5 %% à sa voie (Oracle +1 %% à tout ; Champion +1,5 %% récupération)." % [int(ascension_legacy["champion"]), int(ascension_legacy["engineer"]), int(ascension_legacy["chronicler"]), int(ascension_legacy["oracle"])]
+		pantheon_devotion_label.text = "FAVEUR DU PANTHÉON — Zeus %d/20 · Athéna %d/20 · Héphaïstos %d/20\nChaque rang : +0,5 %% à la voie correspondante, permanent." % [int(pantheon_devotion["zeus"]), int(pantheon_devotion["athena"]), int(pantheon_devotion["hephaestus"])]
 	if is_instance_valid(specialization_trial_label):
 		specialization_trial_label.text = _specialization_trial_status() + ("\n✓ ÉPREUVE ACCOMPLIE — +2 faveurs au prochain prestige" if _specialization_trial_completed() else "\nÉpreuve non terminée : le prestige reste possible sans bonus.")
 	if is_instance_valid(ascension_history_label):
@@ -2916,7 +2930,14 @@ func _perform_prestige() -> void:
 	var specialization_trial_reward := 2 if _specialization_trial_completed() else 0
 	var pact_resonance_reward := 2 if divine_pact != "" and _divine_pact_resonance() and distance_m >= 5000.0 else 0
 	var infrastructure_levels := int(upgrade_levels["stonework"]) + int(upgrade_levels["assistant"]) + int(upgrade_levels["winch"])
-	var ascension_record := {"number": ascension_count + 1, "distance": distance_m, "specialization": specialization, "mastery": specialization_mastery, "doctrine": automation_doctrine, "infrastructure": infrastructure_levels, "guardians_defeated": guardian_trials_claimed.duplicate(), "guardian_count": guardian_trials_claimed.size(), "favor_gained": gained + specialization_trial_reward + pact_resonance_reward, "specialization_trial": specialization_trial_reward > 0, "divine_pact": divine_pact, "pact_resonance": _divine_pact_resonance(), "pact_resonance_reward": pact_resonance_reward}
+	var zeus_devotion_gain := 1 if lifetime_active_push_seconds >= 300.0 and int(pantheon_devotion["zeus"]) < 20 else 0
+	var athena_devotion_gain := 1 if lifetime_knowledge_generated >= 1500.0 and int(pantheon_devotion["athena"]) < 20 else 0
+	var hephaestus_devotion_gain := 1 if infrastructure_levels >= 8 and int(pantheon_devotion["hephaestus"]) < 20 else 0
+	pantheon_devotion["zeus"] = mini(20, int(pantheon_devotion["zeus"]) + zeus_devotion_gain)
+	pantheon_devotion["athena"] = mini(20, int(pantheon_devotion["athena"]) + athena_devotion_gain)
+	pantheon_devotion["hephaestus"] = mini(20, int(pantheon_devotion["hephaestus"]) + hephaestus_devotion_gain)
+	var pantheon_devotion_gained := {"zeus":zeus_devotion_gain, "athena":athena_devotion_gain, "hephaestus":hephaestus_devotion_gain}
+	var ascension_record := {"number": ascension_count + 1, "distance": distance_m, "specialization": specialization, "mastery": specialization_mastery, "doctrine": automation_doctrine, "infrastructure": infrastructure_levels, "guardians_defeated": guardian_trials_claimed.duplicate(), "guardian_count": guardian_trials_claimed.size(), "pantheon_devotion": pantheon_devotion.duplicate(), "pantheon_devotion_gained": pantheon_devotion_gained, "favor_gained": gained + specialization_trial_reward + pact_resonance_reward, "specialization_trial": specialization_trial_reward > 0, "divine_pact": divine_pact, "pact_resonance": _divine_pact_resonance(), "pact_resonance_reward": pact_resonance_reward}
 	ascension_records.push_front(ascension_record)
 	while ascension_records.size() > 12:
 		ascension_records.pop_back()
@@ -2937,6 +2958,7 @@ func _perform_prestige() -> void:
 	guardian_trials_claimed.clear()
 	guardian_trial_baselines.clear()
 	lifetime_active_push_seconds = 0.0
+	lifetime_knowledge_generated = 0.0
 	lifetime_stamina_recovered = 0.0
 	lifetime_high_momentum_seconds = 0.0
 	distance_m = 0.0
@@ -3202,7 +3224,7 @@ func _choose_event(event_id: int, choice_index: int) -> void:
 	_save_game()
 
 func _save_game() -> void:
-	var data := {"divine_pact": divine_pact, "ascension_count": ascension_count, "ascension_legacy": ascension_legacy, "ascension_records": ascension_records, "divine_relics": divine_relics, "divine_trials_claimed": divine_trials_claimed, "mountain_trials_claimed": mountain_trials_claimed, "guardian_trials_claimed": guardian_trials_claimed, "guardian_trial_baselines": guardian_trial_baselines, "upgrade_purchase_mode": upgrade_purchase_mode, "lifetime_active_push_seconds": lifetime_active_push_seconds, "lifetime_stamina_recovered": lifetime_stamina_recovered, "lifetime_high_momentum_seconds": lifetime_high_momentum_seconds, "tutorial_seen": tutorial_seen, "shadows_enabled": shadows_enabled, "fullscreen_enabled": fullscreen_enabled, "audio_volume_step": audio_volume_step, "heroic_burst_cooldown": heroic_burst_cooldown, "specialization": specialization, "specialization_mastery": specialization_mastery, "automation_doctrine": automation_doctrine, "distance_m": distance_m, "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "divine_favor_spent": divine_favor_spent, "divine_blessings": divine_blessings, "stone_fragments": stone_fragments, "stamina": stamina, "push_momentum": push_momentum, "upgrade_levels": upgrade_levels, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "milestones_claimed": milestone_claimed, "chronicle_entries": chronicle_entries, "saved_at": int(Time.get_unix_time_from_system())}
+	var data := {"divine_pact": divine_pact, "ascension_count": ascension_count, "ascension_legacy": ascension_legacy, "ascension_records": ascension_records, "divine_relics": divine_relics, "divine_trials_claimed": divine_trials_claimed, "mountain_trials_claimed": mountain_trials_claimed, "guardian_trials_claimed": guardian_trials_claimed, "guardian_trial_baselines": guardian_trial_baselines, "upgrade_purchase_mode": upgrade_purchase_mode, "pantheon_devotion": pantheon_devotion, "lifetime_knowledge_generated": lifetime_knowledge_generated, "lifetime_active_push_seconds": lifetime_active_push_seconds, "lifetime_stamina_recovered": lifetime_stamina_recovered, "lifetime_high_momentum_seconds": lifetime_high_momentum_seconds, "tutorial_seen": tutorial_seen, "shadows_enabled": shadows_enabled, "fullscreen_enabled": fullscreen_enabled, "audio_volume_step": audio_volume_step, "heroic_burst_cooldown": heroic_burst_cooldown, "specialization": specialization, "specialization_mastery": specialization_mastery, "automation_doctrine": automation_doctrine, "distance_m": distance_m, "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "divine_favor_spent": divine_favor_spent, "divine_blessings": divine_blessings, "stone_fragments": stone_fragments, "stamina": stamina, "push_momentum": push_momentum, "upgrade_levels": upgrade_levels, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "milestones_claimed": milestone_claimed, "chronicle_entries": chronicle_entries, "saved_at": int(Time.get_unix_time_from_system())}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file:
 		file.store_string(JSON.stringify(data))
@@ -3258,6 +3280,10 @@ func _load_game() -> void:
 	for guardian_key in parsed.get("guardian_trials_claimed", []):
 		if str(guardian_key) in ["atlas", "cerberus", "athena", "hades"]:
 			guardian_trials_claimed.append(str(guardian_key))
+	var saved_pantheon_devotion: Dictionary = parsed.get("pantheon_devotion", {})
+	for god_key in ["zeus", "athena", "hephaestus"]:
+		pantheon_devotion[god_key] = clampi(int(saved_pantheon_devotion.get(god_key, 0)), 0, 20)
+	lifetime_knowledge_generated = maxf(0.0, float(parsed.get("lifetime_knowledge_generated", 0.0)))
 	upgrade_purchase_mode = str(parsed.get("upgrade_purchase_mode", "one"))
 	if not ["one", "five", "max"].has(upgrade_purchase_mode):
 		upgrade_purchase_mode = "one"

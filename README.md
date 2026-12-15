@@ -1,7 +1,8 @@
-## V13.2 — Achat groupé des améliorations
-- Ajoute trois modes d’achat : x1, x5 et MAX pour les améliorations classiques.
-- Les coûts sont recalculés à chaque niveau acheté ; l’achat s’arrête automatiquement au manque de ressources ou à une condition de verrouillage.
-- Les stations d’automatisation ne sont reconstruites qu’une fois après l’achat groupé ; le mode choisi est sauvegardé.
+## V14.0 — Dévotion permanente au Panthéon
+- Chaque ascension peut gagner un rang permanent auprès de Zeus, Athéna et Héphaïstos.
+- Zeus : 300 s de poussée active ; Athéna : 1 500 savoir générés ; Héphaïstos : 8 niveaux d’infrastructure.
+- Chaque rang apporte +0,5 % à sa voie, avec un plafond de 20 rangs par dieu.
+- Les compteurs de savoir sont sauvegardés et incluent les gains hors ligne ; les rangs survivent au prestige.
 
 ## V10.65 — Résonances divines
 - Combinaisons de pactes, spécialisations et doctrines avec bonus supplémentaires et contreparties atténuées.
