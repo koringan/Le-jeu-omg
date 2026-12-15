@@ -1,4 +1,9 @@
-# SISYPHUS – An Incremental Myth | V10.47
+# SISYPHUS – An Incremental Myth | V10.48
+
+## V10.48 — Poussée incarnée et fatigue visible
+- Transition fluide entre repos et poussée ; l'animation suit la vitesse réelle du rocher.
+- Inclinaison, bras et jambes réagissent à l'effort ; une posture distincte signale la faible endurance.
+- Au repos, une respiration discrète maintient le personnage vivant sans animation coûteuse.
 
 ## V10.43 — Silhouette et détails de Sisyphe
 - Refonte légère du personnage procédural : écharpe diagonale, broche, épaulières, brassards, genouillères et rivets en matériaux réutilisés.
@@ -131,10 +136,13 @@ Le preset Windows Desktop et le workflow GitHub Actions produisent une archive W
 ## État honnête du prototype
 Les personnages, rochers et décors sont des primitives générées par code. Le rocher utilise un corps rigide et une collision sur la rampe ; ses paramètres physiques sont encore à équilibrer en test de jeu. Les aides mécaniques sont une première automatisation visuelle rudimentaire ; les chaînes de machines et automatisations avancées restent à développer. Le prestige existe sous une première forme fonctionnelle. Il n'y a pas encore d'assets finaux, de rig/animations aboutis, de simulation physique des personnages et machines, ni de système audio final.
 
-L'archive `SISYPHUS_Godot_Starter_V8.zip` reste intacte à la racine du dépôt. La V10.41 est la version de travail actuelle dans `SISYPHUS_V9_2` ; la V9.1 et l'archive V8 sont conservées séparément.
+L'archive `SISYPHUS_Godot_Starter_V8.zip` reste intacte à la racine du dépôt. La V10.48 est la version de travail actuelle dans `SISYPHUS_V9_2` ; la V9.1 et l'archive V8 sont conservées séparément.
 
-**Dernière validation complète : V10.41** — import, analyse du projet, lancement de la scène en mode headless, export Windows 64 bits et publication de l'artefact réussis. Le comportement physique, l'équilibrage, le rendu, l'audio, le tutoriel et le placement des modèles restent à vérifier en session de jeu réelle. Aucun benchmark FPS ni test sur plusieurs configurations matérielles n'a encore été effectué.
+**Dernière validation complète : V10.47** — import, analyse du projet, lancement de la scène en mode headless, export Windows 64 bits et publication de l'artefact réussis. Le comportement physique, l'équilibrage, le rendu, l'audio, le tutoriel et le placement des modèles restent à vérifier en session de jeu réelle. Aucun benchmark FPS ni test sur plusieurs configurations matérielles n'a encore été effectué.
 
+
+## V10.47 — Brume et profondeur atmosphérique
+La brume de profondeur varie selon le biome et les crêtes lointaines reprennent les palettes régionales.
 
 ## V10.46 — Reliefs lointains
 Les crêtes montagneuses latérales ajoutent de la profondeur au paysage. Six formations low-poly sont recyclées derrière le joueur, leurs matériaux changent avec le biome et elles ne projettent pas d'ombres. Le nombre de meshes reste constant.

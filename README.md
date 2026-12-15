@@ -1,8 +1,13 @@
 # SISYPHUS — An Incremental Myth
 
-## Version de travail : V10.47
+## Version de travail : V10.48
 
 Prototype incrémental 3D sous Godot 4.x. Le projet actif se trouve dans `SISYPHUS_V9_2/` (nom historique conservé pour les chemins).
+
+### V10.48
+- Animation de poussée progressive et synchronisée avec la vitesse réelle du rocher.
+- Posture de fatigue à faible endurance et respiration légère au repos.
+- Animation procédurale légère, sans squelette ni simulation coûteuse.
 
 ### V10.47
 - Brume de profondeur adaptée à chacun des quatre biomes.
@@ -10,7 +15,7 @@ Prototype incrémental 3D sous Godot 4.x. Le projet actif se trouve dans `SISYPH
 - Réglages d'environnement natifs, sans brouillard volumétrique ni lumière additionnelle.
 
 ### Dernier build Windows validé
-[GitHub Actions — V10.46](https://github.com/koringan/Le-jeu-omg/actions/runs/49605815585). L'export V10.47 sera publié après validation.
+[GitHub Actions — V10.47](https://github.com/koringan/Le-jeu-omg/actions/runs/49606502209). L'export V10.47 sera publié après validation.
 
 ### Lancer le jeu
 Ouvrir `SISYPHUS_V9_2/project.godot` avec Godot 4.4.1 ou compatible, puis lancer la scène principale. Clic gauche ou ESPACE pour pousser, MAJ pour la poussée héroïque, K pour l'arbre de compétences, molette pour zoomer, R pour recentrer et Échap pour pause.

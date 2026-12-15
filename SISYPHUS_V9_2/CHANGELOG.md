@@ -1,3 +1,9 @@
+## V10.48 — Poussée incarnée et fatigue visible
+- Animation de Sisyphe désormais progressive : il entre et sort de l'effort avec une transition fluide au lieu de basculer instantanément entre deux poses.
+- Inclinaison du corps, cadence des jambes et mouvement des bras réagissent à la vitesse physique réelle du rocher.
+- Une endurance basse modifie sa posture pour rendre l'épuisement lisible ; au repos, une respiration discrète évite une silhouette figée.
+- Animation procédurale légère, sans squelette, simulation de tissu ni calcul physique supplémentaire.
+
 ## V10.47
 - Réglage de la brume de profondeur par biome pour mieux séparer premier plan, crêtes et horizon.
 - Couleurs des reliefs lointains adaptées aux palettes des quatre régions.

@@ -1,5 +1,7 @@
 extends Node3D
 
+# V10.48: make the climb animation react smoothly to effort, speed and fatigue.
+
 # V10.44: add a lightweight wind-reactive trailing sash cloth to Sisyphus.
 
 # V10.41: add repeatable divine trials and polish permanent ascension progression.
@@ -59,6 +61,8 @@ var boulder: RigidBody3D
 var dust_particles: CPUParticles3D
 var last_boulder_z := -1.15
 var physical_speed := 0.0
+var push_animation_blend := 0.0
+var climb_cycle := 0.0
 var ui_label: Label
 var stamina_bar: ProgressBar
 var momentum_bar: ProgressBar
@@ -904,28 +908,43 @@ func _animate_climb(delta: float, speed: float) -> void:
 		return
 	var rock_position := boulder.global_position
 	var pushing := (active_push or heroic_burst_timer > 0.0) and stamina > 0.0 and (not is_instance_valid(event_panel) or not event_panel.visible)
-	var bob := sin(Time.get_ticks_msec() * 0.012) * (0.055 if heroic_burst_timer > 0.0 else 0.035) if pushing else 0.0
+	var target_effort := 1.0 if pushing else 0.0
+	if stamina < 18.0:
+		target_effort *= 0.62
+	push_animation_blend = move_toward(push_animation_blend, target_effort, delta * (4.8 if pushing else 3.2))
+	var speed_ratio := clampf(speed / 1.8, 0.0, 1.0)
+	var cycle_rate := lerpf(2.0, 6.4, speed_ratio) if pushing else 1.15
+	if heroic_burst_timer > 0.0:
+		cycle_rate *= 1.22
+	climb_cycle = fposmod(climb_cycle + delta * cycle_rate, TAU)
+	var gait := sin(climb_cycle)
+	var effort := push_animation_blend
+	var breathing := sin(float(Time.get_ticks_msec()) * 0.0024) * 0.012
+	var bob := sin(climb_cycle * 2.0) * (0.045 + speed_ratio * 0.025) * effort + breathing
+	var lean_angle := lerpf(0.0, -13.0 - speed_ratio * 3.0, effort)
+	if stamina < 18.0 and pushing:
+		lean_angle += 3.5
 	if is_instance_valid(sisyphus):
-		var gait := sin(Time.get_ticks_msec() * (0.019 if heroic_burst_timer > 0.0 else (0.014 if pushing else 0.003)))
-		sisyphus.global_position = rock_position + Vector3(-1.4, SISYPHUS_GROUND_OFFSET + bob + (absf(gait) * 0.025 if pushing else 0.0), 2.2)
-		sisyphus.rotation.x = deg_to_rad(-10.0 if pushing else 0.0)
-		sisyphus.rotation.z = deg_to_rad(gait * 2.0) if pushing else 0.0
+		sisyphus.global_position = rock_position + Vector3(-1.4, SISYPHUS_GROUND_OFFSET + bob, 2.2)
+		sisyphus.rotation.x = deg_to_rad(lean_angle)
+		sisyphus.rotation.z = deg_to_rad(gait * 2.8 * effort)
 		if is_instance_valid(sisyphus_body):
-			sisyphus_body.rotation.x = deg_to_rad(-8.0 if pushing else 0.0)
+			sisyphus_body.rotation.x = deg_to_rad(lean_angle * 0.72)
+			sisyphus_body.rotation.z = deg_to_rad(gait * 1.5 * effort)
 		if is_instance_valid(sisyphus_sash):
-			sisyphus_sash.rotation.z = deg_to_rad(-31.0 + (gait * 2.2 if pushing else sin(Time.get_ticks_msec() * 0.002) * 0.6))
+			sisyphus_sash.rotation.z = deg_to_rad(-31.0 + gait * 2.8 * effort + sin(Time.get_ticks_msec() * 0.002) * 0.6)
 		if is_instance_valid(sisyphus_sash_tail):
 			var cloth_wind := sin(float(Time.get_ticks_msec()) * 0.0032)
-			sisyphus_sash_tail.rotation.z = deg_to_rad(24.0 + cloth_wind * (8.0 if pushing else 3.0) + (gait * 5.0 if pushing else 0.0))
+			sisyphus_sash_tail.rotation.z = deg_to_rad(24.0 + cloth_wind * lerpf(3.0, 9.0, effort) + gait * 5.5 * effort)
 			sisyphus_sash_tail.rotation.x = deg_to_rad(-18.0 + cloth_wind * 5.0 + (7.0 if heroic_burst_timer > 0.0 else 0.0))
 		if is_instance_valid(sisyphus_left_arm):
-			sisyphus_left_arm.rotation_degrees = Vector3(-48.0 + (gait * 5.0 if pushing else 0.0), 0.0, 35.0 + (gait * 4.0 if pushing else 0.0))
+			sisyphus_left_arm.rotation_degrees = Vector3(-38.0 - 13.0 * effort + gait * 6.5 * effort, 0.0, 35.0 + gait * 5.0 * effort)
 		if is_instance_valid(sisyphus_right_arm):
-			sisyphus_right_arm.rotation_degrees = Vector3(-48.0 - (gait * 5.0 if pushing else 0.0), 0.0, -35.0 - (gait * 4.0 if pushing else 0.0))
+			sisyphus_right_arm.rotation_degrees = Vector3(-38.0 - 13.0 * effort - gait * 6.5 * effort, 0.0, -35.0 - gait * 5.0 * effort)
 		if is_instance_valid(sisyphus_left_leg):
-			sisyphus_left_leg.rotation.x = deg_to_rad(gait * 9.0 if pushing else 0.0)
+			sisyphus_left_leg.rotation.x = deg_to_rad(gait * 11.0 * effort)
 		if is_instance_valid(sisyphus_right_leg):
-			sisyphus_right_leg.rotation.x = deg_to_rad(-gait * 9.0 if pushing else 0.0)
+			sisyphus_right_leg.rotation.x = deg_to_rad(-gait * 11.0 * effort)
 	var automation_phase := float(Time.get_ticks_msec()) * 0.009
 	for i in range(assistants.size()):
 		if is_instance_valid(assistants[i]):
