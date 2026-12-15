@@ -9,6 +9,7 @@ var events
 var distance_m := 0.0
 var effort := 0.0
 var knowledge := 0.0
+var divine_favor := 0
 var stone_fragments := 0
 var next_fragment_distance := 100.0
 var stamina := 100.0
@@ -22,6 +23,7 @@ var sisyphus: Node3D
 var boulder: Node3D
 var ui_label: Label
 var stamina_bar: ProgressBar
+var prestige_button: Button
 var event_panel: PanelContainer
 var upgrade_panel: VBoxContainer
 var event_title: Label
@@ -236,7 +238,7 @@ func _build_ui() -> void:
 	layer.add_child(hint)
 	var upgrades := PanelContainer.new()
 	upgrades.position = Vector2(18, 215)
-	upgrades.custom_minimum_size = Vector2(310, 260)
+	upgrades.custom_minimum_size = Vector2(310, 310)
 	layer.add_child(upgrades)
 	upgrade_panel = VBoxContainer.new()
 	upgrades.add_child(upgrade_panel)
@@ -249,6 +251,11 @@ func _build_ui() -> void:
 	_add_upgrade_button("rest", "Récupération")
 	_add_upgrade_button("stonework", "Atelier de pierre")
 	_add_upgrade_button("assistant", "Aide mécanique")
+	prestige_button = Button.new()
+	prestige_button.text = "Offrande aux dieux"
+	prestige_button.pressed.connect(_perform_prestige)
+	prestige_button.visible = false
+	upgrade_panel.add_child(prestige_button)
 	event_panel = PanelContainer.new()
 	event_panel.visible = false
 	event_panel.set_anchors_preset(Control.PRESET_CENTER)
@@ -319,6 +326,10 @@ func _update_ui() -> void:
 		return
 	ui_label.text = "SISYPHE\nDistance : %.1f m\nEffort disponible : %.1f\nSavoir : %.1f\nÉclats : %d\n%s" % [distance_m, effort, knowledge, stone_fragments, offline_summary]
 	stamina_bar.value = stamina
+	if is_instance_valid(prestige_button):
+		prestige_button.visible = distance_m >= 2000.0
+		prestige_button.disabled = distance_m < 2000.0
+		prestige_button.text = "Offrande — gagner %d faveur divine" % maxi(1, int(floor(sqrt(distance_m / 1000.0))))
 	for child in upgrade_panel.get_children():
 		if child is Button:
 			var key := ""
@@ -339,6 +350,36 @@ func _update_ui() -> void:
 					child.disabled = effort < _upgrade_cost(key, level)
 					var names := {"arms":"Bras endurcis", "method":"Méthode de poussée", "rest":"Récupération"}
 					child.text = "%s Nv.%d — coût %.0f" % [names[key], level, _upgrade_cost(key, level)]
+
+func _perform_prestige() -> void:
+	if distance_m < 2000.0:
+		return
+	var gained := maxi(1, int(floor(sqrt(distance_m / 1000.0))))
+	divine_favor += gained
+	distance_m = 0.0
+	effort = 0.0
+	knowledge = 0.0
+	stone_fragments = 0
+	next_fragment_distance = 100.0
+	stamina = 100.0
+	active_push = false
+	push_power = 2.4 + float(divine_favor) * 0.08
+	passive_power = 0.18 + float(divine_favor) * 0.12
+	stamina_recovery = 7.0
+	upgrade_levels = {"arms": 0, "method": 0, "rest": 0, "stonework": 0, "assistant": 0}
+	assistants.clear()
+	for child in get_children():
+		if child is Node3D and child != zone and child != sisyphus and child != boulder and child != events:
+			if child.name.begins_with("@Node3D"):
+				child.queue_free()
+	if is_instance_valid(events):
+		events.seen.clear()
+	last_zone = 0
+	if is_instance_valid(zone):
+		zone.set_zone(0)
+	offline_summary = "Les dieux ont fait choir le rocher. Faveur divine : +%d." % gained
+	_update_ui()
+	_save_game()
 
 func _show_event(data: Dictionary) -> void:
 	event_title.text = str(data.get("title", "Un événement"))
@@ -375,7 +416,7 @@ func _choose_event(event_id: int, choice_index: int) -> void:
 	_save_game()
 
 func _save_game() -> void:
-	var data := {"distance_m": distance_m, "effort": effort, "knowledge": knowledge, "stone_fragments": stone_fragments, "stamina": stamina, "upgrade_levels": upgrade_levels, "seen_events": events.seen if is_instance_valid(events) else {}, "saved_at": int(Time.get_unix_time_from_system())}
+	var data := {"distance_m": distance_m, "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "stone_fragments": stone_fragments, "stamina": stamina, "upgrade_levels": upgrade_levels, "seen_events": events.seen if is_instance_valid(events) else {}, "saved_at": int(Time.get_unix_time_from_system())}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file:
 		file.store_string(JSON.stringify(data))
@@ -389,12 +430,15 @@ func _load_game() -> void:
 	distance_m = float(parsed.get("distance_m", 0.0))
 	effort = float(parsed.get("effort", 0.0))
 	knowledge = float(parsed.get("knowledge", 0.0))
+	divine_favor = int(parsed.get("divine_favor", 0))
 	stone_fragments = int(parsed.get("stone_fragments", 0))
 	next_fragment_distance = (floor(distance_m / 100.0) + 1.0) * 100.0
 	stamina = clampf(float(parsed.get("stamina", 100.0)), 0.0, 100.0)
 	var saved_levels: Dictionary = parsed.get("upgrade_levels", {})
 	for key in upgrade_levels.keys():
 		upgrade_levels[key] = int(saved_levels.get(key, 0))
+	push_power += float(divine_favor) * 0.08
+	passive_power += float(divine_favor) * 0.12
 	push_power += float(upgrade_levels["arms"]) * 0.75
 	passive_power += float(upgrade_levels["method"]) * 0.12
 	stamina_recovery += float(upgrade_levels["rest"]) * 2.5
