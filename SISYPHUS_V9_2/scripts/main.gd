@@ -203,6 +203,7 @@ func _ready() -> void:
 	events.event_requested.connect(_show_event)
 	_build_ui()
 	_load_game()
+	_sync_guardian_visuals()
 	if last_zone > 0 and is_instance_valid(events):
 		events.try_trigger(last_zone, self)
 	_apply_zone_atmosphere(last_zone)
@@ -2387,6 +2388,14 @@ func _process_mountain_trials() -> void:
 			_play_sfx(event_sfx)
 			_save_game()
 
+func _sync_guardian_visuals() -> void:
+	if not is_instance_valid(zone):
+		return
+	var guardian_ids := {"atlas":"Atlas", "cerberus":"Cerberus", "athena":"AthenaSentinel", "hades":"TartarusWarden"}
+	for key in guardian_trials_claimed:
+		if guardian_ids.has(key):
+			zone.set_guardian_defeated(str(guardian_ids[key]))
+
 func _process_guardian_trials() -> void:
 	var engineering_levels := int(upgrade_levels["stonework"]) + int(upgrade_levels["assistant"]) + int(upgrade_levels["winch"])
 	var blessing_count := int(divine_blessings["zeus"]) + int(divine_blessings["athena"]) + int(divine_blessings["hephaestus"])
@@ -2400,6 +2409,9 @@ func _process_guardian_trials() -> void:
 		var key := str(trial.key)
 		if bool(trial.unlocked) and bool(trial.done) and not guardian_trials_claimed.has(key):
 			guardian_trials_claimed.append(key)
+			var guardian_ids := {"atlas":"Atlas", "cerberus":"Cerberus", "athena":"AthenaSentinel", "hades":"TartarusWarden"}
+			if is_instance_valid(zone) and guardian_ids.has(key):
+				zone.set_guardian_defeated(str(guardian_ids[key]))
 			var reward := int(trial.reward)
 			divine_favor += reward
 			chronicle_entries.append("%.0f m — Gardien vaincu : %s (+%d faveurs divines)." % [distance_m, str(trial.name), reward])
@@ -2762,6 +2774,7 @@ func _perform_prestige() -> void:
 	last_zone = 0
 	if is_instance_valid(zone):
 		zone.set_zone(0)
+		zone.reset_guardians()
 		_apply_zone_atmosphere(0)
 	offline_summary = "Ascension #%d — les dieux ont fait choir le rocher. Faveur divine : +%d." % [ascension_count, gained]
 	_play_sfx(prestige_sfx)

@@ -1,7 +1,7 @@
-## V12.1 — Identité et lisibilité des gardiens
-- Chaque gardien reçoit un nom flottant lisible, un sceau lumineux au sol et une aura colorée propre.
-- Les couleurs identifient les rencontres : or pour Atlas, rouge pour Cerbère, bronze pour Athéna, bleu spectral pour le Tartare.
-- Les lumières locales restent sans ombres et suivent le système de pulsation déjà optimisé.
+## V12.2 — Gardiens persistants et état de victoire
+- Un gardien vaincu change durablement d’apparence : aura atténuée, nom grisé et fragments de pierre au pied de la statue.
+- L’état de victoire est restauré au chargement de la sauvegarde.
+- Le prestige reconstruit les quatre gardiens dans leur état initial pour la nouvelle ascension.
 
 ## V10.63 — Épreuves de spécialisation
 - Chaque voie possède un objectif de prestige distinct : Champion (120 s de poussée active), Ingénieur (8 niveaux d’infrastructure), Chroniqueur (250 savoir et 2 niveaux de scribe), Oracle (3 bénédictions divines). Tous exigent 3 000 m.

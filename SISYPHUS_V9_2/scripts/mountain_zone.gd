@@ -18,6 +18,7 @@ var terrain_material: StandardMaterial3D
 var landmark_root: Node3D
 var distant_ridge_root: Node3D
 var guardian_root: Node3D
+var guardian_nodes: Dictionary = {}
 var cliff_root: Node3D
 var slope_rock_root: Node3D
 var path_detail_root: Node3D
@@ -311,6 +312,7 @@ func _build_guardians() -> void:
 		statue.position = Vector3(float(data.side) * 5.2, _surface_height(world_z) + 0.65, world_z)
 		statue.rotation.y = deg_to_rad(90.0 if float(data.side) < 0.0 else -90.0)
 		guardian_root.add_child(statue)
+		guardian_nodes[str(data.id)] = statue
 		var base_mesh := CylinderMesh.new()
 		base_mesh.top_radius = 0.82
 		base_mesh.bottom_radius = 1.05
@@ -436,6 +438,49 @@ func _build_guardians() -> void:
 		nameplate.outline_modulate = Color(0.02, 0.02, 0.025, 0.92)
 		statue.add_child(nameplate)
 		_add_omni_glow(statue, Vector3(0.0, 3.0, 0.0), sigil_color, 0.34, 6.0)
+
+func set_guardian_defeated(guardian_id: String) -> void:
+	if not guardian_nodes.has(guardian_id):
+		return
+	var statue := guardian_nodes[guardian_id] as Node3D
+	if not is_instance_valid(statue) or bool(statue.get_meta("defeated", false)):
+		return
+	statue.set_meta("defeated", true)
+	statue.scale = Vector3(1.0, 0.97, 1.0)
+	for child in statue.get_children():
+		if child is OmniLight3D:
+			var light := child as OmniLight3D
+			var base_energy := float(light.get_meta("base_energy", light.light_energy))
+			light.set_meta("base_energy", base_energy * 0.22)
+			light.light_energy = base_energy * 0.22
+		elif child is Label3D:
+			(child as Label3D).modulate = Color("aaa49a")
+		elif child is MeshInstance3D:
+			var part := child as MeshInstance3D
+			var material := part.material_override as StandardMaterial3D
+			if material != null:
+				material.albedo_color = material.albedo_color.lerp(Color("77747a"), 0.42)
+				if material.emission_enabled:
+					material.emission_energy_multiplier *= 0.22
+		var rubble_mesh := SphereMesh.new()
+		rubble_mesh.radius = 0.28
+		rubble_mesh.height = 0.42
+		var rubble := MeshInstance3D.new()
+		rubble.mesh = rubble_mesh
+		rubble.position = Vector3(0.9 if guardian_id in ["Atlas", "AthenaSentinel"] else -0.9, 0.28, 0.3)
+		rubble.scale = Vector3(1.2, 0.65, 0.85)
+		var rubble_material := StandardMaterial3D.new()
+		rubble_material.albedo_color = Color("77747a")
+		rubble_material.roughness = 1.0
+		rubble.material_override = rubble_material
+		rubble.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		statue.add_child(rubble)
+
+func reset_guardians() -> void:
+	if is_instance_valid(guardian_root):
+		guardian_root.queue_free()
+	guardian_nodes.clear()
+	_build_guardians()
 
 func _build_path_details(path: MeshInstance3D) -> void:
 	path_detail_root = Node3D.new()

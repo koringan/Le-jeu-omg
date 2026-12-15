@@ -1,3 +1,8 @@
+# V12.2 — État persistant des gardiens
+- Les statues reflètent leur défaite par une aura affaiblie, un nom grisé et des débris.
+- La sauvegarde restaure les gardiens déjà vaincus.
+- Chaque prestige reconstruit les statues et réinitialise leurs états.
+
 # V12.1 — Identité visuelle des gardiens
 - Noms flottants en Label3D, sceaux au sol et auras ponctuelles colorées.
 - Palette propre à chaque gardien pour rendre les rencontres reconnaissables à distance.
