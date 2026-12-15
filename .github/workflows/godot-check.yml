@@ -11,6 +11,10 @@ on:
       - ".github/workflows/godot-check.yml"
   workflow_dispatch:
 
+concurrency:
+  group: godot-check-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   headless-check:
     runs-on: ubuntu-latest
