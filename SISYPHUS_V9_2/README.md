@@ -1,4 +1,4 @@
-# SISYPHUS – An Incremental Myth | V10.18
+# SISYPHUS – An Incremental Myth | V10.19
 
 Prototype Godot 4.x d'un incremental 3D inspiré du mythe de Sisyphe.
 
@@ -9,7 +9,7 @@ Prototype Godot 4.x d'un incremental 3D inspiré du mythe de Sisyphe.
 - Barre de progression vers le prochain éclat de pierre, tous les 100 mètres.
 - Nom du biome courant et progression vers la prochaine zone, avec indication de la dernière étape.
 - Sept améliorations : force, méthode, récupération, atelier de pierre, aides mécaniques, treuils et scribe. Chaque bouton affiche désormais une infobulle détaillant son effet, le niveau actuel et suivant, ainsi que le coût du prochain achat.
-- Six serments de progression entre 250 et 4 000 mètres, avec récompenses en effort, savoir et éclats ; progression affichée, sauvegardée et calculée aussi après les gains hors ligne. Les serments sont réinitialisés au prestige.
+- Six serments de progression entre 250 et 4 000 mètres, avec récompenses en effort, savoir et éclats ; panneau dédié en haut à droite affichant la progression et les gains du prochain serment. Les serments sont sauvegardés, calculés aussi après les gains hors ligne et réinitialisés au prestige.
 - Ressources : effort disponible, savoir et éclats de pierre.
 - Quatre événements narratifs déclenchés par les zones, avec choix et conséquences.
 - Sauvegarde JSON automatique toutes les 15 secondes, après les choix/achats et à la fermeture.
@@ -34,11 +34,11 @@ Prototype Godot 4.x d'un incremental 3D inspiré du mythe de Sisyphe.
 Ouvrir le dossier `SISYPHUS_V9_2` avec Godot 4.4.1 ou une version 4.x compatible, puis lancer `project.godot`. Maintenir clic gauche ou ESPACE pour pousser. Molette pour zoomer, R pour réinitialiser le cadrage, Échap pour mettre en pause.
 
 ## Export Windows
-Le dépôt contient maintenant un preset `Windows Desktop` et un workflow GitHub Actions dédié. Le workflow `Build Windows` a réussi pour la V10.16 ; l'archive du jeu est disponible dans les artefacts de l'exécution correspondante. Le paquet reste un build de prototype, non un produit final testé sur différentes configurations.
+Le dépôt contient maintenant un preset `Windows Desktop` et un workflow GitHub Actions dédié. Le workflow `Build Windows` a réussi pour la V10.18 ; l'archive du jeu est disponible dans les artefacts de l'exécution correspondante. Le paquet reste un build de prototype, non un produit final testé sur différentes configurations.
 
 ## État honnête du prototype
 Les personnages, rochers et décors sont des primitives générées par code. Le rocher utilise un corps rigide et une collision sur la rampe ; ses paramètres physiques sont encore à équilibrer en test de jeu. Les aides mécaniques sont une première automatisation visuelle rudimentaire ; les chaînes de machines et automatisations avancées restent à développer. Le prestige existe sous une première forme fonctionnelle. Il n'y a pas encore d'assets finaux, de rig/animations aboutis, de simulation physique des personnages et machines, ni de système audio final.
 
-L'archive `SISYPHUS_Godot_Starter_V8.zip` reste intacte à la racine du dépôt. La V10.17 est la version de travail actuelle dans `SISYPHUS_V9_2` ; la V9.1 est conservée séparément.
+L'archive `SISYPHUS_Godot_Starter_V8.zip` reste intacte à la racine du dépôt. La V10.19 est la version de travail actuelle dans `SISYPHUS_V9_2` ; la V9.1 est conservée séparément.
 
-**Validation :** V10.16 a passé la validation headless Godot 4.4.1 et l'export Windows 64 bits a été généré avec succès sur GitHub Actions. Le comportement physique, l'équilibrage et le rendu restent à vérifier en session de jeu réelle. Le comportement physique, l'équilibrage et le rendu restent à vérifier en session de jeu réelle.
+**Validation :** V10.18 a passé la validation headless Godot 4.4.1 et l'export Windows 64 bits a été généré avec succès sur GitHub Actions. Le comportement physique, l'équilibrage, le rendu et le placement des modèles restent à vérifier en session de jeu réelle.

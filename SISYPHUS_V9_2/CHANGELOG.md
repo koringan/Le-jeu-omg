@@ -124,3 +124,9 @@
 ## V10.18
 - Enrichissement du modèle procédural de Sisyphe : tunique évasée, ceinture, boucle, ourlet, barbe, couronne de laurier et sandales.
 - Conservation de l'animation de poussée existante et des points d'ancrage des bras/jambes.
+
+
+## V10.19
+- Déplacement du suivi des serments dans un panneau indépendant en haut à droite pour éviter la surcharge du panneau de statistiques.
+- Affichage de la récompense exacte du prochain serment directement dans le panneau.
+- Documentation et numéros de version synchronisés.

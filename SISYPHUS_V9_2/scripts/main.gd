@@ -615,6 +615,23 @@ func _build_ui() -> void:
 	panel.position = Vector2(18, 18)
 	panel.custom_minimum_size = Vector2(310, 285)
 	layer.add_child(panel)
+	var milestone_panel := PanelContainer.new()
+	milestone_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	milestone_panel.position = Vector2(-360, 68)
+	milestone_panel.custom_minimum_size = Vector2(340, 112)
+	layer.add_child(milestone_panel)
+	var milestone_box := VBoxContainer.new()
+	milestone_panel.add_child(milestone_box)
+	milestone_label = Label.new()
+	milestone_label.add_theme_font_size_override("font_size", 12)
+	milestone_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	milestone_box.add_child(milestone_label)
+	milestone_bar = ProgressBar.new()
+	milestone_bar.min_value = 0.0
+	milestone_bar.max_value = 100.0
+	milestone_bar.show_percentage = false
+	milestone_bar.custom_minimum_size = Vector2(310, 10)
+	milestone_box.add_child(milestone_bar)
 	var stats := VBoxContainer.new()
 	panel.add_child(stats)
 	ui_label = Label.new()
@@ -649,16 +666,6 @@ func _build_ui() -> void:
 	biome_bar.show_percentage = false
 	biome_bar.custom_minimum_size = Vector2(280, 9)
 	stats.add_child(biome_bar)
-	milestone_label = Label.new()
-	milestone_label.add_theme_font_size_override("font_size", 12)
-	milestone_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	stats.add_child(milestone_label)
-	milestone_bar = ProgressBar.new()
-	milestone_bar.min_value = 0.0
-	milestone_bar.max_value = 100.0
-	milestone_bar.show_percentage = false
-	milestone_bar.custom_minimum_size = Vector2(280, 10)
-	stats.add_child(milestone_bar)
 	var hint := Label.new()
 	hint.text = "Maintenir clic gauche ou ESPACE : pousser  |  Molette : zoom  |  R : caméra  |  Échap : pause"
 	hint.position = Vector2(18, 310)
@@ -917,7 +924,7 @@ func _update_ui() -> void:
 					previous_distance = float(milestone.distance)
 			var span := maxf(1.0, target_distance - previous_distance)
 			var progress := clampf((distance_m - previous_distance) / span, 0.0, 1.0)
-			milestone_label.text = "SERMENT : %s — %.0f / %.0f m" % [str(next_milestone.name), distance_m, target_distance]
+			milestone_label.text = "SERMENT : %s — %.0f / %.0f m\nRécompense : %.0f effort · %.0f savoir · %d éclats" % [str(next_milestone.name), distance_m, target_distance, float(next_milestone.effort), float(next_milestone.knowledge), int(next_milestone.fragments)]
 			if milestone_notice != "":
 				milestone_label.text += "\n" + milestone_notice
 			milestone_bar.value = progress * 100.0
