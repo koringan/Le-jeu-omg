@@ -158,6 +158,15 @@ func _rebuild_distant_ridges() -> void:
 			group.add_child(peak)
 
 
+func _add_omni_glow(parent: Node3D, local_position: Vector3, color: Color, energy: float, light_range: float) -> void:
+	var glow := OmniLight3D.new()
+	glow.position = local_position
+	glow.light_color = color
+	glow.light_energy = energy
+	glow.omni_range = light_range
+	glow.shadow_enabled = false
+	parent.add_child(glow)
+
 func _build_path_details(path: MeshInstance3D) -> void:
 	path_detail_root = Node3D.new()
 	path_detail_root.name = "WornRoadSurface"
@@ -443,6 +452,7 @@ func _add_landmark(index: int) -> void:
 		sigil.position = Vector3(0.0, 4.9, 0.0)
 		sigil.material_override = _shared_material("flame")
 		root.add_child(sigil)
+		_add_omni_glow(root, Vector3(0.0, 4.85, 0.0), _palette("flame"), 0.72, 7.0)
 		return
 	if index % 8 == 7:
 		# A tall votive stele gives the approach a second landmark silhouette.
@@ -477,6 +487,7 @@ func _add_landmark(index: int) -> void:
 		relic.position = Vector3(0.0, 5.38, 0.0)
 		relic.material_override = _shared_material("flame")
 		root.add_child(relic)
+		_add_omni_glow(root, Vector3(0.0, 5.3, 0.0), _palette("flame"), 0.82, 8.0)
 		return
 	# Chaque biome possède des silhouettes propres, pas seulement une teinte.
 	if current_zone == 1 and index % 4 == 1:
@@ -549,6 +560,7 @@ func _add_landmark(index: int) -> void:
 		lava_vein.scale = Vector3(1.35, 0.8, 0.9)
 		lava_vein.material_override = _shared_material("flame")
 		root.add_child(lava_vein)
+		_add_omni_glow(root, Vector3(0.0, 0.55, -0.18), _palette("flame"), 0.58, 5.5)
 		return
 
 	if current_zone == 3 and index % 4 == 0:
@@ -653,6 +665,7 @@ func _add_landmark(index: int) -> void:
 		var flame_mat := _shared_material("flame")
 		flame.material_override = flame_mat
 		root.add_child(flame)
+		_add_omni_glow(root, Vector3(0.0, 1.35, 0.0), _palette("flame"), 0.48, 4.5)
 
 func _shared_material(role: String) -> StandardMaterial3D:
 	if shared_materials.has(role):

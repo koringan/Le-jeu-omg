@@ -135,6 +135,7 @@ var follow_camera: Camera3D
 var world_environment: Environment
 var sky_material: ProceduralSkyMaterial
 var sun_light: DirectionalLight3D
+var fill_light: DirectionalLight3D
 var sfx_player: AudioStreamPlayer
 var purchase_sfx: AudioStreamWAV
 var event_sfx: AudioStreamWAV
@@ -397,7 +398,7 @@ func _build_world() -> void:
 	sun_light.shadow_enabled = true
 	sun_light.directional_shadow_max_distance = 85.0
 	sun_light.shadow_bias = 0.035
-	var fill_light := DirectionalLight3D.new()
+	fill_light = DirectionalLight3D.new()
 	fill_light.name = "CoolSkyFill"
 	fill_light.rotation_degrees = Vector3(-18.0, 145.0, 0.0)
 	fill_light.light_color = Color("9aaec8")
@@ -406,7 +407,7 @@ func _build_world() -> void:
 	add_child(fill_light)
 
 func _apply_zone_atmosphere(zone_index: int) -> void:
-	if not is_instance_valid(world_environment) or not is_instance_valid(sky_material) or not is_instance_valid(sun_light):
+	if not is_instance_valid(world_environment) or not is_instance_valid(sky_material) or not is_instance_valid(sun_light) or not is_instance_valid(fill_light):
 		return
 	var top_color := Color("263c59")
 	var horizon_color := Color("d69a72")
@@ -467,6 +468,20 @@ func _apply_zone_atmosphere(zone_index: int) -> void:
 	world_environment.fog_depth_curve = fog_curve
 	sun_light.light_color = sun_color
 	sun_light.light_energy = sun_energy
+	var fill_color := Color("9aaec8")
+	var fill_energy := 0.32
+	match clampi(zone_index, 0, 3):
+		1:
+			fill_color = Color("9db6a0")
+			fill_energy = 0.28
+		2:
+			fill_color = Color("c47b70")
+			fill_energy = 0.3
+		3:
+			fill_color = Color("c2d5ee")
+			fill_energy = 0.42
+	fill_light.light_color = fill_color
+	fill_light.light_energy = fill_energy
 	if is_instance_valid(atmosphere_particles):
 		match clampi(zone_index, 0, 3):
 			1: atmosphere_particles.color = Color("b9c9a0")

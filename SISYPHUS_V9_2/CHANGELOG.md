@@ -1,3 +1,8 @@
+# V11.9 — Éclairage local et palette atmosphérique
+- Lumières ponctuelles à portée limitée sur les monuments et les sources de chaleur.
+- Lumière de remplissage adaptée aux palettes forestière, volcanique et marbrée.
+- Aucune ombre locale pour préserver les performances du renderer Compatibility.
+
 # V11.8 — Relief minéral procédural
 - Génère une normal map à partir du bruit albedo du biome.
 - Applique un relief discret aux surfaces principales et aux pierres, avec intensité réduite pour les petits éléments.

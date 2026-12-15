@@ -1,7 +1,7 @@
-## V11.8 — Relief de surface et normales minérales
-- Ajoute une normal map procédurale dérivée du même bruit que la texture albedo.
-- Active le relief sur la route, les falaises et les matériaux de pierre ; intensité modérée pour préserver la lisibilité.
-- Génère des mipmaps et corrige l’échelle UV pour éviter l’étirement sur les longues surfaces.
+## V11.9 — Éclairage local par biome
+- Ajoute des lumières ponctuelles sans ombres aux autels, stèles, braises et torches.
+- La lumière de remplissage change de teinte et d’intensité selon le biome.
+- Les lumières décoratives restent peu nombreuses, à portée limitée et sans calcul d’ombres.
 
 ## V10.63 — Épreuves de spécialisation
 - Chaque voie possède un objectif de prestige distinct : Champion (120 s de poussée active), Ingénieur (8 niveaux d’infrastructure), Chroniqueur (250 savoir et 2 niveaux de scribe), Oracle (3 bénédictions divines). Tous exigent 3 000 m.
