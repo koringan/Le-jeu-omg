@@ -171,6 +171,7 @@ func _build_path_details(path: MeshInstance3D) -> void:
 	paving_mesh.size = Vector3(1.0, 0.055, 1.0)
 	var paving_multi := MultiMesh.new()
 	paving_multi.transform_format = MultiMesh.TRANSFORM_3D
+	paving_multi.use_colors = true
 	paving_multi.mesh = paving_mesh
 	paving_multi.instance_count = 760
 	var rng := RandomNumberGenerator.new()
@@ -184,12 +185,15 @@ func _build_path_details(path: MeshInstance3D) -> void:
 		var y := 0.62 + rng.randf_range(0.0, 0.025)
 		var basis := Basis.IDENTITY.scaled(scale).rotated(Vector3.UP, rng.randf_range(-0.18, 0.18))
 		paving_multi.set_instance_transform(index, Transform3D(basis, Vector3(x, y, world_z)))
+		var stone_tone := rng.randf_range(0.78, 1.16)
+		paving_multi.set_instance_color(index, Color(stone_tone, stone_tone * 0.97, stone_tone * 0.91, 1.0))
 	var paving := MultiMeshInstance3D.new()
 	paving.name = "WeatheredPaving"
 	paving.multimesh = paving_multi
 	var paving_material := StandardMaterial3D.new()
 	paving_material.albedo_color = Color("786b5d")
 	paving_material.roughness = 1.0
+	paving_material.vertex_color_use_as_albedo = true
 	paving.material_override = paving_material
 	paving.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	path_detail_root.add_child(paving)
@@ -275,9 +279,13 @@ func _rebuild_slope_rocks() -> void:
 	rock_mesh.height = 1.18
 	rock_mesh.radial_segments = 6
 	rock_mesh.rings = 3
-	var rock_material := _shared_material("stone")
+	var rock_material := StandardMaterial3D.new()
+	rock_material.albedo_color = Color.WHITE
+	rock_material.roughness = 1.0
+	rock_material.vertex_color_use_as_albedo = true
 	var multimesh := MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.use_colors = true
 	multimesh.mesh = rock_mesh
 	multimesh.instance_count = 440
 	var rng := RandomNumberGenerator.new()
@@ -292,6 +300,8 @@ func _rebuild_slope_rocks() -> void:
 		var scale := Vector3(rng.randf_range(0.55, 1.8), rng.randf_range(0.45, 1.15), rng.randf_range(0.55, 1.65))
 		var basis := Basis.IDENTITY.scaled(scale).rotated(Vector3.UP, rng.randf_range(0.0, TAU))
 		multimesh.set_instance_transform(index, Transform3D(basis, Vector3(x, terrain_y, world_z)))
+		var rock_tone := rng.randf_range(0.72, 1.18)
+		multimesh.set_instance_color(index, Color(rock_tone, rock_tone * 0.98, rock_tone * 0.94, 1.0))
 	var rocks := MultiMeshInstance3D.new()
 	rocks.name = "ScatteredLowPolyBoulders"
 	rocks.multimesh = multimesh
@@ -338,6 +348,90 @@ func _add_landmark(index: int) -> void:
 	var dark_mat := _shared_material("dark")
 	var wood_mat := _shared_material("wood")
 
+	if index % 8 == 6:
+		# Monumental broken gateway: a readable landmark at the edge of the road.
+		for side in [-1.0, 1.0]:
+			var footing := MeshInstance3D.new()
+			var footing_mesh := BoxMesh.new()
+			footing_mesh.size = Vector3(0.9, 0.34, 1.0)
+			footing.mesh = footing_mesh
+			footing.position = Vector3(side * 1.2, 0.17, 0.0)
+			footing.material_override = dark_mat
+			root.add_child(footing)
+			var column := MeshInstance3D.new()
+			var column_mesh := CylinderMesh.new()
+			column_mesh.top_radius = 0.25
+			column_mesh.bottom_radius = 0.36
+			column_mesh.height = 3.8
+			column.mesh = column_mesh
+			column.position = Vector3(side * 1.2, 2.15, 0.0)
+			column.material_override = stone_mat
+			root.add_child(column)
+			var capital := MeshInstance3D.new()
+			var capital_mesh := BoxMesh.new()
+			capital_mesh.size = Vector3(0.82, 0.22, 0.88)
+			capital.mesh = capital_mesh
+			capital.position = Vector3(side * 1.2, 4.12, 0.0)
+			capital.material_override = stone_mat
+			root.add_child(capital)
+		var lintel := MeshInstance3D.new()
+		var lintel_mesh := BoxMesh.new()
+		lintel_mesh.size = Vector3(3.2, 0.48, 0.82)
+		lintel.mesh = lintel_mesh
+		lintel.position = Vector3(0.0, 4.32, 0.0)
+		lintel.material_override = stone_mat
+		root.add_child(lintel)
+		var broken_beam := MeshInstance3D.new()
+		var broken_mesh := BoxMesh.new()
+		broken_mesh.size = Vector3(1.45, 0.28, 0.72)
+		broken_beam.mesh = broken_mesh
+		broken_beam.position = Vector3(0.88, 4.66, 0.0)
+		broken_beam.rotation.z = deg_to_rad(13.0)
+		broken_beam.material_override = dark_mat
+		root.add_child(broken_beam)
+		var sigil := MeshInstance3D.new()
+		var sigil_mesh := SphereMesh.new()
+		sigil_mesh.radius = 0.22
+		sigil_mesh.height = 0.38
+		sigil.mesh = sigil_mesh
+		sigil.position = Vector3(0.0, 4.9, 0.0)
+		sigil.material_override = _shared_material("flame")
+		root.add_child(sigil)
+		return
+	if index % 8 == 7:
+		# A tall votive stele gives the approach a second landmark silhouette.
+		var plinth := MeshInstance3D.new()
+		var plinth_mesh := BoxMesh.new()
+		plinth_mesh.size = Vector3(1.5, 0.48, 1.35)
+		plinth.mesh = plinth_mesh
+		plinth.position.y = 0.24
+		plinth.material_override = dark_mat
+		root.add_child(plinth)
+		var stele := MeshInstance3D.new()
+		var stele_mesh := CylinderMesh.new()
+		stele_mesh.top_radius = 0.06
+		stele_mesh.bottom_radius = 0.58
+		stele_mesh.height = 4.7
+		stele.mesh = stele_mesh
+		stele.position.y = 2.7
+		stele.material_override = stone_mat
+		root.add_child(stele)
+		var crown := MeshInstance3D.new()
+		var crown_mesh := BoxMesh.new()
+		crown_mesh.size = Vector3(0.92, 0.24, 0.92)
+		crown.mesh = crown_mesh
+		crown.position.y = 5.05
+		crown.material_override = dark_mat
+		root.add_child(crown)
+		var relic := MeshInstance3D.new()
+		var relic_mesh := SphereMesh.new()
+		relic_mesh.radius = 0.2
+		relic_mesh.height = 0.4
+		relic.mesh = relic_mesh
+		relic.position = Vector3(0.0, 5.38, 0.0)
+		relic.material_override = _shared_material("flame")
+		root.add_child(relic)
+		return
 	# Chaque biome possède des silhouettes propres, pas seulement une teinte.
 	if current_zone == 1 and index % 4 == 1:
 		var trunk := MeshInstance3D.new()

@@ -1,3 +1,8 @@
+# V11.2 — Identité visuelle de l’interface et monuments
+- Thème UI complet : panneaux sombres translucides, bordures bronze, boutons avec états, barres de progression assorties.
+- Ajoute des portes monumentales brisées et des stèles votives aux abords du chemin.
+- Introduit une variation de teinte par instance sur les pavés et les rochers pour casser l’aspect uniforme.
+
 # V11.1 — Relief, route usée, caméra et lumière
 - Chaussée de pierres irrégulières et deux traces de roulement, instanciées pour limiter les appels de rendu.
 - Bordures de pierre continues au chemin.

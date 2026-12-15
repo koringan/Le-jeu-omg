@@ -1126,8 +1126,57 @@ func _animate_climb(delta: float, speed: float) -> void:
 	if is_instance_valid(zone):
 		zone.recycle_landmarks(rock_position.z)
 
+func _ui_button_style(fill: Color, outline: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = fill
+	style.border_color = outline
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(7)
+	style.content_margin_left = 12.0
+	style.content_margin_right = 12.0
+	style.content_margin_top = 8.0
+	style.content_margin_bottom = 8.0
+	return style
+
+func _build_ui_theme() -> Theme:
+	var ui_theme := Theme.new()
+	var panel_style := StyleBoxFlat.new()
+	panel_style.bg_color = Color(0.035, 0.045, 0.058, 0.93)
+	panel_style.border_color = Color("806744")
+	panel_style.set_border_width_all(1)
+	panel_style.set_corner_radius_all(10)
+	panel_style.content_margin_left = 14.0
+	panel_style.content_margin_right = 14.0
+	panel_style.content_margin_top = 12.0
+	panel_style.content_margin_bottom = 12.0
+	panel_style.shadow_color = Color(0.0, 0.0, 0.0, 0.38)
+	panel_style.shadow_size = 9
+	panel_style.shadow_offset = Vector2(0.0, 3.0)
+	ui_theme.set_stylebox("panel", "PanelContainer", panel_style)
+	ui_theme.set_stylebox("panel", "Panel", panel_style)
+	ui_theme.set_stylebox("normal", "Button", _ui_button_style(Color("292a2b"), Color("806744")))
+	ui_theme.set_stylebox("hover", "Button", _ui_button_style(Color("454039"), Color("d0a45f")))
+	ui_theme.set_stylebox("pressed", "Button", _ui_button_style(Color("171d22"), Color("e0bd79")))
+	ui_theme.set_stylebox("disabled", "Button", _ui_button_style(Color("202326"), Color("49443b")))
+	ui_theme.set_color("font_color", "Label", Color("eee4d2"))
+	ui_theme.set_color("font_shadow_color", "Label", Color(0.0, 0.0, 0.0, 0.5))
+	ui_theme.set_color("font_color", "Button", Color("f1e4ca"))
+	ui_theme.set_color("font_hover_color", "Button", Color("fff2d6"))
+	ui_theme.set_color("font_pressed_color", "Button", Color("e5c27e"))
+	ui_theme.set_color("font_disabled_color", "Button", Color("89847b"))
+	var bar_background := StyleBoxFlat.new()
+	bar_background.bg_color = Color("171b20")
+	bar_background.set_corner_radius_all(5)
+	var bar_fill := StyleBoxFlat.new()
+	bar_fill.bg_color = Color("b68b50")
+	bar_fill.set_corner_radius_all(5)
+	ui_theme.set_stylebox("background", "ProgressBar", bar_background)
+	ui_theme.set_stylebox("fill", "ProgressBar", bar_fill)
+	return ui_theme
+
 func _build_ui() -> void:
 	var layer := CanvasLayer.new()
+	layer.theme = _build_ui_theme()
 	add_child(layer)
 	var panel := PanelContainer.new()
 	panel.position = Vector2(18, 18)
