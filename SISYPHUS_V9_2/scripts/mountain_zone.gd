@@ -1,5 +1,7 @@
 extends Node3D
 
+# V11.0: replace the bare mountain slab with sculpted cliff faces and instanced rocky slopes.
+
 # V10.42: add distinct landmark silhouettes and emissive biome accents.
 
 # V10.29: reuse biome materials across landmark meshes.
@@ -13,6 +15,9 @@ const ZONES := [
 var terrain_material: StandardMaterial3D
 var landmark_root: Node3D
 var distant_ridge_root: Node3D
+var cliff_root: Node3D
+var slope_rock_root: Node3D
+var cliff_material: StandardMaterial3D
 var current_zone := 0
 var shared_materials: Dictionary = {}
 
@@ -57,6 +62,12 @@ func build(_parent: Node) -> void:
 	distant_ridge_root = Node3D.new()
 	distant_ridge_root.name = "DistantMountainRidges"
 	add_child(distant_ridge_root)
+	cliff_root = Node3D.new()
+	cliff_root.name = "SculptedCliffFaces"
+	add_child(cliff_root)
+	slope_rock_root = Node3D.new()
+	slope_rock_root.name = "InstancedSlopeRocks"
+	add_child(slope_rock_root)
 	set_zone(0)
 
 func get_zone_name() -> String:
@@ -100,6 +111,8 @@ func set_zone(index: int) -> void:
 	for i in range(8):
 		_add_landmark(i)
 	_rebuild_distant_ridges()
+	_rebuild_cliff_faces()
+	_rebuild_slope_rocks()
 	print("Zone atteinte : ", z.name, " — ", z.detail)
 
 
@@ -132,6 +145,100 @@ func _rebuild_distant_ridges() -> void:
 			peak.material_override = ridge_light_mat if peak_index == 1 else ridge_mat
 			peak.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			group.add_child(peak)
+
+
+func _surface_height(world_z: float) -> float:
+	return 0.6 + (1.0 - world_z) * tan(deg_to_rad(8.0))
+
+func _add_cliff_quad(surface: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, tint: Color) -> void:
+	surface.set_color(tint)
+	surface.add_vertex(a)
+	surface.set_color(tint.lightened(0.035))
+	surface.add_vertex(b)
+	surface.set_color(tint.darkened(0.025))
+	surface.add_vertex(c)
+	surface.set_color(tint.darkened(0.025))
+	surface.add_vertex(c)
+	surface.set_color(tint.lightened(0.035))
+	surface.add_vertex(b)
+	surface.set_color(tint)
+	surface.add_vertex(d)
+
+func _rebuild_cliff_faces() -> void:
+	for child in cliff_root.get_children():
+		child.queue_free()
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rock_tint := _palette("ridge")
+	var sun_tint := _palette("ridge_light")
+	var dark_tint := _palette("dark")
+	# A continuous, irregular silhouette on both sides of the playable road.
+	# Geometry is generated once per biome and remains outside the physics path.
+	for side in [-1.0, 1.0]:
+		var z := 120.0
+		var segment := 0
+		while z > -11980.0:
+			var next_z := maxf(-12000.0, z - 32.0)
+			var h0 := 4.0 + float((segment * 17 + (1 if side > 0.0 else 0)) % 9) * 0.78
+			var h1 := 4.0 + float((segment * 11 + 5) % 10) * 0.72
+			var crest_x0 := 8.0 + float((segment * 7) % 7) * 0.85
+			var crest_x1 := 8.0 + float((segment * 13 + 3) % 7) * 0.85
+			var inner0 := Vector3(side * 4.45, _surface_height(z) - 0.55, z)
+			var inner1 := Vector3(side * 4.45, _surface_height(next_z) - 0.55, next_z)
+			var crest0 := Vector3(side * crest_x0, _surface_height(z) + h0, z)
+			var crest1 := Vector3(side * crest_x1, _surface_height(next_z) + h1, next_z)
+			var outer0 := Vector3(side * 27.0, _surface_height(z) - 12.0, z)
+			var outer1 := Vector3(side * 27.0, _surface_height(next_z) - 12.0, next_z)
+			var foot0 := Vector3(side * 34.0, _surface_height(z) - 34.0, z)
+			var foot1 := Vector3(side * 34.0, _surface_height(next_z) - 34.0, next_z)
+			_add_cliff_quad(surface, inner0, crest0, crest1, inner1, sun_tint)
+			_add_cliff_quad(surface, crest0, outer0, outer1, crest1, rock_tint)
+			_add_cliff_quad(surface, outer0, foot0, foot1, outer1, dark_tint)
+			z = next_z
+			segment += 1
+	surface.generate_normals()
+	cliff_material = StandardMaterial3D.new()
+	cliff_material.vertex_color_use_as_albedo = true
+	cliff_material.roughness = 1.0
+	cliff_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var cliffs := MeshInstance3D.new()
+	cliffs.name = "LayeredRockCliffs"
+	cliffs.mesh = surface.commit()
+	cliffs.material_override = cliff_material
+	cliffs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	cliff_root.add_child(cliffs)
+
+func _rebuild_slope_rocks() -> void:
+	for child in slope_rock_root.get_children():
+		child.queue_free()
+	var rock_mesh := SphereMesh.new()
+	rock_mesh.radius = 0.72
+	rock_mesh.height = 1.18
+	rock_mesh.radial_segments = 6
+	rock_mesh.rings = 3
+	var rock_material := _shared_material("stone")
+	var multimesh := MultiMesh.new()
+	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.mesh = rock_mesh
+	multimesh.instance_count = 440
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 110066 + current_zone * 7919
+	for index in range(multimesh.instance_count):
+		var side := -1.0 if index % 2 == 0 else 1.0
+		var world_z := rng.randf_range(-11900.0, 80.0)
+		var x_offset := rng.randf_range(5.8, 24.0)
+		var x := side * x_offset
+		var u := clampf((x_offset - 4.5) / 22.0, 0.0, 1.0)
+		var terrain_y := _surface_height(world_z) - 0.55 + (1.0 - u) * 5.0 + sin(u * PI) * 5.5 - u * 10.0
+		var scale := Vector3(rng.randf_range(0.55, 1.8), rng.randf_range(0.45, 1.15), rng.randf_range(0.55, 1.65))
+		var basis := Basis.IDENTITY.scaled(scale).rotated(Vector3.UP, rng.randf_range(0.0, TAU))
+		multimesh.set_instance_transform(index, Transform3D(basis, Vector3(x, terrain_y, world_z)))
+	var rocks := MultiMeshInstance3D.new()
+	rocks.name = "ScatteredLowPolyBoulders"
+	rocks.multimesh = multimesh
+	rocks.material_override = rock_material
+	rocks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	slope_rock_root.add_child(rocks)
 
 func _palette(role: String) -> Color:
 	match current_zone:
