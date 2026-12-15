@@ -25,10 +25,23 @@ jobs:
             -w /project \
             barichello/godot-ci:4.4.1 \
             godot --headless --path SISYPHUS_V9_2 --export-release "Windows Desktop" build/Sisyphus.exe
-      - name: Package Windows build
+      - name: Verify and package Windows build with diagnostics
         run: |
+          test -s SISYPHUS_V9_2/build/Sisyphus.exe
+          test "$(stat -c%s SISYPHUS_V9_2/build/Sisyphus.exe)" -gt 10000000
+          cp tools/launch_diagnostic.bat SISYPHUS_V9_2/build/Launch-Sisyphus-Diagnostic.bat
+          cat > SISYPHUS_V9_2/build/LISEZ-MOI.txt <<'EOF'
+          SISYPHUS - Lancement Windows
+
+          1. Extrayez tout le contenu du ZIP dans un dossier.
+          2. Lancez Sisyphus.exe normalement.
+          3. Si l'ecran reste gris, fermez le jeu puis lancez Launch-Sisyphus-Diagnostic.bat.
+          4. Le fichier sisyphus.log sera ouvert automatiquement. Conservez-le et transmettez-le pour diagnostic.
+
+          Ne lancez pas le jeu directement depuis l'archive ZIP.
+          EOF
           cd SISYPHUS_V9_2/build
-          zip -9 Sisyphus-Windows-x64.zip Sisyphus.exe
+          zip -9 Sisyphus-Windows-x64.zip Sisyphus.exe Launch-Sisyphus-Diagnostic.bat LISEZ-MOI.txt
       - name: Upload Windows build
         uses: actions/upload-artifact@v4
         with:

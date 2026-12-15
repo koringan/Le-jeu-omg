@@ -22,3 +22,7 @@ Ouvrir `SISYPHUS_V9_2/project.godot` avec Godot 4.4.1 ou compatible, puis lancer
 
 ### État honnête
 Les contrôles CI vérifient l'import/analyse Godot et l'export Windows ; ils ne remplacent pas une session de test en jeu. Le rendu réel, l'équilibrage, l'audio, les performances FPS et la compatibilité matérielle restent à vérifier manuellement. Le projet est un prototype avancé, pas encore une version finale.
+
+
+## Diagnostic Windows
+Si le jeu affiche un écran gris, extrayez entièrement l'archive puis lancez `Launch-Sisyphus-Diagnostic.bat`. Le fichier `sisyphus.log` sera généré à côté de l'exécutable et ouvert automatiquement.

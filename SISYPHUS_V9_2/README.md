@@ -150,3 +150,7 @@ La brume de profondeur varie selon le biome et les crêtes lointaines reprennent
 
 ## V10.46 — Reliefs lointains
 Les crêtes montagneuses latérales ajoutent de la profondeur au paysage. Six formations low-poly sont recyclées derrière le joueur, leurs matériaux changent avec le biome et elles ne projettent pas d'ombres. Le nombre de meshes reste constant.
+
+
+## Diagnostic Windows
+Si le jeu affiche un écran gris, extrayez entièrement l'archive puis lancez `Launch-Sisyphus-Diagnostic.bat`. Le fichier `sisyphus.log` sera généré à côté de l'exécutable et ouvert automatiquement.
