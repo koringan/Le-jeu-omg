@@ -5,6 +5,8 @@
 - Chaque niveau construit un treuil en 3D près du chemin, avec un tambour animé.
 - Chaque treuil augmente la production passive.
 - Les machines sont reconstruites depuis les niveaux sauvegardés et disparaissent au prestige.
+- Sisyphe, le rocher, les aides et les treuils avancent désormais ensemble sur le chemin.
+- La gestion des entrées évite qu'une poussée reste bloquée lorsqu'un bouton est relâché sur l'interface.
 
 ## V9.5 — Le premier retour du rocher
 - Prestige disponible à partir de 2 000 mètres.
