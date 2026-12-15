@@ -15,7 +15,7 @@ Prototype Godot 4.x d'un incremental 3D inspiré du mythe de Sisyphe.
 Ouvrir `project.godot` avec Godot 4.x, puis lancer le projet. Maintenir clic gauche ou ESPACE pour pousser.
 
 ## État honnête du prototype
-Les personnages, rochers et décors sont des primitives générées par code. Le rocher n'est pas encore simulé par une physique réelle ; son déplacement représente la progression. Les éclats sont pour l'instant une ressource de progression affichée, pas encore dépensable. Il n'y a pas encore de système de prestige, d'automatisation visible, d'assets finaux, d'animation de personnage aboutie ni de gains hors ligne.
+Les personnages, rochers et décors sont des primitives générées par code. Le rocher n'est pas encore simulé par une physique réelle ; son déplacement représente la progression. Les éclats peuvent être dépensés dans l’Atelier de pierre pour augmenter la production passive. Il n'y a pas encore de système de prestige, d'automatisation visible, d'assets finaux, d'animation de personnage aboutie ni de gains hors ligne.
 
 L'archive `SISYPHUS_Godot_Starter_V8.zip` reste intacte à la racine du dépôt. La V9.2 conserve le prototype V9.1 dans son dossier et corrige sa boucle de sauvegarde et d'entrée.
 
