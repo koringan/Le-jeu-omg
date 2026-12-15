@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## V9.4 — Premières aides mécaniques
+- Nouvelle amélioration achetable avec le savoir : Aide mécanique.
+- Chaque niveau ajoute un personnage secondaire visible près du rocher.
+- Chaque aide augmente la production passive et est restaurée depuis la sauvegarde.
+- Ajout de l'affichage du coût en savoir et désactivation du bouton si le coût n'est pas atteint.
+
 ## V9.3 — Gains hors ligne
 - Le jeu calcule la production passive écoulée depuis la dernière sauvegarde, avec un plafond de 8 heures.
 - Les gains hors ligne ajoutent distance, effort et éclats de pierre selon les paliers franchis.
