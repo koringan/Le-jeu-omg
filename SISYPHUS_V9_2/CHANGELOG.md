@@ -1,3 +1,9 @@
+## V10.39 — Longue ascension et événements garantis
+- Cinq nouveaux serments de progression : 6 000, 7 500, 10 000, 12 500 et 15 000 mètres, avec récompenses croissantes.
+- Trois événements supplémentaires : Les chaînes d’Atlas, La bibliothèque engloutie et Le jugement des immortels.
+- Le gestionnaire d’événements parcourt désormais les événements non vus jusqu’à la zone atteinte et n’en déclenche qu’un à la fois. Les événements sautés pendant une progression hors ligne ne sont plus perdus ; ils se présentent successivement après chaque choix.
+- La reprise d’une sauvegarde avancée déclenche le premier événement manquant.
+
 ## V10.38 — Tutoriel et paramètres
 - Ajout d'un tutoriel de première partie avec commandes, ressources, améliorations, automatisation et prestige ; son affichage est mémorisé.
 - Ajout de paramètres accessibles depuis la pause : ombres, mode fenêtré/plein écran et volume des effets sonores.

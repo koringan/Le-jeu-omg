@@ -12,15 +12,22 @@ const EVENTS := {
 	7: {"title":"Le jugement d’Athéna", "text":"La déesse examine les marques laissées par le rocher. Elle ne juge pas la distance parcourue, mais ce que tu as appris en la parcourant.", "choices":["Accepter sa faveur (+1 faveur divine, bonus permanents).","Consigner le savoir (+70 savoir, +production de savoir)."]},
 	8: {"title":"Le dernier banquet", "text":"Au bord du seuil, les dieux dressent une table. Pour la première fois, ils te demandent ce que tu désires vraiment : leur reconnaissance, ou la force de repartir.", "choices":["Réclamer deux faveurs divines (+2 faveur).","Reprendre des forces (+250 effort, endurance restaurée)."]},
 	9: {"title":"L’épreuve du Tartare", "text":"À 4 500 mètres, une faille s’ouvre sous le sentier. Les voix des damnés promettent un raccourci, mais le prix n’est jamais gratuit.", "choices":["Marchander avec les ombres (+3 faveurs divines).","Étudier la faille (+120 savoir, +0,08 savoir/s)."]},
-	10: {"title":"Le dernier verrou", "text":"À 5 000 mètres, le rocher s’arrête devant une porte de marbre. Zeus offre une dernière épreuve : renforcer ton ascension ou libérer la puissance accumulée dans tes machines.", "choices":["Briser le verrou (+2 force active, +200 effort).","Éveiller les machines (+0,65 force passive, +6 éclats)."]}
+	10: {"title":"Le dernier verrou", "text":"À 5 000 mètres, le rocher s’arrête devant une porte de marbre. Zeus offre une dernière épreuve : renforcer ton ascension ou libérer la puissance accumulée dans tes machines.", "choices":["Briser le verrou (+2 force active, +200 effort).","Éveiller les machines (+0,65 force passive, +6 éclats)."]},
+	11: {"title":"Les chaînes d’Atlas", "text":"À 5 500 mètres, tu découvres les chaînes qui retenaient autrefois le ciel. Atlas te propose de partager son fardeau ou de lire les noms gravés sur chaque maillon.", "choices":["Porter une part du ciel (+4 faveurs divines).","Étudier les chaînes (+180 savoir, +0,12 savoir/s)."]},
+	12: {"title":"La bibliothèque engloutie", "text":"Une salle entière repose sous la montagne. Ses machines sont intactes, mais ses tablettes racontent une autre manière de déplacer le monde.", "choices":["Réveiller les machines (+1,1 force passive, +12 éclats).","Déchiffrer les plans (+3 force active, +350 effort)."]},
+	13: {"title":"Le jugement des immortels", "text":"À 6 500 mètres, les dieux ne te demandent plus pourquoi tu pousses. Ils veulent savoir ce que tu feras de la force acquise.", "choices":["Transmettre le savoir (+5 faveurs, +0,20 savoir/s).","Refuser leur verdict (+4 force active, +1,4 force passive)."]}
 }
 var seen: Dictionary = {}
 
 func try_trigger(zone_index: int, _game: Node) -> void:
-	var event_key := str(zone_index)
-	if not EVENTS.has(zone_index) or seen.has(event_key):
+	# Ne jamais perdre les événements si le joueur franchit plusieurs zones
+	# pendant une longue absence ou si une sauvegarde reprend loin devant.
+	for event_id in range(1, mini(zone_index, EVENTS.size()) + 1):
+		var event_key := str(event_id)
+		if not EVENTS.has(event_id) or seen.has(event_key):
+			continue
+		seen[event_key] = true
+		var data: Dictionary = EVENTS[event_id].duplicate(true)
+		data["id"] = event_id
+		event_requested.emit(data)
 		return
-	seen[event_key] = true
-	var data: Dictionary = EVENTS[zone_index].duplicate(true)
-	data["id"] = zone_index
-	event_requested.emit(data)

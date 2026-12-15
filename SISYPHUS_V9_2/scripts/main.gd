@@ -1,6 +1,6 @@
 extends Node3D
 
-# V10.36: animate the visible assistant crew and scribe station.\n\n# V10.35: clarify the four-branch progression interface.
+# V10.39: extend long-run ascent vows and guarantee missed narrative events are replayed.\n\n# V10.35: clarify the four-branch progression interface.
 
 # V10.34: extend the ascent with two late-game mythic events and a final oath.
 
@@ -140,7 +140,12 @@ const MILESTONES := [
 	{"distance":1750, "name":"L'épreuve du seuil", "effort":200.0, "knowledge":20.0, "fragments":4},
 	{"distance":2500, "name":"Au-delà du châtiment", "effort":300.0, "knowledge":30.0, "fragments":5},
 	{"distance":4000, "name":"Le chemin sans fin", "effort":500.0, "knowledge":50.0, "fragments":8},
-	{"distance":5000, "name":"Le dernier serment", "effort":750.0, "knowledge":80.0, "fragments":12}
+	{"distance":5000, "name":"Le dernier serment", "effort":750.0, "knowledge":80.0, "fragments":12},
+	{"distance":6000, "name":"La voie des Titans", "effort":900.0, "knowledge":100.0, "fragments":15},
+	{"distance":7500, "name":"Le poids du ciel", "effort":1200.0, "knowledge":140.0, "fragments":20},
+	{"distance":10000, "name":"Le firmament fendu", "effort":1800.0, "knowledge":220.0, "fragments":30},
+	{"distance":12500, "name":"L’ultime mesure", "effort":2500.0, "knowledge":320.0, "fragments":45},
+	{"distance":15000, "name":"Le sommet impossible", "effort":4000.0, "knowledge":500.0, "fragments":65}
 ]
 
 func _ready() -> void:
@@ -155,6 +160,8 @@ func _ready() -> void:
 	events.event_requested.connect(_show_event)
 	_build_ui()
 	_load_game()
+	if last_zone > 0 and is_instance_valid(events):
+		events.try_trigger(last_zone, self)
 	_apply_zone_atmosphere(last_zone)
 	_apply_display_settings()
 	if not tutorial_seen and is_instance_valid(tutorial_panel):
@@ -1862,8 +1869,32 @@ func _choose_event(event_id: int, choice_index: int) -> void:
 			else:
 				passive_power += 0.65
 				stone_fragments += 6
+		11:
+			if choice_index == 0:
+				divine_favor += 4
+			else:
+				knowledge += 180.0
+				passive_knowledge += 0.12
+		12:
+			if choice_index == 0:
+				passive_power += 1.1
+				stone_fragments += 12
+			else:
+				push_power += 3.0
+				effort += 350.0
+		13:
+			if choice_index == 0:
+				divine_favor += 5
+				passive_knowledge += 0.20
+			else:
+				push_power += 4.0
+				passive_power += 1.4
 	event_panel.visible = false
 	_play_sfx(event_sfx)
+	# Si une progression hors ligne a franchi plusieurs zones, les événements
+	# manquants sont présentés un par un après chaque choix, sans en perdre.
+	if is_instance_valid(events):
+		events.try_trigger(last_zone, self)
 	_update_ui()
 	_save_game()
 

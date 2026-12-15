@@ -1,4 +1,11 @@
-# SISYPHUS – An Incremental Myth | V10.38
+# SISYPHUS – An Incremental Myth | V10.39
+
+## V10.39 — Longue ascension et événements garantis
+- Ajout de cinq serments au-delà de 5 000 m, jusqu’à 15 000 m, avec récompenses croissantes en effort, savoir et éclats.
+- Ajout de trois événements mythologiques supplémentaires entre 5 500 et 6 500 m, avec choix et récompenses distincts.
+- Correction de progression : les événements franchis pendant les gains hors ligne ou par saut de distance sont désormais rejoués dans l’ordre, un par un, au lieu d’être perdus.
+- À la reprise d’une sauvegarde située loin dans l’ascension, le premier événement encore inédit est présenté automatiquement.
+
 
 ## V10.38 — Tutoriel et paramètres
 - Tutoriel de première partie expliquant les commandes, les ressources, les améliorations, l'automatisation et le prestige ; son affichage est mémorisé.
