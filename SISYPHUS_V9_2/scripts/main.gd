@@ -78,6 +78,12 @@ func _process(delta: float) -> void:
 		_save_game()
 	_update_ui()
 
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+		active_push = false
+	if event is InputEventKey and event.keycode == KEY_SPACE and not event.pressed:
+		active_push = false
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		active_push = event.pressed
