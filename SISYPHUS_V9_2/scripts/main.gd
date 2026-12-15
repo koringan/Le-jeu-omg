@@ -258,6 +258,8 @@ func _physics_process(delta: float) -> void:
 		stamina_drain_multiplier *= _biome_stamina_cost_multiplier()
 		if divine_pact == "zeus":
 			stamina_drain_multiplier *= 1.20
+			if _divine_pact_resonance():
+				stamina_drain_multiplier *= 0.90
 		stamina = maxf(0.0, stamina - 17.0 * stamina_drain_multiplier * delta)
 
 func _process(delta: float) -> void:
@@ -1481,6 +1483,22 @@ func _biome_effect_description() -> String:
 		3: return "EFFET : force passive +12 % · savoir +25 % · récupération −10 %"
 	return "EFFET : terrain stable — aucun modificateur"
 
+func _divine_pact_resonance() -> bool:
+	match divine_pact:
+		"zeus": return specialization == "champion" or automation_doctrine == "traction"
+		"athena": return specialization == "chronicler" or automation_doctrine == "archive"
+		"hephaestus": return specialization == "engineer" or automation_doctrine == "cooperative"
+	return false
+
+func _divine_pact_resonance_name() -> String:
+	if not _divine_pact_resonance():
+		return "Aucune résonance : choisis la spécialisation ou la doctrine accordée au pacte."
+	match divine_pact:
+		"zeus": return "RÉSONANCE DE ZEUS — Champion / Traction : +8 % actif et contrepartie d’endurance réduite."
+		"athena": return "RÉSONANCE D’ATHÉNA — Chroniqueur / Archivistes : +15 % de savoir supplémentaire."
+		"hephaestus": return "RÉSONANCE D’HÉPHAÏSTOS — Ingénieur / Coopérative : +12 % passif et récupération moins pénalisée."
+	return ""
+
 func _active_force_multiplier() -> float:
 	var result := _biome_active_multiplier()
 	result *= 1.0 + float(ascension_legacy["champion"]) * 0.025 + float(ascension_legacy["oracle"]) * 0.01
@@ -1496,6 +1514,8 @@ func _active_force_multiplier() -> float:
 		result *= 1.05
 	if divine_pact == "zeus":
 		result *= 1.18
+		if _divine_pact_resonance():
+			result *= 1.08
 	elif divine_pact == "athena":
 		result *= 0.92
 	result *= 1.0 + float(divine_relics["laurel"]) * 0.02
@@ -1523,6 +1543,8 @@ func _passive_force_multiplier() -> float:
 		"cooperative": result *= 1.18
 	if divine_pact == "hephaestus":
 		result *= 1.20
+		if _divine_pact_resonance():
+			result *= 1.12
 	result *= 1.0 + float(divine_relics["hourglass"]) * 0.02
 	return result
 
@@ -1545,6 +1567,8 @@ func _knowledge_multiplier() -> float:
 		result *= 1.30
 	if divine_pact == "athena":
 		result *= 1.25
+		if _divine_pact_resonance():
+			result *= 1.15
 	result *= 1.0 + float(divine_relics["tablet"]) * 0.02
 	return result
 
@@ -1558,11 +1582,13 @@ func _recovery_multiplier() -> float:
 	if automation_doctrine == "cooperative":
 		result *= 1.15
 	if divine_pact == "hephaestus":
-		result *= 0.90
+		result *= 0.95 if _divine_pact_resonance() else 0.90
 	return result
 
 func _active_synergy_names() -> Array[String]:
 	var names: Array[String] = []
+	if _divine_pact_resonance():
+		names.append(_divine_pact_resonance_name())
 	if int(upgrade_levels["arms"]) >= 3 and int(upgrade_levels["method"]) >= 2:
 		names.append("Levier parfait : +12 % actif / +8 % passif")
 	if int(upgrade_levels["stonework"]) >= 2 and int(upgrade_levels["assistant"]) >= 1:
@@ -2371,7 +2397,7 @@ func _update_ui() -> void:
 		relic_button.disabled = ascension_count < 1 or relic_level >= 5 or divine_favor - divine_favor_spent < relic_cost
 	if is_instance_valid(divine_pact_status):
 		var pact_names := {"":"Aucun pacte choisi", "zeus":"Zeus : +18 % poussée active, mais +20 % dépense d’endurance", "athena":"Athéna : +25 % savoir, mais −8 % poussée active", "hephaestus":"Héphaïstos : +20 % force automatique, mais −10 % récupération"}
-		divine_pact_status.text = "PACTE ACTUEL — " + str(pact_names.get(divine_pact, "Aucun")) + ("\nUn seul pacte par ascension ; il sera renouvelable après le prochain prestige." if divine_pact != "" else "\nChoisis une puissance contrepartie incluse. Le choix coûte 3 faveurs.")
+		divine_pact_status.text = "PACTE ACTUEL — " + str(pact_names.get(divine_pact, "Aucun")) + ("\n" + _divine_pact_resonance_name() + "\nUn seul pacte par ascension ; il sera renouvelable après le prochain prestige." if divine_pact != "" else "\nChoisis une puissance contrepartie incluse. Le choix coûte 3 faveurs.")
 	for pact_key_variant in divine_pact_buttons.keys():
 		var pact_key := str(pact_key_variant)
 		var pact_button := divine_pact_buttons[pact_key_variant] as Button

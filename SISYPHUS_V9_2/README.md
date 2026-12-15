@@ -198,4 +198,7 @@ Les crêtes montagneuses latérales ajoutent de la profondeur au paysage. Six fo
 
 ## Diagnostic Windows
 Si le jeu affiche un écran gris, extrayez entièrement l'archive puis lancez `Launch-Sisyphus-Diagnostic.bat`. Le fichier `sisyphus.log` sera généré à côté de l'exécutable et ouvert automatiquement.
-\n\n## V10.64 — Pactes divins\nTrois pactes exclusifs créent des styles de jeu distincts avec des contreparties mesurables. Le pacte actif est visible dans l’arbre, conservé dans la sauvegarde et archivé à chaque prestige.\n
+\n\n## V10.65 — Pactes divins\nTrois pactes exclusifs créent des styles de jeu distincts avec des contreparties mesurables. Le pacte actif est visible dans l’arbre, conservé dans la sauvegarde et archivé à chaque prestige.\n
+
+## V10.65 — Résonances des pactes divins
+Chaque pacte peut entrer en résonance avec une spécialisation ou une doctrine correspondante : Zeus avec Champion/Traction, Athéna avec Chroniqueur/Archivistes, Héphaïstos avec Ingénieur/Coopérative. La résonance renforce le bonus et atténue une partie de la contrepartie. Les effets apparaissent dans les synergies actives.

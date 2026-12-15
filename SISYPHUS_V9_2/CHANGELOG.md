@@ -1,3 +1,9 @@
+## V10.65 — Résonances des pactes divins
+- Zeus + Champion ou Traction : +8 % force active supplémentaire et coût d’endurance du pacte réduit de 10 %.
+- Athéna + Chroniqueur ou Archivistes : +15 % multiplicateur de savoir supplémentaire.
+- Héphaïstos + Ingénieur ou Coopérative : +12 % force passive supplémentaire et pénalité de récupération réduite (−5 % au lieu de −10 %).
+- Résonances affichées dans les synergies et le statut du pacte ; aucun choix supplémentaire requis.
+
 ## V10.64 — Pactes divins à contrepartie\n- Après le premier prestige, choix d’un pacte unique par ascension : Zeus renforce la poussée au prix de l’endurance, Athéna accélère le savoir au prix de la force active, Héphaïstos renforce l’automatisation au prix de la récupération.\n- Chaque pacte coûte 3 faveurs, est sauvegardé, apparaît dans le registre d’ascension et peut être renouvelé après le prestige suivant.\n\n## V10.63 — Épreuves de spécialisation
 - Quatre objectifs de prestige adaptés à la spécialisation active.
 - Indicateur de progression dans l’arbre de compétences et bonus de +2 faveurs divines en cas de réussite.

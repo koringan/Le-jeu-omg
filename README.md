@@ -1,4 +1,7 @@
-## V10.64 — Pactes divins\n- Choix exclusif entre Zeus, Athéna et Héphaïstos, avec bonus et contrepartie propres.\n- Débloqués après le premier prestige, coût de 3 faveurs, renouvelables à chaque ascension et consignés dans le registre.\n\n# SISYPHUS — An Incremental Myth
+## V10.65 — Résonances divines
+- Combinaisons de pactes, spécialisations et doctrines avec bonus supplémentaires et contreparties atténuées.
+
+## V10.65 — Pactes divins\n- Choix exclusif entre Zeus, Athéna et Héphaïstos, avec bonus et contrepartie propres.\n- Débloqués après le premier prestige, coût de 3 faveurs, renouvelables à chaque ascension et consignés dans le registre.\n\n# SISYPHUS — An Incremental Myth
 
 ## Version de travail : V10.63
 
