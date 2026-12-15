@@ -134,18 +134,24 @@ func _palette(role: String) -> Color:
 	match current_zone:
 		1:
 			match role:
+				"ridge": return Color("34463e")
+				"ridge_light": return Color("60745f")
 				"stone": return Color("78836c")
 				"dark": return Color("414b3c")
 				"wood": return Color("454d3b")
 				"flame": return Color("b8d28a")
 		2:
 			match role:
+				"ridge": return Color("352b38")
+				"ridge_light": return Color("65404a")
 				"stone": return Color("625a62")
 				"dark": return Color("302a34")
 				"wood": return Color("493538")
 				"flame": return Color("ff542e")
 		3:
 			match role:
+				"ridge": return Color("46546b")
+				"ridge_light": return Color("8295b0")
 				"stone": return Color("c2c6ce")
 				"dark": return Color("747d8d")
 				"wood": return Color("9296a0")

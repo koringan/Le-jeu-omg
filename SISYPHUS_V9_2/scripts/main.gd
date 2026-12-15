@@ -329,6 +329,11 @@ func _build_world() -> void:
 	world_environment.fog_enabled = true
 	world_environment.fog_light_color = Color("b78a70")
 	world_environment.fog_density = 0.006
+	world_environment.fog_depth_enabled = true
+	world_environment.fog_depth_begin = 20.0
+	world_environment.fog_depth_end = 145.0
+	world_environment.fog_depth_curve = 1.35
+	world_environment.fog_aerial_perspective = 0.18
 	env.environment = world_environment
 	add_child(env)
 	sun_light = DirectionalLight3D.new()
@@ -359,6 +364,8 @@ func _apply_zone_atmosphere(zone_index: int) -> void:
 	var fog_color := Color("b78a70")
 	var fog_amount := 0.006
 	var sun_energy := 1.4
+	var fog_depth_end := 145.0
+	var fog_curve := 1.35
 	match clampi(zone_index, 0, 3):
 		1:
 			top_color = Color("1c3440")
@@ -369,6 +376,8 @@ func _apply_zone_atmosphere(zone_index: int) -> void:
 			sun_color = Color("d7e5c4")
 			fog_color = Color("71866f")
 			fog_amount = 0.009
+			fog_depth_end = 118.0
+			fog_curve = 1.55
 			sun_energy = 1.05
 		2:
 			top_color = Color("201d2b")
@@ -379,6 +388,8 @@ func _apply_zone_atmosphere(zone_index: int) -> void:
 			sun_color = Color("ffb18b")
 			fog_color = Color("8b4546")
 			fog_amount = 0.012
+			fog_depth_end = 105.0
+			fog_curve = 1.7
 			sun_energy = 1.15
 		3:
 			top_color = Color("303d5c")
@@ -389,6 +400,8 @@ func _apply_zone_atmosphere(zone_index: int) -> void:
 			sun_color = Color("f1f3ff")
 			fog_color = Color("b8c6da")
 			fog_amount = 0.005
+			fog_depth_end = 175.0
+			fog_curve = 1.2
 			sun_energy = 1.65
 	sky_material.sky_top_color = top_color
 	sky_material.sky_horizon_color = horizon_color
@@ -397,6 +410,8 @@ func _apply_zone_atmosphere(zone_index: int) -> void:
 	world_environment.ambient_light_color = ambient_color
 	world_environment.fog_light_color = fog_color
 	world_environment.fog_density = fog_amount
+	world_environment.fog_depth_end = fog_depth_end
+	world_environment.fog_depth_curve = fog_curve
 	sun_light.light_color = sun_color
 	sun_light.light_energy = sun_energy
 

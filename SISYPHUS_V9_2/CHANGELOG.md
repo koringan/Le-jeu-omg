@@ -1,3 +1,8 @@
+## V10.47
+- Réglage de la brume de profondeur par biome pour mieux séparer premier plan, crêtes et horizon.
+- Couleurs des reliefs lointains adaptées aux palettes des quatre régions.
+- Aucun brouillard volumétrique ni lumière supplémentaire ; paramètres natifs de l'environnement Godot.
+
 ## V10.46
 - Ajout de six formations montagneuses lointaines à silhouettes low-poly, recyclées au fil de l'ascension.
 - Reliefs différenciés par biome avec matériaux partagés ; ombres désactivées sur ces meshes de fond.
