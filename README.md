@@ -1,7 +1,7 @@
-## V11.9 — Éclairage local par biome
-- Ajoute des lumières ponctuelles sans ombres aux autels, stèles, braises et torches.
-- La lumière de remplissage change de teinte et d’intensité selon le biome.
-- Les lumières décoratives restent peu nombreuses, à portée limitée et sans calcul d’ombres.
+## V11.10 — Cadrage cinématique
+- Rapproche la caméra et abaisse légèrement son angle pour donner plus de présence à Sisyphe et au rocher.
+- Rééquilibre le point de visée pour garder le rocher et le personnage ensemble dans le cadre.
+- Conserve le zoom réglable et le suivi lissé.
 
 ## V10.65 — Résonances divines
 - Combinaisons de pactes, spécialisations et doctrines avec bonus supplémentaires et contreparties atténuées.

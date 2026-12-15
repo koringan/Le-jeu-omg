@@ -385,15 +385,15 @@ func _build_world() -> void:
 	sun_light.light_energy = 1.4
 	add_child(sun_light)
 	follow_camera = Camera3D.new()
-	follow_camera.position = Vector3(10, 8, 15)
-	follow_camera.fov = 48.0
+	follow_camera.position = Vector3(8.5, 6.4, 13.5)
+	follow_camera.fov = 46.0
 	follow_camera.near = 0.05
 	follow_camera.far = 300.0
 	# La caméra doit appartenir à l'arbre avant look_at(), sinon son orientation
 	# n'est pas appliquée et elle peut regarder dans la mauvaise direction.
 	add_child(follow_camera)
 	# look_at_from_position fonctionne même pendant une construction différée.
-	follow_camera.look_at_from_position(follow_camera.position, Vector3(0, 2.8, -7), Vector3.UP)
+	follow_camera.look_at_from_position(follow_camera.position, Vector3(0, 2.9, -6.5), Vector3.UP)
 	follow_camera.current = true
 	sun_light.shadow_enabled = true
 	sun_light.directional_shadow_max_distance = 85.0
@@ -1232,8 +1232,8 @@ func _animate_climb(delta: float, speed: float) -> void:
 	if is_instance_valid(follow_camera) and follow_camera.is_inside_tree():
 		if is_instance_valid(atmosphere_particles):
 			atmosphere_particles.global_position = rock_position + Vector3(0.0, 4.0, 0.0)
-		var camera_target := rock_position + Vector3(0.0, 0.65, -1.2)
-		var camera_position := rock_position + Vector3(10.0, 8.0, 15.0) * camera_zoom
+		var camera_target := rock_position + Vector3(0.0, 0.72, -1.0)
+		var camera_position := rock_position + Vector3(8.5, 6.4, 13.5) * camera_zoom
 		follow_camera.global_position = follow_camera.global_position.lerp(camera_position, clampf(delta * 2.5, 0.0, 1.0))
 		follow_camera.look_at_from_position(follow_camera.global_position, camera_target, Vector3.UP)
 	if is_instance_valid(zone):

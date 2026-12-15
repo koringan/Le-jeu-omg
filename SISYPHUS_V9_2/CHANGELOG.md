@@ -1,3 +1,8 @@
+# V11.10 — Caméra et composition
+- Caméra plus proche et plus basse pour augmenter la lisibilité du personnage et du rocher.
+- Point de visée rééquilibré et suivi toujours interpolé.
+- Zoom molette conservé.
+
 # V11.9 — Éclairage local et palette atmosphérique
 - Lumières ponctuelles à portée limitée sur les monuments et les sources de chaleur.
 - Lumière de remplissage adaptée aux palettes forestière, volcanique et marbrée.
