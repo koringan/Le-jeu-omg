@@ -42,7 +42,6 @@ var follow_camera: Camera3D
 const CLIMB_SLOPE := 0.139173
 const WORLD_UNITS_PER_METER := 0.08
 const FORCE_SCALE := 0.02
-const GRAVITY_ALONG_SLOPE := 9.81 * sin(atan(CLIMB_SLOPE))
 
 func _ready() -> void:
 	_build_world()
@@ -73,7 +72,9 @@ func _physics_process(delta: float) -> void:
 	var can_push := active_push and stamina > 0.0 and (not is_instance_valid(event_panel) or not event_panel.visible)
 	var active_force := push_power if can_push else 0.0
 	var uphill := Vector3(0.0, CLIMB_SLOPE, -1.0).normalized()
-	var driving_force := GRAVITY_ALONG_SLOPE + (passive_power + active_force) * FORCE_SCALE
+	var gravity_value := float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.81))
+	var gravity_along_slope := gravity_value * sin(atan(CLIMB_SLOPE))
+	var driving_force := gravity_along_slope + (passive_power + active_force) * FORCE_SCALE
 	boulder.apply_central_force(uphill * driving_force)
 	var delta_world := last_boulder_z - boulder.global_position.z
 	if delta_world > 0.0:
@@ -200,6 +201,10 @@ func _build_sisyphus() -> void:
 	rock_shape.radius = 0.95
 	rock_collision.shape = rock_shape
 	boulder.add_child(rock_collision)
+	var rock_physics := PhysicsMaterial.new()
+	rock_physics.friction = 0.85
+	rock_physics.bounce = 0.0
+	boulder.physics_material_override = rock_physics
 	var rock := MeshInstance3D.new()
 	var rock_mesh := SphereMesh.new()
 	rock_mesh.radius = 0.95
@@ -335,18 +340,18 @@ func _animate_climb(delta: float, speed: float) -> void:
 	var rock_position := boulder.global_position
 	var bob := sin(Time.get_ticks_msec() * 0.012) * 0.035 if active_push and stamina > 0.0 and (not is_instance_valid(event_panel) or not event_panel.visible) else 0.0
 	if is_instance_valid(sisyphus):
-		sisyphus.global_position = rock_position + Vector3(-1.4, -0.85 + bob, 2.2)
+		sisyphus.global_position = rock_position + Vector3(-1.4, -1.25 + bob, 2.2)
 	for i in range(assistants.size()):
 		if is_instance_valid(assistants[i]):
-			assistants[i].global_position = rock_position + Vector3(1.4 + float(i % 3) * 0.65, -0.9, 1.8 + float(i / 3) * 0.55)
+			assistants[i].global_position = rock_position + Vector3(1.4 + float(i % 3) * 0.65, -1.25, 1.8 + float(i / 3) * 0.55)
 	for i in range(winches.size()):
 		if is_instance_valid(winches[i]):
-			winches[i].global_position = rock_position + Vector3(-2.5 - float(i % 2) * 0.8, -0.95, 1.3 + float(i / 2) * 1.0)
+			winches[i].global_position = rock_position + Vector3(-2.5 - float(i % 2) * 0.8, -1.25, 1.3 + float(i / 2) * 1.0)
 	for drum in winch_drums:
 		if is_instance_valid(drum):
 			drum.rotation.x += speed * delta * 1.5
 	if is_instance_valid(scribe_station):
-		scribe_station.global_position = rock_position + Vector3(3.0, -0.95, 2.4)
+		scribe_station.global_position = rock_position + Vector3(3.0, -1.25, 2.4)
 	if is_instance_valid(follow_camera):
 		var camera_target := rock_position + Vector3(0.0, 0.4, 0.0)
 		var camera_position := rock_position + Vector3(12.0, 9.0, 18.0)
@@ -528,6 +533,13 @@ func _perform_prestige() -> void:
 	var gained := maxi(1, int(floor(sqrt(distance_m / 1000.0))))
 	divine_favor += gained
 	distance_m = 0.0
+	if is_instance_valid(boulder):
+		boulder.global_position = Vector3(0.15, 1.84, -1.15)
+		boulder.linear_velocity = Vector3.ZERO
+		boulder.angular_velocity = Vector3.ZERO
+		boulder.sleeping = false
+		last_boulder_z = -1.15
+	physical_speed = 0.0
 	effort = 0.0
 	knowledge = 0.0
 	stone_fragments = 0
@@ -638,6 +650,7 @@ func _load_game() -> void:
 		zone.set_zone(last_zone)
 	var restored_z := -1.15 - distance_m * WORLD_UNITS_PER_METER
 	var restored_surface := 0.6 + (1.0 - restored_z) * CLIMB_SLOPE
-	boulder.global_position = Vector3(0.15, restored_surface + 1.2, restored_z)
+	boulder.global_position = Vector3(0.15, restored_surface + 0.95, restored_z)
 	boulder.linear_velocity = Vector3.ZERO
+	boulder.angular_velocity = Vector3.ZERO
 	last_boulder_z = restored_z
