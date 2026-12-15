@@ -13,6 +13,7 @@ var divine_favor := 0
 var stone_fragments := 0
 var next_fragment_distance := 100.0
 var stamina := 100.0
+var push_momentum := 0.0
 var active_push := false
 var push_power := 2.4
 var passive_power := 0.18
@@ -32,6 +33,8 @@ var last_boulder_z := -1.15
 var physical_speed := 0.0
 var ui_label: Label
 var stamina_bar: ProgressBar
+var momentum_bar: ProgressBar
+var momentum_label: Label
 var fragment_bar: ProgressBar
 var push_status_label: Label
 var biome_label: Label
@@ -114,7 +117,7 @@ func _physics_process(delta: float) -> void:
 	var can_push := active_push and stamina > 0.0 and (not is_instance_valid(event_panel) or not event_panel.visible)
 	if is_instance_valid(dust_particles):
 		dust_particles.emitting = can_push
-	var active_force := push_power if can_push else 0.0
+	var active_force := push_power * (1.0 + push_momentum * 0.0035) if can_push else 0.0
 	var uphill := Vector3(0.0, CLIMB_SLOPE, -1.0).normalized()
 	var gravity_value := float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.81))
 	var gravity_along_slope := gravity_value * sin(atan(CLIMB_SLOPE))
@@ -136,7 +139,12 @@ func _process(delta: float) -> void:
 	if game_paused:
 		_update_ui()
 		return
-	if not active_push or stamina <= 0.0 or (is_instance_valid(event_panel) and event_panel.visible):
+	var effective_push := active_push and stamina > 0.0 and (not is_instance_valid(event_panel) or not event_panel.visible)
+	if effective_push:
+		push_momentum = minf(100.0, push_momentum + 24.0 * delta)
+	else:
+		push_momentum = maxf(0.0, push_momentum - 18.0 * delta)
+	if not effective_push:
 		stamina = minf(100.0, stamina + stamina_recovery * delta)
 	knowledge += passive_knowledge * delta
 	if distance_m >= next_fragment_distance:
@@ -637,7 +645,7 @@ func _build_ui() -> void:
 	add_child(layer)
 	var panel := PanelContainer.new()
 	panel.position = Vector2(18, 18)
-	panel.custom_minimum_size = Vector2(310, 285)
+	panel.custom_minimum_size = Vector2(310, 320)
 	layer.add_child(panel)
 	var milestone_panel := PanelContainer.new()
 	milestone_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -667,6 +675,15 @@ func _build_ui() -> void:
 	stamina_bar.show_percentage = true
 	stamina_bar.custom_minimum_size = Vector2(280, 18)
 	stats.add_child(stamina_bar)
+	momentum_label = Label.new()
+	momentum_label.add_theme_font_size_override("font_size", 12)
+	stats.add_child(momentum_label)
+	momentum_bar = ProgressBar.new()
+	momentum_bar.min_value = 0.0
+	momentum_bar.max_value = 100.0
+	momentum_bar.show_percentage = false
+	momentum_bar.custom_minimum_size = Vector2(280, 10)
+	stats.add_child(momentum_bar)
 	push_status_label = Label.new()
 	push_status_label.text = "AU REPOS"
 	push_status_label.add_theme_font_size_override("font_size", 13)
@@ -692,7 +709,7 @@ func _build_ui() -> void:
 	stats.add_child(biome_bar)
 	var hint := Label.new()
 	hint.text = "Maintenir clic gauche ou ESPACE : pousser  |  Molette : zoom  |  R : caméra  |  Échap : pause"
-	hint.position = Vector2(18, 310)
+	hint.position = Vector2(18, 345)
 	layer.add_child(hint)
 	pause_button = Button.new()
 	pause_button.text = "PAUSE"
@@ -702,7 +719,7 @@ func _build_ui() -> void:
 	pause_button.pressed.connect(_toggle_pause)
 	layer.add_child(pause_button)
 	var upgrades := PanelContainer.new()
-	upgrades.position = Vector2(18, 340)
+	upgrades.position = Vector2(18, 375)
 	upgrades.custom_minimum_size = Vector2(310, 350)
 	layer.add_child(upgrades)
 	var upgrade_scroll := ScrollContainer.new()
@@ -923,6 +940,9 @@ func _update_ui() -> void:
 		return
 	ui_label.text = "SISYPHE\nDistance : %.1f m\nVitesse : %.2f m/s\nEffort : %.1f\nSavoir : %.1f (+%.2f/s)\nÉclats : %d\nFaveur divine : %d\n%s" % [distance_m, physical_speed, effort, knowledge, passive_knowledge, stone_fragments, divine_favor, offline_summary]
 	stamina_bar.value = stamina
+	if is_instance_valid(momentum_bar) and is_instance_valid(momentum_label):
+		momentum_bar.value = push_momentum
+		momentum_label.text = "ÉLAN : %.0f%% — force active +%.0f%%" % [push_momentum, push_momentum * 0.35]
 	fragment_bar.value = fposmod(distance_m, 100.0)
 	if is_instance_valid(zone) and is_instance_valid(biome_label) and is_instance_valid(biome_bar):
 		biome_label.text = "BIOME : %s" % zone.get_zone_name()
@@ -1018,6 +1038,7 @@ func _perform_prestige() -> void:
 	milestone_claimed.clear()
 	milestone_notice = ""
 	stamina = 100.0
+	push_momentum = 0.0
 	active_push = false
 	push_power = 2.4 + float(divine_favor) * 0.08
 	passive_power = 0.18 + float(divine_favor) * 0.12
@@ -1074,7 +1095,7 @@ func _choose_event(event_id: int, choice_index: int) -> void:
 	_save_game()
 
 func _save_game() -> void:
-	var data := {"distance_m": distance_m, "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "stone_fragments": stone_fragments, "stamina": stamina, "upgrade_levels": upgrade_levels, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "milestones_claimed": milestone_claimed, "saved_at": int(Time.get_unix_time_from_system())}
+	var data := {"distance_m": distance_m, "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "stone_fragments": stone_fragments, "stamina": stamina, "push_momentum": push_momentum, "upgrade_levels": upgrade_levels, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "milestones_claimed": milestone_claimed, "saved_at": int(Time.get_unix_time_from_system())}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file:
 		file.store_string(JSON.stringify(data))
@@ -1094,6 +1115,7 @@ func _load_game() -> void:
 	stone_fragments = int(parsed.get("stone_fragments", 0))
 	next_fragment_distance = (floor(distance_m / 100.0) + 1.0) * 100.0
 	stamina = clampf(float(parsed.get("stamina", 100.0)), 0.0, 100.0)
+	push_momentum = clampf(float(parsed.get("push_momentum", 0.0)), 0.0, 100.0)
 	var saved_levels: Dictionary = parsed.get("upgrade_levels", {})
 	for key in upgrade_levels.keys():
 		upgrade_levels[key] = int(saved_levels.get(key, 0))

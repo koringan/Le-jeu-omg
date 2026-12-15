@@ -1,4 +1,11 @@
-# Journal des modifications
+# SISYPHUS – Journal des modifications
+
+## V10.21 — Élan de poussée
+- Ajout d'une jauge d'élan qui se charge progressivement pendant une poussée active.
+- L'élan augmente la force de poussée jusqu'à un bonus maximal de 35 %, puis retombe progressivement au repos, à l'épuisement ou pendant les événements.
+- La valeur est sauvegardée et restaurée ; elle revient à zéro lors d'un prestige.
+- Ajout d'un indicateur HUD dédié et ajustement vertical des panneaux pour conserver la lisibilité.
+
 
 ## V10.15 — Pause physique fiable
 - Le rocher rigide est désormais explicitement gelé pendant la pause : la gravité ne peut plus le faire dériver hors écran.

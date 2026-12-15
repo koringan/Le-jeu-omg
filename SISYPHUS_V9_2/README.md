@@ -1,4 +1,4 @@
-# SISYPHUS – An Incremental Myth | V10.20
+# SISYPHUS – An Incremental Myth | V10.21
 
 Prototype Godot 4.x d'un incremental 3D inspiré du mythe de Sisyphe.
 
@@ -6,6 +6,7 @@ Prototype Godot 4.x d'un incremental 3D inspiré du mythe de Sisyphe.
 - Progression automatique lente, même sans interaction.
 - Poussée active au clic gauche ou avec ESPACE, limitée par l'endurance.
 - Indicateur d'état : poussée active, repos automatique ou épuisement.
+- Nouveau système d'élan : maintenir une poussée active charge progressivement une jauge jusqu'à 100 %, donnant jusqu'à +35 % de force active ; l'élan retombe progressivement au repos, à l'épuisement ou pendant un événement. La jauge est sauvegardée et réinitialisée au prestige.
 - Barre de progression vers le prochain éclat de pierre, tous les 100 mètres.
 - Nom du biome courant et progression vers la prochaine zone, avec indication de la dernière étape.
 - Sept améliorations : force, méthode, récupération, atelier de pierre, aides mécaniques, treuils et scribe. Chaque bouton affiche désormais une infobulle détaillant son effet, le niveau actuel et suivant, ainsi que le coût du prochain achat.
@@ -40,6 +41,6 @@ Le dépôt contient maintenant un preset `Windows Desktop` et un workflow GitHub
 ## État honnête du prototype
 Les personnages, rochers et décors sont des primitives générées par code. Le rocher utilise un corps rigide et une collision sur la rampe ; ses paramètres physiques sont encore à équilibrer en test de jeu. Les aides mécaniques sont une première automatisation visuelle rudimentaire ; les chaînes de machines et automatisations avancées restent à développer. Le prestige existe sous une première forme fonctionnelle. Il n'y a pas encore d'assets finaux, de rig/animations aboutis, de simulation physique des personnages et machines, ni de système audio final.
 
-L'archive `SISYPHUS_Godot_Starter_V8.zip` reste intacte à la racine du dépôt. La V10.20 est la version de travail actuelle dans `SISYPHUS_V9_2` ; la V9.1 est conservée séparément.
+L'archive `SISYPHUS_Godot_Starter_V8.zip` reste intacte à la racine du dépôt. La V10.21 est la version de travail actuelle dans `SISYPHUS_V9_2` ; la V9.1 est conservée séparément.
 
-**Validation :** V10.19 a passé la validation headless Godot 4.4.1 et l'export Windows 64 bits a été généré avec succès sur GitHub Actions. Le comportement physique, l'équilibrage, le rendu et le placement des modèles restent à vérifier en session de jeu réelle.
+**Validation :** V10.20 a passé la validation headless Godot 4.4.1 et l'export Windows 64 bits a été généré avec succès sur GitHub Actions. Le comportement physique, l'équilibrage, le rendu et le placement des modèles restent à vérifier en session de jeu réelle.
