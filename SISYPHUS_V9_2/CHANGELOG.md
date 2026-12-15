@@ -59,3 +59,10 @@
 - Ajout de dialogues interactifs et de choix ayant des effets réels.
 - Ajout de sauvegarde locale JSON et restauration de la progression.
 - Conservation de l'archive V8 originale dans le dépôt.
+
+
+## V10.1 — Animation corporelle de Sisyphe
+- Remplacement du bras unique par deux bras distincts et ajout de deux jambes visibles.
+- Animation procédurale synchronisée avec la poussée : oscillation des membres, léger mouvement vertical et inclinaison du torse.
+- Retour à une posture neutre lorsque Sisyphe ne pousse pas ou qu'un événement narratif est ouvert.
+- Cette animation reste une étape de prototype ; elle ne remplace pas un véritable rig squelettique ni des animations finales.
