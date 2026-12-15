@@ -6,6 +6,8 @@ extends Node3D
 
 # V10.29: reuse biome materials across landmark meshes.
 
+const WORLD_Z_PER_METER := 0.0792208
+
 const ZONES := [
 	{"name":"Le Sentier des Exilés", "ground":Color("67594e"), "detail":"Pins secs, poussière ocre et stèles brisées."},
 	{"name":"Les Bois de l'Oubli", "ground":Color("4c5949"), "detail":"Cyprès sombres, racines et sanctuaires envahis."},
@@ -15,6 +17,7 @@ const ZONES := [
 var terrain_material: StandardMaterial3D
 var landmark_root: Node3D
 var distant_ridge_root: Node3D
+var guardian_root: Node3D
 var cliff_root: Node3D
 var slope_rock_root: Node3D
 var path_detail_root: Node3D
@@ -74,6 +77,7 @@ func build(_parent: Node) -> void:
 	slope_rock_root.name = "InstancedSlopeRocks"
 	add_child(slope_rock_root)
 	set_zone(0)
+	_build_guardians()
 
 func get_zone_name() -> String:
 	return str(ZONES[current_zone].name)
@@ -272,6 +276,136 @@ func _add_omni_glow(parent: Node3D, local_position: Vector3, color: Color, energ
 	glow.set_meta("base_energy", energy)
 	parent.add_child(glow)
 	decorative_lights.append(glow)
+
+func _guardian_part(parent: Node3D, mesh: Mesh, local_position: Vector3, color: Color, metallic: float = 0.0, emissive: bool = false) -> MeshInstance3D:
+	var part := MeshInstance3D.new()
+	part.mesh = mesh
+	part.position = local_position
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = 0.82
+	material.metallic = metallic
+	if emissive:
+		material.emission_enabled = true
+		material.emission = color
+		material.emission_energy_multiplier = 1.2
+	part.material_override = material
+	parent.add_child(part)
+	return part
+
+func _build_guardians() -> void:
+	guardian_root = Node3D.new()
+	guardian_root.name = "MountainGuardians"
+	add_child(guardian_root)
+	var guardian_data := [
+		{"id":"Atlas", "distance":3000.0, "side":-1.0},
+		{"id":"Cerberus", "distance":6000.0, "side":1.0},
+		{"id":"AthenaSentinel", "distance":9000.0, "side":-1.0},
+		{"id":"TartarusWarden", "distance":12000.0, "side":1.0}
+	]
+	for data in guardian_data:
+		var distance := float(data.distance)
+		var world_z := -distance * WORLD_Z_PER_METER
+		var statue := Node3D.new()
+		statue.name = str(data.id)
+		statue.position = Vector3(float(data.side) * 5.2, _surface_height(world_z) + 0.65, world_z)
+		statue.rotation.y = deg_to_rad(90.0 if float(data.side) < 0.0 else -90.0)
+		guardian_root.add_child(statue)
+		var base_mesh := CylinderMesh.new()
+		base_mesh.top_radius = 0.82
+		base_mesh.bottom_radius = 1.05
+		base_mesh.height = 0.38
+		base_mesh.radial_segments = 8
+		_guardian_part(statue, base_mesh, Vector3(0.0, 0.19, 0.0), Color("4d4b4a"))
+		match str(data.id):
+			"Atlas":
+				var body := CapsuleMesh.new()
+				body.radius = 0.58
+				body.height = 2.15
+				_guardian_part(statue, body, Vector3(0.0, 1.58, 0.0), Color("777a80"))
+				var head := SphereMesh.new()
+				head.radius = 0.36
+				head.height = 0.72
+				_guardian_part(statue, head, Vector3(0.0, 2.95, -0.02), Color("8a8b8b"))
+				for side in [-1.0, 1.0]:
+					var arm := CapsuleMesh.new()
+					arm.radius = 0.19
+					arm.height = 1.8
+					var arm_part := _guardian_part(statue, arm, Vector3(side * 0.86, 2.45, -0.05), Color("777a80"))
+					arm_part.rotation.z = deg_to_rad(-side * 38.0)
+				var wrist := SphereMesh.new()
+				wrist.radius = 0.22
+				wrist.height = 0.44
+				_guardian_part(statue, wrist, Vector3(side * 0.92, 3.15, -0.08), Color("8a8b8b"))
+				var orb := SphereMesh.new()
+				orb.radius = 0.62
+				orb.height = 1.24
+				_guardian_part(statue, orb, Vector3(0.0, 4.05, -0.05), Color("d0a65e"), 0.45, true)
+			"Cerberus":
+				var body := CapsuleMesh.new()
+				body.radius = 0.62
+				body.height = 1.65
+				var body_part := _guardian_part(statue, body, Vector3(0.0, 1.12, 0.12), Color("393238"))
+				body_part.rotation.x = deg_to_rad(90.0)
+				for head_index in range(3):
+					var side := float(head_index - 1)
+					var neck := CapsuleMesh.new()
+					neck.radius = 0.2
+					neck.height = 0.95
+					var neck_part := _guardian_part(statue, neck, Vector3(side * 0.55, 1.78, -0.35), Color("51444a"))
+					neck_part.rotation.z = deg_to_rad(-side * 18.0)
+					var head := SphereMesh.new()
+					head.radius = 0.36
+					head.height = 0.72
+					_guardian_part(statue, head, Vector3(side * 0.58, 2.42, -0.48), Color("4a3c43"))
+					for eye_side in [-1.0, 1.0]:
+						var eye := SphereMesh.new()
+						eye.radius = 0.055
+						eye.height = 0.08
+						_guardian_part(statue, eye, Vector3(side * 0.58 + eye_side * 0.12, 2.48, -0.79), Color("ff634e"), 0.0, true)
+			"AthenaSentinel":
+				var torso := CapsuleMesh.new()
+				torso.radius = 0.48
+				torso.height = 1.85
+				_guardian_part(statue, torso, Vector3(0.0, 1.62, 0.0), Color("c4c6c7"), 0.18)
+				var head := SphereMesh.new()
+				head.radius = 0.32
+				head.height = 0.64
+				_guardian_part(statue, head, Vector3(0.0, 2.82, -0.02), Color("b7a18a"))
+				var helmet := CylinderMesh.new()
+				helmet.top_radius = 0.08
+				helmet.bottom_radius = 0.43
+				helmet.height = 0.42
+				_guardian_part(statue, helmet, Vector3(0.0, 3.15, 0.0), Color("a9844f"), 0.72)
+				var shield := CylinderMesh.new()
+				shield.top_radius = 0.68
+				shield.bottom_radius = 0.68
+				shield.height = 0.16
+				var shield_part := _guardian_part(statue, shield, Vector3(-0.88, 1.8, -0.12), Color("a98b5b"), 0.72)
+				shield_part.rotation.x = deg_to_rad(90.0)
+				var spear := CylinderMesh.new()
+				spear.top_radius = 0.035
+				spear.bottom_radius = 0.055
+				spear.height = 3.8
+				var spear_part := _guardian_part(statue, spear, Vector3(0.98, 2.0, 0.0), Color("b9a06c"), 0.78)
+				spear_part.rotation.z = deg_to_rad(-5.0)
+			"TartarusWarden":
+				var body := CapsuleMesh.new()
+				body.radius = 0.58
+				body.height = 1.9
+				_guardian_part(statue, body, Vector3(0.0, 1.62, 0.0), Color("302b39"))
+				var hood := SphereMesh.new()
+				hood.radius = 0.5
+				hood.height = 0.95
+				_guardian_part(statue, hood, Vector3(0.0, 2.85, 0.02), Color("24222d"))
+				var face := SphereMesh.new()
+				face.radius = 0.24
+				face.height = 0.42
+				_guardian_part(statue, face, Vector3(0.0, 2.76, -0.42), Color("c0b9a8"))
+				var flame := SphereMesh.new()
+				flame.radius = 0.48
+				flame.height = 0.9
+				_guardian_part(statue, flame, Vector3(0.78, 3.0, 0.0), Color("6f8fe0"), 0.0, true)
 
 func _build_path_details(path: MeshInstance3D) -> void:
 	path_detail_root = Node3D.new()

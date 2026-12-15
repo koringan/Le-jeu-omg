@@ -73,6 +73,9 @@ var push_status_label: Label
 var biome_label: Label
 var biome_effect_label: Label
 var biome_bar: ProgressBar
+var guardian_status_label: Label
+var guardian_progress_bar: ProgressBar
+var guardian_trials_claimed: Array[String] = []
 var prestige_button: Button
 var pause_button: Button
 var event_panel: PanelContainer
@@ -295,6 +298,7 @@ func _process(delta: float) -> void:
 	_process_milestones()
 	_process_divine_trials()
 	_process_mountain_trials()
+	_process_guardian_trials()
 	_animate_climb(delta, physical_speed)
 	var zone_index := int(distance_m / 500.0)
 	if zone_index != last_zone:
@@ -1309,7 +1313,7 @@ func _build_ui() -> void:
 	var milestone_panel := PanelContainer.new()
 	milestone_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	milestone_panel.position = Vector2(-360, 68)
-	milestone_panel.custom_minimum_size = Vector2(340, 112)
+	milestone_panel.custom_minimum_size = Vector2(340, 166)
 	ui_root.add_child(milestone_panel)
 	var milestone_box := VBoxContainer.new()
 	milestone_panel.add_child(milestone_box)
@@ -1323,6 +1327,16 @@ func _build_ui() -> void:
 	milestone_bar.show_percentage = false
 	milestone_bar.custom_minimum_size = Vector2(310, 10)
 	milestone_box.add_child(milestone_bar)
+	guardian_status_label = Label.new()
+	guardian_status_label.add_theme_font_size_override("font_size", 11)
+	guardian_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	milestone_box.add_child(guardian_status_label)
+	guardian_progress_bar = ProgressBar.new()
+	guardian_progress_bar.min_value = 0.0
+	guardian_progress_bar.max_value = 100.0
+	guardian_progress_bar.show_percentage = false
+	guardian_progress_bar.custom_minimum_size = Vector2(310, 8)
+	milestone_box.add_child(guardian_progress_bar)
 	var stats := VBoxContainer.new()
 	panel.add_child(stats)
 	ui_label = Label.new()
@@ -2373,6 +2387,59 @@ func _process_mountain_trials() -> void:
 			_play_sfx(event_sfx)
 			_save_game()
 
+func _process_guardian_trials() -> void:
+	var engineering_levels := int(upgrade_levels["stonework"]) + int(upgrade_levels["assistant"]) + int(upgrade_levels["winch"])
+	var blessing_count := int(divine_blessings["zeus"]) + int(divine_blessings["athena"]) + int(divine_blessings["hephaestus"])
+	var trials := [
+		{"key":"atlas", "name":"Atlas", "unlocked":distance_m >= 3000.0, "done":lifetime_active_push_seconds >= 180.0, "reward":3},
+		{"key":"cerberus", "name":"Cerbère", "unlocked":distance_m >= 6000.0, "done":lifetime_high_momentum_seconds >= 60.0, "reward":4},
+		{"key":"athena", "name":"Sentinelle d’Athéna", "unlocked":distance_m >= 9000.0, "done":engineering_levels >= 8 and int(upgrade_levels["scribe"]) >= 3, "reward":5},
+		{"key":"hades", "name":"Gardien du Tartare", "unlocked":distance_m >= 12000.0, "done":blessing_count >= 3 and divine_pact != "", "reward":6}
+	]
+	for trial in trials:
+		var key := str(trial.key)
+		if bool(trial.unlocked) and bool(trial.done) and not guardian_trials_claimed.has(key):
+			guardian_trials_claimed.append(key)
+			var reward := int(trial.reward)
+			divine_favor += reward
+			chronicle_entries.append("%.0f m — Gardien vaincu : %s (+%d faveurs divines)." % [distance_m, str(trial.name), reward])
+			offline_summary = "%s vaincu — +%d faveurs divines." % [str(trial.name), reward]
+			_play_sfx(prestige_sfx)
+			_save_game()
+
+func _guardian_trial_status() -> Dictionary:
+	var engineering_levels := int(upgrade_levels["stonework"]) + int(upgrade_levels["assistant"]) + int(upgrade_levels["winch"])
+	var blessing_count := int(divine_blessings["zeus"]) + int(divine_blessings["athena"]) + int(divine_blessings["hephaestus"])
+	var trials := [
+		{"key":"atlas", "name":"ATLAS", "distance":3000.0},
+		{"key":"cerberus", "name":"CERBÈRE", "distance":6000.0},
+		{"key":"athena", "name":"SENTINELLE D’ATHÉNA", "distance":9000.0},
+		{"key":"hades", "name":"GARDIEN DU TARTARE", "distance":12000.0}
+	]
+	for trial in trials:
+		var key := str(trial.key)
+		if guardian_trials_claimed.has(key):
+			continue
+		if distance_m < float(trial.distance):
+			var approach := clampf(distance_m / float(trial.distance) * 100.0, 0.0, 100.0)
+			return {"text":"PROCHAIN GARDIEN : %s à %.0f m" % [str(trial.name), float(trial.distance)], "progress":approach}
+		match key:
+			"atlas":
+				var p := clampf(lifetime_active_push_seconds / 180.0, 0.0, 1.0)
+				return {"text":"ATLAS — Poussée active : %.0f / 180 s" % minf(lifetime_active_push_seconds, 180.0), "progress":p * 100.0}
+			"cerberus":
+				var p := clampf(lifetime_high_momentum_seconds / 60.0, 0.0, 1.0)
+				return {"text":"CERBÈRE — Élan élevé : %.0f / 60 s" % minf(lifetime_high_momentum_seconds, 60.0), "progress":p * 100.0}
+			"athena":
+				var infra_progress := clampf(float(engineering_levels) / 8.0, 0.0, 1.0)
+				var scribe_progress := clampf(float(upgrade_levels["scribe"]) / 3.0, 0.0, 1.0)
+				var p := (infra_progress * 0.7 + scribe_progress * 0.3) * 100.0
+				return {"text":"SENTINELLE — Infrastructure %d/8 · Scribe %d/3" % [mini(engineering_levels, 8), mini(int(upgrade_levels["scribe"]), 3)], "progress":p}
+			"hades":
+				var p := (clampf(float(blessing_count) / 3.0, 0.0, 1.0) * 0.75 + (0.25 if divine_pact != "" else 0.0)) * 100.0
+				return {"text":"TARTARE — Bénédictions %d/3 · Pacte %s" % [mini(blessing_count, 3), "lié" if divine_pact != "" else "requis"], "progress":p}
+	return {"text":"GARDIENS : tous vaincus pour cette ascension", "progress":100.0}
+
 func _activate_heroic_burst() -> void:
 	if game_paused or heroic_burst_cooldown > 0.0 or heroic_burst_timer > 0.0 or stamina < 25.0:
 		return
@@ -2454,6 +2521,10 @@ func _update_ui() -> void:
 			if milestone_notice != "":
 				milestone_label.text += "\n" + milestone_notice
 			milestone_bar.value = progress * 100.0
+	if is_instance_valid(guardian_status_label) and is_instance_valid(guardian_progress_bar):
+		var guardian_status := _guardian_trial_status()
+		guardian_status_label.text = str(guardian_status.get("text", "GARDIENS"))
+		guardian_progress_bar.value = float(guardian_status.get("progress", 0.0))
 	var is_push_effective := (active_push or heroic_burst_timer > 0.0) and stamina > 0.0 and (not is_instance_valid(event_panel) or not event_panel.visible)
 	if is_push_effective:
 		push_status_label.text = "POUSSÉE ACTIVE — effort accéléré"
@@ -2651,6 +2722,7 @@ func _perform_prestige() -> void:
 	ascension_count += 1
 	divine_trials_claimed.clear()
 	mountain_trials_claimed.clear()
+	guardian_trials_claimed.clear()
 	lifetime_active_push_seconds = 0.0
 	lifetime_stamina_recovered = 0.0
 	lifetime_high_momentum_seconds = 0.0
@@ -2916,7 +2988,7 @@ func _choose_event(event_id: int, choice_index: int) -> void:
 	_save_game()
 
 func _save_game() -> void:
-	var data := {"divine_pact": divine_pact, "ascension_count": ascension_count, "ascension_legacy": ascension_legacy, "ascension_records": ascension_records, "divine_relics": divine_relics, "divine_trials_claimed": divine_trials_claimed, "mountain_trials_claimed": mountain_trials_claimed, "lifetime_active_push_seconds": lifetime_active_push_seconds, "lifetime_stamina_recovered": lifetime_stamina_recovered, "lifetime_high_momentum_seconds": lifetime_high_momentum_seconds, "tutorial_seen": tutorial_seen, "shadows_enabled": shadows_enabled, "fullscreen_enabled": fullscreen_enabled, "audio_volume_step": audio_volume_step, "heroic_burst_cooldown": heroic_burst_cooldown, "specialization": specialization, "specialization_mastery": specialization_mastery, "automation_doctrine": automation_doctrine, "distance_m": distance_m, "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "divine_favor_spent": divine_favor_spent, "divine_blessings": divine_blessings, "stone_fragments": stone_fragments, "stamina": stamina, "push_momentum": push_momentum, "upgrade_levels": upgrade_levels, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "milestones_claimed": milestone_claimed, "chronicle_entries": chronicle_entries, "saved_at": int(Time.get_unix_time_from_system())}
+	var data := {"divine_pact": divine_pact, "ascension_count": ascension_count, "ascension_legacy": ascension_legacy, "ascension_records": ascension_records, "divine_relics": divine_relics, "divine_trials_claimed": divine_trials_claimed, "mountain_trials_claimed": mountain_trials_claimed, "guardian_trials_claimed": guardian_trials_claimed, "lifetime_active_push_seconds": lifetime_active_push_seconds, "lifetime_stamina_recovered": lifetime_stamina_recovered, "lifetime_high_momentum_seconds": lifetime_high_momentum_seconds, "tutorial_seen": tutorial_seen, "shadows_enabled": shadows_enabled, "fullscreen_enabled": fullscreen_enabled, "audio_volume_step": audio_volume_step, "heroic_burst_cooldown": heroic_burst_cooldown, "specialization": specialization, "specialization_mastery": specialization_mastery, "automation_doctrine": automation_doctrine, "distance_m": distance_m, "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "divine_favor_spent": divine_favor_spent, "divine_blessings": divine_blessings, "stone_fragments": stone_fragments, "stamina": stamina, "push_momentum": push_momentum, "upgrade_levels": upgrade_levels, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "milestones_claimed": milestone_claimed, "chronicle_entries": chronicle_entries, "saved_at": int(Time.get_unix_time_from_system())}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file:
 		file.store_string(JSON.stringify(data))
@@ -2968,6 +3040,10 @@ func _load_game() -> void:
 	for trial_key in parsed.get("mountain_trials_claimed", []):
 		if str(trial_key) in ["arms", "breath", "ember", "craft"]:
 			mountain_trials_claimed.append(str(trial_key))
+	guardian_trials_claimed.clear()
+	for guardian_key in parsed.get("guardian_trials_claimed", []):
+		if str(guardian_key) in ["atlas", "cerberus", "athena", "hades"]:
+			guardian_trials_claimed.append(str(guardian_key))
 	lifetime_active_push_seconds = maxf(0.0, float(parsed.get("lifetime_active_push_seconds", 0.0)))
 	lifetime_stamina_recovered = maxf(0.0, float(parsed.get("lifetime_stamina_recovered", 0.0)))
 	lifetime_high_momentum_seconds = maxf(0.0, float(parsed.get("lifetime_high_momentum_seconds", 0.0)))

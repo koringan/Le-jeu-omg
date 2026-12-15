@@ -1,7 +1,8 @@
-## V11.12 — Vent, braises et lumières vivantes
-- Les braises et autels pulsent légèrement, avec une intensité synchronisée entre matériau émissif et lumière locale.
-- Les particules atmosphériques adoptent un mouvement propre à chaque biome : vent latéral, convection volcanique ou poussière froide.
-- Les effets restent limités à quelques lumières sans ombres et au système de particules déjà en place.
+## V12.0 — Gardiens de la montagne
+- Ajoute quatre statues monumentales visibles sur le parcours : Atlas, Cerbère, la Sentinelle d’Athéna et le Gardien du Tartare.
+- Introduit quatre épreuves par ascension avec progression et récompenses en faveurs divines.
+- Le panneau de serment affiche le gardien en cours et la progression de son épreuve.
+- Les statues sont décoratives, sans collisions, placées à leurs distances de rencontre.
 
 ## V10.63 — Épreuves de spécialisation
 - Chaque voie possède un objectif de prestige distinct : Champion (120 s de poussée active), Ingénieur (8 niveaux d’infrastructure), Chroniqueur (250 savoir et 2 niveaux de scribe), Oracle (3 bénédictions divines). Tous exigent 3 000 m.

@@ -1,3 +1,8 @@
+# V12.0 — Gardiens et épreuves de la montagne
+- Quatre statues monumentales : Atlas, Cerbère, Sentinelle d’Athéna et Gardien du Tartare.
+- Épreuves d’ascension cumulatives et récompenses : poussée active, élan, infrastructures et pactes divins.
+- Suivi de progression intégré au panneau de serments ; récompenses archivées dans les chroniques.
+
 # V11.12 — Effets atmosphériques animés
 - Flicker doux des sources lumineuses locales et des matériaux émissifs.
 - Vent et convection différenciés pour les particules des quatre biomes.
