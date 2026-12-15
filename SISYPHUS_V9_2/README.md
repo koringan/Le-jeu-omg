@@ -1,6 +1,14 @@
-# SISYPHUS – An Incremental Myth | V10.30
+# SISYPHUS – An Incremental Myth | V10.31
 
 Prototype Godot 4.x d'un incremental 3D inspiré du mythe de Sisyphe.
+
+## Maîtrises de spécialisation V10.31
+- Chaque spécialisation dispose d’une maîtrise exclusive, débloquée à 1 000 m et achetée avec sa ressource dédiée.
+- Champion : dépense d’endurance réduite de 25 % pendant la poussée.
+- Ingénieur : +20 % de force passive supplémentaire lorsque les assistants et les treuils sont tous deux actifs.
+- Chroniqueur : +20 % de production de savoir et +10 savoir à chaque choix narratif.
+- Élu des dieux : +12 % de force active, passive et production de savoir.
+- La maîtrise est sauvegardée, inscrite dans les chroniques et réinitialisée au prestige.
 
 ## Arbre de compétences V10.30
 - Quatrième branche permanente : Panthéon, avec les bénédictions de Zeus (force active), Athéna (production de savoir) et Héphaïstos (force passive).

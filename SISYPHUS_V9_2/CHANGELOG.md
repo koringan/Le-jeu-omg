@@ -1,3 +1,8 @@
+## V10.31 — Maîtrises de spécialisation
+- Ajout d’une maîtrise propre à chaque spécialisation, accessible à 1 000 m et achetable avec une ressource dédiée.
+- Les effets modifient réellement la consommation d’endurance, la synergie des machines, les gains narratifs ou les bonus divins.
+- La maîtrise est persistante dans la sauvegarde et réinitialisée lors du prestige.
+
 # SISYPHUS – Journal des modifications
 
 ## V10.30 — Synergies et spécialisations
