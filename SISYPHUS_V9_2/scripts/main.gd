@@ -212,8 +212,20 @@ func _build_sisyphus() -> void:
 	rock_mesh.radius = 0.95
 	rock_mesh.height = 1.9
 	rock.mesh = rock_mesh
+	rock.scale = Vector3(1.0, 0.94, 1.08)
 	rock.material_override = _material(Color("77716a"))
 	boulder.add_child(rock)
+	var rock_facets := _material(Color("625d57"))
+	for facet_data in [Vector3(0.52, 0.36, -0.38), Vector3(-0.58, 0.12, 0.28), Vector3(0.12, -0.48, 0.52)]:
+		var facet := MeshInstance3D.new()
+		var facet_mesh := SphereMesh.new()
+		facet_mesh.radius = 0.22
+		facet_mesh.height = 0.42
+		facet.mesh = facet_mesh
+		facet.scale = Vector3(1.0, 0.8, 1.15)
+		facet.position = facet_data
+		facet.material_override = rock_facets
+		boulder.add_child(facet)
 
 func _material(color: Color) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
