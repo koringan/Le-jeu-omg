@@ -857,6 +857,16 @@ func _rebuild_scribe_station() -> void:
 	scroll.position = Vector3(0.0, 0.83, -0.04)
 	scroll.material_override = _material(Color("d8c69b"))
 	scribe_station.add_child(scroll)
+	var book_count := mini(int(upgrade_levels.get("scribe", 0)), 6)
+	for i in range(book_count):
+		var book := MeshInstance3D.new()
+		var book_mesh := BoxMesh.new()
+		book_mesh.size = Vector3(0.22, 0.10, 0.28)
+		book.mesh = book_mesh
+		book.position = Vector3(-0.48 + float(i % 3) * 0.24, 0.91 + float(i / 3) * 0.11, 0.0)
+		book.rotation.y = float(i % 2) * 0.12
+		book.material_override = _material(Color("6f493e").lerp(Color("b79b70"), float(i % 3) * 0.16))
+		scribe_station.add_child(book)
 	var scribe := MeshInstance3D.new()
 	var scribe_mesh := CapsuleMesh.new()
 	scribe_mesh.radius = 0.2
@@ -971,6 +981,27 @@ func _rebuild_winches() -> void:
 		drum.rotation.z = deg_to_rad(90.0)
 		drum.material_override = _material(Color("b18a5e"))
 		machine.add_child(drum)
+		if int(upgrade_levels.get("winch", 0)) >= 2:
+			for side in [-1.0, 1.0]:
+				var brace := MeshInstance3D.new()
+				var brace_mesh := BoxMesh.new()
+				brace_mesh.size = Vector3(0.10, 1.05, 0.10)
+				brace.mesh = brace_mesh
+				brace.position = Vector3(side * 0.72, 0.78, 0.0)
+				brace.rotation.z = deg_to_rad(side * 12.0)
+				brace.material_override = _material(Color("6f5140"))
+				machine.add_child(brace)
+		if int(upgrade_levels.get("winch", 0)) >= 3:
+			var gear := MeshInstance3D.new()
+			var gear_mesh := CylinderMesh.new()
+			gear_mesh.top_radius = 0.25
+			gear_mesh.bottom_radius = 0.25
+			gear_mesh.height = 0.12
+			gear.mesh = gear_mesh
+			gear.position = Vector3(0.0, 1.05, 0.46)
+			gear.rotation.x = deg_to_rad(90.0)
+			gear.material_override = _material(Color("c6a46a"))
+			machine.add_child(gear)
 		var cable := MeshInstance3D.new()
 		var cable_mesh := CylinderMesh.new()
 		cable_mesh.top_radius = 0.035
