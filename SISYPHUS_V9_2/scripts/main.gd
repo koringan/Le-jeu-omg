@@ -91,7 +91,7 @@ func _notification(what: int) -> void:
 		active_push = false
 		_save_game()
 	elif what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
-		active_push = false
+		_set_pause_state(true)
 
 func _physics_process(delta: float) -> void:
 	if game_paused:
@@ -662,8 +662,15 @@ func _build_ui() -> void:
 	pause_box.add_child(save_button)
 
 func _toggle_pause() -> void:
-	game_paused = not game_paused
+	_set_pause_state(not game_paused)
+
+func _set_pause_state(paused: bool) -> void:
+	game_paused = paused
 	active_push = false
+	# Un retour anticipé de _physics_process ne fige pas le moteur physique :
+	# le corps rigide doit être explicitement gelé pendant la pause.
+	if is_instance_valid(boulder):
+		boulder.freeze = game_paused
 	if is_instance_valid(pause_panel):
 		pause_panel.visible = game_paused
 	if is_instance_valid(pause_button):

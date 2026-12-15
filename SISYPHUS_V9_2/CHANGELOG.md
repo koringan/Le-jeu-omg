@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## V10.15 — Pause physique fiable
+- Le rocher rigide est désormais explicitement gelé pendant la pause : la gravité ne peut plus le faire dériver hors écran.
+- La perte de focus de la fenêtre déclenche une pause automatique et coupe la poussée.
+- La reprise réactive la simulation et sauvegarde l'état.
+
+
 ## V10.14 — Pause et sauvegarde manuelle
 - Ajout d'une pause accessible avec Échap ou le bouton dédié.
 - La simulation physique, la progression passive et la consommation/récupération d'endurance sont suspendues pendant la pause.

@@ -24,17 +24,19 @@ Prototype Godot 4.x d'un incremental 3D inspiré du mythe de Sisyphe.
 - Effets sonores synthétiques originaux pour les achats, les choix narratifs et le prestige ; aucun fichier audio externe requis.
 - Les changements de zone ne reconstruisent plus inutilement le décor lorsque le joueur reste dans le même biome.
 - Caméra réglable à la molette, touche R pour recentrer.
+- Pause via Échap ou le bouton dédié ; la simulation et le rocher sont immobilisés. La fenêtre mise en arrière-plan déclenche aussi une pause automatique.
+- Sauvegarde manuelle accessible depuis le menu pause.
 - Pieds de Sisyphe et bases des installations recalés sur la surface inclinée.
 
 ## Lancer le jeu
-Ouvrir le dossier `SISYPHUS_V9_2` avec Godot 4.4.1 ou une version 4.x compatible, puis lancer `project.godot`. Maintenir clic gauche ou ESPACE pour pousser. Molette pour zoomer, R pour réinitialiser le cadrage.
+Ouvrir le dossier `SISYPHUS_V9_2` avec Godot 4.4.1 ou une version 4.x compatible, puis lancer `project.godot`. Maintenir clic gauche ou ESPACE pour pousser. Molette pour zoomer, R pour réinitialiser le cadrage, Échap pour mettre en pause.
 
 ## Export Windows
-Le dépôt contient maintenant un preset `Windows Desktop` et un workflow GitHub Actions dédié. Après une exécution réussie du workflow `Build Windows`, l'archive du jeu est disponible dans les artefacts de l'exécution. Cet export automatisé reste à valider avant de considérer le paquet Windows comme distribuable.
+Le dépôt contient maintenant un preset `Windows Desktop` et un workflow GitHub Actions dédié. Le workflow `Build Windows` a réussi pour la V10.14 ; l'archive du jeu est disponible dans les artefacts de l'exécution correspondante. Le paquet reste un build de prototype, non un produit final testé sur différentes configurations.
 
 ## État honnête du prototype
 Les personnages, rochers et décors sont des primitives générées par code. Le rocher utilise un corps rigide et une collision sur la rampe ; ses paramètres physiques sont encore à équilibrer en test de jeu. Les aides mécaniques sont une première automatisation visuelle rudimentaire ; les chaînes de machines et automatisations avancées restent à développer. Le prestige existe sous une première forme fonctionnelle. Il n'y a pas encore d'assets finaux, de rig/animations aboutis, de simulation physique des personnages et machines, ni de système audio final.
 
 L'archive `SISYPHUS_Godot_Starter_V8.zip` reste intacte à la racine du dépôt. La V10.14 est la version de travail actuelle dans `SISYPHUS_V9_2` ; la V9.1 est conservée séparément.
 
-**Validation :** V10.13 a passé la validation headless Godot 4.4.1 et l'export Windows 64 bits a été généré avec succès sur GitHub Actions. La V10.14 doit encore passer les contrôles automatisés. Le comportement physique, l'équilibrage et le rendu restent à vérifier en session de jeu réelle.
+**Validation :** V10.14 a passé la validation headless Godot 4.4.1 et l'export Windows 64 bits a été généré avec succès sur GitHub Actions. Le comportement physique, l'équilibrage et le rendu restent à vérifier en session de jeu réelle. Le comportement physique, l'équilibrage et le rendu restent à vérifier en session de jeu réelle.
