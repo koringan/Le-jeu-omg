@@ -4,11 +4,11 @@ Prototype d'un incremental 3D inspiré du mythe de Sisyphe, développé avec God
 
 ## Versions disponibles
 
-- **[V9.5 – Prototype en cours](SISYPHUS_V9_2/)** : version à ouvrir dans Godot. Inclut progression passive et active, endurance, améliorations, événements narratifs, éclats de pierre et sauvegarde renforcée.
+- **[V9.5 – Prototype en cours](SISYPHUS_V9_2/)** : version à ouvrir dans Godot. Inclut progression active/passive, endurance, améliorations, événements narratifs, éclats dépensables, gains hors ligne, aides mécaniques et premier prestige.
 - [V9.1 – Prototype initial](SISYPHUS_V9_1/) : conservé pour comparaison.
 - `SISYPHUS_Godot_Starter_V8.zip` : archive source originale, conservée intacte.
 
-## Lancer la V9.2
+## Lancer la V9.5
 
 1. Télécharger/cloner le dépôt.
 2. Ouvrir le dossier `SISYPHUS_V9_2` dans Godot 4.x.
@@ -17,6 +17,6 @@ Prototype d'un incremental 3D inspiré du mythe de Sisyphe, développé avec God
 
 ## État actuel
 
-C'est un prototype jouable en intention, mais pas encore validé par exécution dans Godot. Les personnages et le décor sont des primitives temporaires ; le rocher n'utilise pas encore de simulation physique. Les éclats de pierre ne sont pas encore dépensables. Pas encore de prestige, d'automatisation visible ni de gains hors ligne.
+C'est un prototype de jeu dont les fonctionnalités n'ont pas encore été validées par exécution dans Godot. Les personnages et le décor sont des primitives temporaires ; le rocher n'utilise pas encore de simulation physique réelle. Le jeu comprend une première forme de prestige, des aides mécaniques visibles et des gains hors ligne.
 
-Voir le README de la V9.2 pour le détail des fonctionnalités et limites.
+Voir le README de la V9.5 pour le détail des fonctionnalités et limites.
