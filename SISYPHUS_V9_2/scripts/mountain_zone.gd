@@ -16,8 +16,8 @@ func build(_parent: Node) -> void:
 	var mesh := BoxMesh.new()
 	mesh.size = Vector3(9, 1.2, 65)
 	path.mesh = mesh
-	path.position = Vector3(0, 0, -25)
-	path.rotation.x = deg_to_rad(-8)
+	path.position = Vector3(0, -3.4, -25)
+	path.rotation.x = deg_to_rad(8)
 	path.material_override = terrain_material
 	add_child(path)
 	var mountain := MeshInstance3D.new()
@@ -40,7 +40,8 @@ func set_zone(index: int) -> void:
 
 func _add_landmark(index: int) -> void:
 	var root := Node3D.new()
-	root.position = Vector3(-5.4 if index % 2 == 0 else 5.4, 1.0, -index * 7.5 - 2.0)
+	var landmark_z := -index * 7.5 - 2.0
+	root.position = Vector3(-5.4 if index % 2 == 0 else 5.4, 0.6 + (1.0 - landmark_z) * 0.139173, landmark_z)
 	landmark_root.add_child(root)
 	var pillar := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
