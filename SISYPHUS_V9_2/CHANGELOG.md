@@ -232,3 +232,7 @@
 ## V10.20
 - Ajout d'un effet de poussière CPU au contact du rocher pendant les poussées actives.
 - Les particules sont coupées lorsque Sisyphe cesse de pousser ou lorsque le jeu est en pause.
+
+
+## V10.37
+- Câbles dynamiques reliant les treuils au rocher ; rotation des tambours synchronisée avec la vitesse d'ascension.

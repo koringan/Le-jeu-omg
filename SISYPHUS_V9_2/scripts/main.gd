@@ -95,6 +95,7 @@ var assistant_arms: Array[MeshInstance3D] = []
 var scribe_arm: MeshInstance3D
 var winches: Array[Node3D] = []
 var winch_drums: Array[MeshInstance3D] = []
+var winch_cables: Array[MeshInstance3D] = []
 var scribe_station: Node3D
 var follow_camera: Camera3D
 var world_environment: Environment
@@ -670,6 +671,7 @@ func _rebuild_winches() -> void:
 			machine.queue_free()
 	winches.clear()
 	winch_drums.clear()
+	winch_cables.clear()
 	for i in range(int(upgrade_levels.get("winch", 0))):
 		var machine := Node3D.new()
 		machine.position = Vector3(-2.5 - float(i % 2) * 0.8, 0.0, 0.2 + float(i / 2) * 1.0)
@@ -699,8 +701,17 @@ func _rebuild_winches() -> void:
 		drum.rotation.z = deg_to_rad(90.0)
 		drum.material_override = _material(Color("b18a5e"))
 		machine.add_child(drum)
+		var cable := MeshInstance3D.new()
+		var cable_mesh := CylinderMesh.new()
+		cable_mesh.top_radius = 0.035
+		cable_mesh.bottom_radius = 0.035
+		cable_mesh.height = 1.0
+		cable.mesh = cable_mesh
+		cable.material_override = _material(Color("c5a77b"))
+		machine.add_child(cable)
 		winches.append(machine)
 		winch_drums.append(drum)
+		winch_cables.append(cable)
 
 func _animate_climb(delta: float, speed: float) -> void:
 	if not is_instance_valid(boulder):
@@ -733,9 +744,20 @@ func _animate_climb(delta: float, speed: float) -> void:
 	for i in range(winches.size()):
 		if is_instance_valid(winches[i]):
 			winches[i].global_position = rock_position + Vector3(-2.5 - float(i % 2) * 0.8, WINCH_GROUND_OFFSET, 1.3 + float(i / 2) * 1.0)
-	for drum in winch_drums:
-		if is_instance_valid(drum):
-			drum.rotation.x += speed * delta * 1.5
+	for i in range(winch_drums.size()):
+		if is_instance_valid(winch_drums[i]):
+			winch_drums[i].rotation.x += speed * delta * 1.5
+		if i < winch_cables.size() and is_instance_valid(winch_cables[i]) and i < winches.size() and is_instance_valid(winches[i]):
+			var cable := winch_cables[i]
+			var machine := winches[i]
+			var cable_start := Vector3(0.0, 1.05, 0.0)
+			var cable_end := machine.to_local(rock_position + Vector3(-0.2, 0.35, 0.25))
+			var cable_vector := cable_end - cable_start
+			var cable_length := cable_vector.length()
+			cable.position = (cable_start + cable_end) * 0.5
+			cable.rotation = Basis(Vector3.UP, cable_vector.normalized()).get_euler()
+			cable.scale = Vector3.ONE
+			cable.scale.y = maxf(0.1, cable_length)
 	if is_instance_valid(scribe_station):
 		scribe_station.global_position = rock_position + Vector3(3.0, SCRIBE_GROUND_OFFSET, 2.4)
 		if is_instance_valid(scribe_arm):

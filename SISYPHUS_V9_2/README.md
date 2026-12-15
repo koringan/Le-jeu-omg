@@ -1,4 +1,8 @@
-# SISYPHUS – An Incremental Myth | V10.36
+# SISYPHUS – An Incremental Myth | V10.37
+
+## V10.37 — Treuils réellement reliés au rocher
+- Ajout d'un câble tendu visible entre chaque treuil et le rocher ; sa longueur et son orientation suivent la position réelle du rocher.
+- Les tambours tournent en fonction de la vitesse physique mesurée, pour renforcer le lien visuel entre automatisation et progression.
 
 ## V10.36 — Automatisations vivantes
 - Animation procédurale des bras des aides mécaniques, avec des cycles légèrement décalés pour éviter un mouvement parfaitement synchronisé.
@@ -94,4 +98,4 @@ Les personnages, rochers et décors sont des primitives générées par code. Le
 
 L'archive `SISYPHUS_Godot_Starter_V8.zip` reste intacte à la racine du dépôt. La V10.36 est la version de travail actuelle dans `SISYPHUS_V9_2` ; la V9.1 et l'archive V8 sont conservées séparément.
 
-**Dernière validation complète : V10.35** — import, analyse du projet, lancement de la scène en mode headless, export Windows 64 bits et publication de l'artefact réussis. La V10.36 doit encore passer ces contrôles. Le comportement physique, l'équilibrage, le rendu, l'audio et le placement des modèles restent à vérifier en session de jeu réelle. import, analyse du projet et lancement de la scène en mode headless réussis ; export Windows 64 bits et publication de l'artefact réussis sur GitHub Actions. Le comportement physique, l'équilibrage, le rendu, l'audio et le placement des modèles restent à vérifier en session de jeu réelle. Aucun benchmark FPS ni test sur plusieurs configurations matérielles n'a encore été effectué.
+**Dernière validation complète : V10.36** — import, analyse du projet, lancement de la scène en mode headless, export Windows 64 bits et publication de l'artefact réussis. La V10.37 doit encore passer ces contrôles. Le comportement physique, l'équilibrage, le rendu, l'audio et le placement des modèles restent à vérifier en session de jeu réelle. import, analyse du projet et lancement de la scène en mode headless réussis ; export Windows 64 bits et publication de l'artefact réussis sur GitHub Actions. Le comportement physique, l'équilibrage, le rendu, l'audio et le placement des modèles restent à vérifier en session de jeu réelle. Aucun benchmark FPS ni test sur plusieurs configurations matérielles n'a encore été effectué.
