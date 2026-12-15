@@ -41,6 +41,7 @@ var scribe_station: Node3D
 var follow_camera: Camera3D
 const CLIMB_SLOPE := 0.1405408
 const WORLD_UNITS_PER_METER := 0.08
+const WORLD_Z_PER_METER := WORLD_UNITS_PER_METER * cos(atan(CLIMB_SLOPE))
 
 func _ready() -> void:
 	_build_world()
@@ -77,10 +78,12 @@ func _physics_process(delta: float) -> void:
 	boulder.apply_central_force(uphill * driving_force)
 	var delta_world := last_boulder_z - boulder.global_position.z
 	if delta_world > 0.0:
-		var gained_distance := delta_world / WORLD_UNITS_PER_METER
+		var gained_distance := delta_world / WORLD_Z_PER_METER
 		distance_m += gained_distance
 		effort += gained_distance
 		physical_speed = gained_distance / maxf(delta, 0.0001)
+	else:
+		physical_speed = 0.0
 	last_boulder_z = boulder.global_position.z
 	if can_push:
 		stamina = maxf(0.0, stamina - 17.0 * delta)
@@ -339,7 +342,8 @@ func _animate_climb(delta: float, speed: float) -> void:
 	var rock_position := boulder.global_position
 	var bob := sin(Time.get_ticks_msec() * 0.012) * 0.035 if active_push and stamina > 0.0 and (not is_instance_valid(event_panel) or not event_panel.visible) else 0.0
 	if is_instance_valid(sisyphus):
-		sisyphus.global_position = rock_position + Vector3(-1.4, -1.25 + bob, 2.2)
+		sisyphus.global_position = rock_position + Vector3(-1.4, -1.475 + bob, 2.2)
+		sisyphus.rotation.x = deg_to_rad(-8.0) if active_push and stamina > 0.0 else 0.0
 	for i in range(assistants.size()):
 		if is_instance_valid(assistants[i]):
 			assistants[i].global_position = rock_position + Vector3(1.4 + float(i % 3) * 0.65, -1.25, 1.8 + float(i / 3) * 0.55)
@@ -649,7 +653,7 @@ func _load_game() -> void:
 		events.seen = parsed.get("seen_events", {})
 	if is_instance_valid(zone):
 		zone.set_zone(last_zone)
-	var restored_z := -1.15 - distance_m * WORLD_UNITS_PER_METER
+	var restored_z := -1.15 - distance_m * WORLD_Z_PER_METER
 	var restored_surface := 0.6 + (1.0 - restored_z) * CLIMB_SLOPE
 	boulder.global_position = Vector3(0.15, restored_surface + 0.95, restored_z)
 	boulder.linear_velocity = Vector3.ZERO
