@@ -1,5 +1,7 @@
 extends Node3D
 
+# V11.1: add a continuous ancient stone road, inset paving and worn edge blocks.
+
 # V11.0: replace the bare mountain slab with sculpted cliff faces and instanced rocky slopes.
 
 # V10.42: add distinct landmark silhouettes and emissive biome accents.
@@ -78,6 +80,9 @@ func build(_parent: Node) -> void:
 	slope_rock_root = Node3D.new()
 	slope_rock_root.name = "InstancedSlopeRocks"
 	add_child(slope_rock_root)
+	road_detail_root = Node3D.new()
+	road_detail_root.name = "AncientRoadDetails"
+	add_child(road_detail_root)
 	set_zone(0)
 	_build_guardians()
 
@@ -132,6 +137,7 @@ func set_zone(index: int) -> void:
 	_rebuild_distant_ridges()
 	_rebuild_cliff_faces()
 	_rebuild_slope_rocks()
+	_rebuild_road_details()
 	print("Zone atteinte : ", z.name, " — ", z.detail)
 
 
@@ -712,10 +718,76 @@ func _build_biome_normal_texture(zone_index: int) -> Texture2D:
 	image.generate_mipmaps(true)
 	return ImageTexture.create_from_image(image)
 
+
+func _rebuild_road_details() -> void:
+	for child in road_detail_root.get_children():
+		child.queue_free()
+	# Two alternating stone palettes keep the path readable without a texture
+	# dependency. MultiMesh batches thousands of repeated slabs into two draws.
+	var paving_a := StandardMaterial3D.new()
+	paving_a.albedo_color = _palette("paving_a")
+	paving_a.roughness = 0.96
+	var paving_b := StandardMaterial3D.new()
+	paving_b.albedo_color = _palette("paving_b")
+	paving_b.roughness = 0.98
+	var tile_mesh := BoxMesh.new()
+	tile_mesh.size = Vector3(1.92, 0.075, 7.05)
+	var tile_count := 1600 * 4
+	var batches: Array[MultiMesh] = []
+	for batch_index in range(2):
+		var batch := MultiMesh.new()
+		batch.transform_format = MultiMesh.TRANSFORM_3D
+		batch.mesh = tile_mesh
+		batch.instance_count = tile_count / 2
+		batches.append(batch)
+	var slope_basis := Basis(Vector3.RIGHT, deg_to_rad(8.0))
+	var batch_cursor := [0, 0]
+	for segment in range(1600):
+		var world_z := -4.0 - float(segment) * 7.5
+		for lane in range(4):
+			var x := -3.0 + float(lane) * 2.0
+			var batch_index := (segment + lane) % 2
+			var cursor: int = batch_cursor[batch_index]
+			var position := Vector3(x, _surface_height(world_z) + 0.045, world_z)
+			batches[batch_index].set_instance_transform(cursor, Transform3D(slope_basis, position))
+			batch_cursor[batch_index] = cursor + 1
+	for batch_index in range(2):
+		var paving := MultiMeshInstance3D.new()
+		paving.name = "PavingCourse_%d" % batch_index
+		paving.multimesh = batches[batch_index]
+		paving.material_override = paving_a if batch_index == 0 else paving_b
+		paving.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		road_detail_root.add_child(paving)
+	# Low, broken curb stones frame the road and help communicate its width.
+	var curb_mesh := BoxMesh.new()
+	curb_mesh.size = Vector3(0.52, 0.24, 2.2)
+	var curb_multimesh := MultiMesh.new()
+	curb_multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	curb_multimesh.mesh = curb_mesh
+	curb_multimesh.instance_count = 2400
+	for index in range(1200):
+		var world_z := -5.0 - float(index) * 10.0
+		for side_index in range(2):
+			var side := -1.0 if side_index == 0 else 1.0
+			var x := side * 4.28
+			var y := _surface_height(world_z) + 0.12
+			var rotation := Basis(Vector3.RIGHT, deg_to_rad(8.0)).rotated(Vector3.UP, deg_to_rad(float((index * 17 + side_index * 11) % 9) - 4.0))
+			var scale := Vector3(1.0 + float(index % 3) * 0.08, 0.8 + float(index % 4) * 0.07, 0.9 + float(index % 5) * 0.06)
+			curb_multimesh.set_instance_transform(index * 2 + side_index, Transform3D(rotation.scaled(scale), Vector3(x, y, world_z)))
+	var curb := MultiMeshInstance3D.new()
+	curb.name = "WornRoadKerbs"
+	curb.multimesh = curb_multimesh
+	curb.material_override = _shared_material("curb")
+	curb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	road_detail_root.add_child(curb)
+
 func _palette(role: String) -> Color:
 	match current_zone:
 		1:
 			match role:
+				"paving_a": return Color("526354")
+				"paving_b": return Color("3e4c40")
+				"curb": return Color("59664f")
 				"ridge": return Color("34463e")
 				"ridge_light": return Color("60745f")
 				"stone": return Color("78836c")
@@ -724,6 +796,9 @@ func _palette(role: String) -> Color:
 				"flame": return Color("b8d28a")
 		2:
 			match role:
+				"paving_a": return Color("50434a")
+				"paving_b": return Color("3d333c")
+				"curb": return Color("65505a")
 				"ridge": return Color("352b38")
 				"ridge_light": return Color("65404a")
 				"stone": return Color("625a62")
@@ -732,12 +807,18 @@ func _palette(role: String) -> Color:
 				"flame": return Color("ff542e")
 		3:
 			match role:
+				"paving_a": return Color("a6adbb")
+				"paving_b": return Color("8994a6")
+				"curb": return Color("aeb8c9")
 				"ridge": return Color("46546b")
 				"ridge_light": return Color("8295b0")
 				"stone": return Color("c2c6ce")
 				"dark": return Color("747d8d")
 				"wood": return Color("9296a0")
 				"flame": return Color("b9e8ff")
+	if role == "paving_a": return Color("827365")
+	if role == "paving_b": return Color("6c6055")
+	if role == "curb": return Color("8b7b6a")
 	if role == "ridge": return Color("51483f")
 	if role == "ridge_light": return Color("75685b")
 	return Color("8a7767") if role == "stone" else Color("49443f") if role == "dark" else Color("514237") if role == "wood" else Color("ff9b52")
