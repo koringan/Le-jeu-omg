@@ -1,79 +1,79 @@
-# SISYPHUS – An Incremental Myth | V10.53
+# SISYPHUS – An Incremental Myth | V10.54
 
-## V10.53 — Correctifs de compatibilité Godot 4.4
+## V10.54 — Correctifs de compatibilité Godot 4.4
 - Correction du paramètre de brouillard : `fog_enabled` active déjà le brouillard de profondeur, sans propriété `fog_depth_enabled`.
 - Correction du rendu des particules CPU : utilisation de `CPUParticles3D.mesh`.
 
-## V10.53 — Poussée incarnée et fatigue visible
+## V10.54 — Poussée incarnée et fatigue visible
 - Transition fluide entre repos et poussée ; l'animation suit la vitesse réelle du rocher.
 - Inclinaison, bras et jambes réagissent à l'effort ; une posture distincte signale la faible endurance.
 - Au repos, une respiration discrète maintient le personnage vivant sans animation coûteuse.
 
-## V10.53 — Silhouette et détails de Sisyphe
+## V10.54 — Silhouette et détails de Sisyphe
 - Refonte légère du personnage procédural : écharpe diagonale, broche, épaulières, brassards, genouillères et rivets en matériaux réutilisés.
 - Ajout de détails faciaux lisibles (yeux, sourcils, nez et oreilles) pour mieux identifier son orientation vers le rocher.
 - L’écharpe accompagne le cycle de poussée avec une oscillation discrète ; aucune ressource externe ni squelette coûteux ajouté.
 
-## V10.53 — Identité visuelle des biomes et lisibilité de l’arbre
+## V10.54 — Identité visuelle des biomes et lisibilité de l’arbre
 - Renforcement des silhouettes propres à chaque région : obélisques et sigils dans les Marches des Exilés, veines incandescentes dans les Marches de Cendre et arches de colonnes au Seuil des Dieux.
 - Ajout d’accents émissifs réutilisant les matériaux partagés du biome pour limiter les allocations et conserver un coût de rendu maîtrisé.
 - L’arbre de compétences dispose désormais d’une zone défilante afin d’éviter que ses sections inférieures soient coupées selon la résolution.
 - Correction définitive du retour à la ligne des boutons de reliques et clarification de l’objectif de savoir détenu.
 
-## V10.53 — Épreuves divines et héritage des ascensions
+## V10.54 — Épreuves divines et héritage des ascensions
 - Ajout de trois épreuves permanentes débloquées après le premier prestige et réinitialisées à chaque nouvelle ascension : atteindre 3 000 m, conserver 120 savoir et développer quatre niveaux d’ingénierie.
 - Chaque épreuve accomplie accorde automatiquement deux faveurs divines supplémentaires ; la progression et les récompenses sont sauvegardées et les objectifs sont aussi vérifiés après les gains hors ligne.
 - Correction de l’affichage des retours à la ligne sur les boutons de reliques éternelles.
-- Les trois reliques permanentes de V10.53 restent achetables jusqu’au rang 5 et leurs effets sont conservés entre les ascensions.
+- Les trois reliques permanentes de V10.54 restent achetables jusqu’au rang 5 et leurs effets sont conservés entre les ascensions.
 
-## V10.53 — Longue ascension et événements garantis
+## V10.54 — Longue ascension et événements garantis
 - Ajout de cinq serments au-delà de 5 000 m, jusqu’à 15 000 m, avec récompenses croissantes en effort, savoir et éclats.
 - Ajout de trois événements mythologiques supplémentaires entre 5 500 et 6 500 m, avec choix et récompenses distincts.
 - Correction de progression : les événements franchis pendant les gains hors ligne ou par saut de distance sont désormais rejoués dans l’ordre, un par un, au lieu d’être perdus.
 - À la reprise d’une sauvegarde située loin dans l’ascension, le premier événement encore inédit est présenté automatiquement.
 
 
-## V10.53 — Héritage éternel des ascensions
+## V10.54 — Héritage éternel des ascensions
 - Ajout d’un compteur d’ascensions sauvegardé et affiché lors du prestige.
 - Déblocage après le premier prestige de trois reliques permanentes achetables avec la faveur divine : Couronne du conquérant (+2 % force active/rang), Sablier des cycles (+2 % force passive/rang) et Tablette de mémoire (+2 % savoir/rang).
 - Chaque relique possède cinq rangs, avec un coût croissant ; les bonus s’appliquent aussi aux gains hors ligne et survivent aux prestiges.
 
-## V10.53 — Tutoriel et paramètres
+## V10.54 — Tutoriel et paramètres
 - Tutoriel de première partie expliquant les commandes, les ressources, les améliorations, l'automatisation et le prestige ; son affichage est mémorisé.
 - Panneau de paramètres accessible depuis la pause : ombres, mode fenêtré/plein écran et volume des effets sonores.
 - Préférences et état du tutoriel persistés dans la sauvegarde ; garde spécifique pour l'exécution headless.
 
 
-## V10.53 — Treuils réellement reliés au rocher
+## V10.54 — Treuils réellement reliés au rocher
 - Ajout d'un câble tendu visible entre chaque treuil et le rocher ; sa longueur et son orientation suivent la position réelle du rocher.
 - Les tambours tournent en fonction de la vitesse physique mesurée, pour renforcer le lien visuel entre automatisation et progression.
 
-## V10.53 — Automatisations vivantes
+## V10.54 — Automatisations vivantes
 - Animation procédurale des bras des aides mécaniques, avec des cycles légèrement décalés pour éviter un mouvement parfaitement synchronisé.
 - Ajout d'un bras articulé au scribe, animé en mouvement d'écriture sur son pupitre.
 - Les animations restent légères : aucun squelette, AnimationPlayer ou ressource externe supplémentaire.
 
 
-## V10.53 — Cohérence de l’interface
+## V10.54 — Cohérence de l’interface
 - Correction de l’indication de l’écran Progression : les quatre branches sont maintenant annoncées, avec les sept compétences et le Panthéon.
 
 Prototype Godot 4.x d'un incremental 3D inspiré du mythe de Sisyphe.
 
-## V10.53 — Dernier acte de l’ascension
+## V10.54 — Dernier acte de l’ascension
 - Ajout de deux événements mythologiques aux paliers de 4 500 m et 5 000 m : l’Épreuve du Tartare et le Dernier verrou.
 - Les choix offrent des récompenses distinctes en faveur divine, savoir, force ou automatisation.
 - Ajout d’un septième serment à 5 000 m, avec 750 effort, 80 savoir et 12 éclats.
 
-## V10.53 — Retour visuel de la poussée héroïque
+## V10.54 — Retour visuel de la poussée héroïque
 - Pendant les 5 secondes de capacité, les particules deviennent plus nombreuses et plus lumineuses ; la poussière tire vers l’or pâle.
 - L’animation de Sisyphe accélère et son mouvement de poussée est plus marqué pendant le pouvoir.
 
-## V10.53 — Poussée héroïque
+## V10.54 — Poussée héroïque
 - Nouvelle capacité active déclenchée avec MAJ ou le bouton dédié : Sisyphe pousse automatiquement pendant 5 secondes avec +80 % de force active et une charge d’élan accélérée.
 - Activation : 25 points d’endurance ; recharge : 35 secondes. La capacité ne peut pas être lancée pendant un événement ou une pause.
 - La recharge restante est sauvegardée et diminue également pendant les gains hors ligne ; le prestige réinitialise la capacité.
 
-## Maîtrises de spécialisation V10.53
+## Maîtrises de spécialisation V10.54
 - Chaque spécialisation dispose d’une maîtrise exclusive, débloquée à 1 000 m et achetée avec sa ressource dédiée.
 - Champion : dépense d’endurance réduite de 25 % pendant la poussée.
 - Ingénieur : +20 % de force passive supplémentaire lorsque les assistants et les treuils sont tous deux actifs.
@@ -81,7 +81,7 @@ Prototype Godot 4.x d'un incremental 3D inspiré du mythe de Sisyphe.
 - Élu des dieux : +12 % de force active, passive et production de savoir.
 - La maîtrise est sauvegardée, inscrite dans les chroniques et réinitialisée au prestige.
 
-## Arbre de compétences V10.53
+## Arbre de compétences V10.54
 - Quatrième branche permanente : Panthéon, avec les bénédictions de Zeus (force active), Athéna (production de savoir) et Héphaïstos (force passive).
 - Les bénédictions dépensent la faveur divine sans diminuer le total historique qui renforce déjà les ascensions. Elles survivent aux prestiges et sont sauvegardées.
 - Nouvel écran dédié accessible depuis le panneau Progression, organisé en quatre branches visuelles : Force & Endurance, Ingénierie, Savoir & Mémoire.
@@ -91,7 +91,7 @@ Prototype Godot 4.x d'un incremental 3D inspiré du mythe de Sisyphe.
 - Six synergies croisées entre branches : Levier parfait, Atelier vivant, Transmission, Oracle d'Athéna, Ferveur électrique et Forge divine. Leurs effets sont appliqués à la poussée, la force passive, la récupération et la production de savoir.
 - Les synergies sont affichées dans l'arbre et recalculées automatiquement à chaque achat ; elles s'appliquent aussi aux gains hors ligne.
 
-## Optimisation et rendu V10.53
+## Optimisation et rendu V10.54
 - Rafraîchissement de l'interface limité à 10 Hz au lieu de chaque image ; la simulation et la physique conservent leur cadence native.
 - Paramètres visuels des particules actualisés à 10 Hz et uniquement lorsqu'ils changent.
 - Matériaux des décorations partagés par biome pour réduire les allocations et les changements d'état.
@@ -135,20 +135,20 @@ Prototype Godot 4.x d'un incremental 3D inspiré du mythe de Sisyphe.
 Ouvrir le dossier `SISYPHUS_V9_2` avec Godot 4.4.1 ou une version 4.x compatible, puis lancer `project.godot`. Maintenir clic gauche ou ESPACE pour pousser. Molette pour zoomer, R pour réinitialiser le cadrage, Échap pour mettre en pause.
 
 ## Export Windows
-Le preset Windows Desktop et le workflow GitHub Actions produisent une archive Windows 64 bits. La validation V10.53 a réussi : [artefact Windows V10.53](https://github.com/koringan/Le-jeu-omg/actions/runs/49586322623), environ 33,1 Mo, disponible jusqu'au 14 janvier 2027.
+Le preset Windows Desktop et le workflow GitHub Actions produisent une archive Windows 64 bits. La validation V10.54 a réussi : [artefact Windows V10.54](https://github.com/koringan/Le-jeu-omg/actions/runs/49586322623), environ 33,1 Mo, disponible jusqu'au 14 janvier 2027.
 
 ## État honnête du prototype
 Les personnages, rochers et décors sont des primitives générées par code. Le rocher utilise un corps rigide et une collision sur la rampe ; ses paramètres physiques sont encore à équilibrer en test de jeu. Les aides mécaniques sont une première automatisation visuelle rudimentaire ; les chaînes de machines et automatisations avancées restent à développer. Le prestige existe sous une première forme fonctionnelle. Il n'y a pas encore d'assets finaux, de rig/animations aboutis, de simulation physique des personnages et machines, ni de système audio final.
 
-L'archive `SISYPHUS_Godot_Starter_V8.zip` reste intacte à la racine du dépôt. La V10.53 est la version de travail actuelle dans `SISYPHUS_V9_2` ; la V9.1 et l'archive V8 sont conservées séparément.
+L'archive `SISYPHUS_Godot_Starter_V8.zip` reste intacte à la racine du dépôt. La V10.54 est la version de travail actuelle dans `SISYPHUS_V9_2` ; la V9.1 et l'archive V8 sont conservées séparément.
 
-**Dernière validation complète : V10.53** — import, analyse du projet, lancement de la scène en mode headless, export Windows 64 bits et publication de l'artefact réussis. Le comportement physique, l'équilibrage, le rendu, l'audio, le tutoriel et le placement des modèles restent à vérifier en session de jeu réelle. Aucun benchmark FPS ni test sur plusieurs configurations matérielles n'a encore été effectué.
+**Dernière validation complète : V10.54** — import, analyse du projet, lancement de la scène en mode headless, export Windows 64 bits et publication de l'artefact réussis. Le comportement physique, l'équilibrage, le rendu, l'audio, le tutoriel et le placement des modèles restent à vérifier en session de jeu réelle. Aucun benchmark FPS ni test sur plusieurs configurations matérielles n'a encore été effectué.
 
 
-## V10.53 — Brume et profondeur atmosphérique
+## V10.54 — Brume et profondeur atmosphérique
 La brume de profondeur varie selon le biome et les crêtes lointaines reprennent les palettes régionales.
 
-## V10.53 — Reliefs lointains
+## V10.54 — Reliefs lointains
 Les crêtes montagneuses latérales ajoutent de la profondeur au paysage. Six formations low-poly sont recyclées derrière le joueur, leurs matériaux changent avec le biome et elles ne projettent pas d'ombres. Le nombre de meshes reste constant.
 
 

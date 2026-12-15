@@ -351,7 +351,8 @@ func _build_world() -> void:
 	# La caméra doit appartenir à l'arbre avant look_at(), sinon son orientation
 	# n'est pas appliquée et elle peut regarder dans la mauvaise direction.
 	add_child(follow_camera)
-	follow_camera.look_at(Vector3(0, 2.5, -7), Vector3.UP)
+	# look_at_from_position fonctionne même pendant une construction différée.
+	follow_camera.look_at_from_position(follow_camera.position, Vector3(0, 2.5, -7), Vector3.UP)
 	follow_camera.current = true
 	sun_light.shadow_enabled = true
 	sun_light.directional_shadow_max_distance = 85.0
@@ -975,11 +976,11 @@ func _animate_climb(delta: float, speed: float) -> void:
 		if is_instance_valid(scribe_arm):
 			var writing_cycle := sin(float(Time.get_ticks_msec()) * 0.032)
 			scribe_arm.rotation_degrees = Vector3(-58.0 + writing_cycle * 4.0, 0.0, -12.0 + writing_cycle * 13.0)
-	if is_instance_valid(follow_camera):
+	if is_instance_valid(follow_camera) and follow_camera.is_inside_tree():
 		var camera_target := rock_position + Vector3(0.0, 0.4, 0.0)
 		var camera_position := rock_position + Vector3(12.0, 9.0, 18.0) * camera_zoom
 		follow_camera.global_position = follow_camera.global_position.lerp(camera_position, clampf(delta * 2.5, 0.0, 1.0))
-		follow_camera.look_at(camera_target, Vector3.UP)
+		follow_camera.look_at_from_position(follow_camera.global_position, camera_target, Vector3.UP)
 	if is_instance_valid(zone):
 		zone.recycle_landmarks(rock_position.z)
 
