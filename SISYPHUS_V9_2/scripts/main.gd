@@ -1,0 +1,328 @@
+extends Node3D
+
+const SAVE_PATH := "user://sisyphus_save.json"
+const MountainZone = preload("res://scripts/mountain_zone.gd")
+const EventManager = preload("res://scripts/event_manager.gd")
+
+var zone: Node3D
+var events: Node
+var distance_m := 0.0
+var effort := 0.0
+var knowledge := 0.0
+var stone_fragments := 0
+var next_fragment_distance := 100.0
+var stamina := 100.0
+var active_push := false
+var push_power := 2.4
+var passive_power := 0.18
+var stamina_recovery := 7.0
+var upgrade_levels := {"arms": 0, "method": 0, "rest": 0}
+var last_zone := -1
+var sisyphus: Node3D
+var boulder: Node3D
+var ui_label: Label
+var stamina_bar: ProgressBar
+var event_panel: PanelContainer
+var upgrade_panel: VBoxContainer
+var event_title: Label
+var event_text: Label
+var event_buttons: HBoxContainer
+var save_timer := 0.0
+
+func _ready() -> void:
+	_build_world()
+	zone = MountainZone.new()
+	add_child(zone)
+	zone.build(self)
+	_build_sisyphus()
+	events = EventManager.new()
+	add_child(events)
+	events.event_requested.connect(_show_event)
+	_build_ui()
+	_load_game()
+	_update_ui()
+
+func _process(delta: float) -> void:
+	var active_force := 0.0
+	if active_push and stamina > 0.0:
+		active_force = push_power
+		stamina = maxf(0.0, stamina - 17.0 * delta)
+	else:
+		stamina = minf(100.0, stamina + stamina_recovery * delta)
+	var speed := passive_power + active_force
+	distance_m += speed * delta
+	effort += speed * delta
+	if distance_m >= next_fragment_distance:
+		var gained := int(floor(distance_m / 100.0)) - int(floor((next_fragment_distance - 100.0) / 100.0))
+		stone_fragments += maxi(1, gained)
+		next_fragment_distance = (floor(distance_m / 100.0) + 1.0) * 100.0
+	_animate_climb(delta, speed)
+	var zone_index := int(distance_m / 500.0)
+	if zone_index != last_zone:
+		last_zone = zone_index
+		zone.set_zone(zone_index)
+		if zone_index > 0:
+			events.try_trigger(zone_index, self)
+	save_timer += delta
+	if save_timer >= 15.0:
+		save_timer = 0.0
+		_save_game()
+	_update_ui()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		active_push = event.pressed
+	if event is InputEventKey and event.keycode == KEY_SPACE:
+		active_push = event.pressed
+
+func _build_world() -> void:
+	var env := WorldEnvironment.new()
+	var e := Environment.new()
+	e.background_mode = Environment.BG_SKY
+	var sky := Sky.new()
+	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = Color("263c59")
+	sky_mat.sky_horizon_color = Color("d69a72")
+	sky_mat.ground_bottom_color = Color("171b24")
+	sky_mat.ground_horizon_color = Color("8b6755")
+	sky.sky_material = sky_mat
+	e.sky = sky
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = Color("a9b5c5")
+	e.ambient_light_energy = 0.75
+	env.environment = e
+	add_child(env)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-38, -28, 0)
+	sun.light_energy = 1.4
+	add_child(sun)
+	var camera := Camera3D.new()
+	camera.position = Vector3(12, 9, 17)
+	camera.look_at(Vector3(0, 2.5, -7), Vector3.UP)
+	camera.current = true
+	add_child(camera)
+
+func _build_sisyphus() -> void:
+	sisyphus = Node3D.new()
+	sisyphus.position = Vector3(-1.25, 1.0, 1.0)
+	add_child(sisyphus)
+	var body_mat := _material(Color("9a6948"))
+	var cloth_mat := _material(Color("b7a17b"))
+	var skin_mat := _material(Color("c99a72"))
+	var body := MeshInstance3D.new()
+	var body_mesh := CapsuleMesh.new()
+	body_mesh.radius = 0.38
+	body_mesh.height = 1.45
+	body.mesh = body_mesh
+	body.position.y = 0.95
+	body.material_override = cloth_mat
+	sisyphus.add_child(body)
+	var head := MeshInstance3D.new()
+	var head_mesh := SphereMesh.new()
+	head_mesh.radius = 0.29
+	head_mesh.height = 0.58
+	head.mesh = head_mesh
+	head.position = Vector3(0.0, 1.95, -0.02)
+	head.material_override = skin_mat
+	sisyphus.add_child(head)
+	var hair := MeshInstance3D.new()
+	var hair_mesh := SphereMesh.new()
+	hair_mesh.radius = 0.3
+	hair_mesh.height = 0.28
+	hair.mesh = hair_mesh
+	hair.position = Vector3(0.0, 2.13, 0.0)
+	hair.material_override = body_mat
+	sisyphus.add_child(hair)
+	var arm := MeshInstance3D.new()
+	var arm_mesh := CapsuleMesh.new()
+	arm_mesh.radius = 0.13
+	arm_mesh.height = 0.9
+	arm.mesh = arm_mesh
+	arm.position = Vector3(0.48, 1.45, -0.45)
+	arm.rotation_degrees = Vector3(-48, 0, -35)
+	arm.material_override = skin_mat
+	sisyphus.add_child(arm)
+	boulder = Node3D.new()
+	boulder.position = Vector3(0.15, 1.15, -1.15)
+	add_child(boulder)
+	var rock := MeshInstance3D.new()
+	var rock_mesh := SphereMesh.new()
+	rock_mesh.radius = 0.95
+	rock_mesh.height = 1.9
+	rock.mesh = rock_mesh
+	rock.material_override = _material(Color("77716a"))
+	boulder.add_child(rock)
+
+func _material(color: Color) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.roughness = 0.92
+	return mat
+
+func _animate_climb(delta: float, speed: float) -> void:
+	if is_instance_valid(sisyphus):
+		var bob := sin(Time.get_ticks_msec() * 0.012) * 0.035 if active_push and stamina > 0.0 else 0.0
+		sisyphus.position.y = 1.0 + bob
+	if is_instance_valid(boulder):
+		boulder.position.z = -1.15 - fmod(distance_m * 0.08, 3.0)
+		boulder.rotation.x -= speed * delta * 0.45
+
+func _build_ui() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	var panel := PanelContainer.new()
+	panel.position = Vector2(18, 18)
+	panel.custom_minimum_size = Vector2(310, 142)
+	layer.add_child(panel)
+	var stats := VBoxContainer.new()
+	panel.add_child(stats)
+	ui_label = Label.new()
+	ui_label.add_theme_font_size_override("font_size", 17)
+	stats.add_child(ui_label)
+	stamina_bar = ProgressBar.new()
+	stamina_bar.min_value = 0
+	stamina_bar.max_value = 100
+	stamina_bar.show_percentage = true
+	stamina_bar.custom_minimum_size = Vector2(280, 18)
+	stats.add_child(stamina_bar)
+	var hint := Label.new()
+	hint.text = "Maintenir clic gauche ou ESPACE : pousser"
+	hint.position = Vector2(18, 170)
+	layer.add_child(hint)
+	var upgrades := PanelContainer.new()
+	upgrades.position = Vector2(18, 215)
+	upgrades.custom_minimum_size = Vector2(310, 190)
+	layer.add_child(upgrades)
+	upgrade_panel = VBoxContainer.new()
+	upgrades.add_child(upgrade_panel)
+	var heading := Label.new()
+	heading.text = "AMÉLIORATIONS"
+	heading.add_theme_font_size_override("font_size", 16)
+	upgrade_panel.add_child(heading)
+	_add_upgrade_button("arms", "Bras endurcis")
+	_add_upgrade_button("method", "Méthode de poussée")
+	_add_upgrade_button("rest", "Récupération")
+	event_panel = PanelContainer.new()
+	event_panel.visible = false
+	event_panel.set_anchors_preset(Control.PRESET_CENTER)
+	event_panel.position = Vector2(-260, -125)
+	event_panel.custom_minimum_size = Vector2(520, 250)
+	layer.add_child(event_panel)
+	var event_box := VBoxContainer.new()
+	event_panel.add_child(event_box)
+	event_title = Label.new()
+	event_title.add_theme_font_size_override("font_size", 21)
+	event_box.add_child(event_title)
+	event_text = Label.new()
+	event_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	event_box.add_child(event_text)
+	event_buttons = HBoxContainer.new()
+	event_box.add_child(event_buttons)
+
+func _add_upgrade_button(key: String, title: String) -> void:
+	var button := Button.new()
+	button.text = title
+	button.pressed.connect(_buy_upgrade.bind(key))
+	upgrade_panel.add_child(button)
+
+func _buy_upgrade(key: String) -> void:
+	var level: int = int(upgrade_levels[key])
+	var cost := _upgrade_cost(key, level)
+	if effort < cost:
+		return
+	effort -= cost
+	upgrade_levels[key] = level + 1
+	match key:
+		"arms": push_power += 0.75
+		"method": passive_power += 0.12
+		"rest": stamina_recovery += 2.5
+	_update_ui()
+	_save_game()
+
+func _upgrade_cost(key: String, level: int) -> float:
+	var base := 25.0
+	match key:
+		"method": base = 35.0
+		"rest": base = 30.0
+	return base * pow(1.65, level)
+
+func _update_ui() -> void:
+	if not is_instance_valid(ui_label):
+		return
+	ui_label.text = "SISYPHE\nDistance : %.1f m\nEffort disponible : %.1f\nSavoir : %.1f\nÉclats : %d" % [distance_m, effort, knowledge, stone_fragments]
+	stamina_bar.value = stamina
+	for child in upgrade_panel.get_children():
+		if child is Button:
+			var key := ""
+			if child.text.begins_with("Bras endurcis"): key = "arms"
+			elif child.text.begins_with("Méthode"): key = "method"
+			elif child.text.begins_with("Récupération"): key = "rest"
+			if key != "":
+				var level: int = int(upgrade_levels[key])
+				child.disabled = effort < _upgrade_cost(key, level)
+				var names := {"arms":"Bras endurcis", "method":"Méthode de poussée", "rest":"Récupération"}
+				child.text = "%s Nv.%d — coût %.0f" % [names[key], level, _upgrade_cost(key, level)]
+
+func _show_event(data: Dictionary) -> void:
+	event_title.text = str(data.get("title", "Un événement"))
+	event_text.text = str(data.get("text", ""))
+	for child in event_buttons.get_children():
+		child.queue_free()
+	for i in range(data.get("choices", []).size()):
+		var button := Button.new()
+		button.text = str(data.choices[i])
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.pressed.connect(_choose_event.bind(int(data.get("id", 0)), i))
+		event_buttons.add_child(button)
+	event_panel.visible = true
+	active_push = false
+
+func _choose_event(event_id: int, choice_index: int) -> void:
+	match event_id:
+		1:
+			if choice_index == 0: effort += 20.0
+			else: knowledge += 5.0
+		2:
+			if choice_index == 0:
+				knowledge += 12.0
+				passive_power += 0.08
+			else: effort += 35.0
+		3:
+			if choice_index == 0: push_power += 1.0
+			else: knowledge += 18.0
+		4:
+			if choice_index == 0: effort += 80.0
+			else: knowledge += 30.0
+	event_panel.visible = false
+	_update_ui()
+	_save_game()
+
+func _save_game() -> void:
+	var data := {"distance_m": distance_m, "effort": effort, "knowledge": knowledge, "stone_fragments": stone_fragments, "stamina": stamina, "upgrade_levels": upgrade_levels, "seen_events": events.seen if is_instance_valid(events) else {}}
+	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if file:
+		file.store_string(JSON.stringify(data))
+
+func _load_game() -> void:
+	if not FileAccess.file_exists(SAVE_PATH): return
+	var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	if file == null: return
+	var parsed = JSON.parse_string(file.get_as_text())
+	if typeof(parsed) != TYPE_DICTIONARY: return
+	distance_m = float(parsed.get("distance_m", 0.0))
+	effort = float(parsed.get("effort", 0.0))
+	knowledge = float(parsed.get("knowledge", 0.0))
+	stone_fragments = int(parsed.get("stone_fragments", 0))
+	next_fragment_distance = (floor(distance_m / 100.0) + 1.0) * 100.0
+	stamina = clampf(float(parsed.get("stamina", 100.0)), 0.0, 100.0)
+	var saved_levels: Dictionary = parsed.get("upgrade_levels", {})
+	for key in upgrade_levels.keys():
+		upgrade_levels[key] = int(saved_levels.get(key, 0))
+	push_power += float(upgrade_levels["arms"]) * 0.75
+	passive_power += float(upgrade_levels["method"]) * 0.12
+	stamina_recovery += float(upgrade_levels["rest"]) * 2.5
+	last_zone = int(distance_m / 500.0)
+	if is_instance_valid(events):
+		events.seen = parsed.get("seen_events", {})
+	if is_instance_valid(zone):
+		zone.set_zone(last_zone)
