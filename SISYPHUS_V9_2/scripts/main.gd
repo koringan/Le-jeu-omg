@@ -688,6 +688,36 @@ func _build_sisyphus() -> void:
 		facet.position = facet_data
 		facet.material_override = rock_facets
 		boulder.add_child(facet)
+	# Veines minérales sombres et éclats de quartz : détails fixés au rocher physique.
+	var fissure_mat := _material(Color("393b3e"))
+	var fissure_mesh := CapsuleMesh.new()
+	fissure_mesh.radius = 0.026
+	fissure_mesh.height = 0.58
+	for fissure_data in [Vector3(0.28, 0.56, 0.58), Vector3(-0.48, 0.12, 0.62), Vector3(0.12, -0.48, 0.68)]:
+		var fissure := MeshInstance3D.new()
+		fissure.mesh = fissure_mesh
+		fissure.position = fissure_data
+		fissure.rotation_degrees = Vector3(0.0, 0.0, 28.0 if fissure_data.x > 0.0 else -34.0)
+		fissure.material_override = fissure_mat
+		boulder.add_child(fissure)
+	var quartz_mat := StandardMaterial3D.new()
+	quartz_mat.albedo_color = Color("d5b77d")
+	quartz_mat.roughness = 0.32
+	quartz_mat.metallic = 0.18
+	quartz_mat.emission_enabled = true
+	quartz_mat.emission = Color("9b7040")
+	quartz_mat.emission_energy_multiplier = 0.28
+	for crystal_data in [Vector3(0.58, 0.28, 0.48), Vector3(-0.22, 0.62, 0.52), Vector3(-0.58, -0.28, 0.38)]:
+		var crystal := MeshInstance3D.new()
+		var crystal_mesh := CylinderMesh.new()
+		crystal_mesh.top_radius = 0.015
+		crystal_mesh.bottom_radius = 0.075
+		crystal_mesh.height = 0.22
+		crystal.mesh = crystal_mesh
+		crystal.position = crystal_data
+		crystal.rotation_degrees = Vector3(0.0, 0.0, -18.0)
+		crystal.material_override = quartz_mat
+		boulder.add_child(crystal)
 	dust_particles = CPUParticles3D.new()
 	dust_particles.name = "PushingDust"
 	dust_particles.amount = 28

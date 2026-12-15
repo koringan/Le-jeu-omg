@@ -1,3 +1,7 @@
+# V10.45 — Minéraux et fractures du rocher
+- Ajout de veines de fracture et de petits éclats de quartz fixés au rocher physique.
+- Matériaux réutilisés pour les détails, sans éclairage dynamique supplémentaire ni coût de simulation.
+
 # V10.44 — Tissu vivant et finition du personnage
 - Ajout d’un pan d’écharpe arrière animé par le vent et le mouvement de poussée, avec une réaction renforcée pendant la poussée héroïque.
 - Animation procédurale à faible coût : un seul mesh supplémentaire, sans squelette, simulation de tissu ni shader dédié.

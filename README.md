@@ -4,7 +4,7 @@ Jeu incremental 3D inspiré du mythe de Sisyphe, développé avec Godot 4.x.
 
 ## Version de travail
 
-**V10.44** — tutoriel de première partie, paramètres accessibles depuis la pause, progression active et passive, rocher physique, quatre biomes aux silhouettes différenciées, quatre branches de compétences, spécialisations et maîtrises, synergies, automatisations visibles, événements mythologiques, prestige, sauvegarde et gains hors ligne.
+**V10.45** — tutoriel de première partie, paramètres accessibles depuis la pause, progression active et passive, rocher physique, quatre biomes aux silhouettes différenciées, quatre branches de compétences, spécialisations et maîtrises, synergies, automatisations visibles, événements mythologiques, prestige, sauvegarde et gains hors ligne.
 
 Le projet Godot est dans [SISYPHUS_V9_2/](SISYPHUS_V9_2/). Le nom historique du dossier est conservé pour ne pas casser les chemins et les workflows.
 
