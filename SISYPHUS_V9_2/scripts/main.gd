@@ -506,7 +506,7 @@ func _perform_prestige() -> void:
 	passive_power = 0.18 + float(divine_favor) * 0.12
 	passive_knowledge = 0.04 + float(divine_favor) * 0.01
 	stamina_recovery = 7.0
-	upgrade_levels = {"arms": 0, "method": 0, "rest": 0, "stonework": 0, "assistant": 0, "winch": 0}
+	upgrade_levels = {"arms": 0, "method": 0, "rest": 0, "stonework": 0, "assistant": 0, "winch": 0, "scribe": 0}
 	_rebuild_assistants()
 	_rebuild_winches()
 	_rebuild_scribe_station()
@@ -591,10 +591,12 @@ func _load_game() -> void:
 		if elapsed >= 60.0:
 			var previous_distance := distance_m
 			var offline_gain := passive_power * elapsed
+			var offline_knowledge := passive_knowledge * elapsed
 			distance_m += offline_gain
 			effort += offline_gain
+			knowledge += offline_knowledge
 			stone_fragments += maxi(0, int(floor(distance_m / 100.0)) - int(floor(previous_distance / 100.0)))
-			offline_summary = "Hors ligne : +%.1f m / +%.1f effort" % [offline_gain, offline_gain]
+			offline_summary = "Hors ligne : +%.1f m / +%.1f effort / +%.1f savoir" % [offline_gain, offline_gain, offline_knowledge]
 	last_zone = int(distance_m / 500.0)
 	if is_instance_valid(events):
 		events.seen = parsed.get("seen_events", {})
