@@ -17,7 +17,7 @@ var active_push := false
 var push_power := 2.4
 var passive_power := 0.18
 var stamina_recovery := 7.0
-var upgrade_levels := {"arms": 0, "method": 0, "rest": 0, "stonework": 0, "assistant": 0}
+var upgrade_levels := {"arms": 0, "method": 0, "rest": 0, "stonework": 0, "assistant": 0, "winch": 0}
 var last_zone := -1
 var sisyphus: Node3D
 var boulder: Node3D
@@ -202,6 +202,44 @@ func _rebuild_assistants() -> void:
 		helper.add_child(arm)
 		assistants.append(helper)
 
+func _rebuild_winches() -> void:
+	for machine in winches:
+		if is_instance_valid(machine):
+			machine.queue_free()
+	winches.clear()
+	winch_drums.clear()
+	for i in range(int(upgrade_levels.get("winch", 0))):
+		var machine := Node3D.new()
+		machine.position = Vector3(-2.5 - float(i % 2) * 0.8, 0.0, 0.2 + float(i / 2) * 1.0)
+		add_child(machine)
+		var base := MeshInstance3D.new()
+		var base_mesh := BoxMesh.new()
+		base_mesh.size = Vector3(1.8, 0.22, 0.8)
+		base.mesh = base_mesh
+		base.position.y = 0.2
+		base.material_override = _material(Color("806044"))
+		machine.add_child(base)
+		for side in [-1.0, 1.0]:
+			var support := MeshInstance3D.new()
+			var support_mesh := BoxMesh.new()
+			support_mesh.size = Vector3(0.18, 1.25, 0.2)
+			support.mesh = support_mesh
+			support.position = Vector3(side * 0.58, 0.82, 0.0)
+			support.material_override = _material(Color("9a7652"))
+			machine.add_child(support)
+		var drum := MeshInstance3D.new()
+		var drum_mesh := CylinderMesh.new()
+		drum_mesh.top_radius = 0.34
+		drum_mesh.bottom_radius = 0.34
+		drum_mesh.height = 0.82
+		drum.mesh = drum_mesh
+		drum.position.y = 1.05
+		drum.rotation.z = deg_to_rad(90.0)
+		drum.material_override = _material(Color("b18a5e"))
+		machine.add_child(drum)
+		winches.append(machine)
+		winch_drums.append(drum)
+
 func _animate_climb(delta: float, speed: float) -> void:
 	if is_instance_valid(sisyphus):
 		var bob := sin(Time.get_ticks_msec() * 0.012) * 0.035 if active_push and stamina > 0.0 else 0.0
@@ -213,6 +251,9 @@ func _animate_climb(delta: float, speed: float) -> void:
 		if is_instance_valid(assistants[i]):
 			assistants[i].position.y = sin(Time.get_ticks_msec() * 0.006 + float(i)) * 0.025
 			assistants[i].position.z = 0.65 + float(i / 3) * 0.55 - fmod(distance_m * 0.08, 3.0)
+	for drum in winch_drums:
+		if is_instance_valid(drum):
+			drum.rotation.x += speed * delta * 1.5
 
 func _build_ui() -> void:
 	var layer := CanvasLayer.new()
@@ -238,7 +279,7 @@ func _build_ui() -> void:
 	layer.add_child(hint)
 	var upgrades := PanelContainer.new()
 	upgrades.position = Vector2(18, 215)
-	upgrades.custom_minimum_size = Vector2(310, 310)
+	upgrades.custom_minimum_size = Vector2(310, 360)
 	layer.add_child(upgrades)
 	upgrade_panel = VBoxContainer.new()
 	upgrades.add_child(upgrade_panel)
@@ -251,6 +292,7 @@ func _build_ui() -> void:
 	_add_upgrade_button("rest", "Récupération")
 	_add_upgrade_button("stonework", "Atelier de pierre")
 	_add_upgrade_button("assistant", "Aide mécanique")
+	_add_upgrade_button("winch", "Treuil de fortune")
 	prestige_button = Button.new()
 	prestige_button.text = "Offrande aux dieux"
 	prestige_button.pressed.connect(_perform_prestige)
@@ -293,6 +335,12 @@ func _buy_upgrade(key: String) -> void:
 			return
 		knowledge -= knowledge_cost
 		passive_power += 0.22
+	elif key == "winch":
+		var winch_cost := _winch_cost(level)
+		if stone_fragments < winch_cost:
+			return
+		stone_fragments -= winch_cost
+		passive_power += 0.42
 	else:
 		var cost := _upgrade_cost(key, level)
 		if effort < cost:
@@ -305,8 +353,12 @@ func _buy_upgrade(key: String) -> void:
 	upgrade_levels[key] = level + 1
 	if key == "assistant":
 		_rebuild_assistants()
+	_rebuild_winches()
 	_update_ui()
 	_save_game()
+
+func _winch_cost(level: int) -> int:
+	return int(ceil(12.0 * pow(1.75, level)))
 
 func _assistant_cost(level: int) -> int:
 	return int(ceil(10.0 * pow(1.7, level)))
@@ -338,6 +390,7 @@ func _update_ui() -> void:
 			elif child.text.begins_with("Récupération"): key = "rest"
 			elif child.text.begins_with("Atelier de pierre"): key = "stonework"
 			elif child.text.begins_with("Aide mécanique"): key = "assistant"
+			elif child.text.begins_with("Treuil de fortune"): key = "winch"
 			if key != "":
 				var level: int = int(upgrade_levels[key])
 				if key == "stonework":
@@ -346,6 +399,9 @@ func _update_ui() -> void:
 				elif key == "assistant":
 					child.disabled = knowledge < _assistant_cost(level)
 					child.text = "Aide mécanique Nv.%d — %d savoir" % [level, _assistant_cost(level)]
+				elif key == "winch":
+					child.disabled = stone_fragments < _winch_cost(level)
+					child.text = "Treuil de fortune Nv.%d — %d éclats" % [level, _winch_cost(level)]
 				else:
 					child.disabled = effort < _upgrade_cost(key, level)
 					var names := {"arms":"Bras endurcis", "method":"Méthode de poussée", "rest":"Récupération"}
@@ -368,6 +424,7 @@ func _perform_prestige() -> void:
 	stamina_recovery = 7.0
 	upgrade_levels = {"arms": 0, "method": 0, "rest": 0, "stonework": 0, "assistant": 0}
 	_rebuild_assistants()
+	_rebuild_winches()
 	if is_instance_valid(events):
 		events.seen.clear()
 	last_zone = 0
