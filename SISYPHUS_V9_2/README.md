@@ -1,6 +1,11 @@
-# SISYPHUS – An Incremental Myth | V10.33
+# SISYPHUS – An Incremental Myth | V10.34
 
 Prototype Godot 4.x d'un incremental 3D inspiré du mythe de Sisyphe.
+
+## V10.34 — Dernier acte de l’ascension
+- Ajout de deux événements mythologiques aux paliers de 4 500 m et 5 000 m : l’Épreuve du Tartare et le Dernier verrou.
+- Les choix offrent des récompenses distinctes en faveur divine, savoir, force ou automatisation.
+- Ajout d’un septième serment à 5 000 m, avec 750 effort, 80 savoir et 12 éclats.
 
 ## V10.33 — Retour visuel de la poussée héroïque
 - Pendant les 5 secondes de capacité, les particules deviennent plus nombreuses et plus lumineuses ; la poussière tire vers l’or pâle.
@@ -46,7 +51,7 @@ Prototype Godot 4.x d'un incremental 3D inspiré du mythe de Sisyphe.
 - Nom du biome courant et progression vers la prochaine zone, avec indication de la dernière étape.
 - Arbre de compétences organisé en trois branches : Force & Endurance, Ingénierie & Automatisation, Savoir & Mémoire. Les nœuds Méthode, Récupération, Aide mécanique et Treuil ont des prérequis réels ; les boutons et infobulles indiquent les verrous.
 - Sept améliorations : force, méthode, récupération, atelier de pierre, aides mécaniques, treuils et scribe. Chaque bouton affiche son effet, son niveau et le coût du prochain achat.
-- Six serments de progression entre 250 et 4 000 mètres, avec récompenses en effort, savoir et éclats ; panneau dédié en haut à droite affichant la progression et les gains du prochain serment. Les serments sont sauvegardés, calculés aussi après les gains hors ligne et réinitialisés au prestige.
+- Sept serments de progression entre 250 et 5 000 mètres, avec récompenses en effort, savoir et éclats ; panneau dédié en haut à droite affichant la progression et les gains du prochain serment. Les serments sont sauvegardés, calculés aussi après les gains hors ligne et réinitialisés au prestige.
 - Ressources : effort disponible, savoir et éclats de pierre.
 - Journal des chroniques : conserve les choix narratifs et les prestiges, jusqu'aux 40 événements les plus récents, avec sauvegarde persistante.
 - Huit événements narratifs déclenchés au fil des zones, avec choix et conséquences distinctes : endurance, automatisation, force, savoir et faveur divine permanente.

@@ -1,3 +1,8 @@
+## V10.34 — Dernier acte de l’ascension
+- Ajout de deux événements mythologiques aux paliers de 4 500 m et 5 000 m.
+- Récompenses alternatives en faveur divine, savoir, force ou automatisation.
+- Ajout du serment final à 5 000 m avec récompenses dédiées.
+
 ## V10.33 — Feedback visuel de la capacité héroïque
 - Intensification temporaire de la poussière et de sa couleur pendant la capacité.
 - Animation corporelle accélérée et accentuée durant la poussée héroïque.

@@ -1,5 +1,7 @@
 extends Node3D
 
+# V10.34: extend the ascent with two late-game mythic events and a final oath.
+
 # V10.33: heroic burst animation and stronger particle feedback.
 
 # V10.32: timed Heroic Burst ability, cooldown and tactical stamina cost.
@@ -122,7 +124,8 @@ const MILESTONES := [
 	{"distance":1250, "name":"Les mains du bâtisseur", "effort":150.0, "knowledge":15.0, "fragments":3},
 	{"distance":1750, "name":"L'épreuve du seuil", "effort":200.0, "knowledge":20.0, "fragments":4},
 	{"distance":2500, "name":"Au-delà du châtiment", "effort":300.0, "knowledge":30.0, "fragments":5},
-	{"distance":4000, "name":"Le chemin sans fin", "effort":500.0, "knowledge":50.0, "fragments":8}
+	{"distance":4000, "name":"Le chemin sans fin", "effort":500.0, "knowledge":50.0, "fragments":8},
+	{"distance":5000, "name":"Le dernier serment", "effort":750.0, "knowledge":80.0, "fragments":12}
 ]
 
 func _ready() -> void:
@@ -1668,6 +1671,19 @@ func _choose_event(event_id: int, choice_index: int) -> void:
 			else:
 				stamina = 100.0
 				effort += 250.0
+		9:
+			if choice_index == 0:
+				divine_favor += 3
+			else:
+				knowledge += 120.0
+				passive_knowledge += 0.08
+		10:
+			if choice_index == 0:
+				push_power += 2.0
+				effort += 200.0
+			else:
+				passive_power += 0.65
+				stone_fragments += 6
 	event_panel.visible = false
 	_play_sfx(event_sfx)
 	_update_ui()
