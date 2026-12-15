@@ -1,7 +1,7 @@
-## V13.0 — Autel de conversion des ressources
-- Débloqué à 3 000 m, l’autel échange effort, savoir et éclats.
-- Trois recettes à taux volontairement déficitaires en boucle pour débloquer une ressource sans créer d’arbitrage infini.
-- Boutons désactivés selon les ressources disponibles ; chaque échange est inscrit dans la chronique et sauvegardé.
+## V13.1 — Synergies économiques
+- Les échanges de l’autel dépendent de la spécialisation, de la doctrine et du pacte divin.
+- Champion favorise le savoir, Ingénieur l’effort, Chroniqueur les éclats, Oracle toutes les conversions.
+- Les doctrines et pactes ajoutent de petits bonus ciblés ; les taux restent déficitaires en boucle et sont affichés en temps réel.
 
 ## V10.65 — Résonances divines
 - Combinaisons de pactes, spécialisations et doctrines avec bonus supplémentaires et contreparties atténuées.

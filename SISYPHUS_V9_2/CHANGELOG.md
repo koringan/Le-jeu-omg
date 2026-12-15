@@ -1,3 +1,8 @@
+# V13.1 — Synergies de conversion
+- Spécialisations : Champion +10 % savoir, Ingénieur +15 % effort, Chroniqueur +15 % éclats, Oracle +5 % sur tout.
+- Doctrines et pactes divins ajoutent des bonus ciblés selon leur identité.
+- Les boutons affichent les rendements effectifs ; aucune boucle de conversion ne génère de valeur nette.
+
 # V13.0 — Économie et conversion
 - Autel d’échange débloqué à 3 000 m.
 - 300 effort → 20 savoir ; 60 savoir → 15 éclats ; 30 éclats → 250 effort.

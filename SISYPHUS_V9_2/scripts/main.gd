@@ -2583,6 +2583,9 @@ func _update_ui() -> void:
 	if is_instance_valid(conversion_status_label):
 		var exchange_unlocked := distance_m >= 3000.0
 		conversion_status_label.text = "Autel actif : convertis tes ressources sans créer de valeur gratuitement." if exchange_unlocked else "Autel scellé — %.0f m restantes." % maxf(0.0, 3000.0 - distance_m)
+		conversion_effort_button.text = "300 effort → %.0f savoir" % (20.0 * _exchange_multiplier("knowledge"))
+		conversion_knowledge_button.text = "60 savoir → %d éclats" % roundi(15.0 * _exchange_multiplier("fragments"))
+		conversion_fragments_button.text = "30 éclats → %.0f effort" % (250.0 * _exchange_multiplier("effort"))
 		conversion_effort_button.disabled = not exchange_unlocked or effort < 300.0
 		conversion_knowledge_button.disabled = not exchange_unlocked or knowledge < 60.0
 		conversion_fragments_button.disabled = not exchange_unlocked or stone_fragments < 30
@@ -2793,12 +2796,32 @@ func _update_ui() -> void:
 		divine_node_button.tooltip_text = "%s\nNiveau actuel : %d → %d\nEffet : %s par niveau\nFaveur disponible : %d\nCoût : %d" % [god_names[god_key], divine_level, divine_level + 1, god_effects[god_key], divine_available, divine_cost]
 		divine_node_button.disabled = divine_available < divine_cost
 
+func _exchange_multiplier(kind: String) -> float:
+	var multiplier := 1.0
+	if specialization == "oracle":
+		multiplier *= 1.05
+	match specialization:
+		"champion":
+			if kind == "knowledge": multiplier *= 1.10
+		"engineer":
+			if kind == "effort": multiplier *= 1.15
+		"chronicler":
+			if kind == "fragments": multiplier *= 1.15
+	if automation_doctrine == "traction" and kind == "effort": multiplier *= 1.05
+	if automation_doctrine == "archive" and kind == "fragments": multiplier *= 1.08
+	if automation_doctrine == "cooperative" and kind == "effort": multiplier *= 1.05
+	if divine_pact == "zeus" and kind == "knowledge": multiplier *= 1.05
+	if divine_pact == "athena" and kind == "fragments": multiplier *= 1.05
+	if divine_pact == "hephaestus" and kind == "effort": multiplier *= 1.05
+	return multiplier
+
 func _exchange_effort_to_knowledge() -> void:
 	if distance_m < 3000.0 or effort < 300.0:
 		return
 	effort -= 300.0
-	knowledge += 20.0
-	chronicle_entries.append("%.0f m — Autel : 300 effort convertis en 20 savoir." % distance_m)
+	var output := 20.0 * _exchange_multiplier("knowledge")
+	knowledge += output
+	chronicle_entries.append("%.0f m — Autel : 300 effort convertis en %.0f savoir." % [distance_m, output])
 	_play_sfx(purchase_sfx)
 	_update_ui()
 	_save_game()
@@ -2807,8 +2830,9 @@ func _exchange_knowledge_to_fragments() -> void:
 	if distance_m < 3000.0 or knowledge < 60.0:
 		return
 	knowledge -= 60.0
-	stone_fragments += 15
-	chronicle_entries.append("%.0f m — Autel : 60 savoir convertis en 15 éclats." % distance_m)
+	var output := maxi(1, roundi(15.0 * _exchange_multiplier("fragments")))
+	stone_fragments += output
+	chronicle_entries.append("%.0f m — Autel : 60 savoir convertis en %d éclats." % [distance_m, output])
 	_play_sfx(purchase_sfx)
 	_update_ui()
 	_save_game()
@@ -2817,8 +2841,9 @@ func _exchange_fragments_to_effort() -> void:
 	if distance_m < 3000.0 or stone_fragments < 30:
 		return
 	stone_fragments -= 30
-	effort += 250.0
-	chronicle_entries.append("%.0f m — Autel : 30 éclats convertis en 250 effort." % distance_m)
+	var output := 250.0 * _exchange_multiplier("effort")
+	effort += output
+	chronicle_entries.append("%.0f m — Autel : 30 éclats convertis en %.0f effort." % [distance_m, output])
 	_play_sfx(purchase_sfx)
 	_update_ui()
 	_save_game()
