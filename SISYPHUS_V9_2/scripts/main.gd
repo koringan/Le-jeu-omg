@@ -2131,7 +2131,7 @@ func _update_ui() -> void:
 	if is_instance_valid(legacy_status_label):
 		legacy_status_label.text = "MÉMOIRE DES ASCENSIONS — Champion %d/10 · Ingénieur %d/10 · Chroniqueur %d/10 · Oracle %d/10\nChaque rang hérité est permanent : +2,5 %% à sa voie (Oracle +1 %% à tout ; Champion +1,5 %% récupération)." % [int(ascension_legacy["champion"]), int(ascension_legacy["engineer"]), int(ascension_legacy["chronicler"]), int(ascension_legacy["oracle"])]
 	if is_instance_valid(specialization_trial_label):
-		specialization_trial_label.text = _specialization_trial_status() + ("\\n✓ ÉPREUVE ACCOMPLIE — +2 faveurs au prochain prestige" if _specialization_trial_completed() else "\\nÉpreuve non terminée : le prestige reste possible sans bonus.")
+		specialization_trial_label.text = _specialization_trial_status() + ("\n✓ ÉPREUVE ACCOMPLIE — +2 faveurs au prochain prestige" if _specialization_trial_completed() else "\nÉpreuve non terminée : le prestige reste possible sans bonus.")
 	if is_instance_valid(ascension_history_label):
 		var history_lines: Array[String] = ["REGISTRE DES ASCENSIONS — les 5 dernières traces"]
 		var shown := mini(5, ascension_records.size())
