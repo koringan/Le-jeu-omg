@@ -412,7 +412,7 @@ func _choose_event(event_id: int, choice_index: int) -> void:
 	_save_game()
 
 func _save_game() -> void:
-	var data := {"distance_m": distance_m, "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "stone_fragments": stone_fragments, "stamina": stamina, "upgrade_levels": upgrade_levels, "seen_events": events.seen if is_instance_valid(events) else {}, "saved_at": int(Time.get_unix_time_from_system())}
+	var data := {"distance_m": distance_m, "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "stone_fragments": stone_fragments, "stamina": stamina, "upgrade_levels": upgrade_levels, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "stamina_recovery": stamina_recovery, "saved_at": int(Time.get_unix_time_from_system())}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file:
 		file.store_string(JSON.stringify(data))
@@ -433,13 +433,14 @@ func _load_game() -> void:
 	var saved_levels: Dictionary = parsed.get("upgrade_levels", {})
 	for key in upgrade_levels.keys():
 		upgrade_levels[key] = int(saved_levels.get(key, 0))
-	push_power += float(divine_favor) * 0.08
-	passive_power += float(divine_favor) * 0.12
-	push_power += float(upgrade_levels["arms"]) * 0.75
-	passive_power += float(upgrade_levels["method"]) * 0.12
-	stamina_recovery += float(upgrade_levels["rest"]) * 2.5
-	passive_power += float(upgrade_levels["stonework"]) * 0.18
-	passive_power += float(upgrade_levels["assistant"]) * 0.22
+	if parsed.has("push_power") and parsed.has("passive_power") and parsed.has("stamina_recovery"):
+		push_power = float(parsed.get("push_power", 2.4))
+		passive_power = float(parsed.get("passive_power", 0.18))
+		stamina_recovery = float(parsed.get("stamina_recovery", 7.0))
+	else:
+		push_power = 2.4 + float(divine_favor) * 0.08 + float(upgrade_levels["arms"]) * 0.75
+		passive_power = 0.18 + float(divine_favor) * 0.12 + float(upgrade_levels["method"]) * 0.12 + float(upgrade_levels["stonework"]) * 0.18 + float(upgrade_levels["assistant"]) * 0.22
+		stamina_recovery = 7.0 + float(upgrade_levels["rest"]) * 2.5
 	var saved_at := int(parsed.get("saved_at", 0))
 	if saved_at > 0:
 		var elapsed := clampf(float(Time.get_unix_time_from_system() - saved_at), 0.0, 28800.0)
