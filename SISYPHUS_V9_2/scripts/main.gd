@@ -68,6 +68,10 @@ var camera_zoom := 1.0
 var game_paused := false
 var pause_panel: PanelContainer
 var pause_status_label: Label
+var chronicle_button: Button
+var chronicle_panel: PanelContainer
+var chronicle_text: Label
+var chronicle_entries: Array[String] = []
 const CLIMB_SLOPE := 0.1405408
 const WORLD_UNITS_PER_METER := 0.08
 const WORLD_Z_PER_METER := 0.0792208
@@ -791,6 +795,60 @@ func _build_ui() -> void:
 	save_button.pressed.connect(_save_from_pause)
 	pause_box.add_child(save_button)
 
+	chronicle_button = Button.new()
+	chronicle_button.text = "CHRONIQUES"
+	chronicle_button.position = Vector2(-230, 18)
+	chronicle_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	chronicle_button.custom_minimum_size = Vector2(100, 38)
+	chronicle_button.pressed.connect(_toggle_chronicle)
+	layer.add_child(chronicle_button)
+
+	chronicle_panel = PanelContainer.new()
+	chronicle_panel.visible = false
+	chronicle_panel.set_anchors_preset(Control.PRESET_CENTER)
+	chronicle_panel.position = Vector2(-330, -230)
+	chronicle_panel.custom_minimum_size = Vector2(660, 460)
+	chronicle_panel.z_index = 30
+	layer.add_child(chronicle_panel)
+	var chronicle_box := VBoxContainer.new()
+	chronicle_panel.add_child(chronicle_box)
+	var chronicle_heading := Label.new()
+	chronicle_heading.text = "CHRONIQUES DE L’ASCENSION"
+	chronicle_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	chronicle_heading.add_theme_font_size_override("font_size", 21)
+	chronicle_box.add_child(chronicle_heading)
+	chronicle_text = Label.new()
+	chronicle_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	chronicle_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	chronicle_text.text = "Aucune chronique pour le moment. Les choix des dieux apparaîtront ici."
+	var chronicle_scroll := ScrollContainer.new()
+	chronicle_scroll.custom_minimum_size = Vector2(630, 350)
+	chronicle_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	chronicle_scroll.add_child(chronicle_text)
+	chronicle_box.add_child(chronicle_scroll)
+	var close_chronicle := Button.new()
+	close_chronicle.text = "Fermer les chroniques"
+	close_chronicle.pressed.connect(_toggle_chronicle)
+	chronicle_box.add_child(close_chronicle)
+
+func _toggle_chronicle() -> void:
+	if not is_instance_valid(chronicle_panel):
+		return
+	chronicle_panel.visible = not chronicle_panel.visible
+	if chronicle_panel.visible:
+		_refresh_chronicle()
+
+func _refresh_chronicle() -> void:
+	if not is_instance_valid(chronicle_text):
+		return
+	if chronicle_entries.is_empty():
+		chronicle_text.text = "Aucune chronique pour le moment. Les choix des dieux apparaîtront ici."
+		return
+	var lines: Array[String] = ["Les traces de cette ascension, du premier pas au dernier serment :", ""]
+	for index in range(chronicle_entries.size() - 1, -1, -1):
+		lines.append("• " + chronicle_entries[index])
+	chronicle_text.text = "\n".join(lines)
+
 func _toggle_pause() -> void:
 	_set_pause_state(not game_paused)
 
@@ -1025,6 +1083,7 @@ func _perform_prestige() -> void:
 	if distance_m < 2000.0:
 		return
 	var gained := maxi(1, int(floor(sqrt(distance_m / 1000.0))))
+	chronicle_entries.append("%.0f m — Prestige : les dieux accordent %d faveur(s) divine(s)." % [distance_m, gained])
 	divine_favor += gained
 	distance_m = 0.0
 	if is_instance_valid(boulder):
@@ -1077,6 +1136,16 @@ func _show_event(data: Dictionary) -> void:
 	active_push = false
 
 func _choose_event(event_id: int, choice_index: int) -> void:
+	var chosen_text := "Choix inconnu"
+	if choice_index >= 0 and choice_index < event_buttons.get_child_count():
+		var chosen_button := event_buttons.get_child(choice_index) as Button
+		if is_instance_valid(chosen_button):
+			chosen_text = chosen_button.text
+	chronicle_entries.append("%.0f m — %s : %s" % [distance_m, event_title.text, chosen_text])
+	if chronicle_entries.size() > 40:
+		chronicle_entries.pop_front()
+	if is_instance_valid(chronicle_panel) and chronicle_panel.visible:
+		_refresh_chronicle()
 	match event_id:
 		1:
 			if choice_index == 0: effort += 20.0
@@ -1129,7 +1198,7 @@ func _choose_event(event_id: int, choice_index: int) -> void:
 	_save_game()
 
 func _save_game() -> void:
-	var data := {"distance_m": distance_m, "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "stone_fragments": stone_fragments, "stamina": stamina, "push_momentum": push_momentum, "upgrade_levels": upgrade_levels, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "milestones_claimed": milestone_claimed, "saved_at": int(Time.get_unix_time_from_system())}
+	var data := {"distance_m": distance_m, "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "stone_fragments": stone_fragments, "stamina": stamina, "push_momentum": push_momentum, "upgrade_levels": upgrade_levels, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "milestones_claimed": milestone_claimed, "chronicle_entries": chronicle_entries, "saved_at": int(Time.get_unix_time_from_system())}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file:
 		file.store_string(JSON.stringify(data))
@@ -1147,6 +1216,9 @@ func _load_game() -> void:
 	knowledge = float(parsed.get("knowledge", 0.0))
 	divine_favor = int(parsed.get("divine_favor", 0))
 	stone_fragments = int(parsed.get("stone_fragments", 0))
+	chronicle_entries.clear()
+	for entry in parsed.get("chronicle_entries", []):
+		chronicle_entries.append(str(entry))
 	next_fragment_distance = (floor(distance_m / 100.0) + 1.0) * 100.0
 	stamina = clampf(float(parsed.get("stamina", 100.0)), 0.0, 100.0)
 	push_momentum = clampf(float(parsed.get("push_momentum", 0.0)), 0.0, 100.0)

@@ -1,5 +1,12 @@
 # SISYPHUS – Journal des modifications
 
+## V10.24 — Journal des chroniques
+- Ajout d'un panneau Chroniques accessible depuis l'interface.
+- Historique des choix faits lors des huit événements narratifs et des prestiges.
+- Conservation des 40 entrées les plus récentes, sauvegardées dans la sauvegarde JSON existante.
+- Les anciennes sauvegardes restent compatibles : le journal démarre vide si aucune entrée n'existe.
+
+
 ## V10.23 — Événements mythologiques étendus
 - Ajout de quatre événements narratifs entre 2 500 et 4 000 mètres : le Fleuve des ombres, la Forge sous la montagne, le Jugement d’Athéna et le Dernier banquet.
 - Chaque choix apporte une conséquence durable ou immédiate : endurance, récupération, automatisation, force, savoir ou faveur divine.
