@@ -11,6 +11,8 @@ Prototype Godot 4.x d'un incremental 3D inspiré du mythe de Sisyphe.
 - Sauvegarde JSON automatique toutes les 15 secondes, après les choix/achats et à la fermeture, avec restauration des événements déjà vus.
 - Gains hors ligne plafonnés à 8 heures, calculés sur la production passive ; le récapitulatif est affiché au retour.
 - Aides mécaniques achetables avec le savoir : chaque aide apparaît physiquement près du rocher et augmente la production passive.
+- Premier prestige narratif à partir de 2 000 mètres : le rocher retombe, les ressources temporaires sont réinitialisées et la faveur divine accorde des bonus permanents.
+- Les bonus issus des choix narratifs sont désormais sauvegardés, même lorsqu'ils ne correspondent pas à une amélioration.
 - Les aides acquises sont recréées au chargement de la sauvegarde.
 - Quatre zones visuelles temporaires qui changent avec la distance.
 
@@ -20,6 +22,6 @@ Ouvrir `project.godot` avec Godot 4.x, puis lancer le projet. Maintenir clic gau
 ## État honnête du prototype
 Les personnages, rochers et décors sont des primitives générées par code. Le rocher n'est pas encore simulé par une physique réelle ; son déplacement représente la progression. Les éclats peuvent être dépensés dans l’Atelier de pierre pour augmenter la production passive. Les aides mécaniques sont une première automatisation visuelle rudimentaire ; les chaînes de machines et automatisations avancées restent à développer. Il n'y a pas encore de système de prestige ni d'assets finaux, d'animation de personnage aboutie ni de gains hors ligne.
 
-L'archive `SISYPHUS_Godot_Starter_V8.zip` reste intacte à la racine du dépôt. La V9.4 est la version de travail actuelle ; la V9.1 reste conservée dans son dossier séparé. La V9.3 a ajouté les gains hors ligne plafonnés ; la V9.4 ajoute les aides mécaniques visibles.
+L'archive `SISYPHUS_Godot_Starter_V8.zip` reste intacte à la racine du dépôt. La V9.5 est la version de travail actuelle ; la V9.1 reste conservée dans son dossier séparé. La V9.3 a ajouté les gains hors ligne plafonnés ; la V9.4 ajoute les aides mécaniques visibles et la V9.5 introduit le premier prestige.
 
 **Validation :** les modifications sont publiées sur GitHub. Le projet n'a pas été lancé dans Godot dans cet environnement ; la compilation et le test en jeu restent à faire.
