@@ -163,6 +163,8 @@ var camera_orbit_yaw := 0.56
 var camera_orbit_pitch := 0.36
 var camera_orbit_dragging := false
 var camera_orbit_sensitivity := 0.006
+var camera_lateral_offset := 0.0
+var camera_lateral_current := 0.0
 var last_dust_amount := -1
 var last_dust_color := Color(-1.0, -1.0, -1.0)
 var last_dust_emitting := false
@@ -412,6 +414,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.keycode == KEY_SHIFT and not game_paused:
 			_activate_heroic_burst()
 			return
+		if event.keycode == KEY_LEFT or event.keycode == KEY_A:
+			camera_lateral_offset = clampf(camera_lateral_offset - 1.0, -5.0, 5.0)
+			return
+		if event.keycode == KEY_RIGHT or event.keycode == KEY_D:
+			camera_lateral_offset = clampf(camera_lateral_offset + 1.0, -5.0, 5.0)
+			return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if is_instance_valid(tutorial_panel) and tutorial_panel.visible:
 			return
@@ -422,6 +430,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		camera_zoom = 1.0
 		camera_orbit_yaw = 0.56
 		camera_orbit_pitch = 0.36
+		camera_lateral_offset = 0.0
 
 func _build_world() -> void:
 	var env := WorldEnvironment.new()
@@ -1342,7 +1351,17 @@ func _animate_climb(delta: float, speed: float) -> void:
 			atmosphere_particles.global_position = rock_position + Vector3(0.0, 4.0, 0.0)
 		var camera_target := rock_position + Vector3(0.0, 0.72, -1.0)
 		var camera_direction := Vector3(sin(camera_orbit_yaw) * cos(camera_orbit_pitch), sin(camera_orbit_pitch), cos(camera_orbit_yaw) * cos(camera_orbit_pitch))
-		var camera_position := rock_position + camera_direction * 17.45 * camera_zoom
+		var camera_side := Vector3(cos(camera_orbit_yaw), 0.0, -sin(camera_orbit_yaw))
+		camera_lateral_current = move_toward(camera_lateral_current, camera_lateral_offset, delta * 4.0)
+		var lateral_shift := camera_side * camera_lateral_current
+		camera_target += lateral_shift
+		var camera_position := rock_position + lateral_shift + camera_direction * 17.45 * camera_zoom
+		var camera_query := PhysicsRayQueryParameters3D.create(camera_target, camera_position)
+		if is_instance_valid(boulder):
+			camera_query.exclude = [boulder.get_rid()]
+		var camera_hit := get_world_3d().direct_space_state.intersect_ray(camera_query)
+		if not camera_hit.is_empty():
+			camera_position = camera_hit.position + camera_hit.normal * 0.32
 		if guardian_impact_timer > 0.0:
 			var shake := guardian_impact_timer / 0.45 * 0.075
 			camera_position += Vector3(sin(float(Time.get_ticks_msec()) * 0.055) * shake, cos(float(Time.get_ticks_msec()) * 0.071) * shake * 0.65, 0.0)
@@ -1698,7 +1717,7 @@ func _build_ui() -> void:
 	tutorial_title.add_theme_font_size_override("font_size", 22)
 	tutorial_box.add_child(tutorial_title)
 	var tutorial_copy := Label.new()
-	tutorial_copy.text = "Le rocher avance déjà tout seul. Maintiens le clic gauche ou ESPACE pour pousser plus fort, mais surveille ton endurance.\n\nLa poussée héroïque (MAJ) dépense 25 endurance et se recharge en 35 secondes.\n\nClic droit maintenu + glisser : tourner librement la caméra. Molette : zoom. R : recentrer la vue.\n\nAchète des améliorations dans Progression, puis ouvre l’arbre avec K. Les ateliers, assistants et treuils augmentent l’automatisation.\n\nÀ partir de 2 000 m, tu peux offrir ton ascension aux dieux pour obtenir une faveur permanente.\n\nF3 : afficher les FPS · Échap : pause et paramètres."
+	tutorial_copy.text = "Le rocher avance déjà tout seul. Maintiens le clic gauche ou ESPACE pour pousser plus fort, mais surveille ton endurance.\n\nLa poussée héroïque (MAJ) dépense 25 endurance et se recharge en 35 secondes.\n\nClic droit maintenu + glisser : tourner la caméra. Flèches ←/→ ou A/D : décaler la vue latéralement. Molette : zoom. R : recentrer.\n\nAchète des améliorations dans Progression, puis ouvre l’arbre avec K. Les ateliers, assistants et treuils augmentent l’automatisation.\n\nÀ partir de 2 000 m, tu peux offrir ton ascension aux dieux pour obtenir une faveur permanente.\n\nF3 : afficher les FPS · Échap : pause et paramètres."
 	tutorial_copy.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tutorial_box.add_child(tutorial_copy)
 	var tutorial_button := Button.new()

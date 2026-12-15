@@ -727,6 +727,7 @@ func _rebuild_cliff_faces() -> void:
 					if not points[vertex_index].is_finite():
 						push_warning("Sommet de terrain non fini ignoré.")
 						continue
+					surface.set_uv(Vector2(points[vertex_index].x * 0.045, points[vertex_index].z * 0.018))
 					surface.set_color(colors[vertex_index])
 					surface.add_vertex(points[vertex_index])
 	surface.generate_normals()
@@ -753,6 +754,18 @@ func _rebuild_slope_rocks() -> void:
 	rock_mesh.height = 1.18
 	rock_mesh.radial_segments = 6
 	rock_mesh.rings = 3
+	var rock_noise := FastNoiseLite.new()
+	rock_noise.seed = 71391 + current_zone * 997
+	rock_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	rock_noise.frequency = 0.72
+	rock_noise.fractal_octaves = 4
+	rock_noise.fractal_gain = 0.52
+	rock_noise.fractal_lacunarity = 2.0
+	var rock_detail_noise := FastNoiseLite.new()
+	rock_detail_noise.seed = 99173 + current_zone * 431
+	rock_detail_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	rock_detail_noise.frequency = 1.35
+	rock_detail_noise.fractal_octaves = 2
 	var rock_material := StandardMaterial3D.new()
 	rock_material.albedo_color = Color.WHITE
 	rock_material.roughness = 1.0
@@ -769,8 +782,7 @@ func _rebuild_slope_rocks() -> void:
 		var world_z := rng.randf_range(-11900.0, 80.0)
 		var x_offset := rng.randf_range(5.8, 24.0)
 		var x := side * x_offset
-		var u := clampf((x_offset - 4.5) / 22.0, 0.0, 1.0)
-		var terrain_y := _surface_height(world_z) - 0.55 + (1.0 - u) * 5.0 + sin(u * PI) * 5.5 - u * 10.0
+		var terrain_y := _terrain_vertex_height(x, world_z, side, rock_noise, rock_detail_noise) + 0.10
 		var scale := Vector3(rng.randf_range(0.55, 1.8), rng.randf_range(0.45, 1.15), rng.randf_range(0.55, 1.65))
 		var basis := Basis.IDENTITY.scaled(scale).rotated(Vector3.UP, rng.randf_range(0.0, TAU))
 		multimesh.set_instance_transform(index, Transform3D(basis, Vector3(x, terrain_y, world_z)))
@@ -889,6 +901,55 @@ func _palette(role: String) -> Color:
 	if role == "ridge_light": return Color("75685b")
 	return Color("8a7767") if role == "stone" else Color("49443f") if role == "dark" else Color("514237") if role == "wood" else Color("ff9b52")
 
+func _add_brazier(parent: Node3D, local_position: Vector3) -> void:
+	var dark_stone := _shared_material("dark")
+	var bronze := _shared_material("wood")
+	var pedestal := MeshInstance3D.new()
+	var pedestal_mesh := CylinderMesh.new()
+	pedestal_mesh.top_radius = 0.16
+	pedestal_mesh.bottom_radius = 0.25
+	pedestal_mesh.height = 0.62
+	pedestal_mesh.radial_segments = 8
+	pedestal.mesh = pedestal_mesh
+	pedestal.position = local_position + Vector3(0.0, 0.31, 0.0)
+	pedestal.material_override = dark_stone
+	parent.add_child(pedestal)
+	var bowl := MeshInstance3D.new()
+	var bowl_mesh := CylinderMesh.new()
+	bowl_mesh.top_radius = 0.34
+	bowl_mesh.bottom_radius = 0.19
+	bowl_mesh.height = 0.24
+	bowl_mesh.radial_segments = 9
+	bowl.mesh = bowl_mesh
+	bowl.position = local_position + Vector3(0.0, 0.72, 0.0)
+	bowl.material_override = bronze
+	parent.add_child(bowl)
+	var ember := GPUParticles3D.new()
+	ember.name = "LivingBrazierFlame"
+	ember.amount = 18
+	ember.lifetime = 0.9
+	ember.explosiveness = 0.0
+	ember.emitting = true
+	ember.position = local_position + Vector3(0.0, 0.91, 0.0)
+	ember.visibility_aabb = AABB(Vector3(-0.65, -0.15, -0.65), Vector3(1.3, 1.8, 1.3))
+	var particle_material := ParticleProcessMaterial.new()
+	particle_material.direction = Vector3(0.0, 1.0, 0.0)
+	particle_material.spread = 16.0
+	particle_material.initial_velocity_min = 0.35
+	particle_material.initial_velocity_max = 1.0
+	particle_material.gravity = Vector3(0.0, 0.18, 0.0)
+	particle_material.scale_min = 0.055
+	particle_material.scale_max = 0.13
+	particle_material.color = _palette("flame")
+	ember.process_material = particle_material
+	var ember_mesh := SphereMesh.new()
+	ember_mesh.radius = 0.12
+	ember_mesh.height = 0.24
+	ember.draw_pass_1 = ember_mesh
+	ember.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(ember)
+	_add_omni_glow(parent, local_position + Vector3(0.0, 0.95, 0.0), _palette("flame"), 0.48, 5.5)
+
 func _add_landmark(index: int) -> void:
 	var root := Node3D.new()
 	var landmark_z := -index * 7.5 - 2.0
@@ -897,6 +958,8 @@ func _add_landmark(index: int) -> void:
 	var stone_mat := _shared_material("stone")
 	var dark_mat := _shared_material("dark")
 	var wood_mat := _shared_material("wood")
+	if index % 4 == 2:
+		_add_brazier(root, Vector3.ZERO)
 
 	if index % 8 == 6:
 		# Monumental broken gateway: a readable landmark at the edge of the road.
