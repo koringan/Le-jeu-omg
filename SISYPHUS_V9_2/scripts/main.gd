@@ -1,5 +1,7 @@
 extends Node3D
 
+# V10.25: branching upgrades with enforced prerequisites.
+
 # V10.24: persistent journal of narrative choices and prestige cycles.
 
 const SAVE_PATH := "user://sisyphus_save.json"
