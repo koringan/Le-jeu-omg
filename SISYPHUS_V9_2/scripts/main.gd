@@ -52,7 +52,10 @@ func _ready() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		active_push = false
 		_save_game()
+	elif what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		active_push = false
 
 func _process(delta: float) -> void:
 	var active_force := 0.0
