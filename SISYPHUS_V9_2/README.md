@@ -198,3 +198,4 @@ Les crêtes montagneuses latérales ajoutent de la profondeur au paysage. Six fo
 
 ## Diagnostic Windows
 Si le jeu affiche un écran gris, extrayez entièrement l'archive puis lancez `Launch-Sisyphus-Diagnostic.bat`. Le fichier `sisyphus.log` sera généré à côté de l'exécutable et ouvert automatiquement.
+\n\n## V10.64 — Pactes divins\nTrois pactes exclusifs créent des styles de jeu distincts avec des contreparties mesurables. Le pacte actif est visible dans l’arbre, conservé dans la sauvegarde et archivé à chaque prestige.\n

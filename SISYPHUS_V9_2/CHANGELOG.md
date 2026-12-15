@@ -1,4 +1,4 @@
-## V10.63 — Épreuves de spécialisation
+## V10.64 — Pactes divins à contrepartie\n- Après le premier prestige, choix d’un pacte unique par ascension : Zeus renforce la poussée au prix de l’endurance, Athéna accélère le savoir au prix de la force active, Héphaïstos renforce l’automatisation au prix de la récupération.\n- Chaque pacte coûte 3 faveurs, est sauvegardé, apparaît dans le registre d’ascension et peut être renouvelé après le prestige suivant.\n\n## V10.63 — Épreuves de spécialisation
 - Quatre objectifs de prestige adaptés à la spécialisation active.
 - Indicateur de progression dans l’arbre de compétences et bonus de +2 faveurs divines en cas de réussite.
 - Le registre mémorise si l’épreuve a été réussie et la faveur totale obtenue.

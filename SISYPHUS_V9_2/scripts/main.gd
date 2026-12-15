@@ -79,6 +79,9 @@ var upgrade_panel: VBoxContainer
 var upgrade_button_refs: Dictionary = {}
 var divine_button_refs: Dictionary = {}
 var divine_blessings := {"zeus": 0, "athena": 0, "hephaestus": 0}
+var divine_pact := ""
+var divine_pact_buttons: Dictionary = {}
+var divine_pact_status: Label
 var ascension_count := 0
 var divine_relics := {"laurel": 0, "hourglass": 0, "tablet": 0}
 var ascension_legacy := {"champion": 0, "engineer": 0, "chronicler": 0, "oracle": 0}
@@ -253,6 +256,8 @@ func _physics_process(delta: float) -> void:
 	if can_push:
 		var stamina_drain_multiplier := 0.75 if specialization == "champion" and specialization_mastery else 1.0
 		stamina_drain_multiplier *= _biome_stamina_cost_multiplier()
+		if divine_pact == "zeus":
+			stamina_drain_multiplier *= 1.20
 		stamina = maxf(0.0, stamina - 17.0 * stamina_drain_multiplier * delta)
 
 func _process(delta: float) -> void:
@@ -1489,6 +1494,10 @@ func _active_force_multiplier() -> float:
 		result *= 1.12
 	if int(upgrade_levels["rest"]) >= 2 and int(divine_blessings["zeus"]) >= 1:
 		result *= 1.05
+	if divine_pact == "zeus":
+		result *= 1.18
+	elif divine_pact == "athena":
+		result *= 0.92
 	result *= 1.0 + float(divine_relics["laurel"]) * 0.02
 	return result
 
@@ -1512,6 +1521,8 @@ func _passive_force_multiplier() -> float:
 	match automation_doctrine:
 		"traction": result *= 1.28
 		"cooperative": result *= 1.18
+	if divine_pact == "hephaestus":
+		result *= 1.20
 	result *= 1.0 + float(divine_relics["hourglass"]) * 0.02
 	return result
 
@@ -1532,6 +1543,8 @@ func _knowledge_multiplier() -> float:
 		result *= 1.20
 	if automation_doctrine == "archive":
 		result *= 1.30
+	if divine_pact == "athena":
+		result *= 1.25
 	result *= 1.0 + float(divine_relics["tablet"]) * 0.02
 	return result
 
@@ -1544,6 +1557,8 @@ func _recovery_multiplier() -> float:
 		result *= 1.10
 	if automation_doctrine == "cooperative":
 		result *= 1.15
+	if divine_pact == "hephaestus":
+		result *= 0.90
 	return result
 
 func _active_synergy_names() -> Array[String]:
@@ -1652,6 +1667,25 @@ func _build_skill_tree(layer: CanvasLayer) -> void:
 		{"key":"divine_athena", "name":"Sagesse d’Athéna", "icon":"✦", "detail":"+0,05 savoir / seconde"},
 		{"key":"divine_hephaestus", "name":"Forge d’Héphaïstos", "icon":"⚒", "detail":"+0,20 force passive / niveau"}
 	])
+	var pact_heading := Label.new()
+	pact_heading.text = "PACTE DIVIN — après le premier prestige · un pacte par ascension · coût : 3 faveurs"
+	pact_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pact_heading.add_theme_color_override("font_color", Color("e0c18f"))
+	root.add_child(pact_heading)
+	var pact_row := HBoxContainer.new()
+	pact_row.add_theme_constant_override("separation", 8)
+	root.add_child(pact_row)
+	for pact_key in ["zeus", "athena", "hephaestus"]:
+		var pact_button := Button.new()
+		pact_button.custom_minimum_size = Vector2(0, 76)
+		pact_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pact_button.pressed.connect(_choose_divine_pact.bind(pact_key))
+		pact_row.add_child(pact_button)
+		divine_pact_buttons[pact_key] = pact_button
+	divine_pact_status = Label.new()
+	divine_pact_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	divine_pact_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	root.add_child(divine_pact_status)
 	var relic_heading := Label.new()
 	relic_heading.text = "RELIQUES ÉTERNELLES — déblocage après le premier prestige · bonus permanents"
 	relic_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -2011,6 +2045,19 @@ func _divine_blessing_cost(level: int) -> int:
 func _relic_cost(level: int) -> int:
 	return int(ceil(3.0 * pow(1.7, level)))
 
+func _choose_divine_pact(god: String) -> void:
+	if ascension_count < 1 or divine_pact != "" or game_paused or not ["zeus", "athena", "hephaestus"].has(god):
+		return
+	if divine_favor - divine_favor_spent < 3:
+		return
+	divine_favor_spent += 3
+	divine_pact = god
+	var pact_names := {"zeus":"Serment de Zeus", "athena":"Serment d’Athéna", "hephaestus":"Serment d’Héphaïstos"}
+	chronicle_entries.append("%.0f m — Pacte divin conclu : %s." % [distance_m, pact_names[god]])
+	_play_sfx(prestige_sfx)
+	_update_ui()
+	_save_game()
+
 func _buy_relic(relic: String) -> void:
 	if not divine_relics.has(relic) or ascension_count < 1 or game_paused:
 		return
@@ -2322,6 +2369,16 @@ func _update_ui() -> void:
 		relic_button.text = "%s\nRang %d / 5 · %s\n%s" % [relic_names[relic_key], relic_level, relic_effects[relic_key], ("MAXIMUM ATTEINT" if relic_level >= 5 else ("Coût : %d faveur" % relic_cost))]
 		relic_button.tooltip_text = "Relique permanente : %s. Déblocage après le premier prestige. Bonus conservé entre les ascensions." % relic_names[relic_key]
 		relic_button.disabled = ascension_count < 1 or relic_level >= 5 or divine_favor - divine_favor_spent < relic_cost
+	if is_instance_valid(divine_pact_status):
+		var pact_names := {"":"Aucun pacte choisi", "zeus":"Zeus : +18 % poussée active, mais +20 % dépense d’endurance", "athena":"Athéna : +25 % savoir, mais −8 % poussée active", "hephaestus":"Héphaïstos : +20 % force automatique, mais −10 % récupération"}
+		divine_pact_status.text = "PACTE ACTUEL — " + str(pact_names.get(divine_pact, "Aucun")) + ("\nUn seul pacte par ascension ; il sera renouvelable après le prochain prestige." if divine_pact != "" else "\nChoisis une puissance contrepartie incluse. Le choix coûte 3 faveurs.")
+	for pact_key_variant in divine_pact_buttons.keys():
+		var pact_key := str(pact_key_variant)
+		var pact_button := divine_pact_buttons[pact_key_variant] as Button
+		var pact_names := {"zeus":"ZEUS", "athena":"ATHÉNA", "hephaestus":"HÉPHAÏSTOS"}
+		var pact_effects := {"zeus":"+18 % actif · +20 % coût endurance", "athena":"+25 % savoir · −8 % actif", "hephaestus":"+20 % passif · −10 % récupération"}
+		pact_button.text = "%s\n%s" % [pact_names[pact_key], pact_effects[pact_key]]
+		pact_button.disabled = ascension_count < 1 or divine_pact != "" or divine_favor - divine_favor_spent < 3
 	if is_instance_valid(divine_trial_status):
 		var engineering_levels := int(upgrade_levels["stonework"]) + int(upgrade_levels["assistant"]) + int(upgrade_levels["winch"])
 		var trial_lines := ["ÉPREUVES DE LA MONTAGNE — récompenses par ascension"]
@@ -2362,7 +2419,7 @@ func _perform_prestige() -> void:
 	var gained := maxi(1, int(floor(sqrt(distance_m / 1000.0))))
 	var specialization_trial_reward := 2 if _specialization_trial_completed() else 0
 	var infrastructure_levels := int(upgrade_levels["stonework"]) + int(upgrade_levels["assistant"]) + int(upgrade_levels["winch"])
-	var ascension_record := {"number": ascension_count + 1, "distance": distance_m, "specialization": specialization, "mastery": specialization_mastery, "doctrine": automation_doctrine, "infrastructure": infrastructure_levels, "favor_gained": gained + specialization_trial_reward, "specialization_trial": specialization_trial_reward > 0}
+	var ascension_record := {"number": ascension_count + 1, "distance": distance_m, "specialization": specialization, "mastery": specialization_mastery, "doctrine": automation_doctrine, "infrastructure": infrastructure_levels, "favor_gained": gained + specialization_trial_reward, "specialization_trial": specialization_trial_reward > 0, "divine_pact": divine_pact}
 	ascension_records.push_front(ascension_record)
 	while ascension_records.size() > 12:
 		ascension_records.pop_back()
@@ -2407,6 +2464,7 @@ func _perform_prestige() -> void:
 	specialization = ""
 	specialization_mastery = false
 	automation_doctrine = ""
+	divine_pact = ""
 	_rebuild_assistants()
 	_rebuild_winches()
 	_rebuild_scribe_station()
@@ -2597,7 +2655,7 @@ func _choose_event(event_id: int, choice_index: int) -> void:
 	_save_game()
 
 func _save_game() -> void:
-	var data := {"ascension_count": ascension_count, "ascension_legacy": ascension_legacy, "ascension_records": ascension_records, "divine_relics": divine_relics, "divine_trials_claimed": divine_trials_claimed, "mountain_trials_claimed": mountain_trials_claimed, "lifetime_active_push_seconds": lifetime_active_push_seconds, "lifetime_stamina_recovered": lifetime_stamina_recovered, "lifetime_high_momentum_seconds": lifetime_high_momentum_seconds, "tutorial_seen": tutorial_seen, "shadows_enabled": shadows_enabled, "fullscreen_enabled": fullscreen_enabled, "audio_volume_step": audio_volume_step, "heroic_burst_cooldown": heroic_burst_cooldown, "specialization": specialization, "specialization_mastery": specialization_mastery, "automation_doctrine": automation_doctrine, "distance_m": distance_m, "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "divine_favor_spent": divine_favor_spent, "divine_blessings": divine_blessings, "stone_fragments": stone_fragments, "stamina": stamina, "push_momentum": push_momentum, "upgrade_levels": upgrade_levels, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "milestones_claimed": milestone_claimed, "chronicle_entries": chronicle_entries, "saved_at": int(Time.get_unix_time_from_system())}
+	var data := {"divine_pact": divine_pact, "ascension_count": ascension_count, "ascension_legacy": ascension_legacy, "ascension_records": ascension_records, "divine_relics": divine_relics, "divine_trials_claimed": divine_trials_claimed, "mountain_trials_claimed": mountain_trials_claimed, "lifetime_active_push_seconds": lifetime_active_push_seconds, "lifetime_stamina_recovered": lifetime_stamina_recovered, "lifetime_high_momentum_seconds": lifetime_high_momentum_seconds, "tutorial_seen": tutorial_seen, "shadows_enabled": shadows_enabled, "fullscreen_enabled": fullscreen_enabled, "audio_volume_step": audio_volume_step, "heroic_burst_cooldown": heroic_burst_cooldown, "specialization": specialization, "specialization_mastery": specialization_mastery, "automation_doctrine": automation_doctrine, "distance_m": distance_m, "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "divine_favor_spent": divine_favor_spent, "divine_blessings": divine_blessings, "stone_fragments": stone_fragments, "stamina": stamina, "push_momentum": push_momentum, "upgrade_levels": upgrade_levels, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "milestones_claimed": milestone_claimed, "chronicle_entries": chronicle_entries, "saved_at": int(Time.get_unix_time_from_system())}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file:
 		file.store_string(JSON.stringify(data))
@@ -2615,6 +2673,9 @@ func _load_game() -> void:
 	fullscreen_enabled = bool(parsed.get("fullscreen_enabled", false))
 	audio_volume_step = clampi(int(parsed.get("audio_volume_step", 2)), 0, 3)
 	heroic_burst_cooldown = clampf(float(parsed.get("heroic_burst_cooldown", 0.0)), 0.0, 35.0)
+	divine_pact = str(parsed.get("divine_pact", ""))
+	if divine_pact not in ["", "zeus", "athena", "hephaestus"]:
+		divine_pact = ""
 	specialization = str(parsed.get("specialization", ""))
 	specialization_mastery = bool(parsed.get("specialization_mastery", false))
 	automation_doctrine = str(parsed.get("automation_doctrine", ""))
