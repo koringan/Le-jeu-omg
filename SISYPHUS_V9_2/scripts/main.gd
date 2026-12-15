@@ -42,6 +42,10 @@ func _ready() -> void:
 	_load_game()
 	_update_ui()
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		_save_game()
+
 func _process(delta: float) -> void:
 	var active_force := 0.0
 	if active_push and stamina > 0.0:
@@ -172,7 +176,7 @@ func _build_ui() -> void:
 	add_child(layer)
 	var panel := PanelContainer.new()
 	panel.position = Vector2(18, 18)
-	panel.custom_minimum_size = Vector2(310, 142)
+	panel.custom_minimum_size = Vector2(310, 180)
 	layer.add_child(panel)
 	var stats := VBoxContainer.new()
 	panel.add_child(stats)
