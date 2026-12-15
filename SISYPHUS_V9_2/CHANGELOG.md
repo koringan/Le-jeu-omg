@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## V10.7 — Biomes visuellement différenciés
+- Les stèles, arbres, rochers et brasiers adoptent une palette propre à chacune des quatre zones.
+- Le sentier volcanique reçoit une légère émission lumineuse et une rugosité spécifique.
+- Les repères sont reconstruits au changement de biome pour appliquer immédiatement la nouvelle palette.
+
+
 ## V10.6 — Lisibilité de la boucle incrémentale
 - Ajout d'un indicateur clair de l'état de Sisyphe : poussée active, repos automatique ou épuisement.
 - Ajout d'une barre montrant la progression vers le prochain éclat de pierre, obtenu tous les 100 mètres.

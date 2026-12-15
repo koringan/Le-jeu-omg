@@ -8,6 +8,7 @@ const ZONES := [
 ]
 var terrain_material: StandardMaterial3D
 var landmark_root: Node3D
+var current_zone := 0
 
 func build(_parent: Node) -> void:
 	terrain_material = StandardMaterial3D.new()
@@ -44,8 +45,6 @@ func build(_parent: Node) -> void:
 	add_child(mountain)
 	landmark_root = Node3D.new()
 	add_child(landmark_root)
-	for i in range(8):
-		_add_landmark(i)
 	set_zone(0)
 
 func recycle_landmarks(player_z: float) -> void:
@@ -59,9 +58,42 @@ func recycle_landmarks(player_z: float) -> void:
 			landmark.position.y = 0.6 + (1.0 - recycled_z) * tan(deg_to_rad(8.0))
 
 func set_zone(index: int) -> void:
-	var z: Dictionary = ZONES[mini(index, ZONES.size() - 1)]
+	current_zone = clampi(index, 0, ZONES.size() - 1)
+	var z: Dictionary = ZONES[current_zone]
 	terrain_material.albedo_color = z.ground
+	terrain_material.roughness = 0.78 if current_zone == 2 else 0.96
+	terrain_material.emission_enabled = current_zone == 2
+	terrain_material.emission = Color("211019") if current_zone == 2 else Color.BLACK
+	terrain_material.emission_energy_multiplier = 0.22
+	# Reconstruit les repères avec la palette du biome courant.
+	for child in landmark_root.get_children():
+		landmark_root.remove_child(child)
+		child.queue_free()
+	for i in range(8):
+		_add_landmark(i)
 	print("Zone atteinte : ", z.name, " — ", z.detail)
+
+func _palette(role: String) -> Color:
+	match current_zone:
+		1:
+			match role:
+				"stone": return Color("78836c")
+				"dark": return Color("414b3c")
+				"wood": return Color("454d3b")
+				"flame": return Color("b8d28a")
+		2:
+			match role:
+				"stone": return Color("625a62")
+				"dark": return Color("302a34")
+				"wood": return Color("493538")
+				"flame": return Color("ff542e")
+		3:
+			match role:
+				"stone": return Color("c2c6ce")
+				"dark": return Color("747d8d")
+				"wood": return Color("9296a0")
+				"flame": return Color("b9e8ff")
+	return Color("8a7767") if role == "stone" else Color("49443f") if role == "dark" else Color("514237") if role == "wood" else Color("ff9b52")
 
 func _add_landmark(index: int) -> void:
 	var root := Node3D.new()
@@ -69,13 +101,13 @@ func _add_landmark(index: int) -> void:
 	root.position = Vector3(-5.4 if index % 2 == 0 else 5.4, 0.6 + (1.0 - landmark_z) * tan(deg_to_rad(8.0)), landmark_z)
 	landmark_root.add_child(root)
 	var stone_mat := StandardMaterial3D.new()
-	stone_mat.albedo_color = Color("8a7767")
+	stone_mat.albedo_color = _palette("stone")
 	stone_mat.roughness = 1.0
 	var dark_mat := StandardMaterial3D.new()
-	dark_mat.albedo_color = Color("49443f")
+	dark_mat.albedo_color = _palette("dark")
 	dark_mat.roughness = 1.0
 	var wood_mat := StandardMaterial3D.new()
-	wood_mat.albedo_color = Color("514237")
+	wood_mat.albedo_color = _palette("wood")
 	wood_mat.roughness = 1.0
 	if index % 4 == 0:
 		var pillar := MeshInstance3D.new()
@@ -142,9 +174,9 @@ func _add_landmark(index: int) -> void:
 		flame.mesh = flame_mesh
 		flame.position.y = 1.35
 		var flame_mat := StandardMaterial3D.new()
-		flame_mat.albedo_color = Color("ff9b52")
+		flame_mat.albedo_color = _palette("flame")
 		flame_mat.emission_enabled = true
-		flame_mat.emission = Color("ff572e")
+		flame_mat.emission = _palette("flame")
 		flame_mat.emission_energy_multiplier = 1.4
 		flame.material_override = flame_mat
 		root.add_child(flame)

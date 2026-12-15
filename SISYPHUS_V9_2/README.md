@@ -1,4 +1,4 @@
-# SISYPHUS – An Incremental Myth | V10.6
+# SISYPHUS – An Incremental Myth | V10.7
 
 Prototype Godot 4.x d'un incremental 3D inspiré du mythe de Sisyphe.
 
@@ -17,7 +17,8 @@ Prototype Godot 4.x d'un incremental 3D inspiré du mythe de Sisyphe.
 - Sentier incliné avec collision physique, rocher dynamique, caméra suiveuse et repères recyclés.
 - Distance et vitesse calculées depuis le déplacement réel du rocher.
 - Animation corporelle procédurale de Sisyphe : bras, jambes, inclinaison du torse et mouvement de poussée.
-- Décor de montagne : stèles, arbres morts, amas rocheux et brasiers.
+- Décor de montagne : stèles, arbres morts, amas rocheux et brasiers, recolorés selon le biome.
+- Quatre palettes environnementales distinctes : sentier ocre, forêt froide, cendres volcaniques et seuil marbré ; le biome volcanique reçoit aussi une légère émission lumineuse.
 - Caméra réglable à la molette, touche R pour recentrer.
 - Pieds de Sisyphe et bases des installations recalés sur la surface inclinée.
 
@@ -27,6 +28,6 @@ Ouvrir le dossier `SISYPHUS_V9_2` avec Godot 4.4.1 ou une version 4.x compatible
 ## État honnête du prototype
 Les personnages, rochers et décors sont des primitives générées par code. Le rocher utilise un corps rigide et une collision sur la rampe ; ses paramètres physiques sont encore à équilibrer en test de jeu. Les aides mécaniques sont une première automatisation visuelle rudimentaire ; les chaînes de machines et automatisations avancées restent à développer. Le prestige existe sous une première forme fonctionnelle. Il n'y a pas encore d'assets finaux, de rig/animations aboutis, de simulation physique des personnages et machines, ni de système audio final.
 
-L'archive `SISYPHUS_Godot_Starter_V8.zip` reste intacte à la racine du dépôt. La V10.6 est la version de travail actuelle dans `SISYPHUS_V9_2` ; la V9.1 est conservée séparément.
+L'archive `SISYPHUS_Godot_Starter_V8.zip` reste intacte à la racine du dépôt. La V10.7 est la version de travail actuelle dans `SISYPHUS_V9_2` ; la V9.1 est conservée séparément.
 
-**Validation :** la V10.6 a passé la validation automatisée headless de Godot 4.4.1 sur GitHub Actions : archive V8 inspectée, projet importé et analysé, scène lancée avec succès. Le comportement physique et l'équilibrage restent à vérifier en session de jeu.
+**Validation :** la V10.7 a passé la validation automatisée headless de Godot 4.4.1 sur GitHub Actions : archive V8 inspectée, projet importé et analysé, scène lancée avec succès. Le comportement physique et l'équilibrage restent à vérifier en session de jeu.
