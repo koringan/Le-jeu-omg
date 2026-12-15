@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## V9.6 — Treuil de fortune
+- Nouvelle amélioration achetable avec les éclats de pierre.
+- Chaque niveau construit un treuil en 3D près du chemin, avec un tambour animé.
+- Chaque treuil augmente la production passive.
+- Les machines sont reconstruites depuis les niveaux sauvegardés et disparaissent au prestige.
+
 ## V9.5 — Le premier retour du rocher
 - Prestige disponible à partir de 2 000 mètres.
 - Le joueur reçoit de la faveur divine selon la distance atteinte ; la faveur augmente durablement la force et la production passive.
