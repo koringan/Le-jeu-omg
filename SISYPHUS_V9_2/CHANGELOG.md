@@ -1,3 +1,11 @@
+## V10.0 — Rocher physique et montée continue
+- Le rocher est désormais un RigidBody3D avec masse, gravité, inertie, collision sphérique et rotation issue du contact avec le sol.
+- Le sentier possède une collision statique inclinée ; les forces de poussée et de production passive agissent sur le rocher.
+- La distance et la vitesse affichées proviennent du déplacement physique réel du rocher, et non plus d'un compteur qui le déplace artificiellement.
+- La sauvegarde repositionne le rocher à la distance restaurée ; le prestige le replace au départ et annule sa vitesse.
+- Le décor recycle les repères au fil de l'ascension pour éviter de gravir une pente vide.
+- Les paramètres de friction et d'amortissement sont réglés pour conserver une progression passive lente et une poussée active nettement plus efficace.
+
 ## V9.9 — Pente et suivi de caméra
 - Le sentier est incliné dans le sens de la montée et recalé en hauteur pour rejoindre la position initiale de Sisyphe.
 - La progression visuelle suit une pente : Sisyphe, le rocher, les aides, les treuils et le poste du scribe gagnent de l'altitude ensemble.
