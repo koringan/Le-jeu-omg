@@ -1,4 +1,4 @@
-# SISYPHUS – An Incremental Myth | V10.10
+# SISYPHUS – An Incremental Myth | V10.11
 
 Prototype Godot 4.x d'un incremental 3D inspiré du mythe de Sisyphe.
 
@@ -7,6 +7,7 @@ Prototype Godot 4.x d'un incremental 3D inspiré du mythe de Sisyphe.
 - Poussée active au clic gauche ou avec ESPACE, limitée par l'endurance.
 - Indicateur d'état : poussée active, repos automatique ou épuisement.
 - Barre de progression vers le prochain éclat de pierre, tous les 100 mètres.
+- Nom du biome courant et progression vers la prochaine zone, avec indication de la dernière étape.
 - Sept améliorations : force, méthode, récupération, atelier de pierre, aides mécaniques, treuils et scribe.
 - Ressources : effort disponible, savoir et éclats de pierre.
 - Quatre événements narratifs déclenchés par les zones, avec choix et conséquences.
@@ -31,6 +32,6 @@ Ouvrir le dossier `SISYPHUS_V9_2` avec Godot 4.4.1 ou une version 4.x compatible
 ## État honnête du prototype
 Les personnages, rochers et décors sont des primitives générées par code. Le rocher utilise un corps rigide et une collision sur la rampe ; ses paramètres physiques sont encore à équilibrer en test de jeu. Les aides mécaniques sont une première automatisation visuelle rudimentaire ; les chaînes de machines et automatisations avancées restent à développer. Le prestige existe sous une première forme fonctionnelle. Il n'y a pas encore d'assets finaux, de rig/animations aboutis, de simulation physique des personnages et machines, ni de système audio final.
 
-L'archive `SISYPHUS_Godot_Starter_V8.zip` reste intacte à la racine du dépôt. La V10.10 est la version de travail actuelle dans `SISYPHUS_V9_2` ; la V9.1 est conservée séparément.
+L'archive `SISYPHUS_Godot_Starter_V8.zip` reste intacte à la racine du dépôt. La V10.11 est la version de travail actuelle dans `SISYPHUS_V9_2` ; la V9.1 est conservée séparément.
 
-**Validation :** la V10.6 a passé la validation automatisée headless de Godot 4.4.1 sur GitHub Actions. La validation de la V10.10 est en attente ; le comportement physique et l'équilibrage restent à vérifier en session de jeu. Le comportement physique et l'équilibrage restent à vérifier en session de jeu.
+**Validation :** la V10.6 a passé la validation automatisée headless de Godot 4.4.1 sur GitHub Actions. La validation de la V10.11 est en attente ; le comportement physique et l'équilibrage restent à vérifier en session de jeu. Le comportement physique et l'équilibrage restent à vérifier en session de jeu.

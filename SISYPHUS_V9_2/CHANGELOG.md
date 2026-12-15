@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## V10.11 — Lisibilité des biomes
+- Affichage permanent du nom de la zone traversée.
+- Barre de progression vers le biome suivant, basée sur les seuils réels de 500 mètres.
+- Le Seuil des Dieux est explicitement identifié comme dernière étape.
+- Le nom et le descriptif du biome sont accessibles depuis le script de zone.
+
+
 ## V10.10 — Premiers retours sonores
 - Génération procédurale de trois sons courts et originaux : achat, choix narratif et prestige.
 - Les effets sont intégrés directement au projet, sans dépendance à des fichiers audio externes.

@@ -33,6 +33,8 @@ var ui_label: Label
 var stamina_bar: ProgressBar
 var fragment_bar: ProgressBar
 var push_status_label: Label
+var biome_label: Label
+var biome_bar: ProgressBar
 var prestige_button: Button
 var event_panel: PanelContainer
 var upgrade_panel: VBoxContainer
@@ -557,6 +559,15 @@ func _build_ui() -> void:
 	fragment_bar.show_percentage = false
 	fragment_bar.custom_minimum_size = Vector2(280, 12)
 	stats.add_child(fragment_bar)
+	biome_label = Label.new()
+	biome_label.add_theme_font_size_override("font_size", 12)
+	stats.add_child(biome_label)
+	biome_bar = ProgressBar.new()
+	biome_bar.min_value = 0.0
+	biome_bar.max_value = 100.0
+	biome_bar.show_percentage = false
+	biome_bar.custom_minimum_size = Vector2(280, 9)
+	stats.add_child(biome_bar)
 	var hint := Label.new()
 	hint.text = "Maintenir clic gauche ou ESPACE : pousser  |  Molette : zoom  |  R : réinitialiser caméra"
 	hint.position = Vector2(18, 170)
@@ -677,6 +688,15 @@ func _update_ui() -> void:
 	ui_label.text = "SISYPHE\nDistance : %.1f m\nVitesse : %.2f m/s\nEffort : %.1f\nSavoir : %.1f (+%.2f/s)\nÉclats : %d\nFaveur divine : %d\n%s" % [distance_m, physical_speed, effort, knowledge, passive_knowledge, stone_fragments, divine_favor, offline_summary]
 	stamina_bar.value = stamina
 	fragment_bar.value = fposmod(distance_m, 100.0)
+	if is_instance_valid(zone) and is_instance_valid(biome_label) and is_instance_valid(biome_bar):
+		biome_label.text = "BIOME : %s" % zone.get_zone_name()
+		if zone.current_zone >= 3:
+			biome_label.text += " — dernière étape"
+			biome_bar.value = 100.0
+		else:
+			var biome_progress := fposmod(distance_m, 500.0)
+			biome_label.text += " — prochain : %.0f m" % (500.0 - biome_progress)
+			biome_bar.value = biome_progress / 500.0 * 100.0
 	var is_push_effective := active_push and stamina > 0.0 and (not is_instance_valid(event_panel) or not event_panel.visible)
 	if is_push_effective:
 		push_status_label.text = "POUSSÉE ACTIVE — effort accéléré"

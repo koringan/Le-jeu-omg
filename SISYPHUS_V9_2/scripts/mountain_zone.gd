@@ -47,6 +47,12 @@ func build(_parent: Node) -> void:
 	add_child(landmark_root)
 	set_zone(0)
 
+func get_zone_name() -> String:
+	return str(ZONES[current_zone].name)
+
+func get_zone_detail() -> String:
+	return str(ZONES[current_zone].detail)
+
 func recycle_landmarks(player_z: float) -> void:
 	for index in range(landmark_root.get_child_count()):
 		var landmark := landmark_root.get_child(index) as Node3D
