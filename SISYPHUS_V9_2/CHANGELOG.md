@@ -1,3 +1,9 @@
+## V10.40 — Héritage éternel des ascensions
+- Ajout d’un compteur d’ascensions sauvegardé et affiché lors du prestige.
+- Déblocage après le premier prestige de trois reliques permanentes achetables avec la faveur divine : Couronne du conquérant (+2 % force active/rang), Sablier des cycles (+2 % force passive/rang) et Tablette de mémoire (+2 % savoir/rang).
+- Chaque relique possède cinq rangs, avec un coût croissant ; les bonus s’appliquent aussi aux gains hors ligne et survivent aux prestiges.
+- Les anciennes sauvegardes restent compatibles : elles commencent avec zéro ascension comptabilisée et aucune relique.
+
 ## V10.39 — Longue ascension et événements garantis
 - Cinq nouveaux serments de progression : 6 000, 7 500, 10 000, 12 500 et 15 000 mètres, avec récompenses croissantes.
 - Trois événements supplémentaires : Les chaînes d’Atlas, La bibliothèque engloutie et Le jugement des immortels.

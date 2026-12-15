@@ -68,6 +68,9 @@ var upgrade_panel: VBoxContainer
 var upgrade_button_refs: Dictionary = {}
 var divine_button_refs: Dictionary = {}
 var divine_blessings := {"zeus": 0, "athena": 0, "hephaestus": 0}
+var ascension_count := 0
+var divine_relics := {"laurel": 0, "hourglass": 0, "tablet": 0}
+var relic_button_refs: Dictionary = {}
 var divine_favor_spent := 0
 var specialization := ""
 var specialization_mastery := false
@@ -1103,6 +1106,7 @@ func _active_force_multiplier() -> float:
 		result *= 1.12
 	if int(upgrade_levels["rest"]) >= 2 and int(divine_blessings["zeus"]) >= 1:
 		result *= 1.05
+	result *= 1.0 + float(divine_relics["laurel"]) * 0.02
 	return result
 
 func _passive_force_multiplier() -> float:
@@ -1121,6 +1125,7 @@ func _passive_force_multiplier() -> float:
 		result *= 1.12
 	if int(upgrade_levels["arms"]) >= 3 and int(upgrade_levels["method"]) >= 2:
 		result *= 1.08
+	result *= 1.0 + float(divine_relics["hourglass"]) * 0.02
 	return result
 
 func _knowledge_multiplier() -> float:
@@ -1137,6 +1142,7 @@ func _knowledge_multiplier() -> float:
 		result *= 1.25
 	if int(upgrade_levels["scribe"]) >= 2 and int(divine_blessings["athena"]) >= 1:
 		result *= 1.20
+	result *= 1.0 + float(divine_relics["tablet"]) * 0.02
 	return result
 
 func _recovery_multiplier() -> float:
@@ -1167,8 +1173,8 @@ func _build_skill_tree(layer: CanvasLayer) -> void:
 	skill_tree_panel = PanelContainer.new()
 	skill_tree_panel.visible = false
 	skill_tree_panel.set_anchors_preset(Control.PRESET_CENTER)
-	skill_tree_panel.position = Vector2(-525, -320)
-	skill_tree_panel.custom_minimum_size = Vector2(1050, 640)
+	skill_tree_panel.position = Vector2(-560, -365)
+	skill_tree_panel.custom_minimum_size = Vector2(1120, 730)
 	skill_tree_panel.z_index = 25
 	layer.add_child(skill_tree_panel)
 	var root := VBoxContainer.new()
@@ -1233,6 +1239,21 @@ func _build_skill_tree(layer: CanvasLayer) -> void:
 		{"key":"divine_athena", "name":"Sagesse d’Athéna", "icon":"✦", "detail":"+0,05 savoir / seconde"},
 		{"key":"divine_hephaestus", "name":"Forge d’Héphaïstos", "icon":"⚒", "detail":"+0,20 force passive / niveau"}
 	])
+	var relic_heading := Label.new()
+	relic_heading.text = "RELIQUES ÉTERNELLES — déblocage après le premier prestige · bonus permanents"
+	relic_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	relic_heading.add_theme_color_override("font_color", Color("e0c18f"))
+	root.add_child(relic_heading)
+	var relic_row := HBoxContainer.new()
+	relic_row.add_theme_constant_override("separation", 8)
+	root.add_child(relic_row)
+	for relic_key in ["laurel", "hourglass", "tablet"]:
+		var relic_button := Button.new()
+		relic_button.custom_minimum_size = Vector2(0, 72)
+		relic_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		relic_button.pressed.connect(_buy_relic.bind(relic_key))
+		relic_row.add_child(relic_button)
+		relic_button_refs[relic_key] = relic_button
 	synergy_status = Label.new()
 	synergy_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	synergy_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1517,6 +1538,26 @@ func _buy_upgrade(key: String) -> void:
 func _divine_blessing_cost(level: int) -> int:
 	return int(ceil(1.0 * pow(1.8, level)))
 
+func _relic_cost(level: int) -> int:
+	return int(ceil(3.0 * pow(1.7, level)))
+
+func _buy_relic(relic: String) -> void:
+	if not divine_relics.has(relic) or ascension_count < 1 or game_paused:
+		return
+	var level := int(divine_relics[relic])
+	if level >= 5:
+		return
+	var cost := _relic_cost(level)
+	if divine_favor - divine_favor_spent < cost:
+		return
+	divine_favor_spent += cost
+	divine_relics[relic] = level + 1
+	var names := {"laurel":"Couronne du conquérant", "hourglass":"Sablier des cycles", "tablet":"Tablette de mémoire"}
+	chronicle_entries.append("%.0f m — Relique éternelle renforcée : %s (rang %d)." % [distance_m, names[relic], level + 1])
+	_play_sfx(prestige_sfx)
+	_update_ui()
+	_save_game()
+
 func _buy_divine_blessing(god: String) -> void:
 	if not divine_blessings.has(god):
 		return
@@ -1725,6 +1766,16 @@ func _update_ui() -> void:
 	if is_instance_valid(synergy_status):
 		var active_synergies := _active_synergy_names()
 		synergy_status.text = "SYNERGIES : " + (" · ".join(active_synergies) if not active_synergies.is_empty() else "aucune — combine les branches pour en débloquer")
+	for relic_key_variant in relic_button_refs.keys():
+		var relic_key := str(relic_key_variant)
+		var relic_button := relic_button_refs[relic_key_variant] as Button
+		var relic_level := int(divine_relics[relic_key])
+		var relic_cost := _relic_cost(relic_level)
+		var relic_names := {"laurel":"COURONNE DU CONQUÉRANT", "hourglass":"SABLIER DES CYCLES", "tablet":"TABLETTE DE MÉMOIRE"}
+		var relic_effects := {"laurel":"+2 % force active / rang", "hourglass":"+2 % force passive / rang", "tablet":"+2 % savoir / rang"}
+		relic_button.text = "%s\\nRang %d / 5 · %s\\n%s" % [relic_names[relic_key], relic_level, relic_effects[relic_key], ("MAXIMUM ATTEINT" if relic_level >= 5 else ("Coût : %d faveur" % relic_cost))]
+		relic_button.tooltip_text = "Relique permanente : %s. Déblocage après le premier prestige. Bonus conservé entre les ascensions." % relic_names[relic_key]
+		relic_button.disabled = ascension_count < 1 or relic_level >= 5 or divine_favor - divine_favor_spent < relic_cost
 	for divine_key_variant in divine_button_refs.keys():
 		var god_key := str(divine_key_variant).trim_prefix("divine_")
 		var divine_node_button := divine_button_refs[divine_key_variant] as Button
@@ -1743,6 +1794,7 @@ func _perform_prestige() -> void:
 	var gained := maxi(1, int(floor(sqrt(distance_m / 1000.0))))
 	chronicle_entries.append("%.0f m — Prestige : les dieux accordent %d faveur(s) divine(s)." % [distance_m, gained])
 	divine_favor += gained
+	ascension_count += 1
 	distance_m = 0.0
 	if is_instance_valid(boulder):
 		boulder.global_position = Vector3(0.15, 1.84, -1.15)
@@ -1778,7 +1830,7 @@ func _perform_prestige() -> void:
 	if is_instance_valid(zone):
 		zone.set_zone(0)
 		_apply_zone_atmosphere(0)
-	offline_summary = "Les dieux ont fait choir le rocher. Faveur divine : +%d." % gained
+	offline_summary = "Ascension #%d — les dieux ont fait choir le rocher. Faveur divine : +%d." % [ascension_count, gained]
 	_play_sfx(prestige_sfx)
 	_update_ui()
 	_save_game()
@@ -1899,7 +1951,7 @@ func _choose_event(event_id: int, choice_index: int) -> void:
 	_save_game()
 
 func _save_game() -> void:
-	var data := {"tutorial_seen": tutorial_seen, "shadows_enabled": shadows_enabled, "fullscreen_enabled": fullscreen_enabled, "audio_volume_step": audio_volume_step, "heroic_burst_cooldown": heroic_burst_cooldown, "specialization": specialization, "specialization_mastery": specialization_mastery, "distance_m": distance_m, "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "divine_favor_spent": divine_favor_spent, "divine_blessings": divine_blessings, "stone_fragments": stone_fragments, "stamina": stamina, "push_momentum": push_momentum, "upgrade_levels": upgrade_levels, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "milestones_claimed": milestone_claimed, "chronicle_entries": chronicle_entries, "saved_at": int(Time.get_unix_time_from_system())}
+	var data := {"ascension_count": ascension_count, "divine_relics": divine_relics, "tutorial_seen": tutorial_seen, "shadows_enabled": shadows_enabled, "fullscreen_enabled": fullscreen_enabled, "audio_volume_step": audio_volume_step, "heroic_burst_cooldown": heroic_burst_cooldown, "specialization": specialization, "specialization_mastery": specialization_mastery, "distance_m": distance_m, "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "divine_favor_spent": divine_favor_spent, "divine_blessings": divine_blessings, "stone_fragments": stone_fragments, "stamina": stamina, "push_momentum": push_momentum, "upgrade_levels": upgrade_levels, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "milestones_claimed": milestone_claimed, "chronicle_entries": chronicle_entries, "saved_at": int(Time.get_unix_time_from_system())}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file:
 		file.store_string(JSON.stringify(data))
@@ -1924,6 +1976,10 @@ func _load_game() -> void:
 	knowledge = float(parsed.get("knowledge", 0.0))
 	divine_favor = int(parsed.get("divine_favor", 0))
 	divine_favor_spent = int(parsed.get("divine_favor_spent", 0))
+	ascension_count = maxi(0, int(parsed.get("ascension_count", 0)))
+	var saved_relics: Dictionary = parsed.get("divine_relics", {})
+	for relic_key in divine_relics.keys():
+		divine_relics[relic_key] = clampi(int(saved_relics.get(relic_key, 0)), 0, 5)
 	var saved_blessings: Dictionary = parsed.get("divine_blessings", {})
 	for god in divine_blessings.keys():
 		divine_blessings[god] = int(saved_blessings.get(god, 0))

@@ -1,6 +1,6 @@
-# SISYPHUS – An Incremental Myth | V10.39
+# SISYPHUS – An Incremental Myth | V10.40
 
-## V10.39 — Longue ascension et événements garantis
+## V10.40 — Longue ascension et événements garantis
 - Ajout de cinq serments au-delà de 5 000 m, jusqu’à 15 000 m, avec récompenses croissantes en effort, savoir et éclats.
 - Ajout de trois événements mythologiques supplémentaires entre 5 500 et 6 500 m, avec choix et récompenses distincts.
 - Correction de progression : les événements franchis pendant les gains hors ligne ou par saut de distance sont désormais rejoués dans l’ordre, un par un, au lieu d’être perdus.
@@ -84,7 +84,7 @@ Prototype Godot 4.x d'un incremental 3D inspiré du mythe de Sisyphe.
 - Sauvegarde JSON automatique toutes les 15 secondes, après les choix/achats et à la fermeture.
 - Gains hors ligne plafonnés à 8 heures ; le palier d'éclats suivant est recalculé après leur attribution pour éviter les doublons.
 - Aides mécaniques, treuils et poste de scribe visibles dans le monde et liés à leurs améliorations.
-- Premier prestige narratif à partir de 2 000 mètres, avec faveur divine permanente.
+- Prestige narratif à partir de 2 000 mètres, avec faveur divine permanente, compteur d'ascensions et trois reliques éternelles achetables (force active, force passive, savoir), jusqu'à cinq rangs chacune.
 - Sentier incliné avec collision physique, rocher dynamique, caméra suiveuse et repères recyclés.
 - Distance et vitesse calculées depuis le déplacement réel du rocher.
 - Animation corporelle procédurale de Sisyphe : bras, jambes, inclinaison du torse et mouvement de poussée.
@@ -109,6 +109,6 @@ Le preset Windows Desktop et le workflow GitHub Actions produisent une archive W
 ## État honnête du prototype
 Les personnages, rochers et décors sont des primitives générées par code. Le rocher utilise un corps rigide et une collision sur la rampe ; ses paramètres physiques sont encore à équilibrer en test de jeu. Les aides mécaniques sont une première automatisation visuelle rudimentaire ; les chaînes de machines et automatisations avancées restent à développer. Le prestige existe sous une première forme fonctionnelle. Il n'y a pas encore d'assets finaux, de rig/animations aboutis, de simulation physique des personnages et machines, ni de système audio final.
 
-L'archive `SISYPHUS_Godot_Starter_V8.zip` reste intacte à la racine du dépôt. La V10.38 est la version de travail actuelle dans `SISYPHUS_V9_2` ; la V9.1 et l'archive V8 sont conservées séparément.
+L'archive `SISYPHUS_Godot_Starter_V8.zip` reste intacte à la racine du dépôt. La V10.40 est la version de travail actuelle dans `SISYPHUS_V9_2` ; la V9.1 et l'archive V8 sont conservées séparément.
 
-**Dernière validation complète : V10.38** — import, analyse du projet, lancement de la scène en mode headless, export Windows 64 bits et publication de l'artefact réussis. Le comportement physique, l'équilibrage, le rendu, l'audio, le tutoriel et le placement des modèles restent à vérifier en session de jeu réelle. Aucun benchmark FPS ni test sur plusieurs configurations matérielles n'a encore été effectué.
+**Dernière validation complète : V10.40** — import, analyse du projet, lancement de la scène en mode headless, export Windows 64 bits et publication de l'artefact réussis. Le comportement physique, l'équilibrage, le rendu, l'audio, le tutoriel et le placement des modèles restent à vérifier en session de jeu réelle. Aucun benchmark FPS ni test sur plusieurs configurations matérielles n'a encore été effectué.
