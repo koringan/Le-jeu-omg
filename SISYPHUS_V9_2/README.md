@@ -30,4 +30,4 @@ Les personnages, rochers et décors sont des primitives générées par code. Le
 
 L'archive `SISYPHUS_Godot_Starter_V8.zip` reste intacte à la racine du dépôt. La V10.7 est la version de travail actuelle dans `SISYPHUS_V9_2` ; la V9.1 est conservée séparément.
 
-**Validation :** la V10.7 a passé la validation automatisée headless de Godot 4.4.1 sur GitHub Actions : archive V8 inspectée, projet importé et analysé, scène lancée avec succès. Le comportement physique et l'équilibrage restent à vérifier en session de jeu.
+**Validation :** la V10.6 a passé la validation automatisée headless de Godot 4.4.1 sur GitHub Actions. La validation de la V10.7 est en attente ; le comportement physique et l'équilibrage restent à vérifier en session de jeu. Le comportement physique et l'équilibrage restent à vérifier en session de jeu.
