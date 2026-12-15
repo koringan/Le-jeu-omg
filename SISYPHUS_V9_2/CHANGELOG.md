@@ -1,3 +1,7 @@
+## V9.7 — Fiabilisation des automatisations
+- Déclaration explicite des listes d'aides, treuils et tambours : corrige une erreur de script qui empêchait leur utilisation.
+- La poussée active et l'animation de Sisyphe sont suspendues pendant les événements narratifs.
+
 # Journal des modifications
 
 ## V9.6 — Treuil de fortune
