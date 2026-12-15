@@ -703,8 +703,8 @@ func _rebuild_cliff_faces() -> void:
 			for xi in range(x_steps):
 				var u0 := float(xi) / float(x_steps)
 				var u1 := float(xi + 1) / float(x_steps)
-				var x0 := side * (4.58 + u0 * 31.5)
-				var x1 := side * (4.58 + u1 * 31.5)
+				var x0: float = side * (4.58 + u0 * 31.5)
+				var x1: float = side * (4.58 + u1 * 31.5)
 				var p00 := Vector3(x0, _terrain_vertex_height(x0, z0, side, noise, detail_noise), z0)
 				var p10 := Vector3(x1, _terrain_vertex_height(x1, z0, side, noise, detail_noise), z0)
 				var p01 := Vector3(x0, _terrain_vertex_height(x0, z1, side, noise, detail_noise), z1)
