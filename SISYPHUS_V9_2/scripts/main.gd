@@ -175,8 +175,12 @@ var purchase_sfx: AudioStreamWAV
 var event_sfx: AudioStreamWAV
 var prestige_sfx: AudioStreamWAV
 var camera_zoom := 1.0
-var camera_orbit_yaw := 0.56
-var camera_orbit_pitch := 0.36
+# Lot 1 visuel : caméra basse, juste derrière Sisyphe, comme l'image de référence.
+const CAMERA_DEFAULT_YAW := 0.3
+const CAMERA_DEFAULT_PITCH := 0.24
+const CAMERA_DISTANCE := 10.5
+var camera_orbit_yaw := CAMERA_DEFAULT_YAW
+var camera_orbit_pitch := CAMERA_DEFAULT_PITCH
 var camera_orbit_dragging := false
 var camera_orbit_sensitivity := 0.006
 var camera_explore_offset := Vector3.ZERO
@@ -477,8 +481,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		bracing = event.pressed and not game_paused
 	if event is InputEventKey and event.pressed and event.keycode == KEY_R:
 		camera_zoom = 1.0
-		camera_orbit_yaw = 0.56
-		camera_orbit_pitch = 0.36
+		camera_orbit_yaw = CAMERA_DEFAULT_YAW
+		camera_orbit_pitch = CAMERA_DEFAULT_PITCH
 		camera_explore_offset = Vector3.ZERO
 		camera_explore_velocity = Vector3.ZERO
 
@@ -495,9 +499,10 @@ func _build_world() -> void:
 	sky.sky_material = sky_material
 	world_environment.sky = sky
 	world_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	world_environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	# V15.4 : exposition et ambiance réduites, la scène était délavée (terrain crème).
-	world_environment.tonemap_exposure = 0.94
+	# Lot 1 visuel (Forward+) : AgX garde les hautes lumières dorées sans les brûler.
+	world_environment.tonemap_mode = Environment.TONE_MAPPER_AGX
+	world_environment.tonemap_white = 6.0
+	world_environment.tonemap_exposure = 1.3
 
 	world_environment.ambient_light_color = Color("c9b99f")
 	world_environment.ambient_light_energy = 0.45
@@ -508,6 +513,26 @@ func _build_world() -> void:
 	world_environment.fog_depth_end = 145.0
 	world_environment.fog_depth_curve = 1.35
 	world_environment.fog_aerial_perspective = 0.18
+	# Effets Forward+ (ignorés en repli Compatibility) ; activés selon le preset
+	# dans _apply_display_settings().
+	world_environment.ssao_radius = 1.6
+	world_environment.ssao_intensity = 2.2
+	world_environment.ssao_power = 1.6
+	world_environment.ssao_detail = 0.6
+	world_environment.ssao_light_affect = 0.15
+	world_environment.volumetric_fog_density = 0.012
+	world_environment.volumetric_fog_albedo = Color("e8c9a0")
+	world_environment.volumetric_fog_anisotropy = 0.55
+	world_environment.volumetric_fog_length = 96.0
+	world_environment.volumetric_fog_detail_spread = 2.0
+	world_environment.volumetric_fog_sky_affect = 0.0
+	world_environment.glow_intensity = 0.55
+	world_environment.glow_strength = 0.9
+	world_environment.glow_bloom = 0.04
+	world_environment.glow_hdr_threshold = 1.15
+	world_environment.adjustment_enabled = true
+	world_environment.adjustment_contrast = 1.06
+	world_environment.adjustment_saturation = 1.14
 	env.environment = world_environment
 	add_child(env)
 	sun_light = DirectionalLight3D.new()
@@ -547,10 +572,10 @@ func _apply_zone_atmosphere(zone_index: int) -> void:
 	var ground_color := Color("302d2a")
 	var ground_horizon := Color("a98665")
 	var ambient_color := Color("c9b99f")
-	var sun_color := Color("ffe2bc")
+	var sun_color := Color("ffd59a")
 	var fog_color := Color("c5a17e")
 	var fog_amount := 0.0048
-	var sun_energy := 1.52
+	var sun_energy := 2.1
 	var fog_depth_end := 185.0
 	var fog_curve := 1.18
 	var ambient_energy := 0.45
@@ -600,6 +625,7 @@ func _apply_zone_atmosphere(zone_index: int) -> void:
 	world_environment.ambient_light_energy = ambient_energy
 	world_environment.fog_light_color = fog_color
 	world_environment.fog_density = fog_amount
+	world_environment.volumetric_fog_albedo = fog_color.lightened(0.25)
 	world_environment.fog_depth_end = fog_depth_end
 	world_environment.fog_depth_curve = fog_curve
 	sun_light.light_color = sun_color
@@ -1483,7 +1509,8 @@ func _animate_climb(delta: float, speed: float) -> void:
 	if is_instance_valid(follow_camera) and follow_camera.is_inside_tree():
 		if is_instance_valid(atmosphere_particles):
 			atmosphere_particles.global_position = rock_position + Vector3(0.0, 4.0, 0.0)
-		var camera_target := rock_position + Vector3(0.0, 0.72, -1.0)
+		# Visée au-dessus et en avant du rocher : le chemin monte dans le cadre.
+		var camera_target := rock_position + Vector3(0.0, 1.35, -3.2)
 		var camera_direction := Vector3(sin(camera_orbit_yaw) * cos(camera_orbit_pitch), sin(camera_orbit_pitch), cos(camera_orbit_yaw) * cos(camera_orbit_pitch))
 		var camera_side := Vector3(cos(camera_orbit_yaw), 0.0, -sin(camera_orbit_yaw))
 		var camera_forward := Vector3(-sin(camera_orbit_yaw), 0.0, -cos(camera_orbit_yaw))
@@ -1501,7 +1528,7 @@ func _animate_climb(delta: float, speed: float) -> void:
 			camera_explore_velocity = Vector3.ZERO
 		var exploration_shift := camera_explore_offset
 		camera_target += exploration_shift
-		var camera_position := rock_position + exploration_shift + camera_direction * 17.45 * camera_zoom
+		var camera_position := rock_position + exploration_shift + camera_direction * CAMERA_DISTANCE * camera_zoom
 		var camera_query := PhysicsRayQueryParameters3D.create(camera_target, camera_position)
 		if is_instance_valid(boulder):
 			camera_query.exclude = [boulder.get_rid()]
@@ -2529,6 +2556,15 @@ func _apply_display_settings() -> void:
 		atmosphere_particles.amount = atmosphere_amounts[quality_preset]
 	if is_instance_valid(world_environment):
 		world_environment.fog_density = fog_densities[quality_preset]
+		# Faible : aucun effet coûteux.
+		# Équilibrée : occlusion, halo et brume volumétrique. Élevée : ombres plus lointaines.
+		var forward_plus := RenderingServer.get_current_rendering_method() == "forward_plus"
+		world_environment.ssao_enabled = forward_plus and quality_preset >= 1
+		world_environment.glow_enabled = forward_plus and quality_preset >= 1
+		world_environment.volumetric_fog_enabled = forward_plus and quality_preset >= 1
+	if is_instance_valid(sun_light):
+		sun_light.directional_shadow_max_distance = [45.0, 65.0, 90.0][quality_preset]
+		sun_light.light_angular_distance = 0.0 if quality_preset == 0 else 0.8
 	if is_instance_valid(sfx_player):
 		var volume_values := [-80.0, -18.0, -10.0, -4.0]
 		sfx_player.volume_db = volume_values[clampi(audio_volume_step, 0, 3)]

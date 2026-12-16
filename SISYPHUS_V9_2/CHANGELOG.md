@@ -1,3 +1,10 @@
+# V15.8 — Lumière et caméra : passage en Forward+ (lot visuel 1)
+- Renderer **Forward+** ; repli automatique en Compatibility sur les machines sans Vulkan/D3D12 (`rendering_device/fallback_to_opengl3`).
+- Tonemapper AgX (exposition 1,3), soleil plus chaud et plus fort (2,1), contraste et saturation légèrement relevés.
+- Selon le preset : Faible = aucun effet coûteux ; Équilibrée = occlusion ambiante (SSAO), halo et brume volumétrique teintée par biome ; Élevée = ombres portées jusqu'à 90 m. Ombres douces (taille angulaire du soleil) hors preset Faible.
+- Caméra basse juste derrière Sisyphe (distance 10,5 au lieu de 17,45, visée en avant du rocher) : le chemin monte dans le cadre comme sur l'image de référence. R recentre sur ce nouveau cadrage.
+- Numéro V15.7 laissé au lot arbre/outils en cours.
+
 # V15.6 — La Foi et l'arbre de la Révolte (lot 1/4 de la refonte progression)
 - La **Foi** remplace l'effort comme monnaie centrale (même variable de sauvegarde : rien n'est perdu). Chaque mètre gagné en rapporte, ×1,5 en poussée active ; HUD « Foi : X (+Y/s) ».
 - Nouveau module `scripts/progression.gd` : arbre de 19 nœuds (contre 7), un tronc et trois branches. Les 7 anciennes améliorations y sont reprises sous leurs clés d'origine.

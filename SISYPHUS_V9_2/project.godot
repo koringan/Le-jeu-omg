@@ -1,10 +1,13 @@
 config_version=5
 
 [application]
-config/name="Sisyphus - An Incremental Myth (V15.5)"
+config/name="Sisyphus - An Incremental Myth (V15.8)"
 run/main_scene="res://scenes/main.tscn"
 
 [rendering]
-renderer/rendering_method="gl_compatibility"
+
+# Lot 1 visuel : Forward+ ; repli automatique en Compatibility si Vulkan/D3D12 manque.
+rendering_device/fallback_to_opengl3=true
+renderer/rendering_method="forward_plus"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/default_filters/use_nearest_mipmap_filter=false
