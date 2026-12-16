@@ -177,11 +177,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          docker run --rm \
-            -v "${GITHUB_WORKSPACE}:/project" \
-            -w /project \
-            barichello/godot-ci:4.4.1 \
-            godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/revolt_cry_test.gd 2>&1 | tee /tmp/sisyphus-cry.log
+          godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/revolt_cry_test.gd 2>&1 | tee /tmp/sisyphus-cry.log
           if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-cry.log; then
             echo "::error::Le test du Cri de Révolte contient des erreurs."
             exit 1
