@@ -10,6 +10,8 @@ var t := 0.0
 var shop_t := 0.0
 var print_t := 0.0
 var mode := "push"
+var last_encounter := ""
+var last_claimed := 0
 var last_summits := 0
 var best_pos := 0.0
 var best_pos_t := 0.0
@@ -38,6 +40,14 @@ func _process(delta: float) -> bool:
 		elif mode == "rest" and game.stamina >= game._max_stamina() * 0.95: mode = "push"
 		game.active_push = mode == "push"
 		game.bracing = mode == "rest" and kind == "raidillon"
+		if game.encounter != null:
+			game.bracing = mode == "rest"
+			if str(game.encounter.key) == "athena" and game.encounter.window_open:
+				game.active_push = false
+				game.bracing = true
+			if str(game.encounter.key) != last_encounter:
+				last_encounter = str(game.encounter.key)
+				print("ENCOUNTER %s at t=%d" % [last_encounter, t])
 		if kind == "raidillon" and mode == "push" and game.heroic_burst_cooldown <= 0.0 and game.stamina > 30.0:
 			game._activate_heroic_burst()
 		var pos: float = game.climb_position_m()
@@ -73,6 +83,9 @@ func _process(delta: float) -> bool:
 			game._forge_tool(slot)
 		for god in ["zeus", "hera", "hades", "hermes", "thanatos"]:
 			game._break_fate(god)
+	if game.guardian_trials_claimed.size() != last_claimed:
+		last_claimed = game.guardian_trials_claimed.size()
+		print("GUARDIAN DEFEATED %s at t=%d" % [str(game.guardian_trials_claimed), t])
 	if game.summit_count != last_summits:
 		last_summits = game.summit_count
 		print("SUMMIT %d at t=%d (record %.0f, revolt %d)" % [last_summits, t, game.distance_m, game.revolt])

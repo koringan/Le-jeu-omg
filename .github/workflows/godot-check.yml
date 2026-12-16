@@ -106,3 +106,17 @@ jobs:
             exit 1
           fi
           grep -q "ASCENT_CYCLE_TEST_OK" /tmp/sisyphus-ascent.log
+      - name: Guardian encounters
+        shell: bash
+        run: |
+          set -o pipefail
+          docker run --rm \
+            -v "${GITHUB_WORKSPACE}:/project" \
+            -w /project \
+            barichello/godot-ci:4.4.1 \
+            godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/guardians_test.gd 2>&1 | tee /tmp/sisyphus-guardians.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-guardians.log; then
+            echo "::error::Le test des gardiens contient des erreurs."
+            exit 1
+          fi
+          grep -q "GUARDIANS_TEST_OK" /tmp/sisyphus-guardians.log

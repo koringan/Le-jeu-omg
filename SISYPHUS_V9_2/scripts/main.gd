@@ -34,6 +34,7 @@ const EventManager = preload("res://scripts/event_manager.gd")
 const PushFeedback = preload("res://scripts/push_feedback.gd")
 const SlopeProfile = preload("res://scripts/slope_profile.gd")
 const AscentCycle = preload("res://scripts/ascent_cycle.gd")
+const Guardians = preload("res://scripts/guardians.gd")
 const Progression = preload("res://scripts/progression.gd")
 const Forge = preload("res://scripts/forge.gd")
 const Fates = preload("res://scripts/fates.gd")
@@ -113,6 +114,8 @@ var descent_collected := 0
 var descent_total := 0
 var descent_fragments_gained := 0
 var memory_active := false
+# V15.13 : rencontre en cours avec un gardien (null sinon).
+var encounter = null
 var push_animation_blend := 0.0
 var climb_cycle := 0.0
 var ui_label: Label
@@ -357,6 +360,25 @@ func _physics_process(delta: float) -> void:
 	memory_active = position_m < distance_m - 0.5
 	if memory_active and driving_force > holding_force:
 		driving_force = holding_force + (driving_force - holding_force) * AscentCycle.MEMORY_FORCE_MULTIPLIER
+	# Gardiens : le rocher s'arrête devant la porte tant que l'épreuve n'est pas gagnée.
+	var gate_info := Guardians.next_gate(guardian_trials_claimed, position_m)
+	if not gate_info.is_empty():
+		var gate_m := float(gate_info.gate)
+		if position_m >= gate_m - 0.5 and encounter == null:
+			_start_encounter(str(gate_info.key))
+		if position_m >= gate_m - 0.3 and driving_force > holding_force:
+			driving_force = holding_force
+			if boulder.linear_velocity.z < 0.0:
+				boulder.linear_velocity = Vector3.ZERO
+	if encounter != null:
+		var outcome: Dictionary = encounter.update(delta, can_push, bracing and not can_push, push_momentum)
+		if float(outcome.setback_m) > 0.0:
+			boulder.apply_central_impulse(-uphill * float(outcome.setback_m) * WORLD_Z_PER_METER * 18.1)
+			push_momentum *= 0.5
+		if str(outcome.signal) != "":
+			_show_guardian_signal(str(outcome.signal))
+		if str(outcome.result) == "won":
+			_defeat_guardian(str(encounter.key))
 	# Caler le rocher : il ne recule plus, mais Sisyphe ne récupère qu'en partie.
 	var is_braced := bracing and not can_push
 	# Appui ferme (arbre de la Révolte) : réduit la force qui fait reculer le rocher.
@@ -393,6 +415,8 @@ func _physics_process(delta: float) -> void:
 		var stamina_drain_multiplier := 0.75 if specialization == "champion" and specialization_mastery else 1.0
 		stamina_drain_multiplier *= _biome_stamina_cost_multiplier()
 		stamina_drain_multiplier *= Forge.stamina_drain_multiplier(tools)
+		if encounter != null:
+			stamina_drain_multiplier *= encounter.stamina_multiplier()
 		if divine_pact == "zeus":
 			stamina_drain_multiplier *= 1.20
 			if _divine_pact_resonance():
@@ -409,8 +433,63 @@ func _physics_process(delta: float) -> void:
 				push_feedback.on_boulder_slip()
 	if stamina >= 30.0:
 		boulder_slip_armed = true
-	if position_m >= current_summit_m():
+	# Un gardien invaincu posté au sommet (ou avant) doit d'abord être vaincu.
+	var gate_blocks_summit := not gate_info.is_empty() and float(gate_info.gate) <= current_summit_m() + 0.5
+	if position_m >= current_summit_m() and encounter == null and not gate_blocks_summit:
 		_begin_fall()
+
+func _start_encounter(guardian_key: String) -> void:
+	encounter = Guardians.new()
+	encounter.start(guardian_key)
+	var spec: Dictionary = Guardians.SPECS[guardian_key]
+	chronicle_entries.append("%.0f m — %s barre le chemin." % [distance_m, str(spec.name)])
+	if is_instance_valid(guardian_banner_label):
+		guardian_banner_label.text = str(spec.intro)
+		guardian_banner_label.modulate = Color("f2c6a0")
+		guardian_banner_label.visible = true
+		guardian_banner_timer = 6.0
+		guardian_impact_timer = 0.45
+	_play_sfx(event_sfx)
+
+func _show_guardian_signal(text: String) -> void:
+	if is_instance_valid(guardian_banner_label):
+		guardian_banner_label.text = text
+		guardian_banner_label.modulate = Color("ffd38a")
+		guardian_banner_label.visible = true
+		guardian_banner_timer = 1.6
+	if text.find("RECUL") >= 0 or text.find("MORDU") >= 0 or text.find("FRAPPÉ") >= 0 or text.find("REPOUSSÉ") >= 0 or text.find("TIRENT") >= 0:
+		guardian_impact_timer = 0.45
+		if is_instance_valid(push_feedback):
+			push_feedback.on_boulder_slip()
+	else:
+		_play_sfx(event_sfx)
+
+func _defeat_guardian(guardian_key: String) -> void:
+	encounter = null
+	if guardian_trials_claimed.has(guardian_key):
+		return
+	guardian_trials_claimed.append(guardian_key)
+	var spec: Dictionary = Guardians.SPECS[guardian_key]
+	if is_instance_valid(zone):
+		zone.set_guardian_defeated(str(spec.statue))
+	var reward := int(spec.reward)
+	divine_favor += reward
+	if is_instance_valid(guardian_banner_label):
+		guardian_banner_label.text = "%s VAINCU — +%d FAVEURS DIVINES" % [str(spec.name).to_upper(), reward]
+		guardian_banner_label.modulate = Color.WHITE
+		guardian_banner_label.visible = true
+		guardian_banner_timer = 4.0
+		guardian_impact_timer = 0.45
+	chronicle_entries.append("%.0f m — Gardien vaincu : %s (+%d faveurs divines). Le chemin est libre." % [distance_m, str(spec.name), reward])
+	_play_sfx(prestige_sfx)
+	_save_game()
+
+func _offline_cap_m(from_m: float) -> float:
+	var cap := current_summit_m() - 0.5
+	var gate_info := Guardians.next_gate(guardian_trials_claimed, from_m)
+	if not gate_info.is_empty() and from_m <= float(gate_info.gate):
+		cap = minf(cap, float(gate_info.gate) - 0.5)
+	return cap
 
 func current_summit_m() -> float:
 	return AscentCycle.summit_height(summit_count)
@@ -428,6 +507,7 @@ func _begin_fall() -> void:
 	summit_count += 1
 	ascent_phase = "fall"
 	phase_timer = 0.0
+	encounter = null
 	fall_from_z = boulder.global_position.z
 	summit_z = fall_from_z
 	active_push = false
@@ -3521,52 +3601,9 @@ func _sync_guardian_visuals() -> void:
 			zone.set_guardian_defeated(str(guardian_ids[key]))
 
 func _process_guardian_trials() -> void:
-	var engineering_levels := int(upgrade_levels["stonework"]) + int(upgrade_levels["assistant"]) + int(upgrade_levels["winch"])
-	var blessing_count := int(divine_blessings["zeus"]) + int(divine_blessings["athena"]) + int(divine_blessings["hephaestus"])
-	# Chaque épreuve démarre au moment où le gardien devient accessible.
-	var unlock_specs := [
-		{"key":"atlas", "unlocked":distance_m >= 3000.0, "baseline":{"active":lifetime_active_push_seconds}},
-		{"key":"cerberus", "unlocked":distance_m >= 6000.0, "baseline":{"momentum":lifetime_high_momentum_seconds}},
-		{"key":"athena", "unlocked":distance_m >= 9000.0, "baseline":{"infrastructure":engineering_levels, "scribe":int(upgrade_levels["scribe"])}},
-		{"key":"hades", "unlocked":distance_m >= 12000.0, "baseline":{"blessings":blessing_count}}
-	]
-	for spec in unlock_specs:
-		var spec_key := str(spec.key)
-		if bool(spec.unlocked) and not guardian_trial_baselines.has(spec_key):
-			guardian_trial_baselines[spec_key] = spec.baseline
-	var atlas_base: Dictionary = guardian_trial_baselines.get("atlas", {"active":lifetime_active_push_seconds})
-	var cerberus_base: Dictionary = guardian_trial_baselines.get("cerberus", {"momentum":lifetime_high_momentum_seconds})
-	var athena_base: Dictionary = guardian_trial_baselines.get("athena", {"infrastructure":engineering_levels, "scribe":int(upgrade_levels["scribe"])})
-	var hades_base: Dictionary = guardian_trial_baselines.get("hades", {"blessings":blessing_count})
-	var atlas_progress := maxf(0.0, lifetime_active_push_seconds - float(atlas_base.get("active", lifetime_active_push_seconds)))
-	var cerberus_progress := maxf(0.0, lifetime_high_momentum_seconds - float(cerberus_base.get("momentum", lifetime_high_momentum_seconds)))
-	var athena_progress := engineering_levels - int(athena_base.get("infrastructure", engineering_levels)) >= 2 and int(upgrade_levels["scribe"]) - int(athena_base.get("scribe", int(upgrade_levels["scribe"]))) >= 1
-	var hades_progress := blessing_count - int(hades_base.get("blessings", blessing_count)) >= 2 and divine_pact != ""
-	var trials := [
-		{"key":"atlas", "name":"Atlas", "unlocked":distance_m >= 3000.0, "done":atlas_progress >= 90.0, "reward":3},
-		{"key":"cerberus", "name":"Cerbère", "unlocked":distance_m >= 6000.0, "done":cerberus_progress >= 30.0, "reward":4},
-		{"key":"athena", "name":"Sentinelle d’Athéna", "unlocked":distance_m >= 9000.0, "done":athena_progress, "reward":5},
-		{"key":"hades", "name":"Gardien du Tartare", "unlocked":distance_m >= 12000.0, "done":hades_progress, "reward":6}
-	]
-	for trial in trials:
-		var key := str(trial.key)
-		if bool(trial.unlocked) and bool(trial.done) and not guardian_trials_claimed.has(key):
-			guardian_trials_claimed.append(key)
-			var guardian_ids := {"atlas":"Atlas", "cerberus":"Cerberus", "athena":"AthenaSentinel", "hades":"TartarusWarden"}
-			if is_instance_valid(zone) and guardian_ids.has(key):
-				zone.set_guardian_defeated(str(guardian_ids[key]))
-			var reward := int(trial.reward)
-			divine_favor += reward
-			if is_instance_valid(guardian_banner_label):
-				guardian_banner_label.text = "%s VAINCU — +%d FAVEURS DIVINES" % [str(trial.name).to_upper(), reward]
-				guardian_banner_label.modulate = Color.WHITE
-				guardian_banner_label.visible = true
-				guardian_banner_timer = 4.0
-				guardian_impact_timer = 0.45
-			chronicle_entries.append("%.0f m — Gardien vaincu : %s (+%d faveurs divines)." % [distance_m, str(trial.name), reward])
-			offline_summary = "%s vaincu — +%d faveurs divines." % [str(trial.name), reward]
-			_play_sfx(prestige_sfx)
-			_save_game()
+	# V15.13 : les gardiens sont des rencontres jouées pendant la montée (voir _physics_process).
+	if encounter != null and ascent_phase != "climb":
+		encounter = null
 
 func _process_apotheosis() -> void:
 	if apotheosis_claimed or distance_m < 15000.0:
@@ -3587,42 +3624,20 @@ func _process_apotheosis() -> void:
 	_save_game()
 
 func _guardian_trial_status() -> Dictionary:
-	var engineering_levels := int(upgrade_levels["stonework"]) + int(upgrade_levels["assistant"]) + int(upgrade_levels["winch"])
-	var blessing_count := int(divine_blessings["zeus"]) + int(divine_blessings["athena"]) + int(divine_blessings["hephaestus"])
-	var trials := [
-		{"key":"atlas", "name":"ATLAS", "distance":3000.0},
-		{"key":"cerberus", "name":"CERBÈRE", "distance":6000.0},
-		{"key":"athena", "name":"SENTINELLE D’ATHÉNA", "distance":9000.0},
-		{"key":"hades", "name":"GARDIEN DU TARTARE", "distance":12000.0}
-	]
-	for trial in trials:
-		var key := str(trial.key)
-		if guardian_trials_claimed.has(key):
-			continue
-		if distance_m < float(trial.distance):
-			var approach := clampf(distance_m / float(trial.distance) * 100.0, 0.0, 100.0)
-			return {"text":"PROCHAIN GARDIEN : %s à %.0f m" % [str(trial.name), float(trial.distance)], "progress":approach}
-		match key:
-			"atlas":
-				var baseline: Dictionary = guardian_trial_baselines.get("atlas", {"active":lifetime_active_push_seconds})
-				var active_progress := maxf(0.0, lifetime_active_push_seconds - float(baseline.get("active", lifetime_active_push_seconds)))
-				return {"text":"ATLAS — Poussée active : %.0f / 90 s" % minf(active_progress, 90.0), "progress":clampf(active_progress / 90.0, 0.0, 1.0) * 100.0}
-			"cerberus":
-				var baseline: Dictionary = guardian_trial_baselines.get("cerberus", {"momentum":lifetime_high_momentum_seconds})
-				var momentum_progress := maxf(0.0, lifetime_high_momentum_seconds - float(baseline.get("momentum", lifetime_high_momentum_seconds)))
-				return {"text":"CERBÈRE — Élan élevé : %.0f / 30 s" % minf(momentum_progress, 30.0), "progress":clampf(momentum_progress / 30.0, 0.0, 1.0) * 100.0}
-			"athena":
-				var baseline: Dictionary = guardian_trial_baselines.get("athena", {"infrastructure":engineering_levels, "scribe":int(upgrade_levels["scribe"])})
-				var infra_delta := maxi(0, engineering_levels - int(baseline.get("infrastructure", engineering_levels)))
-				var scribe_delta := maxi(0, int(upgrade_levels["scribe"]) - int(baseline.get("scribe", int(upgrade_levels["scribe"]))))
-				var athena_progress := (clampf(float(infra_delta) / 2.0, 0.0, 1.0) * 0.7 + clampf(float(scribe_delta), 0.0, 1.0) * 0.3) * 100.0
-				return {"text":"SENTINELLE — +%d / 2 infrastructure · +%d scribe" % [mini(infra_delta, 2), mini(scribe_delta, 1)], "progress":athena_progress}
-			"hades":
-				var baseline: Dictionary = guardian_trial_baselines.get("hades", {"blessings":blessing_count})
-				var blessing_delta := maxi(0, blessing_count - int(baseline.get("blessings", blessing_count)))
-				var hades_progress := (clampf(float(blessing_delta) / 2.0, 0.0, 1.0) * 0.75 + (0.25 if divine_pact != "" else 0.0)) * 100.0
-				return {"text":"TARTARE — +%d / 2 bénédictions · Pacte %s" % [mini(blessing_delta, 2), "lié" if divine_pact != "" else "requis"], "progress":hades_progress}
-	return {"text":"GARDIENS : tous vaincus pour cette ascension", "progress":100.0}
+	if encounter != null:
+		return {"text":encounter.status_text(), "progress":encounter.gauge}
+	var gate_info := Guardians.next_gate(guardian_trials_claimed, climb_position_m())
+	if gate_info.is_empty():
+		var remaining := 0
+		for guardian_key in Guardians.ORDER:
+			if not guardian_trials_claimed.has(guardian_key):
+				remaining += 1
+		if remaining == 0:
+			return {"text":"GARDIENS : tous vaincus pour cette ascension", "progress":100.0}
+		return {"text":"GARDIENS : %d t’attendent à la prochaine montée" % remaining, "progress":0.0}
+	var spec: Dictionary = Guardians.SPECS[str(gate_info.key)]
+	var gate := float(gate_info.gate)
+	return {"text":"PROCHAIN GARDIEN : %s à %.0f m" % [str(spec.name).to_upper(), gate], "progress":clampf(climb_position_m() / gate * 100.0, 0.0, 100.0)}
 
 func _activate_heroic_burst() -> void:
 	if ascent_phase != "climb":
@@ -3993,6 +4008,7 @@ func _perform_prestige() -> void:
 	# Le cycle d'ascension repart du premier sommet.
 	_clear_descent_shards()
 	ascent_phase = "climb"
+	encounter = null
 	summit_count = 0
 	cycle_peak_z = -1.15
 	memory_active = false
@@ -4434,7 +4450,7 @@ func _load_game() -> void:
 			var previous_distance := distance_m
 			# V15.5 : même règle qu'en jeu (vitesse mesurée, raidillons infranchissables sans force suffisante).
 			# V15.9 : moitié du rythme en ligne, arrêt sous le sommet du cycle, Foi passive et savoir à 50 %.
-			var climbed := SlopeProfile.offline_distance(loaded_position, passive_power * _passive_force_multiplier(), elapsed, current_summit_m() - 0.5)
+			var climbed := SlopeProfile.offline_distance(loaded_position, passive_power * _passive_force_multiplier(), elapsed, _offline_cap_m(loaded_position))
 			loaded_position += climbed
 			var offline_gain := maxf(0.0, loaded_position - distance_m)
 			var memory_meters := climbed - offline_gain

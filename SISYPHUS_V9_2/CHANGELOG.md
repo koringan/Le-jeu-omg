@@ -1,3 +1,13 @@
+# V15.14 — Les gardiens barrent le chemin
+- Nouveau module `scripts/guardians.gd` : Atlas (3 000 m), Cerbère (6 000 m), la Sentinelle d'Athéna (9 000 m) et le Gardien du Tartare (12 000 m) ne sont plus des compteurs. Chacun arrête le rocher à sa porte jusqu'à ce que l'épreuve soit gagnée, avec les gestes du jeu :
+  - Atlas, bras de fer : la jauge monte quand tu pousses (plus vite avec l'élan) et baisse si tu relâches sans caler. À zéro, le rocher recule de 40 m. Endurance ×1,5.
+  - Cerbère : garder l'élan au-dessus de 75 remplit la jauge ; plus de 4 s sans pousser, il mord (recul de 25 m).
+  - Sentinelle d'Athéna : toutes les 5 s, elle lève sa lance (avertissement), puis frappe qui pousse encore 0,6 s plus tard (recul de 20 m). Caler pendant la lance levée pare le coup ; 4 parades gagnent.
+  - Gardien du Tartare : 20 s de poussée cumulée ; caler ne fait que retenir, l'inaction laisse les ombres tirer le rocher (recul de 10 m toutes les 2 s).
+- Un gardien posté au sommet doit être vaincu avant que les dieux ne fassent choir le rocher. Récompenses inchangées (3 à 6 faveurs), statue vaincue, bandeau et Chronique.
+- Hors ligne : la progression s'arrête aussi devant la porte d'un gardien invaincu. Une ancienne sauvegarde déjà au-delà d'une porte n'est pas bloquée : la rencontre aura lieu à la remontée suivante.
+- Test `tests/guardians_test.gd` ajouté à la CI ; le joueur simulé sait parer la Sentinelle et a vaincu les quatre gardiens en 20 min de jeu.
+
 # V15.13 — Équilibrage : la fin n'arrive plus en une heure
 - Fatalités : chaque rang coûte 5, 15, 40, 100 puis 250 Révolte (2 050 au total au lieu de 465). Avec le joueur simulé de V15.12 (jeu parfait), l'Ennui des dieux arrivait vers 57 min ; après 1 h on est désormais à 14 sommets et 317 Révolte, ce qui place la fin à plusieurs heures de jeu parfait.
 - Témoins : la production des Fidèles croît avec l'altitude 5 fois moins vite (+100 % tous les 10 km au lieu de tous les 2 km).
