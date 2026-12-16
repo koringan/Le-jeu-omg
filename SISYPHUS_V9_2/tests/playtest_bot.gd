@@ -112,6 +112,8 @@ func _process(delta: float) -> bool:
 		print_t = 0.0
 		print("t=%d phase=%s pos=%.0f rec=%.0f foi=%.0f eclats=%d passive=%.2f push=%.2f speed=%.2f lvl=%s" % [t, game.ascent_phase, game.climb_position_m(), game.distance_m, game.effort, game.stone_fragments, game.passive_power, game.push_power, game.physical_speed, str(game.upgrade_levels)])
 	if t > max_t:
+		if game.rites != null:
+			print("RITES omens=%d vows_kept=%d feats=%d/%d best_pace=%.1f streak_hold=%.0f" % [game.rites.omens.caught, game.rites.vows_kept, game.rites.feats_done.size(), game.rites.Feats.FEATS.size(), game.rites.best_regain_pace, game.rites.best_streak_hold])
 		print("END t=%d summits=%d record=%.0f" % [t, game.summit_count, game.distance_m])
 		game.set_process(false)
 		game.set_physics_process(false)

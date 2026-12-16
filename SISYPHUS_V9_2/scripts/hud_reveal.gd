@@ -539,4 +539,8 @@ func registre_text() -> String:
 	for key in levels.keys():
 		ranks += int(levels[key])
 	lines.append("   Rangs acquis dans l'arbre : %d" % ranks)
+	var rites = game.get("rites")
+	if rites != null and is_instance_valid(rites) and rites.has_method("registre_lines"):
+		lines.append("")
+		lines.append_array(rites.registre_lines())
 	return "\n".join(lines)

@@ -43,6 +43,7 @@ const Forge = preload("res://scripts/forge.gd")
 const Fates = preload("res://scripts/fates.gd")
 const Constructions = preload("res://scripts/constructions.gd")
 const HudReveal = preload("res://scripts/hud_reveal.gd")
+const AscentRites = preload("res://scripts/ascent_rites.gd")
 
 var zone
 var events
@@ -287,6 +288,7 @@ var chronicle_panel: PanelContainer
 var chronicle_text: Label
 var chronicle_entries: Array[String] = []
 var hud_reveal: Node
+var rites: Node
 const CLIMB_SLOPE := 0.1405408
 const WORLD_UNITS_PER_METER := 0.08
 const WORLD_Z_PER_METER := 0.0792208
@@ -389,6 +391,8 @@ func _physics_process(delta: float) -> void:
 	if heroic_burst_timer > 0.0:
 		cadence_factor = maxf(1.0, cadence_factor)
 	active_force *= cadence_factor
+	if is_instance_valid(rites):
+		active_force *= rites.force_multiplier()
 	var uphill := Vector3(0.0, CLIMB_SLOPE, -1.0).normalized()
 	var gravity_value := float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.81))
 	var gravity_along_slope := gravity_value * sin(atan(CLIMB_SLOPE))
@@ -400,7 +404,7 @@ func _physics_process(delta: float) -> void:
 	# Mémoire du chemin : sous le record, la montée va trois fois plus vite.
 	memory_active = position_m < distance_m - 0.5
 	if memory_active and driving_force > holding_force:
-		driving_force = holding_force + (driving_force - holding_force) * AscentCycle.MEMORY_FORCE_MULTIPLIER
+		driving_force = holding_force + (driving_force - holding_force) * AscentCycle.MEMORY_FORCE_MULTIPLIER * (rites.memory_multiplier() if is_instance_valid(rites) else 1.0)
 	# Gardiens : le rocher s'arrête devant la porte tant que l'épreuve n'est pas gagnée.
 	var gate_info := Guardians.next_gate(guardian_trials_claimed, position_m)
 	if not gate_info.is_empty():
@@ -465,6 +469,8 @@ func _physics_process(delta: float) -> void:
 			if _divine_pact_resonance():
 				stamina_drain_multiplier *= 0.90
 		var drain_share: float = cadence.drain_factor(active_push)
+		if is_instance_valid(rites):
+			drain_share *= rites.drain_multiplier()
 		if heroic_burst_timer > 0.0:
 			drain_share = maxf(drain_share, 0.5)
 		stamina = maxf(0.0, stamina - 17.0 * stamina_drain_multiplier * drain_share * delta)
@@ -506,6 +512,8 @@ func _heave() -> void:
 	var grade: String = cadence.heave(_cadence_window_bonus())
 	if grade == "early":
 		push_momentum = maxf(0.0, push_momentum - PushCadence.EARLY_MOMENTUM_LOSS)
+	if is_instance_valid(rites):
+		rites.on_heave(grade)
 	if is_instance_valid(push_feedback) and push_feedback.has_method("on_heave"):
 		push_feedback.on_heave(grade, cadence.streak)
 
@@ -615,9 +623,10 @@ func _begin_fall() -> void:
 	push_momentum = 0.0
 	physical_speed = 0.0
 	boulder.freeze = true
-	var summit_faith := reached * _faith_per_meter(0.0, false) * AscentCycle.SUMMIT_FAITH_SHARE
+	var vow_result: Dictionary = rites.on_summit(reached) if is_instance_valid(rites) else {"revolt": 1.0, "summit_faith": 1.0}
+	var summit_faith := reached * _faith_per_meter(0.0, false) * AscentCycle.SUMMIT_FAITH_SHARE * float(vow_result.summit_faith)
 	effort += summit_faith
-	var revolt_gained := int(floor(float(Fates.revolt_for_height(reached)) * Progression.revolt_multiplier(upgrade_levels)))
+	var revolt_gained := int(floor(float(Fates.revolt_for_height(reached)) * Progression.revolt_multiplier(upgrade_levels) * float(vow_result.revolt)))
 	revolt += revolt_gained
 	chronicle_entries.append("%.0f m — Le rocher retombe. Sisyphe redescend, plus révolté : +%d Révolte." % [reached, revolt_gained])
 	chronicle_entries.append("%.0f m — Sommet n°%d atteint. Les dieux poussent le rocher dans le vide. +%s Foi. Tu redescends le chercher." % [reached, summit_count, Progression.format_amount(summit_faith) if summit_faith >= 10000.0 else "%.0f" % summit_faith])
@@ -716,6 +725,8 @@ func _end_descent() -> void:
 		follow_camera.global_position = boulder.global_position + Vector3(0.0, 4.0, 10.0)
 		camera_base_position = follow_camera.global_position
 	chronicle_entries.append("Redescente : %d éclat(s) ramassé(s) sur %d (+%d éclats). La mémoire du chemin te portera jusqu'à %.0f m." % [descent_collected, descent_total, descent_fragments_gained, distance_m])
+	if is_instance_valid(rites):
+		rites.on_descent_end()
 	if chronicle_entries.size() > 40:
 		chronicle_entries.pop_front()
 	_save_game()
@@ -2064,7 +2075,7 @@ func _build_ui() -> void:
 	tutorial_title.add_theme_font_size_override("font_size", 22)
 	tutorial_box.add_child(tutorial_title)
 	var tutorial_copy := Label.new()
-	tutorial_copy.text = "POUSSER : frappe ESPACE (ou clic) EN RYTHME, un coup d’épaule par pas, quand l’aiguille de la jauge est dans l’or. La série monte jusqu’à ×10 ; trop tôt, elle retombe. Maintenir ne fait que tenir le rocher. MAJ : poussée héroïque.\nCALER : maintiens C sur les RAIDILLONS, sinon la fatalité reprend le rocher. Les REPLATS laissent souffler.\n\nAu SOMMET, les dieux font choir le rocher : il dévale jusqu’au pied, tout est à refaire. Redescends le chercher (Q/D ramassent les éclats, Z presse le pas), puis remonte : jusqu’à ton ancien record, la mémoire du chemin triple ta vitesse. Chaque chute nourrit ta RÉVOLTE contre les Fatalités des dieux.\n\nLa FOI paie les améliorations de Progression ; l’arbre et la Forge s’ouvrent avec K.\n\nCaméra : clic droit + glisser, ZQSD, molette, R pour recentrer. F3 : FPS · Échap : pause."
+	tutorial_copy.text = "POUSSER : frappe ESPACE (ou clic) EN RYTHME, un coup d’épaule par pas, quand l’aiguille de la jauge est dans l’or. La série monte jusqu’à ×10 ; trop tôt, elle retombe. Maintenir ne fait que tenir le rocher. MAJ : poussée héroïque.\nCALER : maintiens C sur les RAIDILLONS, sinon la fatalité reprend le rocher. Les REPLATS laissent souffler.\n\nAu SOMMET, les dieux font choir le rocher : il dévale jusqu’au pied, tout est à refaire. Redescends le chercher (Q/D ramassent les éclats, Z presse le pas), puis remonte : jusqu’à ton ancien record, la mémoire du chemin triple ta vitesse. Chaque chute nourrit ta RÉVOLTE contre les Fatalités des dieux. Au pied, prononce un VŒU pour la montée suivante ; en montant, saisis les PRÉSAGES en frappant les coups demandés avant la fin du sablier.\n\nLa FOI paie les améliorations de Progression ; l’arbre et la Forge s’ouvrent avec K.\n\nCaméra : clic droit + glisser, ZQSD, molette, R pour recentrer. F3 : FPS · Échap : pause."
 	tutorial_copy.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tutorial_copy.custom_minimum_size = Vector2(680, 0)
 	tutorial_box.add_child(tutorial_copy)
@@ -2114,6 +2125,11 @@ func _build_ui() -> void:
 	hud_reveal.name = "HudReveal"
 	add_child(hud_reveal)
 	hud_reveal.setup(self, ui_root)
+	# Présages, vœux, exploits et course contre l'ombre (ascent_rites.gd, V15.32).
+	rites = AscentRites.new()
+	rites.name = "AscentRites"
+	add_child(rites)
+	rites.setup(self, ui_root)
 
 func _specialization_name() -> String:
 	var names := {"": "Aucune — choix disponible à 500 m", "champion":"Champion", "engineer":"Ingénieur", "chronicler":"Chroniqueur", "oracle":"Élu des dieux"}
@@ -2897,7 +2913,7 @@ func _upgrade_lock_reason(key: String) -> String:
 	return Progression.lock_reason(upgrade_levels, key)
 
 func _max_stamina() -> float:
-	return Progression.max_stamina(upgrade_levels) * Fates.stamina_multiplier(fate_ranks)
+	return Progression.max_stamina(upgrade_levels) * Fates.stamina_multiplier(fate_ranks) * (rites.stamina_multiplier() if is_instance_valid(rites) else 1.0)
 
 func _advance_construction_clocks(seconds: float) -> void:
 	if bool(construction_state.altar):
@@ -3246,10 +3262,10 @@ func _refresh_fates_ui() -> void:
 		fates_status_label.text = "Révolte disponible : %d    ·    Rangs brisés : %d / %d    ·    Quand les dieux feront choir le rocher au prochain sommet : +%d Révolte%s" % [_available_revolt(), Fates.total_broken_ranks(fate_ranks), Fates.MAX_RANK * Fates.GODS.size(), next_gain, ending]
 
 func _faith_per_meter(momentum: float, pushing: bool) -> float:
-	return Progression.faith_per_meter_multiplier(upgrade_levels, momentum, pushing) * Forge.faith_multiplier(amulet)
+	return Progression.faith_per_meter_multiplier(upgrade_levels, momentum, pushing) * Forge.faith_multiplier(amulet) * (rites.meter_faith_multiplier() if is_instance_valid(rites) else 1.0)
 
 func _passive_faith() -> float:
-	return Progression.passive_faith_per_second(upgrade_levels, distance_m) * Forge.faith_multiplier(amulet)
+	return Progression.passive_faith_per_second(upgrade_levels, distance_m) * Forge.faith_multiplier(amulet) * (rites.passive_faith_multiplier() if is_instance_valid(rites) else 1.0)
 
 func _rollback_multiplier() -> float:
 	return Progression.rollback_multiplier(upgrade_levels) * Forge.rollback_multiplier(tools)
@@ -4258,6 +4274,8 @@ func _choose_event(event_id: int, choice_index: int) -> void:
 
 func _save_game() -> void:
 	var data := {"divine_pact": divine_pact, "ascension_count": ascension_count, "ascension_legacy": ascension_legacy, "ascension_records": ascension_records, "divine_relics": divine_relics, "divine_trials_claimed": divine_trials_claimed, "mountain_trials_claimed": mountain_trials_claimed, "guardian_trials_claimed": guardian_trials_claimed, "guardian_trial_baselines": guardian_trial_baselines, "upgrade_purchase_mode": upgrade_purchase_mode, "pantheon_devotion": pantheon_devotion, "apotheosis_claimed": apotheosis_claimed, "lifetime_knowledge_generated": lifetime_knowledge_generated, "lifetime_active_push_seconds": lifetime_active_push_seconds, "lifetime_stamina_recovered": lifetime_stamina_recovered, "lifetime_high_momentum_seconds": lifetime_high_momentum_seconds, "tutorial_seen": tutorial_seen, "shadows_enabled": shadows_enabled, "fullscreen_enabled": fullscreen_enabled, "audio_volume_step": audio_volume_step, "quality_preset": quality_preset, "fps_cap": fps_cap, "heroic_burst_cooldown": heroic_burst_cooldown, "specialization": specialization, "specialization_mastery": specialization_mastery, "automation_doctrine": automation_doctrine, "distance_m": distance_m, "summit_count": summit_count, "climb_position_m": climb_position_m(), "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "divine_favor_spent": divine_favor_spent, "divine_blessings": divine_blessings, "stone_fragments": stone_fragments, "stamina": stamina, "push_momentum": push_momentum, "upgrade_levels": upgrade_levels, "tools": tools, "amulet": amulet, "fate_ranks": fate_ranks, "constructions": construction_state, "revolt": revolt, "revolt_spent": revolt_spent, "gods_bored": gods_bored, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "milestones_claimed": milestone_claimed, "chronicle_entries": chronicle_entries, "saved_at": int(Time.get_unix_time_from_system())}
+	if is_instance_valid(rites):
+		data["rites"] = rites.to_save()
 	var temp_path := SAVE_PATH + ".tmp"
 	var temp_file := FileAccess.open(temp_path, FileAccess.WRITE)
 	if temp_file == null:
@@ -4310,6 +4328,8 @@ func _load_game() -> void:
 	if not [0, 60, 120, 240].has(fps_cap):
 		fps_cap = 120
 	tutorial_seen = bool(parsed.get("tutorial_seen", false))
+	if is_instance_valid(rites):
+		rites.load_from(parsed.get("rites", {}))
 	shadows_enabled = bool(parsed.get("shadows_enabled", true))
 	fullscreen_enabled = bool(parsed.get("fullscreen_enabled", false))
 	audio_volume_step = clampi(int(parsed.get("audio_volume_step", 2)), 0, 3)

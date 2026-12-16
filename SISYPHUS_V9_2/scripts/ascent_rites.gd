@@ -1,0 +1,382 @@
+extends Node
+
+# V15.32 — Rites de l'ascension : ce qui rend chaque montée différente et active.
+# - Présages (omens.gd) : défis brefs à saisir en cadence pendant la montée ;
+# - Vœux (vows.gd) : un pari choisi au pied après chaque chute, pour la montée suivante ;
+# - Exploits (feats.gd) : objectifs permanents, +3 % de Foi chacun ;
+# - Course contre l'ombre : la remontée jusqu'au record est chronométrée, battre
+#   sa meilleure allure rapporte de la Révolte.
+# main.gd ne fait qu'interroger les multiplicateurs et signaler sommet, coup et redescente.
+
+const Omens = preload("res://scripts/omens.gd")
+const Vows = preload("res://scripts/vows.gd")
+const Feats = preload("res://scripts/feats.gd")
+const Fates = preload("res://scripts/fates.gd")
+
+const REGAIN_MIN_M := 300.0
+const OFFER_TITLE := "AU PIED DE LA MONTAGNE — PRONONCE UN VŒU"
+
+var game: Node
+var omens = Omens.new()
+var vow := ""
+var offer_pending := false
+var offer_open := false
+var offer_keys: Array[String] = []
+var feats_done: Array = []
+var vows_kept := 0
+var best_streak_hold := 0.0
+var tireless_summits := 0
+var regain_fast60 := 0
+var regain_fast20 := 0
+var best_regain_pace := 0.0
+var last_regain_text := ""
+var last_regain_timer := 0.0
+
+var streak_hold := 0.0
+var exhausted_this_climb := false
+var regain_active := false
+var regain_time := 0.0
+var regain_from := 0.0
+var regain_target := 0.0
+var feat_timer := 0.0
+var ui_timer := 0.0
+var loaded := false
+
+var _panel: PanelContainer
+var _omen_label: Label
+var _status_label: Label
+
+func setup(main_node: Node, ui_root: Control) -> void:
+	game = main_node
+	_panel = PanelContainer.new()
+	_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_panel.position = Vector2(-270.0, -214.0)
+	_panel.custom_minimum_size = Vector2(540.0, 0.0)
+	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.06, 0.05, 0.04, 0.72)
+	style.border_color = Color(0.86, 0.66, 0.32, 0.9)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(4)
+	style.content_margin_left = 12.0
+	style.content_margin_right = 12.0
+	style.content_margin_top = 6.0
+	style.content_margin_bottom = 6.0
+	_panel.add_theme_stylebox_override("panel", style)
+	_panel.visible = false
+	ui_root.add_child(_panel)
+	_omen_label = Label.new()
+	_omen_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_omen_label.add_theme_font_size_override("font_size", 16)
+	_omen_label.add_theme_color_override("font_color", Color("f6dfaa"))
+	_omen_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_panel.add_child(_omen_label)
+	_status_label = Label.new()
+	_status_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_status_label.position = Vector2(-300.0, -66.0)
+	_status_label.size = Vector2(600.0, 20.0)
+	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_status_label.add_theme_font_size_override("font_size", 13)
+	_status_label.add_theme_color_override("font_color", Color("e9d7b0"))
+	_status_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	_status_label.add_theme_constant_override("outline_size", 4)
+	_status_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui_root.add_child(_status_label)
+
+# --- Multiplicateurs lus par main.gd -------------------------------------------
+
+func feats_multiplier() -> float:
+	return Feats.faith_multiplier(feats_done.size())
+
+func meter_faith_multiplier() -> float:
+	return feats_multiplier() * omens.faith_multiplier() * float(Vows.value(vow, "meter_faith", 1.0))
+
+func passive_faith_multiplier() -> float:
+	return feats_multiplier() * omens.faith_multiplier() * float(Vows.value(vow, "passive_faith", 1.0))
+
+func force_multiplier() -> float:
+	return omens.force_multiplier() * float(Vows.value(vow, "force", 1.0))
+
+func drain_multiplier() -> float:
+	return omens.drain_multiplier()
+
+func stamina_multiplier() -> float:
+	return float(Vows.value(vow, "stamina", 1.0))
+
+func memory_multiplier() -> float:
+	return float(Vows.value(vow, "memory", 1.0))
+
+func _omen_interval() -> float:
+	return float(Vows.value(vow, "omen_interval", 1.0))
+
+# --- Événements signalés par main.gd -----------------------------------------
+
+func on_heave(grade: String) -> void:
+	if grade == "early" and _vow_has("early_cost"):
+		game.stamina = maxf(0.0, game.stamina - float(Vows.value(vow, "early_cost", 0.0)))
+	if omens.on_heave(grade, _omen_interval()) == "success":
+		_grant_omen(omens.last_caught)
+
+func _vow_has(field: String) -> bool:
+	return vow != "" and Vows.VOWS[vow].has(field)
+
+# Au sommet : rend les ajustements du vœu, puis le vœu prend fin.
+func on_summit(reached_m: float) -> Dictionary:
+	var result := {"revolt": float(Vows.value(vow, "revolt", 1.0)), "summit_faith": float(Vows.value(vow, "summit_faith", 1.0)), "shards": 0}
+	if _vow_has("summit_shards"):
+		result.shards = Vows.summit_shards(int(game.summit_count))
+		game.stone_fragments += int(result.shards)
+	if vow != "":
+		vows_kept += 1
+		_chronicle("%.0f m — Vœu tenu : %s." % [reached_m, Vows.title(vow)])
+	if not exhausted_this_climb:
+		tireless_summits += 1
+	vow = ""
+	omens.cancel()
+	regain_active = false
+	return result
+
+func on_descent_end() -> void:
+	exhausted_this_climb = false
+	streak_hold = 0.0
+	var start_m: float = float(game.rock_position_m()) if game.has_method("rock_position_m") else 0.0
+	regain_target = float(game.distance_m)
+	regain_from = start_m
+	regain_time = 0.0
+	regain_active = regain_target - regain_from >= REGAIN_MIN_M
+	if int(game.summit_count) >= 1:
+		offer_pending = true
+		offer_keys = Vows.offer(int(game.summit_count))
+
+# --- Boucle ----------------------------------------------------------------
+
+func _process(delta: float) -> void:
+	if game == null or bool(game.game_paused):
+		return
+	var event_open: bool = is_instance_valid(game.event_panel) and game.event_panel.visible
+	if offer_open and event_open and game.event_title.text != OFFER_TITLE:
+		# Un événement de la montagne a pris la place : le vœu sera proposé après.
+		offer_open = false
+		offer_pending = true
+	if offer_open and not event_open:
+		# Panneau refermé sans choix (tests, autre fenêtre) : pas de vœu.
+		offer_open = false
+	if offer_pending and not event_open and not offer_open and str(game.ascent_phase) == "climb":
+		_show_offer()
+		event_open = true
+	var climbing: bool = str(game.ascent_phase) == "climb" and game.encounter == null and not event_open
+	var position_m: float = float(game.climb_position_m())
+	var omen_event: String = omens.update(delta, climbing, position_m, _omen_interval())
+	if omen_event == "appear":
+		var data: Dictionary = Omens.info(omens.active)
+		game._play_sfx(game.event_sfx)
+		_banner("%s — %s le défie" % [data.title, data.god])
+	if bool(game.exhausted):
+		exhausted_this_climb = true
+	if climbing and int(game.cadence.streak) >= 10:
+		streak_hold += delta
+		best_streak_hold = maxf(best_streak_hold, streak_hold)
+	else:
+		streak_hold = 0.0
+	last_regain_timer = maxf(0.0, last_regain_timer - delta)
+	if regain_active and str(game.ascent_phase) == "climb" and not event_open:
+		regain_time += delta
+		if position_m >= regain_target - 0.5:
+			_finish_regain()
+	feat_timer += delta
+	if feat_timer >= 1.0:
+		feat_timer = 0.0
+		check_feats(loaded)
+		loaded = true
+	ui_timer += delta
+	if ui_timer >= 0.1:
+		ui_timer = 0.0
+		_refresh_ui()
+
+func _grant_omen(key: String) -> void:
+	var data: Dictionary = Omens.info(key)
+	match str(data.get("reward", "")):
+		"breath":
+			game.stamina = game._max_stamina()
+			game.exhausted = false
+		"shards":
+			var amount := Omens.shard_reward(int(game.summit_count))
+			game.stone_fragments += amount
+			_banner("%s — +%d éclats" % [data.boon, amount])
+			_chronicle("%.0f m — %s accorde %d éclats." % [game.distance_m, data.god, amount])
+			game._play_sfx(game.purchase_sfx)
+			return
+	_banner("%s — %s" % [data.boon, data.reward_text])
+	_chronicle("%.0f m — Présage saisi : %s (%s)." % [game.distance_m, data.title, data.reward_text])
+	game._play_sfx(game.purchase_sfx)
+
+func _finish_regain() -> void:
+	regain_active = false
+	var length := regain_target - regain_from
+	var pace := length / maxf(0.1, regain_time)
+	if regain_target >= 600.0 and regain_time < 60.0:
+		regain_fast60 = 1
+	if regain_target >= 600.0 and regain_time < 20.0:
+		regain_fast20 = 1
+	var reward := 0
+	if best_regain_pace > 0.0 and pace > best_regain_pace * 1.001:
+		reward = maxi(1, int(floor(float(Fates.revolt_for_height(regain_target)) * 0.15)))
+		game.revolt += reward
+	best_regain_pace = maxf(best_regain_pace, pace)
+	if reward > 0:
+		last_regain_text = "Record retrouvé en %s · allure %s m/s, ta meilleure : +%d Révolte" % [_clock(regain_time), _num(pace), reward]
+		_chronicle("%.0f m — Plus vite que ton ombre : record retrouvé en %s (+%d Révolte)." % [regain_target, _clock(regain_time), reward])
+	else:
+		last_regain_text = "Record retrouvé en %s · allure %s m/s (meilleure %s m/s)" % [_clock(regain_time), _num(pace), _num(best_regain_pace)]
+	last_regain_timer = 6.0
+	_banner(last_regain_text)
+
+# --- Vœux ------------------------------------------------------------------
+
+func _show_offer() -> void:
+	offer_pending = false
+	if not is_instance_valid(game.event_panel) or offer_keys.is_empty():
+		return
+	game.event_title.text = OFFER_TITLE
+	game.event_text.text = "Le rocher t'attend. Pour cette montée, Sisyphe peut se lier par un vœu : un renoncement contre une récompense, jusqu'au prochain sommet."
+	for child in game.event_buttons.get_children():
+		child.queue_free()
+	for key in offer_keys:
+		var button := Button.new()
+		button.text = "%s\n%s" % [Vows.title(key), Vows.VOWS[key].text]
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.pressed.connect(choose_vow.bind(key))
+		game.event_buttons.add_child(button)
+	var none := Button.new()
+	none.text = "Aucun vœu\nPousser comme avant."
+	none.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	none.pressed.connect(choose_vow.bind(""))
+	game.event_buttons.add_child(none)
+	game.event_panel.visible = true
+	game.active_push = false
+	offer_open = true
+
+func choose_vow(key: String) -> void:
+	vow = key if Vows.is_valid(key) else ""
+	offer_open = false
+	if is_instance_valid(game.event_panel):
+		game.event_panel.visible = false
+	game.stamina = minf(game.stamina, game._max_stamina())
+	if vow != "":
+		_chronicle("Au pied — Sisyphe fait un vœu : %s." % Vows.title(vow))
+	game._play_sfx(game.event_sfx)
+
+# --- Exploits --------------------------------------------------------------
+
+func stats() -> Dictionary:
+	var fates_total := 0
+	for god in game.fate_ranks.keys():
+		fates_total += int(game.fate_ranks[god])
+	var tool_total := 0
+	for slot in game.tools.keys():
+		tool_total += int(game.tools[slot])
+	return {
+		"record": float(game.distance_m),
+		"summits": float(game.summit_count),
+		"best_streak_hold": best_streak_hold,
+		"omens": float(omens.caught),
+		"vows_kept": float(vows_kept),
+		"regain_fast60": float(regain_fast60),
+		"regain_fast20": float(regain_fast20),
+		"tireless_summits": float(tireless_summits),
+		"guardians": float(game.guardian_trials_claimed.size()),
+		"fates": float(fates_total),
+		"tool_tiers": float(tool_total),
+		"obstination": float(game.upgrade_levels.get("obstination", 0)),
+	}
+
+# announce = false au premier passage après un chargement : une partie ancienne
+# reçoit ses exploits déjà mérités en une seule ligne, sans pluie de bandeaux.
+func check_feats(announce: bool) -> void:
+	var fresh := Feats.newly_done(feats_done, stats())
+	if fresh.is_empty():
+		return
+	for feat in fresh:
+		feats_done.append(str(feat.key))
+	if announce:
+		for feat in fresh:
+			_chronicle("%.0f m — Exploit : %s. Toute la Foi +3 %%." % [game.distance_m, feat.title])
+		_banner("EXPLOIT — %s (+3 %% de Foi)" % fresh[0].title if fresh.size() == 1 else "%d EXPLOITS — +%d %% de Foi" % [fresh.size(), fresh.size() * 3])
+		game._play_sfx(game.prestige_sfx)
+	else:
+		_chronicle("Exploits déjà accomplis reconnus : %d (Foi ×%.2f)." % [fresh.size(), feats_multiplier()])
+
+# --- Interface ---------------------------------------------------------------
+
+func _refresh_ui() -> void:
+	var omen_text: String = omens.status_text()
+	_panel.visible = omen_text != "" and str(game.ascent_phase) == "climb"
+	_omen_label.text = omen_text
+	var parts: Array[String] = []
+	if str(game.ascent_phase) == "climb":
+		if vow != "":
+			parts.append("Vœu : %s" % Vows.title(vow))
+		if regain_active:
+			parts.append("Remontée %s · record à %s m" % [_clock(regain_time), _num(regain_target)])
+		elif last_regain_timer > 0.0:
+			parts.append(last_regain_text)
+	_status_label.text = "   ·   ".join(parts)
+
+func registre_lines() -> Array[String]:
+	var lines: Array[String] = []
+	lines.append("RITES DE L'ASCENSION")
+	lines.append("   Exploits : %d/%d · toute la Foi ×%.2f" % [feats_done.size(), Feats.FEATS.size(), feats_multiplier()])
+	var next := Feats.closest(feats_done, stats())
+	if not next.is_empty():
+		lines.append("   Prochain exploit : %s — %s" % [next.title, next.text])
+	lines.append("   Présages saisis : %d · vœux tenus : %d" % [omens.caught, vows_kept])
+	lines.append("   Vœu en cours : %s" % Vows.title(vow))
+	if best_regain_pace > 0.0:
+		lines.append("   Meilleure allure de remontée : %s m/s" % _num(best_regain_pace))
+	lines.append("   Série ×10 la plus longue : %.0f s" % best_streak_hold)
+	return lines
+
+# --- Sauvegarde ----------------------------------------------------------------
+
+func to_save() -> Dictionary:
+	return {"vow": vow, "feats": feats_done.duplicate(), "omens_caught": omens.caught, "vows_kept": vows_kept,
+		"best_streak_hold": best_streak_hold, "tireless_summits": tireless_summits, "regain_fast60": regain_fast60,
+		"regain_fast20": regain_fast20, "best_regain_pace": best_regain_pace}
+
+func load_from(data) -> void:
+	if typeof(data) != TYPE_DICTIONARY:
+		return
+	vow = str(data.get("vow", ""))
+	if not Vows.is_valid(vow):
+		vow = ""
+	feats_done.clear()
+	for key in data.get("feats", []):
+		if Feats.is_known(str(key)) and not feats_done.has(str(key)):
+			feats_done.append(str(key))
+	omens.caught = maxi(0, int(data.get("omens_caught", 0)))
+	vows_kept = maxi(0, int(data.get("vows_kept", 0)))
+	best_streak_hold = maxf(0.0, float(data.get("best_streak_hold", 0.0)))
+	tireless_summits = maxi(0, int(data.get("tireless_summits", 0)))
+	regain_fast60 = clampi(int(data.get("regain_fast60", 0)), 0, 1)
+	regain_fast20 = clampi(int(data.get("regain_fast20", 0)), 0, 1)
+	best_regain_pace = maxf(0.0, float(data.get("best_regain_pace", 0.0)))
+
+# --- Outils ------------------------------------------------------------------
+
+func _banner(text: String) -> void:
+	if is_instance_valid(game.hud_reveal) and game.hud_reveal.has_method("show_banner"):
+		game.hud_reveal.show_banner(text)
+
+func _chronicle(line: String) -> void:
+	game.chronicle_entries.append(line)
+	while game.chronicle_entries.size() > 40:
+		game.chronicle_entries.pop_front()
+
+static func _clock(seconds: float) -> String:
+	var s := int(seconds)
+	return "%d:%02d" % [s / 60, s % 60]
+
+static func _num(value: float) -> String:
+	if value >= 10000.0:
+		return "%.1f k" % (value / 1000.0)
+	return "%.0f" % value

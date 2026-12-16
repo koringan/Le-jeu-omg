@@ -162,6 +162,20 @@ jobs:
             exit 1
           fi
           grep -q "CADENCE_TEST_OK" /tmp/sisyphus-cadence.log
+      - name: Ascent rites (omens, vows, feats)
+        shell: bash
+        run: |
+          set -o pipefail
+          docker run --rm \
+            -v "${GITHUB_WORKSPACE}:/project" \
+            -w /project \
+            barichello/godot-ci:4.4.1 \
+            godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/rites_test.gd 2>&1 | tee /tmp/sisyphus-rites.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-rites.log; then
+            echo "::error::Le test des rites de l'ascension contient des erreurs."
+            exit 1
+          fi
+          grep -q "RITES_TEST_OK" /tmp/sisyphus-rites.log
       - name: No bare primitives near the boulder (art direction)
         shell: bash
         run: |
