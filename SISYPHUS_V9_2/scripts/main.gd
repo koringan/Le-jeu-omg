@@ -432,10 +432,10 @@ func _build_world() -> void:
 	world_environment = Environment.new()
 	world_environment.background_mode = Environment.BG_SKY
 	sky_material = ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color("263c59")
-	sky_material.sky_horizon_color = Color("d69a72")
-	sky_material.ground_bottom_color = Color("171b24")
-	sky_material.ground_horizon_color = Color("8b6755")
+	sky_material.sky_top_color = Color("68727d")
+	sky_material.sky_horizon_color = Color("edc49a")
+	sky_material.ground_bottom_color = Color("302d2a")
+	sky_material.ground_horizon_color = Color("a98665")
 	var sky := Sky.new()
 	sky.sky_material = sky_material
 	world_environment.sky = sky
@@ -443,20 +443,20 @@ func _build_world() -> void:
 	world_environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	world_environment.tonemap_exposure = 1.08
 
-	world_environment.ambient_light_color = Color("a9b5c5")
+	world_environment.ambient_light_color = Color("c9b99f")
 	world_environment.ambient_light_energy = 0.75
 	world_environment.fog_enabled = true
-	world_environment.fog_light_color = Color("b78a70")
+	world_environment.fog_light_color = Color("c5a17e")
 	world_environment.fog_density = 0.006
-	world_environment.fog_depth_begin = 20.0
+	world_environment.fog_depth_begin = 24.0
 	world_environment.fog_depth_end = 145.0
 	world_environment.fog_depth_curve = 1.35
 	world_environment.fog_aerial_perspective = 0.18
 	env.environment = world_environment
 	add_child(env)
 	sun_light = DirectionalLight3D.new()
-	sun_light.rotation_degrees = Vector3(-38, -28, 0)
-	sun_light.light_energy = 1.4
+	sun_light.rotation_degrees = Vector3(-34, -32, 0)
+	sun_light.light_energy = 1.52
 	add_child(sun_light)
 	follow_camera = Camera3D.new()
 	follow_camera.position = Vector3(8.5, 6.4, 13.5)
@@ -478,25 +478,25 @@ func _build_world() -> void:
 	fill_light = DirectionalLight3D.new()
 	fill_light.name = "CoolSkyFill"
 	fill_light.rotation_degrees = Vector3(-18.0, 145.0, 0.0)
-	fill_light.light_color = Color("9aaec8")
-	fill_light.light_energy = 0.32
+	fill_light.light_color = Color("b8c4d1")
+	fill_light.light_energy = 0.26
 	fill_light.shadow_enabled = false
 	add_child(fill_light)
 
 func _apply_zone_atmosphere(zone_index: int) -> void:
 	if not is_instance_valid(world_environment) or not is_instance_valid(sky_material) or not is_instance_valid(sun_light) or not is_instance_valid(fill_light):
 		return
-	var top_color := Color("263c59")
-	var horizon_color := Color("d69a72")
-	var ground_color := Color("171b24")
-	var ground_horizon := Color("8b6755")
-	var ambient_color := Color("a9b5c5")
-	var sun_color := Color("fff0d6")
-	var fog_color := Color("b78a70")
-	var fog_amount := 0.006
-	var sun_energy := 1.4
-	var fog_depth_end := 145.0
-	var fog_curve := 1.35
+	var top_color := Color("68727d")
+	var horizon_color := Color("edc49a")
+	var ground_color := Color("302d2a")
+	var ground_horizon := Color("a98665")
+	var ambient_color := Color("c9b99f")
+	var sun_color := Color("ffe2bc")
+	var fog_color := Color("c5a17e")
+	var fog_amount := 0.0048
+	var sun_energy := 1.52
+	var fog_depth_end := 185.0
+	var fog_curve := 1.18
 	match clampi(zone_index, 0, 3):
 		1:
 			top_color = Color("1c3440")
