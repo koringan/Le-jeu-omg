@@ -1,6 +1,6 @@
 extends Node3D
 
-# V11.3: add a monumental biome-specific gate to give the ascent a strong spatial landmark.
+# V11.12: add monumental ancient stair flights along the worn ascent.\n\n# V11.3: add a monumental biome-specific gate to give the ascent a strong spatial landmark.
 
 # V11.1: add a continuous ancient stone road, inset paving and worn edge blocks.
 
@@ -707,6 +707,38 @@ func _build_path_details(path: MeshInstance3D) -> void:
 	track.material_override = track_material
 	track.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	path_detail_root.add_child(track)
+
+	# V11.12: monumental worn stair flights interrupt the long ascent.
+	# They are visual overlays on the existing ramp; gameplay collision stays unchanged.
+	var stair_mesh := BoxMesh.new()
+	stair_mesh.size = Vector3(7.65, 0.19, 0.72)
+	var stair_multi := MultiMesh.new()
+	stair_multi.transform_format = MultiMesh.TRANSFORM_3D
+	stair_multi.use_colors = true
+	stair_multi.mesh = stair_mesh
+	stair_multi.instance_count = 9 * 8
+	var stair_index := 0
+	for flight in range(9):
+		var flight_center := 4700.0 - float(flight) * 1175.0
+		for step in range(8):
+			var local_z := flight_center - float(step) * 0.82
+			var center_x := _path_center_x(local_z)
+			var side_wear := rng.randf_range(-0.035, 0.035)
+			var transform := Transform3D(Basis.IDENTITY, Vector3(center_x, 0.735 + side_wear, local_z))
+			stair_multi.set_instance_transform(stair_index, transform)
+			var tone := rng.randf_range(0.78, 1.04)
+			stair_multi.set_instance_color(stair_index, Color(tone, tone * 0.96, tone * 0.89, 1.0))
+			stair_index += 1
+	var stairs := MultiMeshInstance3D.new()
+	stairs.name = "AncientMonumentalStairFlights"
+	stairs.multimesh = stair_multi
+	var stair_material := StandardMaterial3D.new()
+	stair_material.albedo_color = Color("817364")
+	stair_material.roughness = 1.0
+	stair_material.vertex_color_use_as_albedo = true
+	stairs.material_override = stair_material
+	stairs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	path_detail_root.add_child(stairs)
 
 func _surface_height(world_z: float) -> float:
 	return 0.6 + (1.0 - world_z) * tan(deg_to_rad(8.0))
