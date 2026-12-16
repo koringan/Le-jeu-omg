@@ -153,7 +153,7 @@ static func faith_per_meter_multiplier(levels: Dictionary, momentum: float, push
 # Foi passive par seconde (Prière muette + Fidèles).
 static func passive_faith_per_second(levels: Dictionary, distance_m: float) -> float:
 	var base := 0.15 * level_of(levels, "priere")
-	base += 0.4 * level_of(levels, "temoins") * (1.0 + distance_m / 2000.0)
+	base += 0.4 * level_of(levels, "temoins") * (1.0 + distance_m / 10000.0)
 	return base * obstination_multiplier(levels)
 
 static func max_stamina(levels: Dictionary) -> float:

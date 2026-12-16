@@ -1,3 +1,8 @@
+# V15.13 — Équilibrage : la fin n'arrive plus en une heure
+- Fatalités : chaque rang coûte 5, 15, 40, 100 puis 250 Révolte (2 050 au total au lieu de 465). Avec le joueur simulé de V15.12 (jeu parfait), l'Ennui des dieux arrivait vers 57 min ; après 1 h on est désormais à 14 sommets et 317 Révolte, ce qui place la fin à plusieurs heures de jeu parfait.
+- Témoins : la production des Fidèles croît avec l'altitude 5 fois moins vite (+100 % tous les 10 km au lieu de tous les 2 km).
+- Textes des Fatalités inchangés ; les coûts affichés suivent.
+
 # V15.12 — Stabilité du cycle sur de longues parties
 - Joueur simulé `tests/playtest_bot.gd` (hors CI) : 2 h de jeu headless sans erreur, 29 sommets. Il a révélé deux problèmes, corrigés ici.
 - Monde fini : la rampe physique s'arrête vers 138 km et le rocher tombait dans le vide au-delà. Les sommets sont désormais plafonnés à 120 km.
@@ -15,7 +20,7 @@
 - `tests/progression_test.gd` couvre les horloges, la collecte, cales et marches, la visibilité, la sauvegarde et l'Offrande.
 
 # V15.10 — Les Fatalités et la Révolte (lot 3/4 de la refonte progression)
-- Nouveau module `scripts/fates.gd` : les dieux ne donnent plus, ils imposent. Cinq Fatalités actives dès le départ, chacune brisable en 5 rangs avec la **Révolte** (coûts 3, 6, 12, 24, 48) :
+- Nouveau module `scripts/fates.gd` : les dieux ne donnent plus, ils imposent. Cinq Fatalités actives dès le départ, chacune brisable en 5 rangs avec la **Révolte** (coûts 3, 6, 12, 24, 48 ; relevés en V15.13) :
   - Zeus, *Le Jugement* : la foudre frappe pendant la poussée (toutes les 40 s au départ), fait reculer le rocher et coupe l'élan de moitié. Chaque rang l'espace et l'affaiblit.
   - Héra, *Le Poids* : le rocher pèse 6 % de plus par zone franchie.
   - Hadès, *La Lassitude* : endurance maximale −25 %.

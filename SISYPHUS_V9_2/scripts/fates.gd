@@ -7,7 +7,7 @@ extends RefCounted
 # Données et règles pures ; main.gd lit les effets.
 
 const MAX_RANK := 5
-const BREAK_COSTS := [3, 6, 12, 24, 48]
+const BREAK_COSTS := [5, 15, 40, 100, 250]
 
 const GODS := {
 	"zeus": {"god":"Zeus", "name":"Le Jugement", "icon":"ϟ",
