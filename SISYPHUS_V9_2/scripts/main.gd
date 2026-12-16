@@ -37,6 +37,7 @@ const AscentCycle = preload("res://scripts/ascent_cycle.gd")
 const Progression = preload("res://scripts/progression.gd")
 const Forge = preload("res://scripts/forge.gd")
 const Fates = preload("res://scripts/fates.gd")
+const Constructions = preload("res://scripts/constructions.gd")
 
 var zone
 var events
@@ -66,6 +67,10 @@ var gods_bored := false
 var lightning_timer := 0.0
 var fate_button_refs: Dictionary = {}
 var fates_status_label: Label
+var construction_state: Dictionary = Constructions.empty_state()
+var construction_nodes: Array[Node3D] = []
+var construction_button_refs: Dictionary = {}
+var construction_status_label: Label
 var tree_branch_panels: Array[PanelContainer] = []
 var last_zone := -1
 var sisyphus: Node3D
@@ -299,6 +304,7 @@ func _ready() -> void:
 	_rebuild_scribe_station()
 	_rebuild_stonework_station()
 	_apply_tool_visuals()
+	_rebuild_constructions()
 	_update_ui()
 
 func _notification(what: int) -> void:
@@ -345,7 +351,7 @@ func _physics_process(delta: float) -> void:
 	var holding_force := gravity_along_slope + 0.27
 	var position_m := maxf(0.0, (BOULDER_START_Z - boulder.global_position.z) / WORLD_Z_PER_METER)
 	current_slope_kind = SlopeProfile.kind_at(position_m)
-	var slope_resistance := SlopeProfile.resistance_at(position_m)
+	var slope_resistance := SlopeProfile.resistance_at(position_m) * Constructions.resistance_multiplier(construction_state, position_m)
 	var driving_force := holding_force + passive_power * _passive_force_multiplier() + active_force * 1.44 - slope_resistance
 	# Mémoire du chemin : sous le record, la montée va trois fois plus vite.
 	memory_active = position_m < distance_m - 0.5
@@ -356,7 +362,10 @@ func _physics_process(delta: float) -> void:
 	# Appui ferme (arbre de la Révolte) : réduit la force qui fait reculer le rocher.
 	if driving_force < holding_force:
 		driving_force = holding_force - (holding_force - driving_force) * _rollback_multiplier()
-	if driving_force < holding_force and (is_braced or position_m <= 0.0):
+	# Cale posée : le rocher qui recule s'arrête contre elle.
+	var cale_m := Constructions.cale_below(construction_state, position_m)
+	var on_cale := cale_m >= 0.0 and position_m <= cale_m + Constructions.CALE_MARGIN
+	if driving_force < holding_force and (is_braced or on_cale or position_m <= 0.0):
 		driving_force = holding_force
 		if boulder.linear_velocity.z > 0.0:
 			boulder.linear_velocity = Vector3.ZERO
@@ -552,6 +561,7 @@ func _process(delta: float) -> void:
 	heroic_burst_cooldown = maxf(0.0, heroic_burst_cooldown - delta)
 	stamina = minf(stamina, _max_stamina())
 	_process_lightning(delta, effective_push)
+	_advance_construction_clocks(delta)
 	if effective_push:
 		push_momentum = minf(100.0, push_momentum + (36.0 if heroic_burst_timer > 0.0 else 24.0) * Progression.momentum_gain_multiplier(upgrade_levels) * Forge.momentum_gain_multiplier(amulet) * delta)
 	else:
@@ -1975,6 +1985,15 @@ func _build_ui() -> void:
 	upgrade_panel.add_child(purchase_mode_row)
 	for quick_key in ["obstination", "arms", "rest", "priere", "method", "stonework"]:
 		_add_upgrade_button(quick_key, "")
+	for quick_construction in ["quick_cale", "quick_altar"]:
+		var quick_button := Button.new()
+		quick_button.custom_minimum_size = Vector2(280, 52)
+		quick_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		quick_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		quick_button.add_theme_font_size_override("font_size", 11)
+		quick_button.pressed.connect(_construction_action.bind(quick_construction))
+		upgrade_panel.add_child(quick_button)
+		construction_button_refs[quick_construction] = quick_button
 	var exchange_heading := Label.new()
 	exchange_heading.text = "AUTEL D’ÉCHANGE — débloqué à 3 000 m"
 	exchange_heading.add_theme_font_size_override("font_size", 14)
@@ -2448,6 +2467,24 @@ func _build_skill_tree(layer: Control) -> void:
 		forge_button.pressed.connect(_forge_tool.bind(str(slot)))
 		forge_row.add_child(forge_button)
 		forge_button_refs[str(slot)] = forge_button
+	var mountain_heading := Label.new()
+	mountain_heading.text = "LA MONTAGNE AMÉNAGÉE — ce que tu bâtis résiste aux chutes"
+	mountain_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	mountain_heading.add_theme_font_size_override("font_size", 16)
+	mountain_heading.add_theme_color_override("font_color", Color("e8a25c"))
+	root.add_child(mountain_heading)
+	var mountain_row := HBoxContainer.new()
+	mountain_row.add_theme_constant_override("separation", 8)
+	root.add_child(mountain_row)
+	for construction_key in ["cale", "marches", "altar", "reserve"]:
+		var construction_button := Button.new()
+		construction_button.custom_minimum_size = Vector2(0, 76)
+		construction_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		construction_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		construction_button.add_theme_font_size_override("font_size", 11)
+		construction_button.pressed.connect(_construction_action.bind(construction_key))
+		mountain_row.add_child(construction_button)
+		construction_button_refs[construction_key] = construction_button
 	var amulet_heading := Label.new()
 	amulet_heading.text = "AMULETTE — une seule portée à la fois"
 	amulet_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -2905,6 +2942,182 @@ func _upgrade_lock_reason(key: String) -> String:
 
 func _max_stamina() -> float:
 	return Progression.max_stamina(upgrade_levels) * Fates.stamina_multiplier(fate_ranks)
+
+func _advance_construction_clocks(seconds: float) -> void:
+	if bool(construction_state.altar):
+		construction_state.altar_fill = minf(1.0, float(construction_state.altar_fill) + Constructions.fill_step(seconds, Constructions.ALTAR_CYCLE_SECONDS))
+	if bool(construction_state.reserve):
+		construction_state.reserve_fill = minf(1.0, float(construction_state.reserve_fill) + Constructions.fill_step(seconds, Constructions.RESERVE_CYCLE_SECONDS))
+
+func _construction_world_position(meters: float, x: float) -> Vector3:
+	var z := BOULDER_START_Z - meters * WORLD_Z_PER_METER
+	return Vector3(x, _surface_y(z) - 0.38, z)
+
+func _rebuild_constructions() -> void:
+	for node in construction_nodes:
+		if is_instance_valid(node):
+			node.queue_free()
+	construction_nodes.clear()
+	var pitch := -rad_to_deg(atan(CLIMB_SLOPE))
+	for cale in construction_state.cales:
+		var cale_node := Constructions.build_cale()
+		add_child(cale_node)
+		cale_node.global_position = _construction_world_position(float(cale), 0.0)
+		cale_node.rotation_degrees.x = pitch
+		construction_nodes.append(cale_node)
+	for marche in construction_state.marches:
+		var steps := Constructions.build_marches()
+		add_child(steps)
+		steps.global_position = _construction_world_position(float(marche), 0.0) + Vector3(0.0, 0.05, 0.0)
+		steps.rotation_degrees.x = pitch
+		construction_nodes.append(steps)
+	if bool(construction_state.altar):
+		var altar := Constructions.build_altar()
+		add_child(altar)
+		altar.global_position = _construction_world_position(-30.0, -3.3)
+		construction_nodes.append(altar)
+	if bool(construction_state.reserve):
+		var reserve := Constructions.build_reserve()
+		add_child(reserve)
+		reserve.global_position = _construction_world_position(-30.0, 3.6)
+		construction_nodes.append(reserve)
+	_refresh_construction_glow()
+
+func _refresh_construction_glow() -> void:
+	for node in construction_nodes:
+		if not is_instance_valid(node):
+			continue
+		var flame := node.get_node_or_null("Flame") as Node3D
+		if flame:
+			flame.scale = Vector3.ONE * lerpf(0.35, 1.25, float(construction_state.altar_fill))
+		var pile := node.get_node_or_null("Pile") as Node3D
+		if pile:
+			pile.visible = float(construction_state.reserve_fill) >= 1.0
+
+func _pay(cost: Array) -> bool:
+	if stone_fragments < int(cost[0]) or effort < float(cost[1]):
+		return false
+	stone_fragments -= int(cost[0])
+	effort -= float(cost[1])
+	return true
+
+func _construction_spot_reason() -> String:
+	if ascent_phase != "climb":
+		return "Seulement pendant la montée."
+	if climb_position_m() < 5.0:
+		return "Monte d’abord un peu."
+	return ""
+
+func _place_cale() -> void:
+	if game_paused or _construction_spot_reason() != "" or construction_state.cales.size() >= Constructions.MAX_CALES:
+		return
+	var here := climb_position_m()
+	if Constructions.has_cale_near(construction_state, here) or not _pay(Constructions.CALE_COST):
+		return
+	construction_state.cales.append(here)
+	construction_state.cales.sort()
+	chronicle_entries.append("%.0f m — Une cale plantée dans la pente. Le rocher ne redescendra plus sous ce point." % here)
+	_after_construction()
+
+func _carve_marches() -> void:
+	if game_paused or _construction_spot_reason() != "" or construction_state.marches.size() >= Constructions.MAX_MARCHES:
+		return
+	var here := climb_position_m()
+	if Constructions.resistance_multiplier(construction_state, here) < 1.0 or not _pay(Constructions.MARCHE_COST):
+		return
+	construction_state.marches.append(here)
+	construction_state.marches.sort()
+	chronicle_entries.append("%.0f m — Des marches taillées dans le roc. La pente cède un peu." % here)
+	_after_construction()
+
+func _build_work(kind: String) -> void:
+	if game_paused or bool(construction_state.get(kind, false)):
+		return
+	var cost: Array = Constructions.ALTAR_COST if kind == "altar" else Constructions.RESERVE_COST
+	if kind == "reserve" and int(upgrade_levels.get("winch", 0)) < 1:
+		return
+	if not _pay(cost):
+		return
+	construction_state[kind] = true
+	construction_state[kind + "_fill"] = 0.0
+	chronicle_entries.append("%.0f m — %s bâti au pied de la montagne." % [distance_m, "L’autel des Fidèles" if kind == "altar" else "Le treuil de réserve"])
+	_after_construction()
+
+func _collect_work(kind: String) -> void:
+	if game_paused or not bool(construction_state.get(kind, false)) or float(construction_state.get(kind + "_fill", 0.0)) < 1.0:
+		return
+	construction_state[kind + "_fill"] = 0.0
+	if kind == "altar":
+		var reward := Constructions.altar_reward(_passive_faith())
+		effort += reward
+		chronicle_entries.append("%.0f m — Les Fidèles déposent leur offrande : +%s Foi." % [distance_m, Progression.format_amount(reward)])
+	else:
+		var shards := Constructions.reserve_reward(int(upgrade_levels.get("winch", 0)), distance_m)
+		stone_fragments += shards
+		chronicle_entries.append("%.0f m — Le treuil a remonté sa réserve : +%d éclats." % [distance_m, shards])
+	_after_construction()
+
+func _after_construction() -> void:
+	_rebuild_constructions()
+	_play_sfx(purchase_sfx)
+	_update_ui()
+	_save_game()
+
+func _refresh_constructions_ui() -> void:
+	var spot := _construction_spot_reason()
+	var texts := {
+		"cale": "▲ POSER UNE CALE ICI — %s\nLe rocher ne reculera plus sous ce point · %d / %d posées" % [Constructions.cost_label(Constructions.CALE_COST), construction_state.cales.size(), Constructions.MAX_CALES],
+		"marches": "▤ TAILLER DES MARCHES ICI — %s\nPente adoucie sur ±%.0f m · %d / %d" % [Constructions.cost_label(Constructions.MARCHE_COST), Constructions.MARCHE_HALF_SPAN, construction_state.marches.size(), Constructions.MAX_MARCHES],
+	}
+	var affordable_cale := stone_fragments >= int(Constructions.CALE_COST[0]) and effort >= float(Constructions.CALE_COST[1])
+	var affordable_marche := stone_fragments >= int(Constructions.MARCHE_COST[0]) and effort >= float(Constructions.MARCHE_COST[1])
+	for key_variant in construction_button_refs.keys():
+		var key := str(key_variant)
+		var button := construction_button_refs[key] as Button
+		if not is_instance_valid(button):
+			continue
+		match key:
+			"cale", "quick_cale":
+				button.text = texts["cale"] + ("" if spot == "" else "\n" + spot)
+				button.disabled = spot != "" or not affordable_cale or construction_state.cales.size() >= Constructions.MAX_CALES
+			"marches":
+				button.text = texts["marches"] + ("" if spot == "" else "\n" + spot)
+				button.disabled = spot != "" or not affordable_marche or construction_state.marches.size() >= Constructions.MAX_MARCHES
+			"altar", "quick_altar":
+				if not bool(construction_state.altar):
+					button.text = "☉ BÂTIR L’AUTEL DES FIDÈLES — %s\nSe remplit en 20 min, même hors ligne" % Constructions.cost_label(Constructions.ALTAR_COST)
+					button.disabled = not (stone_fragments >= int(Constructions.ALTAR_COST[0]) and effort >= float(Constructions.ALTAR_COST[1]))
+				else:
+					var fill := float(construction_state.altar_fill)
+					button.text = "☉ AUTEL DES FIDÈLES — %s" % ("PLEIN : recueillir %s Foi" % Progression.format_amount(Constructions.altar_reward(_passive_faith())) if fill >= 1.0 else "%d %% · plein dans %d min" % [int(fill * 100.0), int(ceil((1.0 - fill) * Constructions.ALTAR_CYCLE_SECONDS / 60.0))])
+					button.disabled = fill < 1.0
+			"reserve":
+				if int(upgrade_levels.get("winch", 0)) < 1 and not bool(construction_state.reserve):
+					button.text = "⛓ TREUIL DE RÉSERVE\nPrérequis : Treuil de fortune rang 1"
+					button.disabled = true
+				elif not bool(construction_state.reserve):
+					button.text = "⛓ BÂTIR LE TREUIL DE RÉSERVE — %s\nRemonte des éclats en 2 h, même hors ligne" % Constructions.cost_label(Constructions.RESERVE_COST)
+					button.disabled = not (stone_fragments >= int(Constructions.RESERVE_COST[0]) and effort >= float(Constructions.RESERVE_COST[1]))
+				else:
+					var fill := float(construction_state.reserve_fill)
+					button.text = "⛓ TREUIL DE RÉSERVE — %s" % ("PLEIN : recueillir %d éclats" % Constructions.reserve_reward(int(upgrade_levels.get("winch", 0)), distance_m) if fill >= 1.0 else "%d %% · plein dans %d min" % [int(fill * 100.0), int(ceil((1.0 - fill) * Constructions.RESERVE_CYCLE_SECONDS / 60.0))])
+					button.disabled = fill < 1.0
+	_refresh_construction_glow()
+
+func _construction_action(key: String) -> void:
+	match key:
+		"cale", "quick_cale": _place_cale()
+		"marches": _carve_marches()
+		"altar", "quick_altar":
+			if bool(construction_state.altar):
+				_collect_work("altar")
+			else:
+				_build_work("altar")
+		"reserve":
+			if bool(construction_state.reserve):
+				_collect_work("reserve")
+			else:
+				_build_work("reserve")
 
 func _available_revolt() -> int:
 	return revolt - revolt_spent
@@ -3557,6 +3770,7 @@ func _update_ui() -> void:
 		_refresh_tree_button(quick_button_refs[key_variant] as Button, str(key_variant), true)
 	_refresh_forge_ui()
 	_refresh_fates_ui()
+	_refresh_constructions_ui()
 	if is_instance_valid(skill_tree_status):
 		var unlocked := 0
 		var ranks := 0
@@ -3800,6 +4014,9 @@ func _perform_prestige() -> void:
 	upgrade_levels = Progression.empty_levels()
 	tools = Forge.empty_tools()
 	amulet = ""
+	construction_state.cales = []
+	construction_state.marches = []
+	_rebuild_constructions()
 	_apply_tool_visuals()
 	specialization = ""
 	specialization_mastery = false
@@ -4040,7 +4257,7 @@ func _choose_event(event_id: int, choice_index: int) -> void:
 	_save_game()
 
 func _save_game() -> void:
-	var data := {"divine_pact": divine_pact, "ascension_count": ascension_count, "ascension_legacy": ascension_legacy, "ascension_records": ascension_records, "divine_relics": divine_relics, "divine_trials_claimed": divine_trials_claimed, "mountain_trials_claimed": mountain_trials_claimed, "guardian_trials_claimed": guardian_trials_claimed, "guardian_trial_baselines": guardian_trial_baselines, "upgrade_purchase_mode": upgrade_purchase_mode, "pantheon_devotion": pantheon_devotion, "apotheosis_claimed": apotheosis_claimed, "lifetime_knowledge_generated": lifetime_knowledge_generated, "lifetime_active_push_seconds": lifetime_active_push_seconds, "lifetime_stamina_recovered": lifetime_stamina_recovered, "lifetime_high_momentum_seconds": lifetime_high_momentum_seconds, "tutorial_seen": tutorial_seen, "shadows_enabled": shadows_enabled, "fullscreen_enabled": fullscreen_enabled, "audio_volume_step": audio_volume_step, "quality_preset": quality_preset, "fps_cap": fps_cap, "heroic_burst_cooldown": heroic_burst_cooldown, "specialization": specialization, "specialization_mastery": specialization_mastery, "automation_doctrine": automation_doctrine, "distance_m": distance_m, "summit_count": summit_count, "climb_position_m": climb_position_m(), "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "divine_favor_spent": divine_favor_spent, "divine_blessings": divine_blessings, "stone_fragments": stone_fragments, "stamina": stamina, "push_momentum": push_momentum, "upgrade_levels": upgrade_levels, "tools": tools, "amulet": amulet, "fate_ranks": fate_ranks, "revolt": revolt, "revolt_spent": revolt_spent, "gods_bored": gods_bored, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "milestones_claimed": milestone_claimed, "chronicle_entries": chronicle_entries, "saved_at": int(Time.get_unix_time_from_system())}
+	var data := {"divine_pact": divine_pact, "ascension_count": ascension_count, "ascension_legacy": ascension_legacy, "ascension_records": ascension_records, "divine_relics": divine_relics, "divine_trials_claimed": divine_trials_claimed, "mountain_trials_claimed": mountain_trials_claimed, "guardian_trials_claimed": guardian_trials_claimed, "guardian_trial_baselines": guardian_trial_baselines, "upgrade_purchase_mode": upgrade_purchase_mode, "pantheon_devotion": pantheon_devotion, "apotheosis_claimed": apotheosis_claimed, "lifetime_knowledge_generated": lifetime_knowledge_generated, "lifetime_active_push_seconds": lifetime_active_push_seconds, "lifetime_stamina_recovered": lifetime_stamina_recovered, "lifetime_high_momentum_seconds": lifetime_high_momentum_seconds, "tutorial_seen": tutorial_seen, "shadows_enabled": shadows_enabled, "fullscreen_enabled": fullscreen_enabled, "audio_volume_step": audio_volume_step, "quality_preset": quality_preset, "fps_cap": fps_cap, "heroic_burst_cooldown": heroic_burst_cooldown, "specialization": specialization, "specialization_mastery": specialization_mastery, "automation_doctrine": automation_doctrine, "distance_m": distance_m, "summit_count": summit_count, "climb_position_m": climb_position_m(), "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "divine_favor_spent": divine_favor_spent, "divine_blessings": divine_blessings, "stone_fragments": stone_fragments, "stamina": stamina, "push_momentum": push_momentum, "upgrade_levels": upgrade_levels, "tools": tools, "amulet": amulet, "fate_ranks": fate_ranks, "constructions": construction_state, "revolt": revolt, "revolt_spent": revolt_spent, "gods_bored": gods_bored, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "milestones_claimed": milestone_claimed, "chronicle_entries": chronicle_entries, "saved_at": int(Time.get_unix_time_from_system())}
 	var temp_path := SAVE_PATH + ".tmp"
 	var temp_file := FileAccess.open(temp_path, FileAccess.WRITE)
 	if temp_file == null:
@@ -4178,6 +4395,10 @@ func _load_game() -> void:
 	for god in fate_ranks.keys():
 		fate_ranks[god] = clampi(int(saved_fates.get(god, 0)), 0, Fates.MAX_RANK)
 	gods_bored = bool(parsed.get("gods_bored", false))
+	construction_state = Constructions.sanitize(parsed.get("constructions", {}))
+	var construction_saved_at := int(parsed.get("saved_at", 0))
+	if construction_saved_at > 0:
+		_advance_construction_clocks(clampf(float(Time.get_unix_time_from_system() - construction_saved_at), 0.0, 86400.0))
 	if parsed.has("revolt"):
 		revolt = maxi(0, int(parsed.get("revolt", 0)))
 		revolt_spent = clampi(int(parsed.get("revolt_spent", 0)), 0, revolt)

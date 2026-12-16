@@ -9,6 +9,7 @@ const SAVE_FILES := [SAVE_PATH, SAVE_PATH + ".bak", SAVE_PATH + ".tmp"]
 const Progression = preload("res://scripts/progression.gd")
 const Forge = preload("res://scripts/forge.gd")
 const Fates = preload("res://scripts/fates.gd")
+const Constructions = preload("res://scripts/constructions.gd")
 
 var failures: Array[String] = []
 var stashed := {}
@@ -108,7 +109,31 @@ func _check_scene() -> void:
 		game._break_fate("zeus")
 	_expect(is_zero_approx(Fates.lightning_interval(game.fate_ranks)), "Zeus brisé : plus de foudre")
 	_expect(not game.gods_bored, "les dieux ne doivent pas encore se lasser")
+	# Montagne aménagée (V15.11) : horloges, autel, réserve, effets de pente.
+	game._end_descent()
+	game.stone_fragments = 500
+	game.effort += 100000.0
+	game._build_work("altar")
+	_expect(bool(game.construction_state.altar), "autel non bâti")
+	game._advance_construction_clocks(Constructions.ALTAR_CYCLE_SECONDS * 0.5)
+	_expect(is_equal_approx(float(game.construction_state.altar_fill), 0.5), "autel à moitié plein après 10 min")
+	var faith_pre_collect: float = game.effort
+	game._collect_work("altar")
+	_expect(is_equal_approx(game.effort, faith_pre_collect), "un autel pas plein ne doit rien rendre")
+	game._advance_construction_clocks(Constructions.ALTAR_CYCLE_SECONDS)
+	game._collect_work("altar")
+	_expect(game.effort > faith_pre_collect and is_zero_approx(float(game.construction_state.altar_fill)), "collecte de l'autel plein")
+	var state := Constructions.empty_state()
+	state.cales = [50.0, 120.0]
+	state.marches = [300.0]
+	_expect(is_equal_approx(Constructions.cale_below(state, 130.0), 120.0), "cale la plus haute sous le rocher")
+	_expect(Constructions.cale_below(state, 20.0) < 0.0, "aucune cale sous 20 m")
+	_expect(Constructions.resistance_multiplier(state, 310.0) < 1.0 and is_equal_approx(Constructions.resistance_multiplier(state, 400.0), 1.0), "marches : pente adoucie seulement autour d'elles")
+	game.construction_state.cales = [42.0]
+	game._rebuild_constructions()
+	_expect(game.construction_nodes.size() == 2, "cale et autel doivent être visibles (%d)" % game.construction_nodes.size())
 	# Sauvegarde / rechargement des nouveaux nœuds.
+	var expected_constructions: Dictionary = game.construction_state.duplicate(true)
 	var expected_fates: Dictionary = game.fate_ranks.duplicate()
 	var expected_revolt: int = game.revolt
 	var expected_spent: int = game.revolt_spent
@@ -126,6 +151,7 @@ func _check_scene() -> void:
 		_expect(int(second.tools[slot]) == int(expected_tools[slot]), "outil %s perdu au rechargement" % slot)
 	_expect(second.amulet == expected_amulet, "amulette perdue au rechargement")
 	_expect(second.fate_ranks == expected_fates, "Fatalités perdues au rechargement")
+	_expect(second.construction_state.cales == expected_constructions.cales and bool(second.construction_state.altar), "constructions perdues au rechargement")
 	_expect(second.revolt == expected_revolt and second.revolt_spent == expected_spent, "Révolte perdue au rechargement")
 	# Mémoire du rocher : une part de Foi survit à l'Offrande.
 	second.distance_m = 2500.0
@@ -136,6 +162,7 @@ func _check_scene() -> void:
 	_expect(is_equal_approx(second.effort, 1000.0), "Mémoire du rocher rang 2 : 10 %% de Foi gardée (%.1f)" % second.effort)
 	_expect(int(second.upgrade_levels["memoire"]) == 0, "l'arbre doit être réinitialisé à l'Offrande")
 	_expect(int(second.tools["mains"]) == 0 and second.amulet == "", "les outils doivent être réinitialisés à l'Offrande")
+	_expect(second.construction_state.cales.is_empty() and bool(second.construction_state.altar), "Offrande : cales retirées, autel conservé")
 	root.remove_child(second)
 	second.free()
 

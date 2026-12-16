@@ -1,3 +1,14 @@
+# V15.11 — La montagne aménagée (lot 4/4 de la refonte progression)
+- Nouveau module `scripts/constructions.gd`. Ce que tu bâtis reste en place d'une chute à l'autre :
+  - **Cales** (6 éclats + 150 Foi, 12 au plus) : posées à l'endroit où se trouve le rocher. Quand il recule, il s'arrête contre la cale. Visibles sur la pente, côté aval.
+  - **Marches taillées** (12 éclats + 400 Foi, 8 au plus) : la résistance de la pente tombe à 35 % sur ±18 m autour d'elles. Visibles comme un escalier de pierre.
+  - **Autel des Fidèles** (20 éclats + 800 Foi) : horloge de 20 min. Plein, il rend 20 min de Foi passive (au moins 300). La flamme grandit à mesure qu'il se remplit.
+  - **Treuil de réserve** (30 éclats + 2 500 Foi, après Treuil de fortune 1) : horloge de 2 h. Plein, il remonte 10 + 4 × niveau de treuil + record / 250 éclats.
+- Les horloges tournent aussi hors ligne (jusqu'à 24 h), sans pénalité d'absence : une réserve pleine attend simplement d'être recueillie.
+- À l'Offrande, les cales et les marches sont retirées ; l'autel et le treuil de réserve restent.
+- Section « La montagne aménagée » dans le panneau (touche K) et deux boutons rapides dans la barre latérale (poser une cale, autel).
+- `tests/progression_test.gd` couvre les horloges, la collecte, cales et marches, la visibilité, la sauvegarde et l'Offrande.
+
 # V15.10 — Les Fatalités et la Révolte (lot 3/4 de la refonte progression)
 - Nouveau module `scripts/fates.gd` : les dieux ne donnent plus, ils imposent. Cinq Fatalités actives dès le départ, chacune brisable en 5 rangs avec la **Révolte** (coûts 3, 6, 12, 24, 48) :
   - Zeus, *Le Jugement* : la foudre frappe pendant la poussée (toutes les 40 s au départ), fait reculer le rocher et coupe l'élan de moitié. Chaque rang l'espace et l'affaiblit.
