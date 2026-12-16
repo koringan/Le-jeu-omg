@@ -26,6 +26,8 @@ const RAIDILLON_MAX_SCALE := 3.0
 # de force nette au-delà de la gravité, plus 0,04 m/s.
 const METERS_PER_SECOND_PER_FORCE := 0.69
 const SPEED_OFFSET := 0.04
+# V15.9 : l'absence rapporte la moitié du rythme mesuré en jeu (jouer reste plus rentable).
+const OFFLINE_RATE := 0.5
 
 static func zone_scale(position_m: float) -> float:
 	var zone_index := maxi(0, int(floorf(position_m / ZONE_LENGTH)))
@@ -64,14 +66,16 @@ static func label_for(kind: String) -> String:
 # Distance parcourue par la seule force passive pendant une absence.
 # Même règle qu'en jeu : le rocher s'arrête au pied du premier raidillon
 # que la force passive ne peut pas vaincre (il n'y recule pas hors ligne).
-static func offline_distance(start_m: float, passive_force: float, seconds: float) -> float:
+static func offline_distance(start_m: float, passive_force: float, seconds: float, cap_m: float = INF) -> float:
 	var position := maxf(0.0, start_m)
 	var remaining := maxf(0.0, seconds)
 	var guard := 0
 	while remaining > 0.0 and guard < 100000:
 		guard += 1
 		var segment := segment_at(position)
-		var speed := METERS_PER_SECOND_PER_FORCE * (passive_force - resistance_at(position)) + SPEED_OFFSET
+		if position >= cap_m:
+			break
+		var speed := (METERS_PER_SECOND_PER_FORCE * (passive_force - resistance_at(position)) + SPEED_OFFSET) * OFFLINE_RATE
 		if speed <= 0.01:
 			break
 		var to_end := maxf(0.001, float(segment.end) - position)
@@ -82,4 +86,4 @@ static func offline_distance(start_m: float, passive_force: float, seconds: floa
 		else:
 			position = float(segment.end) + 0.0001
 			remaining -= time_needed
-	return position - maxf(0.0, start_m)
+	return minf(position, cap_m) - maxf(0.0, start_m)

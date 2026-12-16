@@ -121,6 +121,19 @@ func recycle_landmarks(player_z: float) -> void:
 			ridge.position.z = recycled_z
 			ridge.position.y = 0.6 + (1.0 - recycled_z) * tan(deg_to_rad(8.0))
 
+# V15.9 : après la chute du rocher, les repères repartent devant le pied de la montagne.
+func reset_landmarks(player_z: float) -> void:
+	for index in range(landmark_root.get_child_count()):
+		var landmark := landmark_root.get_child(index) as Node3D
+		var reset_z := player_z - 18.0 - float(index) * 7.5
+		landmark.position.z = reset_z
+		landmark.position.y = _terrain_height_at(landmark.position.x, reset_z)
+	for index in range(distant_ridge_root.get_child_count()):
+		var ridge := distant_ridge_root.get_child(index) as Node3D
+		var reset_z := player_z - 48.0 - float(index) * 34.0
+		ridge.position.z = reset_z
+		ridge.position.y = 0.6 + (1.0 - reset_z) * tan(deg_to_rad(8.0))
+
 func set_zone(index: int) -> void:
 	var next_zone := clampi(index, 0, ZONES.size() - 1)
 	if next_zone == current_zone and landmark_root.get_child_count() > 0:

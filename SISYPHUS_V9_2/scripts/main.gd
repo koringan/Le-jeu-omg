@@ -33,6 +33,7 @@ const MountainZone = preload("res://scripts/mountain_zone.gd")
 const EventManager = preload("res://scripts/event_manager.gd")
 const PushFeedback = preload("res://scripts/push_feedback.gd")
 const SlopeProfile = preload("res://scripts/slope_profile.gd")
+const AscentCycle = preload("res://scripts/ascent_cycle.gd")
 const Progression = preload("res://scripts/progression.gd")
 const Forge = preload("res://scripts/forge.gd")
 
@@ -83,6 +84,22 @@ var rollback_speed := 0.0
 var current_slope_kind := "replat"
 const BOULDER_START_Z := -1.15
 const BRACE_RECOVERY_FACTOR := 0.6
+# V15.9 : cycle d'ascension — sommet, chute, redescente, mémoire du chemin.
+var ascent_phase := "climb"
+var summit_count := 0
+var cycle_peak_z := -1.15
+var phase_timer := 0.0
+var fall_from_z := -1.15
+var summit_z := -1.15
+var descent_from_z := -1.15
+var descent_to_z := -1.15
+var descent_z := -1.15
+var descent_x := -1.25
+var descent_shards: Array[Node3D] = []
+var descent_collected := 0
+var descent_total := 0
+var descent_fragments_gained := 0
+var memory_active := false
 var push_animation_blend := 0.0
 var climb_cycle := 0.0
 var ui_label: Label
@@ -289,6 +306,9 @@ func _physics_process(delta: float) -> void:
 		return
 	if not is_instance_valid(boulder):
 		return
+	if ascent_phase != "climb":
+		_physics_ascent_phase(delta)
+		return
 	var can_push := (active_push or heroic_burst_timer > 0.0) and stamina > 0.0 and (not is_instance_valid(event_panel) or not event_panel.visible)
 	if is_instance_valid(dust_particles):
 		if can_push != last_dust_emitting:
@@ -319,6 +339,10 @@ func _physics_process(delta: float) -> void:
 	current_slope_kind = SlopeProfile.kind_at(position_m)
 	var slope_resistance := SlopeProfile.resistance_at(position_m)
 	var driving_force := holding_force + passive_power * _passive_force_multiplier() + active_force * 1.44 - slope_resistance
+	# Mémoire du chemin : sous le record, la montée va trois fois plus vite.
+	memory_active = position_m < distance_m - 0.5
+	if memory_active and driving_force > holding_force:
+		driving_force = holding_force + (driving_force - holding_force) * AscentCycle.MEMORY_FORCE_MULTIPLIER
 	# Caler le rocher : il ne recule plus, mais Sisyphe ne récupère qu'en partie.
 	var is_braced := bracing and not can_push
 	# Appui ferme (arbre de la Révolte) : réduit la force qui fait reculer le rocher.
@@ -333,6 +357,12 @@ func _physics_process(delta: float) -> void:
 	var delta_world := last_boulder_z - boulder_z
 	physical_speed = maxf(0.0, delta_world / WORLD_Z_PER_METER) / maxf(delta, 0.0001)
 	rollback_speed = maxf(0.0, -delta_world / WORLD_Z_PER_METER) / maxf(delta, 0.0001)
+	# Mètres regagnés sous le record : demi-Foi, sans compter comme distance nouvelle.
+	if boulder_z < cycle_peak_z:
+		var memory_world := cycle_peak_z - maxf(boulder_z, boulder_peak_z)
+		if memory_world > 0.0:
+			effort += memory_world / WORLD_Z_PER_METER * _faith_per_meter(push_momentum, can_push) * AscentCycle.MEMORY_FAITH_RATE
+		cycle_peak_z = boulder_z
 	var gained_world := boulder_peak_z - boulder_z
 	if gained_world > 0.0:
 		var gained_distance := gained_world / WORLD_Z_PER_METER
@@ -360,11 +390,152 @@ func _physics_process(delta: float) -> void:
 				push_feedback.on_boulder_slip()
 	if stamina >= 30.0:
 		boulder_slip_armed = true
+	if position_m >= current_summit_m():
+		_begin_fall()
+
+func current_summit_m() -> float:
+	return AscentCycle.summit_height(summit_count)
+
+func climb_position_m() -> float:
+	if not is_instance_valid(boulder) or ascent_phase != "climb":
+		return 0.0
+	return maxf(0.0, (BOULDER_START_Z - boulder.global_position.z) / WORLD_Z_PER_METER)
+
+func _surface_y(world_z: float) -> float:
+	return 0.6 + (1.0 - world_z) * CLIMB_SLOPE
+
+func _begin_fall() -> void:
+	var reached := current_summit_m()
+	summit_count += 1
+	ascent_phase = "fall"
+	phase_timer = 0.0
+	fall_from_z = boulder.global_position.z
+	summit_z = fall_from_z
+	active_push = false
+	bracing = false
+	push_momentum = 0.0
+	physical_speed = 0.0
+	boulder.freeze = true
+	var summit_faith := reached * _faith_per_meter(0.0, false) * AscentCycle.SUMMIT_FAITH_SHARE
+	effort += summit_faith
+	chronicle_entries.append("%.0f m — Sommet n°%d atteint. Les dieux poussent le rocher dans le vide. +%s Foi. Tu redescends le chercher." % [reached, summit_count, Progression.format_amount(summit_faith) if summit_faith >= 10000.0 else "%.0f" % summit_faith])
+	if is_instance_valid(guardian_banner_label):
+		guardian_banner_label.text = "SOMMET N°%d — LES DIEUX FONT CHOIR LE ROCHER" % summit_count
+		guardian_banner_label.modulate = Color("f6dfaa")
+		guardian_banner_label.visible = true
+		guardian_banner_timer = 4.0
+		guardian_impact_timer = 0.45
+	if is_instance_valid(push_feedback):
+		push_feedback.on_boulder_slip()
+	_play_sfx(prestige_sfx)
+	_save_game()
+
+func _begin_descent() -> void:
+	ascent_phase = "descent"
+	phase_timer = 0.0
+	descent_from_z = summit_z + 2.2
+	var full_world := maxf(0.0, (BOULDER_START_Z + 2.2) - descent_from_z)
+	descent_to_z = descent_from_z + AscentCycle.descent_world_distance(full_world)
+	descent_z = descent_from_z
+	descent_x = -1.25
+	descent_collected = 0
+	descent_fragments_gained = 0
+	_clear_descent_shards()
+	var count := AscentCycle.shard_count(descent_to_z - descent_from_z)
+	descent_total = count
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9137 + summit_count * 131
+	var shard_mesh := PrismMesh.new()
+	shard_mesh.size = Vector3(0.32, 0.46, 0.32)
+	var shard_material := StandardMaterial3D.new()
+	shard_material.albedo_color = Color("e8c27a")
+	shard_material.emission_enabled = true
+	shard_material.emission = Color("f1b95a")
+	shard_material.emission_energy_multiplier = 1.6
+	for i in range(count):
+		var shard := MeshInstance3D.new()
+		shard.mesh = shard_mesh
+		shard.material_override = shard_material
+		var t := (float(i) + 0.6) / float(count)
+		var z := lerpf(descent_from_z, descent_to_z, t)
+		var x := rng.randf_range(AscentCycle.DESCENT_LANE_MIN + 0.3, AscentCycle.DESCENT_LANE_MAX - 0.3)
+		add_child(shard)
+		shard.global_position = Vector3(x, _surface_y(z) + 0.55, z)
+		descent_shards.append(shard)
+
+func _clear_descent_shards() -> void:
+	for shard in descent_shards:
+		if is_instance_valid(shard):
+			shard.queue_free()
+	descent_shards.clear()
+
+func _end_descent() -> void:
+	_clear_descent_shards()
+	ascent_phase = "climb"
+	phase_timer = 0.0
+	var start_z := BOULDER_START_Z
+	boulder.global_position = Vector3(0.15, _surface_y(start_z) + 0.95, start_z)
+	boulder.linear_velocity = Vector3.ZERO
+	boulder.angular_velocity = Vector3.ZERO
+	boulder.freeze = game_paused
+	last_boulder_z = start_z
+	cycle_peak_z = start_z
+	stamina = _max_stamina()
+	if is_instance_valid(zone) and zone.has_method("reset_landmarks"):
+		zone.reset_landmarks(start_z)
+	if is_instance_valid(follow_camera):
+		follow_camera.global_position = boulder.global_position + Vector3(0.0, 4.0, 10.0)
+	chronicle_entries.append("Redescente : %d éclat(s) ramassé(s) sur %d (+%d éclats). La mémoire du chemin te portera jusqu'à %.0f m." % [descent_collected, descent_total, descent_fragments_gained, distance_m])
+	if chronicle_entries.size() > 40:
+		chronicle_entries.pop_front()
+	_save_game()
+
+func _physics_ascent_phase(delta: float) -> void:
+	boulder.freeze = true
+	physical_speed = 0.0
+	rollback_speed = 0.0
+	phase_timer += delta
+	match ascent_phase:
+		"fall":
+			var t := clampf(phase_timer / AscentCycle.FALL_DURATION, 0.0, 1.0)
+			var eased := t * t
+			var z := lerpf(fall_from_z, BOULDER_START_Z, eased)
+			boulder.global_position = Vector3(0.15, _surface_y(z) + 0.95, z)
+			last_boulder_z = z
+			if t >= 1.0:
+				_begin_descent()
+		"descent":
+			var axis := 0.0
+			if Input.is_key_pressed(KEY_Q) or Input.is_key_pressed(KEY_A): axis -= 1.0
+			if Input.is_key_pressed(KEY_D): axis += 1.0
+			descent_x = clampf(descent_x + axis * AscentCycle.DESCENT_STRAFE_SPEED * delta, AscentCycle.DESCENT_LANE_MIN, AscentCycle.DESCENT_LANE_MAX)
+			var fast := Input.is_key_pressed(KEY_Z) or Input.is_key_pressed(KEY_W)
+			var speed := AscentCycle.DESCENT_SPEED * (AscentCycle.DESCENT_FAST_MULTIPLIER if fast else 1.0)
+			var span := maxf(0.001, descent_to_z - descent_from_z)
+			speed = maxf(speed, span / 25.0)
+			if phase_timer < AscentCycle.DESCENT_MIN_SECONDS:
+				speed = minf(speed, span / AscentCycle.DESCENT_MIN_SECONDS * 1.4)
+			var previous_z := descent_z
+			descent_z = minf(descent_to_z, descent_z + speed * delta)
+			for shard in descent_shards:
+				if not is_instance_valid(shard) or not shard.visible:
+					continue
+				shard.rotation.y += delta * 2.4
+				var sz := shard.global_position.z
+				if sz >= previous_z - 0.4 and sz <= descent_z + 0.4 and absf(shard.global_position.x - descent_x) <= AscentCycle.SHARD_PICK_RADIUS:
+					shard.visible = false
+					descent_collected += 1
+					var gain := AscentCycle.shards_per_pickup(summit_count - 1)
+					stone_fragments += gain
+					descent_fragments_gained += gain
+					_play_sfx(purchase_sfx)
+			if descent_z >= descent_to_z - 0.01:
+				_end_descent()
 
 func _process(delta: float) -> void:
 	if game_paused:
 		return
-	var effective_push := (active_push or heroic_burst_timer > 0.0) and stamina > 0.0 and (not is_instance_valid(event_panel) or not event_panel.visible)
+	var effective_push := ascent_phase == "climb" and (active_push or heroic_burst_timer > 0.0) and stamina > 0.0 and (not is_instance_valid(event_panel) or not event_panel.visible)
 	heroic_burst_timer = maxf(0.0, heroic_burst_timer - delta)
 	heroic_burst_cooldown = maxf(0.0, heroic_burst_cooldown - delta)
 	if effective_push:
@@ -1439,13 +1610,19 @@ func _animate_climb(delta: float, speed: float) -> void:
 	if not is_instance_valid(boulder):
 		return
 	var rock_position := boulder.global_position
-	var pushing := (active_push or heroic_burst_timer > 0.0) and stamina > 0.0 and (not is_instance_valid(event_panel) or not event_panel.visible)
-	var target_effort := 1.0 if pushing else 0.0
+	var pushing := ascent_phase == "climb" and (active_push or heroic_burst_timer > 0.0) and stamina > 0.0 and (not is_instance_valid(event_panel) or not event_panel.visible)
+	var walking := ascent_phase == "descent"
+	var focus_position := rock_position
+	if ascent_phase == "fall":
+		focus_position = Vector3(-1.25, _surface_y(summit_z + 2.2) + 0.95, summit_z + 2.2)
+	elif walking:
+		focus_position = Vector3(descent_x, _surface_y(descent_z) + 0.95, descent_z)
+	var target_effort := 1.0 if pushing else (0.55 if walking else 0.0)
 	if stamina < 18.0:
 		target_effort *= 0.62
 	push_animation_blend = move_toward(push_animation_blend, target_effort, delta * (4.8 if pushing else 3.2))
 	var speed_ratio := clampf(speed / 1.8, 0.0, 1.0)
-	var cycle_rate := lerpf(2.0, 6.4, speed_ratio) if pushing else 1.15
+	var cycle_rate := lerpf(2.0, 6.4, speed_ratio) if pushing else (5.2 if walking else 1.15)
 	if heroic_burst_timer > 0.0:
 		cycle_rate *= 1.22
 	climb_cycle = fposmod(climb_cycle + delta * cycle_rate, TAU)
@@ -1457,7 +1634,13 @@ func _animate_climb(delta: float, speed: float) -> void:
 	if stamina < 18.0 and pushing:
 		lean_angle += 3.5
 	if is_instance_valid(sisyphus):
-		sisyphus.global_position = rock_position + Vector3(-1.4, SISYPHUS_GROUND_OFFSET + bob, 2.2)
+		if ascent_phase == "climb":
+			sisyphus.global_position = rock_position + Vector3(-1.4, SISYPHUS_GROUND_OFFSET + bob, 2.2)
+			sisyphus.rotation.y = 0.0
+		else:
+			# Pendant la chute, Sisyphe reste au sommet ; à la redescente, il fait demi-tour.
+			sisyphus.global_position = focus_position + Vector3(0.0, SISYPHUS_GROUND_OFFSET + bob, 0.0)
+			sisyphus.rotation.y = PI if walking else 0.0
 		sisyphus.rotation.x = deg_to_rad(lean_angle)
 		sisyphus.rotation.z = deg_to_rad(gait * 2.8 * effort)
 		if is_instance_valid(sisyphus_body):
@@ -1515,9 +1698,9 @@ func _animate_climb(delta: float, speed: float) -> void:
 			scribe_arm.rotation_degrees = Vector3(-58.0 + writing_cycle * 4.0, 0.0, -12.0 + writing_cycle * 13.0)
 	if is_instance_valid(follow_camera) and follow_camera.is_inside_tree():
 		if is_instance_valid(atmosphere_particles):
-			atmosphere_particles.global_position = rock_position + Vector3(0.0, 4.0, 0.0)
+			atmosphere_particles.global_position = focus_position + Vector3(0.0, 4.0, 0.0)
 		# Visée au-dessus et en avant du rocher : le chemin monte dans le cadre.
-		var camera_target := rock_position + Vector3(0.0, 1.35, -3.2)
+		var camera_target := focus_position + Vector3(0.0, 1.35, -3.2)
 		var camera_direction := Vector3(sin(camera_orbit_yaw) * cos(camera_orbit_pitch), sin(camera_orbit_pitch), cos(camera_orbit_yaw) * cos(camera_orbit_pitch))
 		var camera_side := Vector3(cos(camera_orbit_yaw), 0.0, -sin(camera_orbit_yaw))
 		var camera_forward := Vector3(-sin(camera_orbit_yaw), 0.0, -cos(camera_orbit_yaw))
@@ -1526,6 +1709,7 @@ func _animate_climb(delta: float, speed: float) -> void:
 		if Input.is_key_pressed(KEY_D): explore_axis.x += 1.0
 		if Input.is_key_pressed(KEY_Z) or Input.is_key_pressed(KEY_W): explore_axis.y += 1.0
 		if Input.is_key_pressed(KEY_S): explore_axis.y -= 1.0
+		if ascent_phase != "climb": explore_axis = Vector2.ZERO
 		if explore_axis.length_squared() > 1.0: explore_axis = explore_axis.normalized()
 		var desired_explore_velocity := (camera_side * explore_axis.x + camera_forward * explore_axis.y) * 5.4
 		camera_explore_velocity = camera_explore_velocity.move_toward(desired_explore_velocity, delta * 11.0)
@@ -1535,7 +1719,7 @@ func _animate_climb(delta: float, speed: float) -> void:
 			camera_explore_velocity = Vector3.ZERO
 		var exploration_shift := camera_explore_offset
 		camera_target += exploration_shift
-		var camera_position := rock_position + exploration_shift + camera_direction * CAMERA_DISTANCE * camera_zoom
+		var camera_position := focus_position + exploration_shift + camera_direction * CAMERA_DISTANCE * camera_zoom
 		var camera_query := PhysicsRayQueryParameters3D.create(camera_target, camera_position)
 		if is_instance_valid(boulder):
 			camera_query.exclude = [boulder.get_rid()]
@@ -1545,14 +1729,14 @@ func _animate_climb(delta: float, speed: float) -> void:
 		if guardian_impact_timer > 0.0:
 			var shake := guardian_impact_timer / 0.45 * 0.075
 			camera_position += Vector3(sin(float(Time.get_ticks_msec()) * 0.055) * shake, cos(float(Time.get_ticks_msec()) * 0.071) * shake * 0.65, 0.0)
-		follow_camera.global_position = follow_camera.global_position.lerp(camera_position, clampf(delta * 2.5, 0.0, 1.0))
+		follow_camera.global_position = follow_camera.global_position.lerp(camera_position, clampf(delta * (6.0 if walking else 2.5), 0.0, 1.0))
 		follow_camera.look_at_from_position(follow_camera.global_position, camera_target, Vector3.UP)
 		if is_instance_valid(push_feedback):
 			# Vibration et poussée vers l'avant appliquées après le lissage, dans le repère caméra.
 			follow_camera.global_position += follow_camera.global_transform.basis * push_feedback.get_camera_offset()
 			follow_camera.fov = 46.0 + push_feedback.get_fov_offset()
 	if is_instance_valid(zone):
-		zone.recycle_landmarks(rock_position.z)
+		zone.recycle_landmarks(focus_position.z)
 
 func _ui_button_style(fill: Color, outline: Color) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
@@ -1906,7 +2090,7 @@ func _build_ui() -> void:
 	tutorial_title.add_theme_font_size_override("font_size", 22)
 	tutorial_box.add_child(tutorial_title)
 	var tutorial_copy := Label.new()
-	tutorial_copy.text = "Le rocher avance déjà tout seul. Maintiens le clic gauche ou ESPACE pour pousser plus fort, mais surveille ton endurance.\n\nSur les RAIDILLONS, la fatalité reprend le rocher dès que tu cesses de pousser. Maintiens C pour le caler : il ne recule plus, mais tu récupères moins vite. Les REPLATS sont les seuls endroits où souffler sans risque.\n\nLa poussée héroïque (MAJ) dépense 25 endurance et se recharge en 35 secondes.\n\nClic droit maintenu + glisser : tourner la caméra. ZQSD (ou WASD) : déplacer doucement la caméra autour de la zone, dans un rayon maximal de 12 m. Molette : zoom. R : recentrer.\n\nAchète des améliorations dans Progression, puis ouvre l’arbre avec K. Les ateliers, assistants et treuils augmentent l’automatisation.\n\nÀ partir de 2 000 m, tu peux offrir ton ascension aux dieux pour obtenir une faveur permanente.\n\nF3 : afficher les FPS · Échap : pause et paramètres."
+	tutorial_copy.text = "Le rocher avance déjà tout seul. Maintiens le clic gauche ou ESPACE pour pousser plus fort, mais surveille ton endurance.\n\nSur les RAIDILLONS, la fatalité reprend le rocher dès que tu cesses de pousser. Maintiens C pour le caler : il ne recule plus, mais tu récupères moins vite. Les REPLATS sont les seuls endroits où souffler sans risque.\n\nChaque montagne a un SOMMET. Quand tu l’atteins, les dieux font choir le rocher : redescends le chercher (Q/D pour ramasser les éclats, Z pour presser le pas), puis remonte. Jusqu’à ton ancien record, la mémoire du chemin triple ta vitesse.\n\nLa poussée héroïque (MAJ) dépense 25 endurance et se recharge en 35 secondes.\n\nClic droit maintenu + glisser : tourner la caméra. ZQSD (ou WASD) : déplacer doucement la caméra autour de la zone, dans un rayon maximal de 12 m. Molette : zoom. R : recentrer.\n\nAchète des améliorations dans Progression, puis ouvre l’arbre avec K. Les ateliers, assistants et treuils augmentent l’automatisation.\n\nÀ partir de 2 000 m, tu peux offrir ton ascension aux dieux pour obtenir une faveur permanente.\n\nF3 : afficher les FPS · Échap : pause et paramètres."
 	tutorial_copy.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tutorial_box.add_child(tutorial_copy)
 	var tutorial_button := Button.new()
@@ -3108,6 +3292,8 @@ func _guardian_trial_status() -> Dictionary:
 	return {"text":"GARDIENS : tous vaincus pour cette ascension", "progress":100.0}
 
 func _activate_heroic_burst() -> void:
+	if ascent_phase != "climb":
+		return
 	if game_paused or heroic_burst_cooldown > 0.0 or heroic_burst_timer > 0.0 or stamina < 25.0:
 		return
 	if is_instance_valid(event_panel) and event_panel.visible:
@@ -3210,7 +3396,7 @@ func _update_ui() -> void:
 		var guardian_status := _guardian_trial_status()
 		guardian_status_label.text = str(guardian_status.get("text", "GARDIENS"))
 		guardian_progress_bar.value = float(guardian_status.get("progress", 0.0))
-	var is_push_effective := (active_push or heroic_burst_timer > 0.0) and stamina > 0.0 and (not is_instance_valid(event_panel) or not event_panel.visible)
+	var is_push_effective := ascent_phase == "climb" and (active_push or heroic_burst_timer > 0.0) and stamina > 0.0 and (not is_instance_valid(event_panel) or not event_panel.visible)
 	if is_push_effective and heroic_burst_timer > 0.0:
 		push_status_label.text = "SURSAUT HÉROÏQUE — la pierre cède"
 		push_status_label.add_theme_color_override("font_color", Color("ffe08a"))
@@ -3235,7 +3421,16 @@ func _update_ui() -> void:
 	else:
 		push_status_label.text = "AU REPOS — progression automatique"
 		push_status_label.add_theme_color_override("font_color", Color("9cc6a0"))
-	push_status_label.text += "\nTERRAIN : %s" % SlopeProfile.label_for(current_slope_kind)
+	if ascent_phase == "fall":
+		push_status_label.text = "LE ROCHER DÉVALE — les dieux ont parlé"
+		push_status_label.add_theme_color_override("font_color", Color("f6dfaa"))
+	elif ascent_phase == "descent":
+		push_status_label.text = "REDESCENTE — éclats : %d / %d · Q/D : se déplacer · Z : presser le pas" % [descent_collected, descent_total]
+		push_status_label.add_theme_color_override("font_color", Color("e8c27a"))
+	else:
+		push_status_label.text += "\nTERRAIN : %s · SOMMET N°%d : %.0f / %.0f m" % [SlopeProfile.label_for(current_slope_kind), summit_count + 1, climb_position_m(), current_summit_m()]
+		if memory_active:
+			push_status_label.text += "\nMÉMOIRE DU CHEMIN — montée ×%.0f jusqu'à ton record (%.0f m)" % [AscentCycle.MEMORY_FORCE_MULTIPLIER, distance_m]
 	if is_instance_valid(prestige_button):
 		prestige_button.visible = distance_m >= 2000.0
 		prestige_button.disabled = distance_m < 2000.0
@@ -3459,6 +3654,13 @@ func _perform_prestige() -> void:
 		boulder.sleeping = false
 		last_boulder_z = -1.15
 		boulder_peak_z = -1.15
+		boulder.freeze = false
+	# Le cycle d'ascension repart du premier sommet.
+	_clear_descent_shards()
+	ascent_phase = "climb"
+	summit_count = 0
+	cycle_peak_z = -1.15
+	memory_active = false
 	physical_speed = 0.0
 	var kept_faith := effort * minf(0.4, Progression.faith_kept_on_prestige(upgrade_levels) + Forge.faith_kept_bonus(amulet))
 	if kept_faith > 0.0:
@@ -3721,7 +3923,7 @@ func _choose_event(event_id: int, choice_index: int) -> void:
 	_save_game()
 
 func _save_game() -> void:
-	var data := {"divine_pact": divine_pact, "ascension_count": ascension_count, "ascension_legacy": ascension_legacy, "ascension_records": ascension_records, "divine_relics": divine_relics, "divine_trials_claimed": divine_trials_claimed, "mountain_trials_claimed": mountain_trials_claimed, "guardian_trials_claimed": guardian_trials_claimed, "guardian_trial_baselines": guardian_trial_baselines, "upgrade_purchase_mode": upgrade_purchase_mode, "pantheon_devotion": pantheon_devotion, "apotheosis_claimed": apotheosis_claimed, "lifetime_knowledge_generated": lifetime_knowledge_generated, "lifetime_active_push_seconds": lifetime_active_push_seconds, "lifetime_stamina_recovered": lifetime_stamina_recovered, "lifetime_high_momentum_seconds": lifetime_high_momentum_seconds, "tutorial_seen": tutorial_seen, "shadows_enabled": shadows_enabled, "fullscreen_enabled": fullscreen_enabled, "audio_volume_step": audio_volume_step, "quality_preset": quality_preset, "fps_cap": fps_cap, "heroic_burst_cooldown": heroic_burst_cooldown, "specialization": specialization, "specialization_mastery": specialization_mastery, "automation_doctrine": automation_doctrine, "distance_m": distance_m, "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "divine_favor_spent": divine_favor_spent, "divine_blessings": divine_blessings, "stone_fragments": stone_fragments, "stamina": stamina, "push_momentum": push_momentum, "upgrade_levels": upgrade_levels, "tools": tools, "amulet": amulet, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "milestones_claimed": milestone_claimed, "chronicle_entries": chronicle_entries, "saved_at": int(Time.get_unix_time_from_system())}
+	var data := {"divine_pact": divine_pact, "ascension_count": ascension_count, "ascension_legacy": ascension_legacy, "ascension_records": ascension_records, "divine_relics": divine_relics, "divine_trials_claimed": divine_trials_claimed, "mountain_trials_claimed": mountain_trials_claimed, "guardian_trials_claimed": guardian_trials_claimed, "guardian_trial_baselines": guardian_trial_baselines, "upgrade_purchase_mode": upgrade_purchase_mode, "pantheon_devotion": pantheon_devotion, "apotheosis_claimed": apotheosis_claimed, "lifetime_knowledge_generated": lifetime_knowledge_generated, "lifetime_active_push_seconds": lifetime_active_push_seconds, "lifetime_stamina_recovered": lifetime_stamina_recovered, "lifetime_high_momentum_seconds": lifetime_high_momentum_seconds, "tutorial_seen": tutorial_seen, "shadows_enabled": shadows_enabled, "fullscreen_enabled": fullscreen_enabled, "audio_volume_step": audio_volume_step, "quality_preset": quality_preset, "fps_cap": fps_cap, "heroic_burst_cooldown": heroic_burst_cooldown, "specialization": specialization, "specialization_mastery": specialization_mastery, "automation_doctrine": automation_doctrine, "distance_m": distance_m, "summit_count": summit_count, "climb_position_m": climb_position_m(), "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "divine_favor_spent": divine_favor_spent, "divine_blessings": divine_blessings, "stone_fragments": stone_fragments, "stamina": stamina, "push_momentum": push_momentum, "upgrade_levels": upgrade_levels, "tools": tools, "amulet": amulet, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "milestones_claimed": milestone_claimed, "chronicle_entries": chronicle_entries, "saved_at": int(Time.get_unix_time_from_system())}
 	var temp_path := SAVE_PATH + ".tmp"
 	var temp_file := FileAccess.open(temp_path, FileAccess.WRITE)
 	if temp_file == null:
@@ -3765,6 +3967,7 @@ func _load_game() -> void:
 	if parsed.is_empty():
 		last_boulder_z = boulder.global_position.z
 		boulder_peak_z = last_boulder_z
+		cycle_peak_z = last_boulder_z
 		return
 	if loaded_backup:
 		print("Sauvegarde principale invalide : restauration depuis le backup.")
@@ -3786,6 +3989,10 @@ func _load_game() -> void:
 	if automation_doctrine not in ["", "traction", "archive", "cooperative"]:
 		automation_doctrine = ""
 	distance_m = float(parsed.get("distance_m", 0.0))
+	# V15.9 : position dans le cycle (anciennes sauvegardes : au record, sommets déjà dépassés comptés).
+	var loaded_position := clampf(float(parsed.get("climb_position_m", distance_m)), 0.0, distance_m)
+	summit_count = maxi(0, int(parsed.get("summit_count", AscentCycle.summits_below(distance_m))))
+	ascent_phase = "climb"
 	effort = float(parsed.get("effort", 0.0))
 	knowledge = float(parsed.get("knowledge", 0.0))
 	divine_favor = int(parsed.get("divine_favor", 0))
@@ -3872,19 +4079,22 @@ func _load_game() -> void:
 		if elapsed >= 60.0:
 			var previous_distance := distance_m
 			# V15.5 : même règle qu'en jeu (vitesse mesurée, raidillons infranchissables sans force suffisante).
-			var offline_gain := SlopeProfile.offline_distance(distance_m, passive_power * _passive_force_multiplier(), elapsed)
-			var offline_knowledge := passive_knowledge * _knowledge_multiplier() * elapsed
+			# V15.9 : moitié du rythme en ligne, arrêt sous le sommet du cycle, Foi passive et savoir à 50 %.
+			var climbed := SlopeProfile.offline_distance(loaded_position, passive_power * _passive_force_multiplier(), elapsed, current_summit_m() - 0.5)
+			loaded_position += climbed
+			var offline_gain := maxf(0.0, loaded_position - distance_m)
+			var memory_meters := climbed - offline_gain
+			var offline_knowledge := passive_knowledge * _knowledge_multiplier() * elapsed * SlopeProfile.OFFLINE_RATE
 			distance_m += offline_gain
-			effort += offline_gain
 			knowledge += offline_knowledge
-			var offline_faith := offline_gain * _faith_per_meter(0.0, false) - offline_gain + _passive_faith() * elapsed
+			var offline_faith := (offline_gain + memory_meters * AscentCycle.MEMORY_FAITH_RATE) * _faith_per_meter(0.0, false) + _passive_faith() * elapsed * SlopeProfile.OFFLINE_RATE
 			effort += offline_faith
 			lifetime_knowledge_generated += offline_knowledge
 			stone_fragments += maxi(0, int(floor(distance_m / 100.0)) - int(floor(previous_distance / 100.0)))
 			# Le palier suivant doit tenir compte des mètres déjà gagnés hors ligne,
 			# sinon le premier traitement en jeu attribue une seconde fois les mêmes éclats.
 			next_fragment_distance = (floor(distance_m / 100.0) + 1.0) * 100.0
-			offline_summary = "Hors ligne : +%.1f m / +%.1f Foi / +%.1f savoir" % [offline_gain, offline_gain + offline_faith, offline_knowledge]
+			offline_summary = "Hors ligne : +%.1f m gravis / +%.1f Foi / +%.1f savoir" % [climbed, offline_faith, offline_knowledge]
 	_process_milestones()
 	_process_divine_trials()
 	_process_mountain_trials()
@@ -3894,9 +4104,11 @@ func _load_game() -> void:
 	if is_instance_valid(zone):
 		zone.set_zone(last_zone)
 	var restored_z := -1.15 - distance_m * WORLD_Z_PER_METER
-	var restored_surface := 0.6 + (1.0 - restored_z) * CLIMB_SLOPE
-	boulder.global_position = Vector3(0.15, restored_surface + 0.95, restored_z)
+	var position_z := -1.15 - clampf(loaded_position, 0.0, distance_m) * WORLD_Z_PER_METER
+	var restored_surface := 0.6 + (1.0 - position_z) * CLIMB_SLOPE
+	boulder.global_position = Vector3(0.15, restored_surface + 0.95, position_z)
 	boulder.linear_velocity = Vector3.ZERO
 	boulder.angular_velocity = Vector3.ZERO
-	last_boulder_z = restored_z
+	last_boulder_z = position_z
+	cycle_peak_z = position_z
 	boulder_peak_z = restored_z

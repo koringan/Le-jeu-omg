@@ -1,3 +1,13 @@
+# V15.9 — Le sommet, la chute, la redescente (lot 2 de la refonte « Ennui des dieux »)
+- Nouveau module `scripts/ascent_cycle.gd` : chaque montagne a un sommet (600, 1 000, 1 600, 2 500, 4 000, 6 000, 9 000, 13 000, 18 000, 25 000, 32 000 m, puis +8 000 m).
+- Au sommet : bandeau « les dieux font choir le rocher », +25 % de la Foi de la montée, ligne de Chronique. Le rocher dévale en 4,5 s pendant que Sisyphe regarde du sommet.
+- Redescente jouable (8 à 25 s) : Sisyphe fait demi-tour et descend le haut de la montagne, la caméra le suit. Q/D pour se déplacer, Z pour presser le pas. Des éclats dorés jalonnent le chemin : chacun ramassé donne 1 éclat (+1 tous les deux sommets).
+- Mémoire du chemin : sous l'ancien record, la force de montée est triplée (record retrouvé en environ un tiers du temps) et chaque mètre regagné rapporte la moitié de sa Foi. Le record (distance, jalons, événements) ne baisse jamais.
+- Hors ligne : moitié du rythme mesuré en jeu pour la distance, la Foi passive et le savoir ; la progression s'arrête sous le sommet du cycle. Plafond de 8 h inchangé.
+- Sauvegarde : nouveaux champs `summit_count` et `climb_position_m`. Une ancienne sauvegarde reprend au record, avec les sommets déjà dépassés comptés : aucune chute forcée au chargement.
+- L'Offrande (prestige) remet le cycle au premier sommet. HUD : sommet courant, progression et mémoire du chemin sous l'état de poussée ; tutoriel mis à jour.
+- Test `tests/ascent_cycle_test.gd` ajouté à la CI.
+
 # V15.8 — Lumière et caméra : passage en Forward+ (lot visuel 1)
 - Renderer **Forward+** ; repli automatique en Compatibility sur les machines sans Vulkan/D3D12 (`rendering_device/fallback_to_opengl3`).
 - Tonemapper AgX (exposition 1,3), soleil plus chaud et plus fort (2,1), contraste et saturation légèrement relevés.

@@ -92,3 +92,17 @@ jobs:
             exit 1
           fi
           grep -q "PROGRESSION_TEST_OK" /tmp/sisyphus-progression.log
+      - name: Ascent cycle (summit, fall, descent, memory)
+        shell: bash
+        run: |
+          set -o pipefail
+          docker run --rm \
+            -v "${GITHUB_WORKSPACE}:/project" \
+            -w /project \
+            barichello/godot-ci:4.4.1 \
+            godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/ascent_cycle_test.gd 2>&1 | tee /tmp/sisyphus-ascent.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-ascent.log; then
+            echo "::error::Le test du cycle d'ascension contient des erreurs."
+            exit 1
+          fi
+          grep -q "ASCENT_CYCLE_TEST_OK" /tmp/sisyphus-ascent.log
