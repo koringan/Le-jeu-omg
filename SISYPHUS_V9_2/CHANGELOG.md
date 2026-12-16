@@ -1,3 +1,12 @@
+# V15.40 — Passage à Godot 4.8, sauvegarde qui ne se perd plus d'une version à l'autre
+Demande de mARIUS : le jeu passe de Godot 4.4.1 à Godot 4.8 (la version installée sur son PC).
+- `project.godot` déclare Godot 4.8 (Forward+). Aucun script ni shader n'a eu besoin de changer : import, scène principale et les 14 tests passent en 4.8 sans erreur.
+- Textures réimportées : Godot 4.8 ajoute des réglages par défaut dans les fichiers `.import` (aucun changement de rendu voulu).
+- CI : les deux workflows téléchargent le binaire officiel Godot 4.8 (et ses modèles d'export Windows) depuis godotengine/godot-builds, au lieu de l'image Docker godot-ci 4.4.1 (fini aussi les échecs 429 de Docker Hub).
+- **Correctif important des sauvegardes** : jusqu'ici, le dossier de sauvegarde portait le numéro de version (`%APPDATA%\Godot\app_userdata\Sisyphus - An Incremental Myth (V15.xx)\`), donc chaque nouvelle version repartait d'une partie vide. La sauvegarde vit désormais dans un dossier fixe, `%APPDATA%\Sisyphus\`. Au premier lancement sans sauvegarde, le jeu reprend automatiquement la plus récente trouvée dans les anciens dossiers versionnés (`scripts/save_migration.gd`). C'est une copie : les anciens dossiers ne sont ni modifiés ni effacés. Nouveau test `tests/save_migration_test.gd` en CI.
+- Format de sauvegarde inchangé (même JSON) ; le test d'aller-retour passe en 4.8.
+- Pour ouvrir le projet : Godot 4.8. Ne plus l'ouvrir dans 4.4.1 (l'éditeur réécrirait les `.import`).
+
 # V15.39 — Sound design : la journée d'Hellade s'entend
 Nouveau `scripts/sound_design.gd`, nœud enfant de main (une seule ligne ajoutée dans main.gd). Il lit l'état du jeu sans rien modifier, et écoute les signaux de la V15.36 et de la V15.37.
 - Bus audio créés au lancement : SFX (les sons de poussée et d'interface existants y passent, volume inchangé), Ambiance, Musique (réverbe, et passe-bas en pause).

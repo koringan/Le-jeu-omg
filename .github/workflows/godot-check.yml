@@ -15,21 +15,28 @@ concurrency:
   group: godot-check-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  GODOT_VERSION: "4.8"
+
 jobs:
   headless-check:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+      - name: Install Godot 4.8
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 4 -o /tmp/godot.zip https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          sudo install -m 755 /tmp/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64 /usr/local/bin/godot
+          godot --version
       - name: Import and parse scripts
         shell: bash
         run: |
           set -o pipefail
-          docker run --rm \
-            -v "${GITHUB_WORKSPACE}:/project" \
-            -w /project \
-            barichello/godot-ci:4.4.1 \
-            godot --headless --editor --path SISYPHUS_V9_2 --quit 2>&1 | tee /tmp/sisyphus-import.log
+          godot --headless --editor --path SISYPHUS_V9_2 --quit 2>&1 | tee /tmp/sisyphus-import.log
           if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-import.log; then
             echo "::error::L'import du projet produit des erreurs."
             exit 1
@@ -38,11 +45,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          docker run --rm \
-            -v "${GITHUB_WORKSPACE}:/project" \
-            -w /project \
-            barichello/godot-ci:4.4.1 \
-            godot --headless --path SISYPHUS_V9_2 --quit-after 120 2>&1 | tee /tmp/sisyphus-runtime.log
+          godot --headless --path SISYPHUS_V9_2 --quit-after 120 2>&1 | tee /tmp/sisyphus-runtime.log
           if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-runtime.log; then
             echo "::error::La scène ne démarre pas proprement."
             exit 1
@@ -54,25 +57,27 @@ jobs:
           set -o pipefail
           # Le test corrompt volontairement la sauvegarde pour vérifier le backup :
           # le message « Parse JSON failed » attendu n'est donc pas une erreur ici.
-          docker run --rm \
-            -v "${GITHUB_WORKSPACE}:/project" \
-            -w /project \
-            barichello/godot-ci:4.4.1 \
-            godot --headless --path SISYPHUS_V9_2 -s res://tests/save_roundtrip_test.gd 2>&1 | tee /tmp/sisyphus-save.log
+          godot --headless --path SISYPHUS_V9_2 -s res://tests/save_roundtrip_test.gd 2>&1 | tee /tmp/sisyphus-save.log
           if grep -E "SCRIPT ERROR|Parse Error" /tmp/sisyphus-save.log; then
             echo "::error::Le test de sauvegarde contient des erreurs de script."
             exit 1
           fi
           grep -q "SAVE_ROUNDTRIP_OK" /tmp/sisyphus-save.log
+      - name: Save migration from old versioned folders
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path SISYPHUS_V9_2 -s res://tests/save_migration_test.gd 2>&1 | tee /tmp/sisyphus-save-migration.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-save-migration.log; then
+            echo "::error::Le test de reprise des sauvegardes contient des erreurs."
+            exit 1
+          fi
+          grep -q "SAVE_MIGRATION_TEST_OK" /tmp/sisyphus-save-migration.log
       - name: Push camera and exhaustion
         shell: bash
         run: |
           set -o pipefail
-          docker run --rm \
-            -v "${GITHUB_WORKSPACE}:/project" \
-            -w /project \
-            barichello/godot-ci:4.4.1 \
-            godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/push_camera_test.gd 2>&1 | tee /tmp/sisyphus-push-camera.log
+          godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/push_camera_test.gd 2>&1 | tee /tmp/sisyphus-push-camera.log
           if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-push-camera.log; then
             echo "::error::Le test caméra/épuisement contient des erreurs."
             exit 1
@@ -82,11 +87,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          docker run --rm \
-            -v "${GITHUB_WORKSPACE}:/project" \
-            -w /project \
-            barichello/godot-ci:4.4.1 \
-            godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/slope_test.gd 2>&1 | tee /tmp/sisyphus-slope.log
+          godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/slope_test.gd 2>&1 | tee /tmp/sisyphus-slope.log
           if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-slope.log; then
             echo "::error::Le test de pente contient des erreurs."
             exit 1
@@ -96,11 +97,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          docker run --rm \
-            -v "${GITHUB_WORKSPACE}:/project" \
-            -w /project \
-            barichello/godot-ci:4.4.1 \
-            godot --headless --path SISYPHUS_V9_2 -s res://tests/progression_test.gd 2>&1 | tee /tmp/sisyphus-progression.log
+          godot --headless --path SISYPHUS_V9_2 -s res://tests/progression_test.gd 2>&1 | tee /tmp/sisyphus-progression.log
           if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-progression.log; then
             echo "::error::Le test de progression contient des erreurs."
             exit 1
@@ -110,11 +107,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          docker run --rm \
-            -v "${GITHUB_WORKSPACE}:/project" \
-            -w /project \
-            barichello/godot-ci:4.4.1 \
-            godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/ascent_cycle_test.gd 2>&1 | tee /tmp/sisyphus-ascent.log
+          godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/ascent_cycle_test.gd 2>&1 | tee /tmp/sisyphus-ascent.log
           if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-ascent.log; then
             echo "::error::Le test du cycle d'ascension contient des erreurs."
             exit 1
@@ -124,11 +117,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          docker run --rm \
-            -v "${GITHUB_WORKSPACE}:/project" \
-            -w /project \
-            barichello/godot-ci:4.4.1 \
-            godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/hud_reveal_test.gd 2>&1 | tee /tmp/sisyphus-hud.log
+          godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/hud_reveal_test.gd 2>&1 | tee /tmp/sisyphus-hud.log
           if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-hud.log; then
             echo "::error::Le test du HUD contient des erreurs."
             exit 1
@@ -138,11 +127,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          docker run --rm \
-            -v "${GITHUB_WORKSPACE}:/project" \
-            -w /project \
-            barichello/godot-ci:4.4.1 \
-            godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/guardians_test.gd 2>&1 | tee /tmp/sisyphus-guardians.log
+          godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/guardians_test.gd 2>&1 | tee /tmp/sisyphus-guardians.log
           if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-guardians.log; then
             echo "::error::Le test des gardiens contient des erreurs."
             exit 1
@@ -152,11 +137,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          docker run --rm \
-            -v "${GITHUB_WORKSPACE}:/project" \
-            -w /project \
-            barichello/godot-ci:4.4.1 \
-            godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/cadence_test.gd 2>&1 | tee /tmp/sisyphus-cadence.log
+          godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/cadence_test.gd 2>&1 | tee /tmp/sisyphus-cadence.log
           if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-cadence.log; then
             echo "::error::Le test de cadence contient des erreurs."
             exit 1
@@ -166,11 +147,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          docker run --rm \
-            -v "${GITHUB_WORKSPACE}:/project" \
-            -w /project \
-            barichello/godot-ci:4.4.1 \
-            godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/rites_test.gd 2>&1 | tee /tmp/sisyphus-rites.log
+          godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/rites_test.gd 2>&1 | tee /tmp/sisyphus-rites.log
           if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-rites.log; then
             echo "::error::Le test des rites de l'ascension contient des erreurs."
             exit 1
@@ -180,11 +157,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          docker run --rm \
-            -v "${GITHUB_WORKSPACE}:/project" \
-            -w /project \
-            barichello/godot-ci:4.4.1 \
-            godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/steering_test.gd 2>&1 | tee /tmp/sisyphus-steering.log
+          godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/steering_test.gd 2>&1 | tee /tmp/sisyphus-steering.log
           if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-steering.log; then
             echo "::error::Le test de direction du rocher contient des erreurs."
             exit 1
@@ -194,11 +167,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          docker run --rm \
-            -v "${GITHUB_WORKSPACE}:/project" \
-            -w /project \
-            barichello/godot-ci:4.4.1 \
-            godot --headless --path SISYPHUS_V9_2 -s res://tests/furrow_test.gd 2>&1 | tee /tmp/sisyphus-furrow.log
+          godot --headless --path SISYPHUS_V9_2 -s res://tests/furrow_test.gd 2>&1 | tee /tmp/sisyphus-furrow.log
           if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-furrow.log; then
             echo "::error::Le test du sillon contient des erreurs."
             exit 1
@@ -208,11 +177,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          docker run --rm \
-            -v "${GITHUB_WORKSPACE}:/project" \
-            -w /project \
-            barichello/godot-ci:4.4.1 \
-            godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/sound_design_test.gd 2>&1 | tee /tmp/sisyphus-sound.log
+          godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/sound_design_test.gd 2>&1 | tee /tmp/sisyphus-sound.log
           if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-sound.log; then
             echo "::error::Le test du sound design contient des erreurs."
             exit 1
@@ -222,11 +187,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          docker run --rm \
-            -v "${GITHUB_WORKSPACE}:/project" \
-            -w /project \
-            barichello/godot-ci:4.4.1 \
-            godot --headless --path SISYPHUS_V9_2 -s res://tests/primitive_audit_test.gd 2>&1 | tee /tmp/sisyphus-primitives.log
+          godot --headless --path SISYPHUS_V9_2 -s res://tests/primitive_audit_test.gd 2>&1 | tee /tmp/sisyphus-primitives.log
           if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-primitives.log; then
             echo "::error::L'audit des primitives contient des erreurs."
             exit 1

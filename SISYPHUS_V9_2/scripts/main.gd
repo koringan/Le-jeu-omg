@@ -59,6 +59,7 @@ const HudReveal = preload("res://scripts/hud_reveal.gd")
 const AscentRites = preload("res://scripts/ascent_rites.gd")
 const PathHazards = preload("res://scripts/path_hazards.gd")
 const Furrow = preload("res://scripts/furrow.gd")
+const SaveMigration = preload("res://scripts/save_migration.gd")
 
 var zone
 var events
@@ -4406,6 +4407,13 @@ func _save_game() -> void:
 		push_warning("Échec du remplacement de la sauvegarde ; restauration du backup tentée.")
 
 func _load_game() -> void:
+	# V15.40 : user:// ne dépend plus de la version ; au premier lancement, on reprend
+	# la partie restée dans un ancien dossier versionné (copie, rien n'est effacé).
+	# Pas pendant les tests headless (-s), qui ne doivent pas lire la vraie partie.
+	if get_tree() != null and get_tree().get_script() == null:
+		var imported := SaveMigration.import_legacy(SAVE_PATH)
+		if imported != "":
+			print("Sauvegarde reprise depuis l'ancien dossier : " + imported)
 	var parsed: Dictionary = {}
 	var loaded_backup := false
 	for candidate_path in [SAVE_PATH, SAVE_PATH + ".bak"]:

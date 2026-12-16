@@ -45,7 +45,7 @@ Prototype incrémental 3D sous Godot 4.x. Le projet actif se trouve dans `SISYPH
 Le build Windows V10.54 sera publié après validation du démarrage headless et de l'export.
 
 ### Lancer le jeu
-Ouvrir `SISYPHUS_V9_2/project.godot` avec Godot 4.4.1 ou compatible, puis lancer la scène principale. Clic gauche ou ESPACE pour pousser, MAJ pour la poussée héroïque, K pour l'arbre de compétences, molette pour zoomer, R pour recentrer et Échap pour pause.
+Ouvrir `SISYPHUS_V9_2/project.godot` avec Godot 4.8, puis lancer la scène principale. Clic gauche ou ESPACE pour pousser, MAJ pour la poussée héroïque, K pour l'arbre de compétences, molette pour zoomer, R pour recentrer et Échap pour pause.
 
 ### État honnête
 Les contrôles CI vérifient l'import/analyse Godot et l'export Windows ; ils ne remplacent pas une session de test en jeu. Le rendu réel, l'équilibrage, l'audio, les performances FPS et la compatibilité matérielle restent à vérifier manuellement. Le projet est un prototype avancé, pas encore une version finale.

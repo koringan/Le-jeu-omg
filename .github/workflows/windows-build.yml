@@ -11,20 +11,36 @@ concurrency:
   group: windows-build-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  GODOT_VERSION: "4.8"
+
 jobs:
   export-windows:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+      - name: Install Godot 4.8
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 4 -o /tmp/godot.zip https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          sudo install -m 755 /tmp/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64 /usr/local/bin/godot
+          godot --version
+      - name: Install Godot export templates
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 4 -o /tmp/templates.tpz https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz
+          mkdir -p ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          unzip -q -j /tmp/templates.tpz 'templates/windows_*_x86_64*' 'templates/version.txt' -d ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          ls ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+      - name: Import project
+        run: godot --headless --editor --path SISYPHUS_V9_2 --quit
       - name: Export Windows 64-bit
         run: |
           mkdir -p SISYPHUS_V9_2/build
-          docker run --rm \
-            -v "${GITHUB_WORKSPACE}:/project" \
-            -w /project \
-            barichello/godot-ci:4.4.1 \
-            godot --headless --path SISYPHUS_V9_2 --export-release "Windows Desktop" build/Sisyphus.exe
+          godot --headless --path SISYPHUS_V9_2 --export-release "Windows Desktop" build/Sisyphus.exe
       - name: Verify and package Windows build with diagnostics
         run: |
           test -s SISYPHUS_V9_2/build/Sisyphus.exe
