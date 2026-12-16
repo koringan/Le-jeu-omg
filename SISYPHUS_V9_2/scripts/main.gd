@@ -852,6 +852,67 @@ func _build_sisyphus() -> void:
 		sandal.position = Vector3(side * 0.22, 0.04, -0.04)
 		sandal.material_override = _material(Color("493629"))
 		sisyphus.add_child(sandal)
+	# Anatomie et équipement : avant-bras, mains, mollets et lanières rendent
+	# la pose de poussée lisible à distance, sans squelette ni coût de skinning.
+	var forearm_mesh := CapsuleMesh.new()
+	forearm_mesh.radius = 0.105
+	forearm_mesh.height = 0.56
+	var hand_mesh := SphereMesh.new()
+	hand_mesh.radius = 0.115
+	hand_mesh.height = 0.19
+	var calf_mesh := CapsuleMesh.new()
+	calf_mesh.radius = 0.125
+	calf_mesh.height = 0.55
+	var strap_mat := _material(Color("76513a"))
+	var linen_mat := _material(Color("d0b98e"))
+	for side in [-1.0, 1.0]:
+		var forearm := MeshInstance3D.new()
+		forearm.mesh = forearm_mesh
+		forearm.position = Vector3(side * 0.68, 1.12, -0.82)
+		forearm.rotation_degrees = Vector3(-48.0, 0.0, side * -28.0)
+		forearm.material_override = skin_mat
+		sisyphus.add_child(forearm)
+		var hand := MeshInstance3D.new()
+		hand.mesh = hand_mesh
+		hand.position = Vector3(side * 0.76, 1.04, -1.02)
+		hand.rotation_degrees.x = -20.0
+		hand.material_override = skin_mat
+		sisyphus.add_child(hand)
+		var calf := MeshInstance3D.new()
+		calf.mesh = calf_mesh
+		calf.position = Vector3(side * 0.22, 0.23, 0.13)
+		calf.rotation_degrees.x = -8.0
+		calf.material_override = skin_mat
+		sisyphus.add_child(calf)
+		# Lanières croisées des sandales et brassards en cuir.
+		for strap_index in range(2):
+			var strap := MeshInstance3D.new()
+			var strap_mesh := CapsuleMesh.new()
+			strap_mesh.radius = 0.026
+			strap_mesh.height = 0.34
+			strap.mesh = strap_mesh
+			strap.position = Vector3(side * 0.22, 0.10 + float(strap_index) * 0.10, -0.10 + float(strap_index) * 0.08)
+			strap.rotation.z = deg_to_rad(side * (35.0 if strap_index == 0 else -35.0))
+			strap.material_override = strap_mat
+			sisyphus.add_child(strap)
+	# Bordure tissée du col et bande de tissu sur l'épaule.
+	var collar := MeshInstance3D.new()
+	var collar_mesh := TorusMesh.new()
+	collar_mesh.inner_radius = 0.29
+	collar_mesh.outer_radius = 0.34
+	collar.mesh = collar_mesh
+	collar.position.y = 1.62
+	collar.rotation.x = deg_to_rad(90.0)
+	collar.material_override = linen_mat
+	sisyphus.add_child(collar)
+	var shoulder_cloth := MeshInstance3D.new()
+	var shoulder_cloth_mesh := BoxMesh.new()
+	shoulder_cloth_mesh.size = Vector3(0.22, 0.64, 0.055)
+	shoulder_cloth.mesh = shoulder_cloth_mesh
+	shoulder_cloth.position = Vector3(-0.31, 1.24, -0.31)
+	shoulder_cloth.rotation.z = deg_to_rad(-22.0)
+	shoulder_cloth.material_override = linen_mat
+	sisyphus.add_child(shoulder_cloth)
 	boulder = RigidBody3D.new()
 	boulder.name = "PhysicalBoulder"
 	boulder.mass = 1.0
