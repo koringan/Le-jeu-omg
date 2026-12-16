@@ -874,7 +874,12 @@ func _build_sisyphus() -> void:
 	var rock := MeshInstance3D.new()
 	rock.mesh = _create_faceted_boulder_mesh(0.95)
 	rock.scale = Vector3(1.0, 0.94, 1.08)
-	rock.material_override = _material(Color("77716a"))
+	var boulder_material := StandardMaterial3D.new()
+	boulder_material.albedo_color = Color.WHITE
+	boulder_material.vertex_color_use_as_albedo = true
+	boulder_material.roughness = 0.94
+	boulder_material.metallic = 0.015
+	rock.material_override = boulder_material
 	boulder.add_child(rock)
 	var rock_facets := _material(Color("625d57"))
 	for facet_data in [Vector3(0.52, 0.36, -0.38), Vector3(-0.58, 0.12, 0.28), Vector3(0.12, -0.48, 0.52)]:
@@ -969,7 +974,7 @@ func _build_atmosphere_particles() -> void:
 	add_child(atmosphere_particles)
 
 func _create_faceted_boulder_mesh(radius: float) -> ArrayMesh:
-	# Subdivided icosahedron with deterministic radial distortion and flat normals.
+	# Icosaèdre subdivisé : grandes facettes rocheuses, nuances minérales par face.
 	var phi := (1.0 + sqrt(5.0)) * 0.5
 	var points: Array[Vector3] = [
 		Vector3(-1, phi, 0).normalized(), Vector3(1, phi, 0).normalized(),
@@ -1004,30 +1009,42 @@ func _create_faceted_boulder_mesh(radius: float) -> ArrayMesh:
 		faces = refined
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for face in faces:
+	for face_index in range(faces.size()):
+		var face := faces[face_index]
 		var a := points[face.x]
 		var b := points[face.y]
-		var d := points[face.z]
-		if (b - a).cross(d - a).dot(a + b + d) < 0.0:
+		var c := points[face.z]
+		if (b - a).cross(c - a).dot(a + b + c) < 0.0:
 			var swap := b
-			b = d
-			d = swap
+			b = c
+			c = swap
 		var va := _distort_rock_vertex(a, radius)
 		var vb := _distort_rock_vertex(b, radius)
-		var vd := _distort_rock_vertex(d, radius)
-		var normal := (vb - va).cross(vd - va).normalized()
+		var vc := _distort_rock_vertex(c, radius)
+		var normal := (vb - va).cross(vc - va).normalized()
+		var mineral_wave := sin(float(face_index) * 12.9898 + normal.x * 17.1 + normal.z * 9.2) * 0.5 + 0.5
+		var sun_facing := clampf(normal.dot(Vector3(0.35, 0.82, -0.44)) * 0.5 + 0.5, 0.0, 1.0)
+		var shade := 0.72 + mineral_wave * 0.18 + sun_facing * 0.13
+		var warm := Color("9b8977").lerp(Color("b5aa98"), mineral_wave * 0.42)
+		var cool := Color("55575a").lerp(Color("817c73"), mineral_wave * 0.5)
+		var face_color := cool.lerp(warm, clampf(0.28 + sun_facing * 0.34 + mineral_wave * 0.12, 0.0, 0.78)) * shade
 		surface.set_normal(normal)
+		surface.set_color(face_color)
 		surface.add_vertex(va)
 		surface.set_normal(normal)
+		surface.set_color(face_color)
 		surface.add_vertex(vb)
 		surface.set_normal(normal)
-		surface.add_vertex(vd)
+		surface.set_color(face_color)
+		surface.add_vertex(vc)
 	return surface.commit()
 
 func _distort_rock_vertex(direction: Vector3, radius: float) -> Vector3:
-	var wave := sin(direction.x * 17.0 + direction.y * 11.0 + direction.z * 19.0) * 0.045
-	var secondary := cos(direction.x * 9.0 - direction.y * 15.0 + direction.z * 7.0) * 0.025
-	return direction.normalized() * radius * (1.0 + wave + secondary)
+	var wave := sin(direction.x * 17.0 + direction.y * 11.0 + direction.z * 19.0) * 0.072
+	var secondary := cos(direction.x * 9.0 - direction.y * 15.0 + direction.z * 7.0) * 0.038
+	var fracture := sin(direction.x * 31.0 - direction.y * 7.0 + direction.z * 23.0) * 0.014
+	var vertical_mass := direction.y * -0.025
+	return direction.normalized() * radius * (1.0 + wave + secondary + fracture + vertical_mass)
 
 func _material(color: Color) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
