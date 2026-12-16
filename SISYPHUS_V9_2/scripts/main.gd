@@ -32,6 +32,7 @@ const SAVE_PATH := "user://sisyphus_save.json"
 const MountainZone = preload("res://scripts/mountain_zone.gd")
 const EventManager = preload("res://scripts/event_manager.gd")
 const PushFeedback = preload("res://scripts/push_feedback.gd")
+const SlopeProfile = preload("res://scripts/slope_profile.gd")
 
 var zone
 var events
@@ -68,6 +69,12 @@ var boulder_peak_z := -1.15
 var boulder_slip_armed := true
 var push_feedback
 var physical_speed := 0.0
+# V15.5 : pente variable, recul réel et calage du rocher.
+var bracing := false
+var rollback_speed := 0.0
+var current_slope_kind := "replat"
+const BOULDER_START_Z := -1.15
+const BRACE_RECOVERY_FACTOR := 0.6
 var push_animation_blend := 0.0
 var climb_cycle := 0.0
 var ui_label: Label
@@ -261,6 +268,7 @@ func _notification(what: int) -> void:
 		active_push = false
 		_save_game()
 	elif what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		bracing = false
 		_set_pause_state(true)
 
 func _physics_process(delta: float) -> void:
@@ -293,11 +301,22 @@ func _physics_process(delta: float) -> void:
 	var uphill := Vector3(0.0, CLIMB_SLOPE, -1.0).normalized()
 	var gravity_value := float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.81))
 	var gravity_along_slope := gravity_value * sin(atan(CLIMB_SLOPE))
-	var driving_force := gravity_along_slope + 0.27 + passive_power * _passive_force_multiplier() + active_force * 1.44
+	var holding_force := gravity_along_slope + 0.27
+	var position_m := maxf(0.0, (BOULDER_START_Z - boulder.global_position.z) / WORLD_Z_PER_METER)
+	current_slope_kind = SlopeProfile.kind_at(position_m)
+	var slope_resistance := SlopeProfile.resistance_at(position_m)
+	var driving_force := holding_force + passive_power * _passive_force_multiplier() + active_force * 1.44 - slope_resistance
+	# Caler le rocher : il ne recule plus, mais Sisyphe ne récupère qu'en partie.
+	var is_braced := bracing and not can_push
+	if driving_force < holding_force and (is_braced or position_m <= 0.0):
+		driving_force = holding_force
+		if boulder.linear_velocity.z > 0.0:
+			boulder.linear_velocity = Vector3.ZERO
 	boulder.apply_central_force(uphill * driving_force)
 	var boulder_z := boulder.global_position.z
 	var delta_world := last_boulder_z - boulder_z
 	physical_speed = maxf(0.0, delta_world / WORLD_Z_PER_METER) / maxf(delta, 0.0001)
+	rollback_speed = maxf(0.0, -delta_world / WORLD_Z_PER_METER) / maxf(delta, 0.0001)
 	var gained_world := boulder_peak_z - boulder_z
 	if gained_world > 0.0:
 		var gained_distance := gained_world / WORLD_Z_PER_METER
@@ -337,7 +356,8 @@ func _process(delta: float) -> void:
 		if push_momentum >= 75.0:
 			lifetime_high_momentum_seconds += delta
 	else:
-		var recovered_stamina := minf(100.0 - stamina, stamina_recovery * _recovery_multiplier() * delta)
+		var brace_factor := BRACE_RECOVERY_FACTOR if bracing else 1.0
+		var recovered_stamina := minf(100.0 - stamina, stamina_recovery * _recovery_multiplier() * brace_factor * delta)
 		stamina += recovered_stamina
 		lifetime_stamina_recovered += recovered_stamina
 	var generated_knowledge := passive_knowledge * _knowledge_multiplier() * delta
@@ -395,6 +415,8 @@ func _input(event: InputEvent) -> void:
 		active_push = false
 	if event is InputEventKey and event.keycode == KEY_SPACE and not event.pressed:
 		active_push = false
+	if event is InputEventKey and event.keycode == KEY_C and not event.pressed:
+		bracing = false
 	# Clic droit maintenu + déplacement : orbite libre autour du rocher.
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
 		camera_orbit_dragging = event.pressed and not game_paused
@@ -441,6 +463,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		active_push = event.pressed
 	if event is InputEventKey and event.keycode == KEY_SPACE:
 		active_push = event.pressed
+	if event is InputEventKey and event.keycode == KEY_C and not event.echo:
+		bracing = event.pressed and not game_paused
 	if event is InputEventKey and event.pressed and event.keycode == KEY_R:
 		camera_zoom = 1.0
 		camera_orbit_yaw = 0.56
@@ -1641,7 +1665,7 @@ func _build_ui() -> void:
 	hint_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui_root.add_child(hint_panel)
 	var hint := Label.new()
-	hint.text = "CLIC / ESPACE : POUSSER   ·   MAJ : HÉROÏQUE   ·   K : COMPÉTENCES   ·   CLIC DROIT : ORBITE   ·   ZQSD : EXPLORER   ·   MOLETTE : ZOOM   ·   R : RECENTRER   ·   F3 : FPS   ·   ÉCHAP : PAUSE"
+	hint.text = "CLIC / ESPACE : POUSSER   ·   C : CALER   ·   MAJ : HÉROÏQUE   ·   K : COMPÉTENCES   ·   CLIC DROIT : ORBITE   ·   ZQSD : EXPLORER   ·   MOLETTE : ZOOM   ·   R : RECENTRER   ·   F3 : FPS   ·   ÉCHAP : PAUSE"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	hint.add_theme_font_size_override("font_size", 10)
@@ -1842,7 +1866,7 @@ func _build_ui() -> void:
 	tutorial_title.add_theme_font_size_override("font_size", 22)
 	tutorial_box.add_child(tutorial_title)
 	var tutorial_copy := Label.new()
-	tutorial_copy.text = "Le rocher avance déjà tout seul. Maintiens le clic gauche ou ESPACE pour pousser plus fort, mais surveille ton endurance.\n\nLa poussée héroïque (MAJ) dépense 25 endurance et se recharge en 35 secondes.\n\nClic droit maintenu + glisser : tourner la caméra. ZQSD (ou WASD) : déplacer doucement la caméra autour de la zone, dans un rayon maximal de 12 m. Molette : zoom. R : recentrer.\n\nAchète des améliorations dans Progression, puis ouvre l’arbre avec K. Les ateliers, assistants et treuils augmentent l’automatisation.\n\nÀ partir de 2 000 m, tu peux offrir ton ascension aux dieux pour obtenir une faveur permanente.\n\nF3 : afficher les FPS · Échap : pause et paramètres."
+	tutorial_copy.text = "Le rocher avance déjà tout seul. Maintiens le clic gauche ou ESPACE pour pousser plus fort, mais surveille ton endurance.\n\nSur les RAIDILLONS, la fatalité reprend le rocher dès que tu cesses de pousser. Maintiens C pour le caler : il ne recule plus, mais tu récupères moins vite. Les REPLATS sont les seuls endroits où souffler sans risque.\n\nLa poussée héroïque (MAJ) dépense 25 endurance et se recharge en 35 secondes.\n\nClic droit maintenu + glisser : tourner la caméra. ZQSD (ou WASD) : déplacer doucement la caméra autour de la zone, dans un rayon maximal de 12 m. Molette : zoom. R : recentrer.\n\nAchète des améliorations dans Progression, puis ouvre l’arbre avec K. Les ateliers, assistants et treuils augmentent l’automatisation.\n\nÀ partir de 2 000 m, tu peux offrir ton ascension aux dieux pour obtenir une faveur permanente.\n\nF3 : afficher les FPS · Échap : pause et paramètres."
 	tutorial_copy.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tutorial_box.add_child(tutorial_copy)
 	var tutorial_button := Button.new()
@@ -2975,15 +2999,25 @@ func _update_ui() -> void:
 	elif is_push_effective and stamina < 18.0:
 		push_status_label.text = "À BOUT DE FORCES — le rocher va glisser"
 		push_status_label.add_theme_color_override("font_color", Color("e08a5c"))
+	elif is_push_effective and rollback_speed > 0.05:
+		push_status_label.text = "RAIDILLON — la fatalité pèse plus que tes bras"
+		push_status_label.add_theme_color_override("font_color", Color("e08a5c"))
 	elif is_push_effective:
 		push_status_label.text = "POUSSÉE ACTIVE — " + ("plein élan" if push_momentum >= 75.0 else ("élan croissant" if push_momentum >= 30.0 else "la pierre résiste"))
 		push_status_label.add_theme_color_override("font_color", Color("e6a56d"))
+	elif bracing:
+		push_status_label.text = "ROCHER CALÉ — tu reprends ton souffle"
+		push_status_label.add_theme_color_override("font_color", Color("d7b27c"))
+	elif rollback_speed > 0.05:
+		push_status_label.text = "LE ROCHER RECULE — pousse ou cale-le (C)"
+		push_status_label.add_theme_color_override("font_color", Color("e0705c"))
 	elif stamina <= 0.0:
 		push_status_label.text = "ÉPUISÉ — récupération en cours"
 		push_status_label.add_theme_color_override("font_color", Color("d97868"))
 	else:
 		push_status_label.text = "AU REPOS — progression automatique"
 		push_status_label.add_theme_color_override("font_color", Color("9cc6a0"))
+	push_status_label.text += "\nTERRAIN : %s" % SlopeProfile.label_for(current_slope_kind)
 	if is_instance_valid(prestige_button):
 		prestige_button.visible = distance_m >= 2000.0
 		prestige_button.disabled = distance_m < 2000.0
@@ -3646,7 +3680,8 @@ func _load_game() -> void:
 		heroic_burst_cooldown = maxf(0.0, heroic_burst_cooldown - elapsed)
 		if elapsed >= 60.0:
 			var previous_distance := distance_m
-			var offline_gain := passive_power * _passive_force_multiplier() * elapsed
+			# V15.5 : même règle qu'en jeu (vitesse mesurée, raidillons infranchissables sans force suffisante).
+			var offline_gain := SlopeProfile.offline_distance(distance_m, passive_power * _passive_force_multiplier(), elapsed)
 			var offline_knowledge := passive_knowledge * _knowledge_multiplier() * elapsed
 			distance_m += offline_gain
 			effort += offline_gain

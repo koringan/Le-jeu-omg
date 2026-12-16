@@ -64,3 +64,17 @@ jobs:
             exit 1
           fi
           grep -q "SAVE_ROUNDTRIP_OK" /tmp/sisyphus-save.log
+      - name: Slope profile and boulder rollback
+        shell: bash
+        run: |
+          set -o pipefail
+          docker run --rm \
+            -v "${GITHUB_WORKSPACE}:/project" \
+            -w /project \
+            barichello/godot-ci:4.4.1 \
+            godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/slope_test.gd 2>&1 | tee /tmp/sisyphus-slope.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-slope.log; then
+            echo "::error::Le test de pente contient des erreurs."
+            exit 1
+          fi
+          grep -q "SLOPE_TEST_OK" /tmp/sisyphus-slope.log

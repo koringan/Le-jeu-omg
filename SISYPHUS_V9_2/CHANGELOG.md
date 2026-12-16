@@ -1,3 +1,11 @@
+# V15.5 — La pente se bat contre toi (lot 1 de la refonte « Ennui des dieux »)
+- Nouveau module `scripts/slope_profile.gd` : chaque zone de 500 m enchaîne replats, pentes et raidillons. Les raidillons durcissent de 15 % par zone (plafond ×3).
+- Recul réel : sur un raidillon, si la force (passive + poussée) ne suffit pas, le rocher redescend. La distance reste le record atteint : le terrain perdu doit être regagné avant de rapporter à nouveau de l'effort.
+- Nouveau geste « caler » (maintenir C) : le rocher ne recule plus, l'endurance remonte à 60 % de sa vitesse normale. Les replats aident légèrement.
+- HUD : terrain courant affiché sous l'état de poussée ; nouveaux états « le rocher recule », « rocher calé », « la fatalité pèse plus que tes bras ». Aide et tutoriel mis à jour.
+- Hors ligne : la distance suit désormais la vitesse mesurée en jeu (≈ 0,69 m/s par unité de force passive au lieu de 1 m/s) et s'arrête au pied du premier raidillon que la force passive ne peut pas vaincre.
+- Test `tests/slope_test.gd` (recul, calage, poussée, hors ligne) ajouté à la CI. Le terrain visuel n'est pas encore modelé selon ce profil.
+
 # V15.3 — Sensation de poussée
 - Nouveau module `scripts/push_feedback.gd` : retours sonores et visuels de la poussée, sans toucher à l'économie.
 - Son (synthétisé, provisoire) : roulement continu du rocher selon la vitesse, pas synchronisés avec la foulée, grognement au démarrage, souffle haletant au repos, glissade, Sursaut héroïque. Suit le réglage de volume.
