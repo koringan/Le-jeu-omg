@@ -973,11 +973,30 @@ func _rebuild_environment_dressing() -> void:
 	trunk_mesh.bottom_radius = 0.25
 	trunk_mesh.height = 1.0
 	trunk_mesh.radial_segments = 10
-	var canopy_mesh := SphereMesh.new()
-	canopy_mesh.radius = 1.0
-	canopy_mesh.height = 1.75
-	canopy_mesh.radial_segments = 10
-	canopy_mesh.rings = 6
+	var canopy_mesh: Mesh
+	if current_zone == 1:
+		# Cyprès élancés dans les Bois de l'Oubli.
+		var cypress_mesh := CylinderMesh.new()
+		cypress_mesh.top_radius = 0.025
+		cypress_mesh.bottom_radius = 1.0
+		cypress_mesh.height = 2.4
+		cypress_mesh.radial_segments = 9
+		canopy_mesh = cypress_mesh
+	elif current_zone == 2:
+		# Couronnes maigres et brûlées dans les Marches de Cendre.
+		var ash_mesh := CylinderMesh.new()
+		ash_mesh.top_radius = 0.015
+		ash_mesh.bottom_radius = 0.58
+		ash_mesh.height = 1.45
+		ash_mesh.radial_segments = 7
+		canopy_mesh = ash_mesh
+	else:
+		var olive_mesh := SphereMesh.new()
+		olive_mesh.radius = 0.92 if current_zone == 0 else 0.82
+		olive_mesh.height = 1.7 if current_zone == 0 else 1.55
+		olive_mesh.radial_segments = 10
+		olive_mesh.rings = 6
+		canopy_mesh = olive_mesh
 	var shrub_mesh := SphereMesh.new()
 	shrub_mesh.radius = 1.0
 	shrub_mesh.height = 1.25
@@ -1025,7 +1044,7 @@ func _rebuild_environment_dressing() -> void:
 		var world_z := rng.randf_range(-11850.0, 50.0)
 		var x := side * rng.randf_range(10.0, 29.5)
 		var ground_y := _terrain_height_at(x, world_z)
-		var tree_scale := rng.randf_range(0.78, 1.48)
+		var tree_scale := rng.randf_range(0.98, 1.55) if current_zone == 1 else rng.randf_range(0.78, 1.48)
 		var yaw := rng.randf_range(0.0, TAU)
 		var trunk_basis := Basis.IDENTITY.scaled(Vector3(tree_scale, 2.45 * tree_scale, tree_scale)).rotated(Vector3.UP, yaw)
 		trunks.set_instance_transform(tree_index, Transform3D(trunk_basis, Vector3(x, ground_y + 1.22 * tree_scale, world_z)))
@@ -1034,8 +1053,19 @@ func _rebuild_environment_dressing() -> void:
 		for canopy_index in range(3):
 			var instance_index := tree_index * 3 + canopy_index
 			var angle := float(canopy_index) * TAU / 3.0 + yaw
-			var canopy_scale := rng.randf_range(0.78, 1.16) * tree_scale
-			var offset := Vector3(cos(angle) * 0.48, rng.randf_range(2.15, 2.85) * tree_scale, sin(angle) * 0.42)
+			var canopy_size := rng.randf_range(0.78, 1.16)
+			var canopy_height := rng.randf_range(2.15, 2.85)
+			if current_zone == 1:
+				canopy_size = 0.82 + float(canopy_index) * 0.12
+				canopy_height = 1.9 + float(canopy_index) * 0.62
+			elif current_zone == 2:
+				canopy_size = rng.randf_range(0.38, 0.58)
+				canopy_height = 2.35 + float(canopy_index) * 0.52
+			elif current_zone == 3:
+				canopy_size = rng.randf_range(0.72, 1.0)
+				canopy_height = 2.35 + float(canopy_index) * 0.18
+			var canopy_scale := canopy_size * tree_scale
+			var offset := Vector3(cos(angle) * 0.48, canopy_height * tree_scale, sin(angle) * 0.42)
 			var canopy_basis := Basis.IDENTITY.scaled(Vector3(1.0, 0.82, 0.92) * canopy_scale).rotated(Vector3.UP, yaw)
 			canopies.set_instance_transform(instance_index, Transform3D(canopy_basis, Vector3(x, ground_y, world_z) + offset))
 			var leaf_tone := rng.randf_range(0.72, 1.18)
