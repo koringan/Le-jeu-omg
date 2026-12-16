@@ -41,6 +41,8 @@ const FEATS := [
 	{"key": "offrande10", "title": "Les fidèles t'attendent", "text": "Ramasser 10 offrandes.", "stat": "offerings", "goal": 10.0},
 	{"key": "pulverise10", "title": "Rien ne t'arrête", "text": "Traverser 10 éboulis en série ×10 (poussée héroïque).", "stat": "smashed", "goal": 10.0},
 	{"key": "sansfaute", "title": "Sans un heurt", "text": "Atteindre un sommet sans heurter un seul éboulis.", "stat": "clean_summits", "goal": 1.0},
+	{"key": "chuteparfaite", "title": "Chute parfaite", "text": "Répondre aux dieux à chaque rebond d'une chute (Cri de Révolte).", "stat": "perfect_falls", "goal": 1.0},
+	{"key": "cri50", "title": "La montagne t'entend", "text": "Pousser 50 Cris de Révolte.", "stat": "cries", "goal": 50.0},
 	{"key": "obstine100", "title": "Obstiné", "text": "Obstination au rang 100.", "stat": "obstination", "goal": 100.0},
 ]
 

@@ -8,6 +8,8 @@ signal offering_taken(god: String)
 signal summit_reached(summit_index: int, height_m: float)
 signal fall_bounce(index: int, time: float)
 signal furrow_depth(depth: float)
+# V15.40 — Cri de Révolte : un temps de la chute, réussi ou manqué (index depuis 0).
+signal revolt_cry(index: int, success: bool)
 
 # V10.56: add four persistent per-ascent mountain trials with cumulative activity goals.\n\n# V10.55: add biome-specific gameplay modifiers and readable environmental effects.\n\n# V10.48: make the climb animation react smoothly to effort, speed and fatigue.
 
@@ -59,6 +61,7 @@ const HudReveal = preload("res://scripts/hud_reveal.gd")
 const AscentRites = preload("res://scripts/ascent_rites.gd")
 const PathHazards = preload("res://scripts/path_hazards.gd")
 const Furrow = preload("res://scripts/furrow.gd")
+const RevoltCry = preload("res://scripts/revolt_cry.gd")
 
 var zone
 var events
@@ -307,6 +310,7 @@ var chronicle_entries: Array[String] = []
 var hud_reveal: Node
 var rites: Node
 var hazards: Node
+var cry: Node
 var furrow = Furrow.new(PathHazards.LANE_MAX)
 var furrow_refresh_timer := 0.0
 var furrow_dirty := true
@@ -670,6 +674,8 @@ func _begin_fall() -> void:
 	effort += summit_faith
 	var revolt_gained := int(floor(float(Fates.revolt_for_height(reached)) * Progression.revolt_multiplier(upgrade_levels) * float(vow_result.revolt)))
 	revolt += revolt_gained
+	if is_instance_valid(cry):
+		cry.begin(revolt_gained, AscentCycle.FALL_TEETER, fall_roll_time, AscentCycle.fall_bounces(fall_length_m))
 	chronicle_entries.append("%.0f m — Le rocher retombe. Sisyphe redescend, plus révolté : +%d Révolte." % [reached, revolt_gained])
 	chronicle_entries.append("%.0f m — Sommet n°%d atteint. Les dieux poussent le rocher dans le vide. +%s Foi. Tu redescends le chercher." % [reached, summit_count, Progression.format_amount(summit_faith) if summit_faith >= 10000.0 else "%.0f" % summit_faith])
 	if is_instance_valid(guardian_banner_label):
@@ -723,6 +729,12 @@ func rock_position_m() -> float:
 		return maxf(0.0, (BOULDER_START_Z - fall_to_z) / WORLD_Z_PER_METER)
 	return maxf(0.0, (BOULDER_START_Z - boulder.global_position.z) / WORLD_Z_PER_METER)
 
+# Rebonds de la chute : autant que de temps du Cri (espacés en distance, au plus 8).
+func _fall_beats() -> int:
+	if is_instance_valid(cry) and cry.beats() > 0:
+		return cry.beats()
+	return RevoltCry.beat_count(fall_roll_time, AscentCycle.fall_bounces(fall_length_m))
+
 func _fall_impact() -> void:
 	fall_impacted = true
 	guardian_impact_timer = 0.9
@@ -759,15 +771,44 @@ func _begin_descent() -> void:
 	shard_material.emission_enabled = true
 	shard_material.emission = Color("f1b95a")
 	shard_material.emission_energy_multiplier = 0.7
+	# Cri de Révolte (V15.40) : chaque cri réussi laisse un éclat de Révolte là où le
+	# rocher a frappé, projeté sur le segment redescendu (x et ordre gardés) ; il
+	# remplace l'éclat ordinaire le plus proche, qui subsiste là où le cri a manqué.
+	if is_instance_valid(cry):
+		cry.finish()
+	var slots: Array[Dictionary] = []
 	for i in range(count):
+		slots.append({"t": (float(i) + 0.6) / float(count), "x": rng.randf_range(AscentCycle.DESCENT_LANE_MIN + 0.3, AscentCycle.DESCENT_LANE_MAX - 0.3), "cry": false})
+	var cry_impacts: Array = cry.impacts if is_instance_valid(cry) else []
+	for impact in cry_impacts:
+		var t_cry := clampf(float(impact.frac), 0.03, 0.97)
+		var best := -1
+		for j in range(slots.size()):
+			if bool(slots[j].cry):
+				continue
+			if best < 0 or absf(float(slots[j].t) - t_cry) < absf(float(slots[best].t) - t_cry):
+				best = j
+		var slot := {"t": t_cry, "x": clampf(float(impact.x), AscentCycle.DESCENT_LANE_MIN + 0.3, AscentCycle.DESCENT_LANE_MAX - 0.3), "cry": true}
+		if best >= 0:
+			slots[best] = slot
+		else:
+			slots.append(slot)
+	slots.sort_custom(func(a, b): return float(a.t) < float(b.t))
+	descent_total = slots.size()
+	var cry_material := shard_material.duplicate() as StandardMaterial3D
+	cry_material.albedo_color = Color("e8b64a")
+	cry_material.emission = Color("ffd36e")
+	cry_material.emission_energy_multiplier = 1.6
+	for slot in slots:
 		var shard := MeshInstance3D.new()
 		shard.mesh = shard_mesh
-		shard.material_override = shard_material
-		var t := (float(i) + 0.6) / float(count)
-		var z := lerpf(descent_from_z, descent_to_z, t)
-		var x := rng.randf_range(AscentCycle.DESCENT_LANE_MIN + 0.3, AscentCycle.DESCENT_LANE_MAX - 0.3)
+		shard.material_override = cry_material if bool(slot.cry) else shard_material
+		var z := lerpf(descent_from_z, descent_to_z, float(slot.t))
 		add_child(shard)
-		shard.global_position = Vector3(x, _surface_y(z) + 0.55, z)
+		shard.global_position = Vector3(float(slot.x), _surface_y(z) + 0.55, z)
+		if bool(slot.cry):
+			shard.scale = Vector3.ONE * 1.35
+			shard.set_meta("cry", true)
 		descent_shards.append(shard)
 
 func _clear_descent_shards() -> void:
@@ -829,16 +870,24 @@ func _physics_ascent_phase(delta: float) -> void:
 				var bounce := 0.0
 				if not fall_impacted:
 					var amp := minf(1.3, 0.25 + world_speed * 0.015) * (1.0 - r * 0.35)
-					bounce = absf(sin(r * PI * AscentCycle.fall_bounces(fall_length_m))) * amp
+					bounce = RevoltCry.bounce_shape(r, _fall_beats()) * amp
 				boulder.global_position = Vector3(0.15 + sin(r * 23.0) * 0.18 * (1.0 - r), _surface_y(z) + 0.95 + bounce, z)
 				last_boulder_z = z
 				physical_speed = world_speed / WORLD_Z_PER_METER
 				if is_instance_valid(visual) and not fall_impacted:
 					visual.rotation.x = wrapf(visual.rotation.x + minf(world_speed, 45.0) * delta / 0.95, -TAU, TAU)
-				var bounce_index := int(floor(r * AscentCycle.fall_bounces(fall_length_m)))
+				var bounce_index := int(floor(r * r * float(_fall_beats())))
 				if bounce_index != fall_bounce_index and not fall_impacted:
 					fall_bounce_index = bounce_index
 					fall_bounce.emit(bounce_index, phase_timer)
+				if is_instance_valid(cry):
+					cry.update(phase_timer, delta)
+					if cry.active and fall_impacted and phase_timer >= teeter + fall_roll_time + RevoltCry.WINDOW + 0.02:
+						cry.finish()
+						if cry.successes >= cry.beats() and is_instance_valid(guardian_banner_label):
+							guardian_banner_label.modulate = Color("ffd77a")
+							guardian_banner_label.visible = true
+							guardian_banner_timer = AscentCycle.FALL_IMPACT_HOLD
 				if r >= 1.0 and not fall_impacted:
 					_fall_impact()
 				if is_instance_valid(guardian_banner_label) and not fall_impacted:
@@ -866,7 +915,7 @@ func _physics_ascent_phase(delta: float) -> void:
 				if sz >= previous_z - 0.4 and sz <= descent_z + 0.4 and absf(shard.global_position.x - descent_x) <= AscentCycle.SHARD_PICK_RADIUS:
 					shard.visible = false
 					descent_collected += 1
-					var gain := AscentCycle.shards_per_pickup(summit_count - 1)
+					var gain := AscentCycle.shards_per_pickup(summit_count - 1) * (RevoltCry.CRY_SHARD_VALUE if shard.has_meta("cry") else 1)
 					stone_fragments += gain
 					descent_fragments_gained += gain
 					_play_sfx(purchase_sfx)
@@ -1014,10 +1063,16 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if is_instance_valid(tutorial_panel) and tutorial_panel.visible:
 			return
+		if event.pressed and ascent_phase == "fall" and not game_paused and is_instance_valid(cry):
+			cry.press(phase_timer)
+			return
 		active_push = event.pressed
 		if event.pressed:
 			_heave()
 	if event is InputEventKey and event.keycode == KEY_SPACE and not event.echo:
+		if event.pressed and ascent_phase == "fall" and not game_paused and is_instance_valid(cry):
+			cry.press(phase_timer)
+			return
 		active_push = event.pressed
 		if event.pressed:
 			_heave()
@@ -2155,7 +2210,7 @@ func _build_ui() -> void:
 	tutorial_title.add_theme_font_size_override("font_size", 22)
 	tutorial_box.add_child(tutorial_title)
 	var tutorial_copy := Label.new()
-	tutorial_copy.text = "POUSSER : frappe ESPACE (ou clic) EN RYTHME, un coup d’épaule par pas, quand l’aiguille est dans l’or. La série monte jusqu’à ×10 ; à ×10, la POUSSÉE HÉROÏQUE part d’elle-même et le rocher traverse les éboulis. Trop tôt, la série retombe.\nDIRIGER : Q/D (ou ←/→). Évite les ÉBOULIS, ramasse les OFFRANDES : chacune porte le don d’un dieu (force, Foi, souffle ou éclats). Le BORD DU RAVIN, à gauche, rapporte plus de Foi, mais les éboulis y tombent plus souvent.\nCALER : maintiens C sur les RAIDILLONS, sinon la fatalité reprend le rocher.\n\nAu SOMMET, les dieux font choir le rocher : il dévale jusqu’au pied, tout est à refaire. Redescends le chercher (Q/D ramassent les éclats, Z presse le pas), prononce un VŒU, puis remonte : jusqu’à ton record, la mémoire du chemin accélère ta remontée. Chaque chute nourrit ta RÉVOLTE contre les Fatalités des dieux.\n\nLa FOI paie l’arbre et la Forge (K). Le Registre (I) détaille tout.\n\nCaméra : clic droit + glisser, Z/S, molette, R pour recentrer. F3 : FPS · Échap : pause."
+	tutorial_copy.text = "POUSSER : frappe ESPACE (ou clic) EN RYTHME, un coup d’épaule par pas, quand l’aiguille est dans l’or. La série monte jusqu’à ×10 ; à ×10, la POUSSÉE HÉROÏQUE part d’elle-même et le rocher traverse les éboulis. Trop tôt, la série retombe.\nDIRIGER : Q/D (ou ←/→). Évite les ÉBOULIS, ramasse les OFFRANDES : chacune porte le don d’un dieu (force, Foi, souffle ou éclats). Le BORD DU RAVIN, à gauche, rapporte plus de Foi, mais les éboulis y tombent plus souvent.\nCALER : maintiens C sur les RAIDILLONS, sinon la fatalité reprend le rocher.\n\nAu SOMMET, les dieux font choir le rocher : il dévale jusqu’au pied, tout est à refaire. Réponds aux dieux : ESPACE à chaque rebond (CRI DE RÉVOLTE, plus de Révolte et des éclats dorés). Redescends le chercher (Q/D ramassent les éclats, Z presse le pas), prononce un VŒU, puis remonte : jusqu’à ton record, la mémoire du chemin accélère ta remontée. Chaque chute nourrit ta RÉVOLTE contre les Fatalités des dieux.\n\nLa FOI paie l’arbre et la Forge (K). Le Registre (I) détaille tout.\n\nCaméra : clic droit + glisser, Z/S, molette, R pour recentrer. F3 : FPS · Échap : pause."
 	tutorial_copy.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tutorial_copy.custom_minimum_size = Vector2(680, 0)
 	tutorial_box.add_child(tutorial_copy)
@@ -2215,6 +2270,11 @@ func _build_ui() -> void:
 	hazards.name = "PathHazards"
 	add_child(hazards)
 	hazards.setup(self)
+	# Cri de Révolte pendant la chute (revolt_cry.gd, V15.40).
+	cry = RevoltCry.new()
+	cry.name = "RevoltCry"
+	add_child(cry)
+	cry.setup(self)
 
 func _specialization_name() -> String:
 	var names := {"": "Aucune — choix disponible à 500 m", "champion":"Champion", "engineer":"Ingénieur", "chronicler":"Chroniqueur", "oracle":"Élu des dieux"}
@@ -3862,6 +3922,8 @@ func _update_ui() -> void:
 		push_status_label.add_theme_color_override("font_color", Color("9cc6a0"))
 	if ascent_phase == "fall":
 		push_status_label.text = "AU PIED — tout est à refaire" if fall_impacted else "LE ROCHER DÉVALE — les dieux ont parlé"
+		if is_instance_valid(cry) and cry.beats() > 0:
+			push_status_label.text += "\n" + (RevoltCry.HINT + " · " if summit_count <= 1 else "") + cry.status_text()
 		push_status_label.add_theme_color_override("font_color", Color("f6dfaa"))
 	elif ascent_phase == "descent":
 		push_status_label.text = "REDESCENTE — éclats : %d / %d · Q/D : se déplacer · Z : presser le pas" % [descent_collected, descent_total]
@@ -4100,6 +4162,8 @@ func _perform_prestige() -> void:
 		boulder.freeze = false
 	# Le cycle d'ascension repart du premier sommet.
 	_clear_descent_shards()
+	if is_instance_valid(cry):
+		cry.cancel()
 	ascent_phase = "climb"
 	encounter = null
 	summit_count = 0
@@ -4380,6 +4444,8 @@ func _save_game() -> void:
 	if is_instance_valid(hazards):
 		data["path"] = hazards.to_save()
 	data["furrow"] = furrow.to_save(distance_m)
+	if is_instance_valid(cry):
+		data["cry"] = cry.to_save()
 	var temp_path := SAVE_PATH + ".tmp"
 	var temp_file := FileAccess.open(temp_path, FileAccess.WRITE)
 	if temp_file == null:
@@ -4436,6 +4502,8 @@ func _load_game() -> void:
 		rites.load_from(parsed.get("rites", {}))
 	if is_instance_valid(hazards):
 		hazards.load_from(parsed.get("path", {}))
+	if is_instance_valid(cry):
+		cry.load_from(parsed.get("cry", {}))
 	shadows_enabled = bool(parsed.get("shadows_enabled", true))
 	fullscreen_enabled = bool(parsed.get("fullscreen_enabled", false))
 	audio_volume_step = clampi(int(parsed.get("audio_volume_step", 2)), 0, 3)
