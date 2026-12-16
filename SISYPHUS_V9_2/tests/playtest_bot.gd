@@ -19,9 +19,12 @@ var max_t := 3600.0
 const SAVE_FILES := ["user://sisyphus_save.json", "user://sisyphus_save.json.bak", "user://sisyphus_save.json.tmp"]
 var stashed := {}
 var seen_unlocks := {}
+var cry_rate := 0.8
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.size() > 0: max_t = float(args[0])
+	# Second argument : taux de réussite du Cri de Révolte (défaut 0,8 ; 0 = n'appuie jamais).
+	if args.size() > 1: cry_rate = float(args[1])
 func _process(delta: float) -> bool:
 	if game == null:
 		for p in SAVE_FILES:
@@ -32,6 +35,8 @@ func _process(delta: float) -> bool:
 		root.add_child(game)
 		game.tutorial_panel.visible = false
 		game.cadence_autoplay = true
+		if game.cry != null:
+			game.cry.autoplay_rate = cry_rate
 		return false
 	t += delta
 	if game.event_panel.visible and game.event_buttons.get_child_count() > 0:
@@ -116,6 +121,8 @@ func _process(delta: float) -> bool:
 			print("PATH dodges=%d offerings=%d smashed=%d clean_summits=%d" % [game.hazards.dodges, game.hazards.offerings, game.hazards.smashed, game.hazards.clean_summits])
 		if game.rites != null:
 			print("RITES omens=%d vows_kept=%d feats=%d/%d best_pace=%.1f streak_hold=%.0f" % [game.rites.omens.caught, game.rites.vows_kept, game.rites.feats_done.size(), game.rites.Feats.FEATS.size(), game.rites.best_regain_pace, game.rites.best_streak_hold])
+		if game.cry != null:
+			print("CRY rate=%.2f cries=%d perfect=%d best=%d revolt_total=%d" % [cry_rate, game.cry.cries, game.cry.perfect_falls, game.cry.best_bonus, game.revolt])
 		print("END t=%d summits=%d record=%.0f" % [t, game.summit_count, game.distance_m])
 		game.set_process(false)
 		game.set_physics_process(false)

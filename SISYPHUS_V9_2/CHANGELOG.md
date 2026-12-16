@@ -1,3 +1,13 @@
+# V15.41 — Le Cri de Révolte : la chute devient un moment joué
+Nouveau `scripts/revolt_cry.gd`, nœud enfant de main. Pendant la dégringolade, chaque rebond est un temps : ESPACE (ou clic) à l'impact, fenêtre ±0,12 s.
+- Rebonds espacés en distance (z ∝ r²) : les temps se resserrent en bas de pente ; au plus 8 temps, jamais moins de 0,35 s entre deux. Le dernier temps est l'impact au pied. La chute garde exactement sa durée.
+- Chaque cri réussi : anneau doré au sol au point d'impact, part de la Révolte du sommet (série parfaite ×1,3 au plus, +1 minimum). Un cri manqué ne coûte rien ; un appui dans les 0,2 s avant une fenêtre compte comme manqué (marteler ne marche pas).
+- Chaque cri réussi laisse un éclat de Révolte doré (valeur ×2) à la redescente, au même x et dans le même ordre, projeté sur le segment redescendu ; il remplace l'éclat ordinaire le plus proche. Le total d'éclats ne baisse jamais.
+- Au premier sommet, ligne d'aide « Réponds aux dieux : ESPACE à chaque rebond » ; compteur « CRIS : n / N » pendant la chute ; bandeau « CHUTE PARFAITE ».
+- Signal `revolt_cry(index, success)` pour le son. Exploits « Chute parfaite » et « La montagne t'entend » (50 cris). Ligne au Registre.
+- Sauvegarde : clé optionnelle `cry` (cris, chutes parfaites, meilleur cri). Une sauvegarde sans clé repart à zéro sans rien perdre.
+- Joueur simulé 40 min (`playtest_bot.gd -- 2400 <taux>`) : Révolte totale 964 sans cri, 1 144 à 80 % de réussite (+19 %), 1 348 à 100 % ; 19-20 sommets dans les trois cas.
+- Nouveau test `tests/revolt_cry_test.gd`, lancé en CI.
 # V15.40 — Passage à Godot 4.8, sauvegarde qui ne se perd plus d'une version à l'autre
 Demande de mARIUS : le jeu passe de Godot 4.4.1 à Godot 4.8 (la version installée sur son PC).
 - `project.godot` déclare Godot 4.8 (Forward+). Aucun script ni shader n'a eu besoin de changer : import, scène principale et les 14 tests passent en 4.8 sans erreur.
