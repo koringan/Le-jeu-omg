@@ -1,3 +1,12 @@
+# V15.34 — Cohérence : un seul recommencement, la Révolte partout, Hermès et Thanatos qui comptent
+Review d'ensemble (avec les fils de supervision), correctifs sans risque :
+- Le bouton « Offrande — tout recommencer » n'est plus proposé. Il effaçait l'arbre, les outils, les constructions et la Foi pour une Faveur divine qui ne s'achetait plus nulle part. Le cycle sommet / chute est la seule remise à zéro. La fonction et les clés de sauvegarde restent en place.
+- Les gardiens vaincus rapportent de la Révolte, autant qu'un sommet à leur hauteur (10, 15, 18, 21), au lieu de Faveurs divines. Les épreuves de la montagne rapportent 2 Révolte par ancienne faveur. Les choix d'événements qui donnaient des faveurs donnent autant de Révolte (textes corrigés). Le panneau de l'arbre affiche « Révolte disponible ».
+- Hermès (L'Oubli) avait un effet seulement au prestige retiré. Sa malédiction voile désormais la mémoire du chemin : la remontée sous le record va ×2 au lieu de ×3, et chaque rang brisé rend +0,2. La Mémoire du rocher (arbre) et l'Obole de Charon (amulette) augmentent la Foi des mètres regagnés (de 50 % jusqu'à 90 %).
+- Thanatos (La Chute) : le rocher s'arrête 6 % du record plus haut par rang, au lieu de 150 m fixes, soit 30 % du record quand elle est brisée.
+- Joueur simulé, 40 min : 20 sommets (19 avant), Révolte totale 1 064 (821 avant).
+- Sauvegardes inchangées (divine_favor et les anciennes clés sont toujours lues).
+
 # V15.33 — Diriger le rocher : éboulis à éviter, offrandes à ramasser
 Idée de mARIUS : pouvoir diriger Sisyphe rendrait la poussée plus active. On joue désormais à deux mains : le rythme (ESPACE) et la trajectoire (Q/D).
 - Pendant la montée, Q/D (ou A, ←/→) déplacent le rocher sur le sentier ; Sisyphe suit et se tourne. La bande est dérivée de `MountainZone.PATH_EDGE` (le rocher reste entier sur la terre si le sentier s'élargit). Q/D ne déplacent plus la caméra en montée (Z/S oui) ; à la redescente, rien ne change.

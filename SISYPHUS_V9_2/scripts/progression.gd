@@ -53,7 +53,7 @@ const NODES := {
 	"temoins": {"branch":"will", "tier":3, "name":"Témoins", "icon":"☗", "max":60, "currency":"foi", "base":500.0, "growth":1.35,
 		"detail":"+1 Fidèle : 0,4 Foi / s, plus en altitude", "requires":{"ferveur":2}},
 	"memoire": {"branch":"will", "tier":4, "name":"Mémoire du rocher", "icon":"∞", "max":6, "currency":"foi", "base":2500.0, "growth":1.6,
-		"detail":"Garde 5 % de ta Foi à chaque Offrande", "requires":{"temoins":3, "martyr":1}},
+		"detail":"+5 % de Foi pour chaque mètre regagné sous ton record", "requires":{"temoins":3, "martyr":1}},
 
 	"procession": {"branch":"will", "tier":5, "name":"La Procession", "icon":"♟", "max":10, "currency":"foi", "base":40000.0, "growth":1.8,
 		"detail":"Un Fidèle de plus marche derrière toi · +10 % de toute la Foi", "requires":{"temoins":10}, "summits":6},

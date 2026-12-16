@@ -406,7 +406,7 @@ func _physics_process(delta: float) -> void:
 	# Mémoire du chemin : sous le record, la montée va trois fois plus vite.
 	memory_active = position_m < distance_m - 0.5
 	if memory_active and driving_force > holding_force:
-		driving_force = holding_force + (driving_force - holding_force) * AscentCycle.MEMORY_FORCE_MULTIPLIER * (rites.memory_multiplier() if is_instance_valid(rites) else 1.0)
+		driving_force = holding_force + (driving_force - holding_force) * _memory_force_multiplier()
 	# Gardiens : le rocher s'arrête devant la porte tant que l'épreuve n'est pas gagnée.
 	var gate_info := Guardians.next_gate(guardian_trials_claimed, position_m)
 	if not gate_info.is_empty():
@@ -453,7 +453,7 @@ func _physics_process(delta: float) -> void:
 	if boulder_z < cycle_peak_z:
 		var memory_world := cycle_peak_z - maxf(boulder_z, boulder_peak_z)
 		if memory_world > 0.0:
-			effort += memory_world / WORLD_Z_PER_METER * _faith_per_meter(push_momentum, can_push) * AscentCycle.MEMORY_FAITH_RATE
+			effort += memory_world / WORLD_Z_PER_METER * _faith_per_meter(push_momentum, can_push) * _memory_faith_rate()
 		cycle_peak_z = boulder_z
 	var gained_world := boulder_peak_z - boulder_z
 	if gained_world > 0.0:
@@ -579,15 +579,17 @@ func _defeat_guardian(guardian_key: String) -> void:
 	var spec: Dictionary = Guardians.SPECS[guardian_key]
 	if is_instance_valid(zone):
 		zone.set_guardian_defeated(str(spec.statue))
-	var reward := int(spec.reward)
-	divine_favor += reward
+	# V15.34 : un gardien vaincu brise un peu la fatalité — il rapporte de la Révolte
+	# (autant qu'un sommet à sa hauteur), la monnaie des Fatalités.
+	var reward := Fates.revolt_for_height(float(spec.gate))
+	revolt += reward
 	if is_instance_valid(guardian_banner_label):
-		guardian_banner_label.text = "%s VAINCU — +%d FAVEURS DIVINES" % [str(spec.name).to_upper(), reward]
+		guardian_banner_label.text = "%s VAINCU — +%d RÉVOLTE" % [str(spec.name).to_upper(), reward]
 		guardian_banner_label.modulate = Color.WHITE
 		guardian_banner_label.visible = true
 		guardian_banner_timer = 4.0
 		guardian_impact_timer = 0.45
-	chronicle_entries.append("%.0f m — Gardien vaincu : %s (+%d faveurs divines). Le chemin est libre." % [distance_m, str(spec.name), reward])
+	chronicle_entries.append("%.0f m — Gardien vaincu : %s (+%d Révolte). Le chemin est libre." % [distance_m, str(spec.name), reward])
 	_play_sfx(prestige_sfx)
 	_save_game()
 
@@ -649,7 +651,17 @@ func _begin_fall() -> void:
 
 # Où le rocher s'arrête après la chute : le pied, ou plus haut avec Thanatos brisé.
 func _fall_floor_z() -> float:
-	return BOULDER_START_Z - minf(Fates.fall_floor(fate_ranks), distance_m) * WORLD_Z_PER_METER
+	return BOULDER_START_Z - minf(Fates.fall_floor(fate_ranks, distance_m), distance_m) * WORLD_Z_PER_METER
+
+# Mémoire du chemin sous le record : ×3 de base, voilée par Hermès (V15.34), Vœu de hâte.
+func _memory_force_multiplier() -> float:
+	var vow: float = rites.memory_multiplier() if is_instance_valid(rites) else 1.0
+	return AscentCycle.MEMORY_FORCE_MULTIPLIER * Fates.memory_multiplier(fate_ranks) / 3.0 * vow
+
+# Foi des mètres regagnés : moitié de base, plus Mémoire du rocher et Obole (V15.34 :
+# ces bonus « Foi gardée à l'Offrande » ne servaient plus depuis le retrait du prestige).
+func _memory_faith_rate() -> float:
+	return AscentCycle.MEMORY_FAITH_RATE + Progression.faith_kept_on_prestige(upgrade_levels) + Forge.faith_kept_bonus(amulet)
 
 # Position actuelle du rocher sur la montagne, à toutes les phases du cycle.
 func rock_position_m() -> float:
@@ -2084,7 +2096,7 @@ func _build_ui() -> void:
 	tutorial_title.add_theme_font_size_override("font_size", 22)
 	tutorial_box.add_child(tutorial_title)
 	var tutorial_copy := Label.new()
-	tutorial_copy.text = "POUSSER : frappe ESPACE (ou clic) EN RYTHME, un coup d’épaule par pas, quand l’aiguille de la jauge est dans l’or. La série monte jusqu’à ×10 ; trop tôt, elle retombe. Maintenir ne fait que tenir le rocher. MAJ : poussée héroïque.\nDIRIGER : Q/D (ou ←/→) déplacent le rocher sur le chemin. Évite les ÉBOULIS (ils brisent la série, une poussée héroïque les pulvérise) et va chercher les OFFRANDES (souffle et Foi).\nCALER : maintiens C sur les RAIDILLONS, sinon la fatalité reprend le rocher. Les REPLATS laissent souffler.\n\nAu SOMMET, les dieux font choir le rocher : il dévale jusqu’au pied, tout est à refaire. Redescends le chercher (Q/D ramassent les éclats, Z presse le pas), puis remonte : jusqu’à ton ancien record, la mémoire du chemin triple ta vitesse. Chaque chute nourrit ta RÉVOLTE contre les Fatalités des dieux. Au pied, prononce un VŒU pour la montée suivante ; en montant, saisis les PRÉSAGES en frappant les coups demandés avant la fin du sablier.\n\nLa FOI paie les améliorations de Progression ; l’arbre et la Forge s’ouvrent avec K.\n\nCaméra : clic droit + glisser, Z/S, molette, R pour recentrer. F3 : FPS · Échap : pause."
+	tutorial_copy.text = "POUSSER : frappe ESPACE (ou clic) EN RYTHME, un coup d’épaule par pas, quand l’aiguille de la jauge est dans l’or. La série monte jusqu’à ×10 ; trop tôt, elle retombe. Maintenir ne fait que tenir le rocher. MAJ : poussée héroïque.\nDIRIGER : Q/D (ou ←/→) déplacent le rocher sur le chemin. Évite les ÉBOULIS (ils brisent la série, une poussée héroïque les pulvérise) et va chercher les OFFRANDES (souffle et Foi).\nCALER : maintiens C sur les RAIDILLONS, sinon la fatalité reprend le rocher. Les REPLATS laissent souffler.\n\nAu SOMMET, les dieux font choir le rocher : il dévale jusqu’au pied, tout est à refaire. Redescends le chercher (Q/D ramassent les éclats, Z presse le pas), puis remonte : jusqu’à ton ancien record, la mémoire du chemin accélère ta remontée (×2, jusqu’à ×3 quand Hermès est brisé). Chaque chute nourrit ta RÉVOLTE contre les Fatalités des dieux. Au pied, prononce un VŒU pour la montée suivante ; en montant, saisis les PRÉSAGES en frappant les coups demandés avant la fin du sablier.\n\nLa FOI paie les améliorations de Progression ; l’arbre et la Forge s’ouvrent avec K.\n\nCaméra : clic droit + glisser, Z/S, molette, R pour recentrer. F3 : FPS · Échap : pause."
 	tutorial_copy.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tutorial_copy.custom_minimum_size = Vector2(680, 0)
 	tutorial_box.add_child(tutorial_copy)
@@ -3586,10 +3598,10 @@ func _process_mountain_trials() -> void:
 		var key := str(trial.key)
 		if bool(trial.unlocked) and bool(trial.done) and not mountain_trials_claimed.has(key):
 			mountain_trials_claimed.append(key)
-			var reward := int(trial.reward)
-			divine_favor += reward
-			chronicle_entries.append("%.0f m — Épreuve de la montagne accomplie : %s (+%d faveurs)." % [distance_m, str(trial.name), reward])
-			offline_summary = "%s — +%d faveurs divines." % [str(trial.name), reward]
+			var reward := int(trial.reward) * 2
+			revolt += reward
+			chronicle_entries.append("%.0f m — Épreuve de la montagne accomplie : %s (+%d Révolte)." % [distance_m, str(trial.name), reward])
+			offline_summary = "%s — +%d Révolte." % [str(trial.name), reward]
 			_play_sfx(event_sfx)
 			_save_game()
 
@@ -3784,9 +3796,11 @@ func _update_ui() -> void:
 	else:
 		push_status_label.text += "\nTERRAIN : %s · SOMMET N°%d : %.0f / %.0f m" % [SlopeProfile.label_for(current_slope_kind), summit_count + 1, climb_position_m(), current_summit_m()]
 		if memory_active:
-			push_status_label.text += "\nMÉMOIRE DU CHEMIN — montée ×%.0f jusqu'à ton record (%.0f m)" % [AscentCycle.MEMORY_FORCE_MULTIPLIER, distance_m]
+			push_status_label.text += "\nMÉMOIRE DU CHEMIN — montée ×%.1f jusqu'à ton record (%.0f m)" % [_memory_force_multiplier(), distance_m]
 	if is_instance_valid(prestige_button):
-		prestige_button.visible = distance_m >= 2000.0
+		# V15.34 : l'Offrande (ancien prestige qui effaçait tout) n'est plus proposée ;
+		# le cycle sommet / chute est la seule remise à zéro.
+		prestige_button.visible = false
 		prestige_button.disabled = distance_m < 2000.0
 		prestige_button.text = "Offrande — tout recommencer · +%d faveur" % maxi(1, int(floor(sqrt(distance_m / 1000.0))))
 	for key_variant in upgrade_button_refs.keys():
@@ -3803,7 +3817,7 @@ func _update_ui() -> void:
 			ranks += int(upgrade_levels[key_variant])
 			if Progression.lock_reason(upgrade_levels, str(key_variant)) == "":
 				unlocked += 1
-		skill_tree_status.text = "Nœuds accessibles : %d / %d    ·    Rangs arrachés : %d    ·    Foi : %s (+%.1f/s)    ·    Faveur disponible : %d" % [unlocked, Progression.NODES.size(), ranks, Progression.format_amount(effort), _passive_faith(), divine_favor - divine_favor_spent]
+		skill_tree_status.text = "Nœuds accessibles : %d / %d    ·    Rangs arrachés : %d    ·    Foi : %s (+%.1f/s)    ·    Révolte disponible : %d" % [unlocked, Progression.NODES.size(), ranks, Progression.format_amount(effort), _passive_faith(), _available_revolt()]
 	for choice_key_variant in specialization_button_refs.keys():
 		var choice_key := str(choice_key_variant)
 		var choice_button := specialization_button_refs[choice_key_variant] as Button
@@ -4125,7 +4139,7 @@ func _choose_event(event_id: int, choice_index: int) -> void:
 				effort += 100.0
 		7:
 			if choice_index == 0:
-				divine_favor += 1
+				revolt += 1
 				push_power += 0.08
 				passive_power += 0.12
 			else:
@@ -4133,7 +4147,7 @@ func _choose_event(event_id: int, choice_index: int) -> void:
 				passive_knowledge += 0.04
 		8:
 			if choice_index == 0:
-				divine_favor += 2
+				revolt += 2
 				push_power += 0.16
 				passive_power += 0.24
 				passive_knowledge += 0.02
@@ -4142,7 +4156,7 @@ func _choose_event(event_id: int, choice_index: int) -> void:
 				effort += 250.0
 		9:
 			if choice_index == 0:
-				divine_favor += 3
+				revolt += 3
 			else:
 				knowledge += 120.0
 				passive_knowledge += 0.08
@@ -4155,7 +4169,7 @@ func _choose_event(event_id: int, choice_index: int) -> void:
 				stone_fragments += 6
 		11:
 			if choice_index == 0:
-				divine_favor += 4
+				revolt += 4
 			else:
 				knowledge += 180.0
 				passive_knowledge += 0.12
@@ -4168,14 +4182,14 @@ func _choose_event(event_id: int, choice_index: int) -> void:
 				effort += 350.0
 		13:
 			if choice_index == 0:
-				divine_favor += 5
+				revolt += 5
 				passive_knowledge += 0.20
 			else:
 				push_power += 4.0
 				passive_power += 1.4
 		14:
 			if choice_index == 0:
-				divine_favor += 6
+				revolt += 6
 				passive_power += 0.8
 			else:
 				knowledge += 260.0
@@ -4189,13 +4203,13 @@ func _choose_event(event_id: int, choice_index: int) -> void:
 				effort += 500.0
 		16:
 			if choice_index == 0:
-				divine_favor += 7
+				revolt += 7
 			else:
 				knowledge += 320.0
 				passive_knowledge += 0.30
 		17:
 			if choice_index == 0:
-				divine_favor += 8
+				revolt += 8
 				passive_knowledge += 0.35
 			else:
 				push_power += 6.0
@@ -4223,7 +4237,7 @@ func _choose_event(event_id: int, choice_index: int) -> void:
 						push_power += 2.5
 						passive_power += 0.8
 			else:
-				divine_favor += 5
+				revolt += 5
 		20:
 			var network_level := int(upgrade_levels.get("assistant", 0)) + int(upgrade_levels.get("winch", 0)) + int(upgrade_levels.get("stonework", 0))
 			if choice_index == 0:
@@ -4246,7 +4260,7 @@ func _choose_event(event_id: int, choice_index: int) -> void:
 						passive_power += 2.0
 						knowledge += 250.0
 			else:
-				divine_favor += 6
+				revolt += 6
 		22:
 			if choice_index == 0:
 				stamina = _max_stamina()
@@ -4257,7 +4271,7 @@ func _choose_event(event_id: int, choice_index: int) -> void:
 				passive_knowledge += 0.8
 		23:
 			if choice_index == 0:
-				divine_favor += 10
+				revolt += 10
 				if divine_pact == "zeus":
 					push_power += 8.0
 				elif divine_pact == "athena":
@@ -4275,7 +4289,7 @@ func _choose_event(event_id: int, choice_index: int) -> void:
 				push_power += 15.0
 				passive_power += 8.0
 			else:
-				divine_favor += 12
+				revolt += 12
 				passive_knowledge += 1.0
 	event_panel.visible = false
 	_play_sfx(event_sfx)
@@ -4475,7 +4489,7 @@ func _load_game() -> void:
 			var offline_knowledge := passive_knowledge * _knowledge_multiplier() * elapsed * SlopeProfile.OFFLINE_RATE
 			distance_m += offline_gain
 			knowledge += offline_knowledge
-			var offline_faith := (offline_gain + memory_meters * AscentCycle.MEMORY_FAITH_RATE) * _faith_per_meter(0.0, false) + _passive_faith() * elapsed * SlopeProfile.OFFLINE_RATE
+			var offline_faith := (offline_gain + memory_meters * _memory_faith_rate()) * _faith_per_meter(0.0, false) + _passive_faith() * elapsed * SlopeProfile.OFFLINE_RATE
 			effort += offline_faith
 			lifetime_knowledge_generated += offline_knowledge
 			stone_fragments += maxi(0, int(floor(distance_m / 100.0)) - int(floor(previous_distance / 100.0)))
