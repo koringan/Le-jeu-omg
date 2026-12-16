@@ -176,6 +176,20 @@ jobs:
             exit 1
           fi
           grep -q "RITES_TEST_OK" /tmp/sisyphus-rites.log
+      - name: Steering the boulder (rubble, offerings)
+        shell: bash
+        run: |
+          set -o pipefail
+          docker run --rm \
+            -v "${GITHUB_WORKSPACE}:/project" \
+            -w /project \
+            barichello/godot-ci:4.4.1 \
+            godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/steering_test.gd 2>&1 | tee /tmp/sisyphus-steering.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-steering.log; then
+            echo "::error::Le test de direction du rocher contient des erreurs."
+            exit 1
+          fi
+          grep -q "STEERING_TEST_OK" /tmp/sisyphus-steering.log
       - name: No bare primitives near the boulder (art direction)
         shell: bash
         run: |

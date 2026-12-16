@@ -44,6 +44,7 @@ const Fates = preload("res://scripts/fates.gd")
 const Constructions = preload("res://scripts/constructions.gd")
 const HudReveal = preload("res://scripts/hud_reveal.gd")
 const AscentRites = preload("res://scripts/ascent_rites.gd")
+const PathHazards = preload("res://scripts/path_hazards.gd")
 
 var zone
 var events
@@ -289,6 +290,7 @@ var chronicle_text: Label
 var chronicle_entries: Array[String] = []
 var hud_reveal: Node
 var rites: Node
+var hazards: Node
 const CLIMB_SLOPE := 0.1405408
 const WORLD_UNITS_PER_METER := 0.08
 const WORLD_Z_PER_METER := 0.0792208
@@ -441,6 +443,8 @@ func _physics_process(delta: float) -> void:
 	boulder.apply_central_force(uphill * driving_force)
 	if boulder.linear_velocity.length() > AscentCycle.MAX_WORLD_SPEED:
 		boulder.linear_velocity = boulder.linear_velocity.normalized() * AscentCycle.MAX_WORLD_SPEED
+	if is_instance_valid(hazards):
+		hazards.physics_step(delta, not (is_instance_valid(event_panel) and event_panel.visible))
 	var boulder_z := boulder.global_position.z
 	var delta_world := last_boulder_z - boulder_z
 	physical_speed = maxf(0.0, delta_world / WORLD_Z_PER_METER) / maxf(delta, 0.0001)
@@ -623,6 +627,8 @@ func _begin_fall() -> void:
 	push_momentum = 0.0
 	physical_speed = 0.0
 	boulder.freeze = true
+	if is_instance_valid(hazards):
+		hazards.on_summit()
 	var vow_result: Dictionary = rites.on_summit(reached) if is_instance_valid(rites) else {"revolt": 1.0, "summit_faith": 1.0}
 	var summit_faith := reached * _faith_per_meter(0.0, false) * AscentCycle.SUMMIT_FAITH_SHARE * float(vow_result.summit_faith)
 	effort += summit_faith
@@ -725,6 +731,8 @@ func _end_descent() -> void:
 		follow_camera.global_position = boulder.global_position + Vector3(0.0, 4.0, 10.0)
 		camera_base_position = follow_camera.global_position
 	chronicle_entries.append("Redescente : %d éclat(s) ramassé(s) sur %d (+%d éclats). La mémoire du chemin te portera jusqu'à %.0f m." % [descent_collected, descent_total, descent_fragments_gained, distance_m])
+	if is_instance_valid(hazards):
+		hazards.on_climb_start()
 	if is_instance_valid(rites):
 		rites.on_descent_end()
 	if chronicle_entries.size() > 40:
@@ -810,6 +818,8 @@ func _process(delta: float) -> void:
 	if exhausted and stamina >= _max_stamina() * EXHAUSTION_RECOVERY_RATIO:
 		exhausted = false
 	_process_lightning(delta, effective_push)
+	if is_instance_valid(hazards):
+		hazards.process_step(delta, ascent_phase == "climb" and encounter == null and not (is_instance_valid(event_panel) and event_panel.visible))
 	_process_builders()
 	_update_followers(delta)
 	_advance_construction_clocks(delta)
@@ -1536,7 +1546,7 @@ func _animate_climb(delta: float, speed: float) -> void:
 			# V15.24 : mains posées sur le rocher, légèrement de trois quarts.
 			# V15.29 : un pas en arrière, le rocher agrandi (rayon visuel 1,28).
 			sisyphus.global_position = rock_position + Vector3(-0.92, SISYPHUS_GROUND_OFFSET + bob, 2.2)
-			sisyphus.rotation.y = -0.38
+			sisyphus.rotation.y = -0.38 - (hazards.steer_axis * 0.22 if is_instance_valid(hazards) else 0.0)
 		else:
 			# Pendant la chute, Sisyphe reste au sommet ; à la redescente, il fait demi-tour.
 			var body_spot := sisyphus_spot if ascent_phase == "fall" else focus_position
@@ -1629,8 +1639,7 @@ func _animate_climb(delta: float, speed: float) -> void:
 		var camera_side := Vector3(cos(camera_orbit_yaw), 0.0, -sin(camera_orbit_yaw))
 		var camera_forward := Vector3(-sin(camera_orbit_yaw), 0.0, -cos(camera_orbit_yaw))
 		var explore_axis := Vector2.ZERO
-		if Input.is_key_pressed(KEY_Q) or Input.is_key_pressed(KEY_A): explore_axis.x -= 1.0
-		if Input.is_key_pressed(KEY_D): explore_axis.x += 1.0
+		# V15.33 : Q/D dirigent le rocher pendant la montée ; seuls Z/S déplacent la caméra.
 		if Input.is_key_pressed(KEY_Z) or Input.is_key_pressed(KEY_W): explore_axis.y += 1.0
 		if Input.is_key_pressed(KEY_S): explore_axis.y -= 1.0
 		if ascent_phase != "climb": explore_axis = Vector2.ZERO
@@ -1865,7 +1874,7 @@ func _build_ui() -> void:
 	hint_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui_root.add_child(hint_panel)
 	var hint := Label.new()
-	hint.text = "ESPACE / CLIC EN RYTHME : POUSSER   ·   C : CALER   ·   MAJ : HÉROÏQUE   ·   K : COMPÉTENCES   ·   I : REGISTRE   ·   CLIC DROIT : ORBITE   ·   ZQSD : EXPLORER   ·   MOLETTE : ZOOM   ·   R : RECENTRER   ·   F3 : FPS   ·   ÉCHAP : PAUSE"
+	hint.text = "ESPACE / CLIC EN RYTHME : POUSSER   ·   Q/D : DIRIGER   ·   C : CALER   ·   MAJ : HÉROÏQUE   ·   K : COMPÉTENCES   ·   I : REGISTRE   ·   CLIC DROIT : ORBITE   ·   Z/S : EXPLORER   ·   MOLETTE : ZOOM   ·   R : RECENTRER   ·   F3 : FPS   ·   ÉCHAP : PAUSE"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	hint.add_theme_font_size_override("font_size", 10)
@@ -2075,7 +2084,7 @@ func _build_ui() -> void:
 	tutorial_title.add_theme_font_size_override("font_size", 22)
 	tutorial_box.add_child(tutorial_title)
 	var tutorial_copy := Label.new()
-	tutorial_copy.text = "POUSSER : frappe ESPACE (ou clic) EN RYTHME, un coup d’épaule par pas, quand l’aiguille de la jauge est dans l’or. La série monte jusqu’à ×10 ; trop tôt, elle retombe. Maintenir ne fait que tenir le rocher. MAJ : poussée héroïque.\nCALER : maintiens C sur les RAIDILLONS, sinon la fatalité reprend le rocher. Les REPLATS laissent souffler.\n\nAu SOMMET, les dieux font choir le rocher : il dévale jusqu’au pied, tout est à refaire. Redescends le chercher (Q/D ramassent les éclats, Z presse le pas), puis remonte : jusqu’à ton ancien record, la mémoire du chemin triple ta vitesse. Chaque chute nourrit ta RÉVOLTE contre les Fatalités des dieux. Au pied, prononce un VŒU pour la montée suivante ; en montant, saisis les PRÉSAGES en frappant les coups demandés avant la fin du sablier.\n\nLa FOI paie les améliorations de Progression ; l’arbre et la Forge s’ouvrent avec K.\n\nCaméra : clic droit + glisser, ZQSD, molette, R pour recentrer. F3 : FPS · Échap : pause."
+	tutorial_copy.text = "POUSSER : frappe ESPACE (ou clic) EN RYTHME, un coup d’épaule par pas, quand l’aiguille de la jauge est dans l’or. La série monte jusqu’à ×10 ; trop tôt, elle retombe. Maintenir ne fait que tenir le rocher. MAJ : poussée héroïque.\nDIRIGER : Q/D (ou ←/→) déplacent le rocher sur le chemin. Évite les ÉBOULIS (ils brisent la série, une poussée héroïque les pulvérise) et va chercher les OFFRANDES (souffle et Foi).\nCALER : maintiens C sur les RAIDILLONS, sinon la fatalité reprend le rocher. Les REPLATS laissent souffler.\n\nAu SOMMET, les dieux font choir le rocher : il dévale jusqu’au pied, tout est à refaire. Redescends le chercher (Q/D ramassent les éclats, Z presse le pas), puis remonte : jusqu’à ton ancien record, la mémoire du chemin triple ta vitesse. Chaque chute nourrit ta RÉVOLTE contre les Fatalités des dieux. Au pied, prononce un VŒU pour la montée suivante ; en montant, saisis les PRÉSAGES en frappant les coups demandés avant la fin du sablier.\n\nLa FOI paie les améliorations de Progression ; l’arbre et la Forge s’ouvrent avec K.\n\nCaméra : clic droit + glisser, Z/S, molette, R pour recentrer. F3 : FPS · Échap : pause."
 	tutorial_copy.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tutorial_copy.custom_minimum_size = Vector2(680, 0)
 	tutorial_box.add_child(tutorial_copy)
@@ -2130,6 +2139,11 @@ func _build_ui() -> void:
 	rites.name = "AscentRites"
 	add_child(rites)
 	rites.setup(self, ui_root)
+	# Direction du rocher, éboulis et offrandes (path_hazards.gd, V15.33).
+	hazards = PathHazards.new()
+	hazards.name = "PathHazards"
+	add_child(hazards)
+	hazards.setup(self)
 
 func _specialization_name() -> String:
 	var names := {"": "Aucune — choix disponible à 500 m", "champion":"Champion", "engineer":"Ingénieur", "chronicler":"Chroniqueur", "oracle":"Élu des dieux"}
@@ -4276,6 +4290,8 @@ func _save_game() -> void:
 	var data := {"divine_pact": divine_pact, "ascension_count": ascension_count, "ascension_legacy": ascension_legacy, "ascension_records": ascension_records, "divine_relics": divine_relics, "divine_trials_claimed": divine_trials_claimed, "mountain_trials_claimed": mountain_trials_claimed, "guardian_trials_claimed": guardian_trials_claimed, "guardian_trial_baselines": guardian_trial_baselines, "upgrade_purchase_mode": upgrade_purchase_mode, "pantheon_devotion": pantheon_devotion, "apotheosis_claimed": apotheosis_claimed, "lifetime_knowledge_generated": lifetime_knowledge_generated, "lifetime_active_push_seconds": lifetime_active_push_seconds, "lifetime_stamina_recovered": lifetime_stamina_recovered, "lifetime_high_momentum_seconds": lifetime_high_momentum_seconds, "tutorial_seen": tutorial_seen, "shadows_enabled": shadows_enabled, "fullscreen_enabled": fullscreen_enabled, "audio_volume_step": audio_volume_step, "quality_preset": quality_preset, "fps_cap": fps_cap, "heroic_burst_cooldown": heroic_burst_cooldown, "specialization": specialization, "specialization_mastery": specialization_mastery, "automation_doctrine": automation_doctrine, "distance_m": distance_m, "summit_count": summit_count, "climb_position_m": climb_position_m(), "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "divine_favor_spent": divine_favor_spent, "divine_blessings": divine_blessings, "stone_fragments": stone_fragments, "stamina": stamina, "push_momentum": push_momentum, "upgrade_levels": upgrade_levels, "tools": tools, "amulet": amulet, "fate_ranks": fate_ranks, "constructions": construction_state, "revolt": revolt, "revolt_spent": revolt_spent, "gods_bored": gods_bored, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "milestones_claimed": milestone_claimed, "chronicle_entries": chronicle_entries, "saved_at": int(Time.get_unix_time_from_system())}
 	if is_instance_valid(rites):
 		data["rites"] = rites.to_save()
+	if is_instance_valid(hazards):
+		data["path"] = hazards.to_save()
 	var temp_path := SAVE_PATH + ".tmp"
 	var temp_file := FileAccess.open(temp_path, FileAccess.WRITE)
 	if temp_file == null:
@@ -4330,6 +4346,8 @@ func _load_game() -> void:
 	tutorial_seen = bool(parsed.get("tutorial_seen", false))
 	if is_instance_valid(rites):
 		rites.load_from(parsed.get("rites", {}))
+	if is_instance_valid(hazards):
+		hazards.load_from(parsed.get("path", {}))
 	shadows_enabled = bool(parsed.get("shadows_enabled", true))
 	fullscreen_enabled = bool(parsed.get("fullscreen_enabled", false))
 	audio_volume_step = clampi(int(parsed.get("audio_volume_step", 2)), 0, 3)

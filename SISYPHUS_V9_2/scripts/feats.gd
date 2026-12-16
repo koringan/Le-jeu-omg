@@ -36,6 +36,11 @@ const FEATS := [
 	{"key": "presage100", "title": "Familier des dieux", "text": "Saisir 100 présages.", "stat": "omens", "goal": 100.0},
 	{"key": "voeu25", "title": "Ascète", "text": "Tenir 25 vœux.", "stat": "vows_kept", "goal": 25.0},
 	{"key": "infatigable10", "title": "Le souffle ne manque plus", "text": "Atteindre 10 sommets sans s'épuiser.", "stat": "tireless_summits", "goal": 10.0},
+	{"key": "esquive10", "title": "Pied sûr", "text": "Esquiver 10 éboulis.", "stat": "dodges", "goal": 10.0},
+	{"key": "esquive100", "title": "Le chemin ne te surprend plus", "text": "Esquiver 100 éboulis.", "stat": "dodges", "goal": 100.0},
+	{"key": "offrande10", "title": "Les fidèles t'attendent", "text": "Ramasser 10 offrandes.", "stat": "offerings", "goal": 10.0},
+	{"key": "pulverise10", "title": "Rien ne t'arrête", "text": "Pulvériser 10 éboulis par une poussée héroïque.", "stat": "smashed", "goal": 10.0},
+	{"key": "sansfaute", "title": "Sans un heurt", "text": "Atteindre un sommet sans heurter un seul éboulis.", "stat": "clean_summits", "goal": 1.0},
 	{"key": "obstine100", "title": "Obstiné", "text": "Obstination au rang 100.", "stat": "obstination", "goal": 100.0},
 ]
 

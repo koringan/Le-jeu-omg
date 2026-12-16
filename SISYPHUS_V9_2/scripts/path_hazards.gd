@@ -1,0 +1,297 @@
+extends Node
+
+# V15.33 — Diriger le rocher. Pendant la montée, Q/D (ou ←/→) déplacent le rocher
+# entre le bord de la vallée et la paroi. Des éboulis tombent sur le chemin devant
+# lui : les heurter brise la série et casse l'élan ; une poussée héroïque les
+# pulvérise. Des offrandes posées sur les côtés rendent souffle et Foi.
+# Les objets apparaissent à ~2,6 s devant le rocher quelle que soit sa vitesse :
+# le temps de réaction reste le même du premier mètre au dernier sommet.
+
+const RuinsKit = preload("res://scripts/ruins_kit.gd")
+const MountainZone = preload("res://scripts/mountain_zone.gd")
+
+# Bande du rocher dérivée du sentier visible (MountainZone.PATH_EDGE) : le rocher
+# (rayon visuel 1,28) reste entièrement sur la terre, même si le sentier s'élargit.
+const BOULDER_VISUAL_RADIUS := 1.28
+const LANE_MAX := MountainZone.PATH_EDGE - BOULDER_VISUAL_RADIUS - 0.05
+const LANE_MIN := -LANE_MAX
+const STEER_SPEED := 3.4
+const FIRST_AT_M := 40.0
+const LEAD_SECONDS := 2.6
+const LEAD_MIN := 9.0
+const SPAWN_MIN := 3.2
+const SPAWN_MAX := 6.0
+const MAX_ITEMS := 5
+const HIT_RADIUS := 1.25
+const DODGE_RADIUS := 2.4
+const PICK_RADIUS := 1.05
+const OFFERING_SHARE := 0.3
+const DESPAWN_BEHIND := 4.0
+
+var game: Node
+var enabled := true
+var rng := RandomNumberGenerator.new()
+var spawn_timer := 2.5
+var items: Array[Dictionary] = []
+var steer_axis := 0.0
+var last_z := 0.0
+var hits_this_climb := 0
+var spawned_this_climb := 0
+# Compteurs gardés dans la sauvegarde (clé « path »), lus par les exploits.
+var dodges := 0
+var offerings := 0
+var smashed := 0
+var clean_summits := 0
+
+var _rock_material: Material
+var _offering_mesh: Mesh
+var _offering_material: StandardMaterial3D
+
+func setup(main_node: Node) -> void:
+	game = main_node
+	rng.seed = 2713
+
+# --- Direction -----------------------------------------------------------------
+
+func _input_axis() -> float:
+	var axis := 0.0
+	if Input.is_key_pressed(KEY_Q) or Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+		axis -= 1.0
+	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+		axis += 1.0
+	return axis
+
+# Appelé depuis _physics_process de main.gd pendant la montée.
+func physics_step(delta: float, can_steer: bool) -> void:
+	if game == null or not is_instance_valid(game.boulder):
+		return
+	var boulder: RigidBody3D = game.boulder
+	var axis := _autopilot_axis() if bool(game.cadence_autoplay) else _input_axis()
+	steer_axis = move_toward(steer_axis, axis if can_steer else 0.0, delta * 8.0)
+	var pos := boulder.global_position
+	var x := clampf(pos.x + steer_axis * STEER_SPEED * delta, LANE_MIN, LANE_MAX)
+	if not is_equal_approx(x, pos.x):
+		boulder.global_position = Vector3(x, pos.y, pos.z)
+	boulder.linear_velocity.x = 0.0
+	_check_items(boulder.global_position)
+	last_z = boulder.global_position.z
+
+# --- Apparition et passage -----------------------------------------------------
+
+func process_step(delta: float, climbing: bool) -> void:
+	if game == null or not is_instance_valid(game.boulder):
+		return
+	if not climbing or not enabled:
+		return
+	var position_m: float = float(game.climb_position_m())
+	var speed_world: float = float(game.physical_speed) * float(game.WORLD_Z_PER_METER)
+	if position_m < FIRST_AT_M or speed_world < 0.02:
+		return
+	spawn_timer -= delta
+	if spawn_timer > 0.0 or items.size() >= MAX_ITEMS:
+		return
+	spawn_timer = rng.randf_range(SPAWN_MIN, SPAWN_MAX)
+	var ahead := maxf(LEAD_MIN, speed_world * LEAD_SECONDS)
+	var z: float = game.boulder.global_position.z - ahead
+	# Pas d'objet au-delà du sommet ni sur une porte de gardien.
+	var target_m: float = position_m + ahead / float(game.WORLD_Z_PER_METER)
+	if target_m >= float(game.current_summit_m()) - 2.0:
+		return
+	var rock_x: float = game.boulder.global_position.x
+	if rng.randf() < OFFERING_SHARE:
+		# L'offrande est posée loin du rocher : il faut aller la chercher.
+		var side := LANE_MAX if rock_x < 0.15 else LANE_MIN
+		_spawn("offering", lerpf(side, 0.15, rng.randf_range(0.0, 0.35)), z)
+	else:
+		# L'éboulis tombe sur la trajectoire du rocher : il faut l'éviter.
+		var x := clampf(rock_x + rng.randf_range(-0.7, 0.7), LANE_MIN + 0.3, LANE_MAX - 0.3)
+		_spawn("rubble", x, z)
+		# Plus haut dans la partie, deux éboulis ne laissent qu'un passage.
+		if int(game.summit_count) >= 3 and rng.randf() < 0.35:
+			var other := x + (2.3 if x < 0.15 else -2.3)
+			_spawn("rubble", clampf(other, LANE_MIN, LANE_MAX), z - 0.4)
+
+func _spawn(kind: String, x: float, z: float) -> void:
+	var node := Node3D.new()
+	game.add_child(node)
+	var y: float = game._surface_y(z)
+	node.global_position = Vector3(x, y, z)
+	if kind == "rubble":
+		_build_rubble(node)
+	else:
+		_build_offering(node)
+	items.append({"kind": kind, "node": node, "x": x, "z": z, "done": false})
+	if kind == "rubble":
+		spawned_this_climb += 1
+
+func _check_items(pos: Vector3) -> void:
+	var keep: Array[Dictionary] = []
+	for item in items:
+		var node: Node3D = item.node
+		if not is_instance_valid(node):
+			continue
+		var z := float(item.z)
+		# Le rocher monte vers les z négatifs : l'objet est franchi quand z passe entre last_z et pos.z.
+		if not bool(item.done) and z <= last_z + 0.2 and z >= pos.z - 0.2:
+			var dx := absf(float(item.x) - pos.x)
+			if str(item.kind) == "rubble":
+				if dx < HIT_RADIUS:
+					_hit(node)
+				elif dx < DODGE_RADIUS:
+					dodges += 1
+					game.push_momentum = minf(100.0, float(game.push_momentum) + 4.0)
+				item.done = true
+			elif dx < PICK_RADIUS:
+				_pick(node)
+				item.done = true
+		if z > pos.z + DESPAWN_BEHIND:
+			node.queue_free()
+			continue
+		if str(item.kind) == "offering" and node.visible:
+			node.rotation.y += 0.03
+		keep.append(item)
+	items = keep
+
+func _hit(node: Node3D) -> void:
+	node.visible = false
+	if float(game.heroic_burst_timer) > 0.0:
+		smashed += 1
+		game.push_momentum = minf(100.0, float(game.push_momentum) + 8.0)
+		_banner("LE ROCHER PULVÉRISE L'ÉBOULIS")
+		game.guardian_impact_timer = maxf(float(game.guardian_impact_timer), 0.35)
+		return
+	hits_this_climb += 1
+	game.cadence.streak = 0
+	game.push_momentum = float(game.push_momentum) * 0.35
+	var boulder: RigidBody3D = game.boulder
+	boulder.linear_velocity *= 0.25
+	var uphill := Vector3(0.0, float(game.CLIMB_SLOPE), -1.0).normalized()
+	boulder.apply_central_impulse(-uphill * 1.6)
+	game.guardian_impact_timer = maxf(float(game.guardian_impact_timer), 0.55)
+	if is_instance_valid(game.push_feedback):
+		game.push_feedback.on_boulder_slip()
+	_banner("ÉBOULIS — la série est brisée")
+
+func _pick(node: Node3D) -> void:
+	node.visible = false
+	offerings += 1
+	var stamina_gain: float = game._max_stamina() * 0.35
+	game.stamina = minf(game._max_stamina(), float(game.stamina) + stamina_gain)
+	game.exhausted = false
+	var faith: float = game._faith_per_meter(game.push_momentum, true) * maxf(40.0, float(game.distance_m) * 0.02)
+	game.effort += faith
+	game._play_sfx(game.purchase_sfx)
+	_banner("OFFRANDE — souffle repris, +%s Foi" % _amount(faith))
+
+# --- Cycle ---------------------------------------------------------------------
+
+# Au sommet : les objets restants disparaissent, la montée sans heurt est comptée.
+func on_summit() -> void:
+	if hits_this_climb == 0 and spawned_this_climb >= 3:
+		clean_summits += 1
+	clear()
+
+func on_climb_start() -> void:
+	hits_this_climb = 0
+	spawned_this_climb = 0
+	spawn_timer = 3.0
+	steer_axis = 0.0
+	if is_instance_valid(game.boulder):
+		last_z = game.boulder.global_position.z
+
+func clear() -> void:
+	for item in items:
+		if is_instance_valid(item.node):
+			item.node.queue_free()
+	items.clear()
+
+# Joueur simulé (tests, bot) : évite l'éboulis le plus proche, va chercher l'offrande.
+func _autopilot_axis() -> float:
+	var pos: Vector3 = game.boulder.global_position
+	var best := {}
+	var best_dist := 1e9
+	for item in items:
+		if bool(item.done) or float(item.z) > pos.z:
+			continue
+		var dist := pos.z - float(item.z)
+		if dist < best_dist:
+			best_dist = dist
+			best = item
+	if best.is_empty():
+		return 0.0
+	var dx := float(best.x) - pos.x
+	if str(best.kind) == "offering":
+		return signf(dx) if absf(dx) > 0.3 else 0.0
+	if absf(dx) >= HIT_RADIUS + 0.2:
+		return 0.0
+	var away := -signf(dx) if absf(dx) > 0.05 else 1.0
+	if pos.x + away * 1.5 > LANE_MAX or pos.x + away * 1.5 < LANE_MIN:
+		away = -away
+	return away
+
+# --- Sauvegarde ----------------------------------------------------------------
+
+func to_save() -> Dictionary:
+	return {"dodges": dodges, "offerings": offerings, "smashed": smashed, "clean_summits": clean_summits}
+
+func load_from(data) -> void:
+	if typeof(data) != TYPE_DICTIONARY:
+		return
+	dodges = maxi(0, int(data.get("dodges", 0)))
+	offerings = maxi(0, int(data.get("offerings", 0)))
+	smashed = maxi(0, int(data.get("smashed", 0)))
+	clean_summits = maxi(0, int(data.get("clean_summits", 0)))
+
+# --- Visuels (aucune primitive nue : roches scannées, amphore tournée) -------------
+
+func _build_rubble(node: Node3D) -> void:
+	var models := ["namaqualand_boulder_02", "namaqualand_boulder_04", "rock_face_01"]
+	var zone = game.zone
+	for i in range(3):
+		var model: String = models[rng.randi_range(0, models.size() - 1)]
+		var rock := MeshInstance3D.new()
+		if is_instance_valid(zone) and zone.has_method("_scanned_rock_mesh"):
+			rock.mesh = zone._scanned_rock_mesh(model)
+			rock.material_override = zone._scanned_rock_material(model)
+		else:
+			rock.mesh = RuinsKit.block(Vector3(0.8, 0.6, 0.7), 0.9, i)
+		var s := rng.randf_range(0.45, 0.7)
+		rock.scale = Vector3(s, s * 0.8, s)
+		rock.position = Vector3(rng.randf_range(-0.55, 0.55), -0.05, rng.randf_range(-0.4, 0.4))
+		rock.rotation.y = rng.randf_range(0.0, TAU)
+		node.add_child(rock)
+
+func _build_offering(node: Node3D) -> void:
+	if _offering_mesh == null:
+		# Amphore en terre cuite : pied, panse, col, lèvre.
+		var rings := [[0.0, 0.1, 0.1], [0.08, 0.16, 0.16], [0.35, 0.3, 0.3], [0.6, 0.27, 0.27], [0.78, 0.13, 0.13], [0.95, 0.1, 0.1], [1.0, 0.14, 0.14], [1.04, 0.12, 0.12]]
+		var section := func(_a: float) -> float:
+			return 1.0
+		_offering_mesh = RuinsKit._loft(rings, 20, section, true, true)
+		_offering_material = StandardMaterial3D.new()
+		_offering_material.albedo_color = Color("b4643a")
+		_offering_material.roughness = 0.8
+		_offering_material.emission_enabled = true
+		_offering_material.emission = Color("f1b95a")
+		_offering_material.emission_energy_multiplier = 0.25
+	var amphora := MeshInstance3D.new()
+	amphora.mesh = _offering_mesh
+	amphora.material_override = _offering_material
+	amphora.scale = Vector3.ONE * 1.1
+	node.add_child(amphora)
+	var laurel := MeshInstance3D.new()
+	laurel.mesh = RuinsKit.bowl(0.42, 0.3, 0.14)
+	laurel.material_override = _offering_material
+	laurel.position = Vector3(0.0, 0.05, 0.0)
+	node.add_child(laurel)
+
+func _banner(text: String) -> void:
+	if is_instance_valid(game.hud_reveal) and game.hud_reveal.has_method("show_banner"):
+		game.hud_reveal.show_banner(text)
+
+static func _amount(value: float) -> String:
+	if value >= 1000000.0:
+		return "%.1f M" % (value / 1000000.0)
+	if value >= 10000.0:
+		return "%.0f k" % (value / 1000.0)
+	return "%.0f" % value

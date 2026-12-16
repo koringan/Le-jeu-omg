@@ -1,3 +1,13 @@
+# V15.33 — Diriger le rocher : éboulis à éviter, offrandes à ramasser
+Idée de mARIUS : pouvoir diriger Sisyphe rendrait la poussée plus active. On joue désormais à deux mains : le rythme (ESPACE) et la trajectoire (Q/D).
+- Pendant la montée, Q/D (ou A, ←/→) déplacent le rocher sur le sentier ; Sisyphe suit et se tourne. La bande est dérivée de `MountainZone.PATH_EDGE` (le rocher reste entier sur la terre si le sentier s'élargit). Q/D ne déplacent plus la caméra en montée (Z/S oui) ; à la redescente, rien ne change.
+- Nouveau `scripts/path_hazards.gd` : toutes les 3 à 6 s de montée, un objet apparaît à environ 2,6 s devant le rocher, quelle que soit sa vitesse.
+  - Éboulis (roches scannées) sur la trajectoire : heurté, il remet la série à zéro, casse l'élan (×0,35) et fait reculer le rocher. Esquivé de près : +4 d'élan. Une poussée héroïque le pulvérise (+8 d'élan). À partir du 4e sommet, deux éboulis peuvent ne laisser qu'un passage.
+  - Offrandes (amphore de terre cuite) posées loin du rocher : +35 % d'endurance, fin de l'épuisement et une poignée de Foi.
+- 5 nouveaux exploits : esquiver 10 et 100 éboulis, ramasser 10 offrandes, en pulvériser 10, atteindre un sommet sans aucun heurt.
+- Joueur simulé : il évite les éboulis et va chercher les offrandes (même pilote automatique que `cadence_autoplay`). 40 min : 19 sommets, 132 esquives, 105 offrandes.
+- Nouveau test `tests/steering_test.gd`, lancé en CI. Sauvegardes : nouvelle clé optionnelle `path` (compteurs) ; anciennes sauvegardes inchangées.
+
 # V15.32 — Rites de l'ascension : présages, vœux, exploits, course contre l'ombre
 Retour de mARIUS : c'est un incrémental actif, il faut sentir qu'on recommence. Quatre mécaniques reprises des meilleurs incrémentaux (sans copier aucun jeu), regroupées dans `scripts/ascent_rites.gd` :
 - **Présages** (`scripts/omens.gd`) : à partir de 150 m, toutes les 45 à 85 s de montée, un dieu lance un défi bref, affiché au-dessus de la jauge de cadence. L'aigle de Zeus (6 coups en cadence en 9 s → force ×1,6 pendant 20 s), la chouette d'Athéna (5 coups sans faute en 8 s → Foi ×3 pendant 25 s), la sandale d'Hermès (4 coups en 6 s → endurance pleine et inépuisable 20 s), la grenade de Perséphone (8 coups sans faute en 12 s → éclats). Raté, rien n'est perdu.

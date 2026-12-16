@@ -288,6 +288,10 @@ func stats() -> Dictionary:
 		"fates": float(fates_total),
 		"tool_tiers": float(tool_total),
 		"obstination": float(game.upgrade_levels.get("obstination", 0)),
+		"dodges": float(game.hazards.dodges) if is_instance_valid(game.hazards) else 0.0,
+		"offerings": float(game.hazards.offerings) if is_instance_valid(game.hazards) else 0.0,
+		"smashed": float(game.hazards.smashed) if is_instance_valid(game.hazards) else 0.0,
+		"clean_summits": float(game.hazards.clean_summits) if is_instance_valid(game.hazards) else 0.0,
 	}
 
 # announce = false au premier passage après un chargement : une partie ancienne
