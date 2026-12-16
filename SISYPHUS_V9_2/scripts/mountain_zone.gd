@@ -986,6 +986,39 @@ func _rebuild_slope_rocks() -> void:
 	rocks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	slope_rock_root.add_child(rocks)
 
+func _build_olive_canopy_mesh() -> Mesh:
+	# Couronne d'olivier composée de bouquets asymétriques, instanciable en MultiMesh.
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var cluster_mesh := SphereMesh.new()
+	cluster_mesh.radius = 0.58
+	cluster_mesh.height = 0.72
+	cluster_mesh.radial_segments = 9
+	cluster_mesh.rings = 5
+	var offsets := [Vector3(-0.42, 0.02, 0.0), Vector3(0.34, 0.08, 0.08), Vector3(-0.05, 0.38, -0.24), Vector3(0.48, -0.12, -0.28), Vector3(-0.48, -0.18, 0.28)]
+	var scales := [Vector3(1.05, 0.72, 0.82), Vector3(1.12, 0.78, 0.88), Vector3(0.88, 0.82, 0.76), Vector3(0.78, 0.68, 0.72), Vector3(0.76, 0.66, 0.74)]
+	for i in range(offsets.size()):
+		var basis := Basis.IDENTITY.scaled(scales[i]).rotated(Vector3.UP, float(i) * 0.71)
+		surface.append_from(cluster_mesh, 0, Transform3D(basis, offsets[i]))
+	return surface.commit()
+
+
+func _build_dry_shrub_mesh() -> Mesh:
+	# Touffes basses séparées pour casser la répétition des buissons sphériques.
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var tuft := SphereMesh.new()
+	tuft.radius = 0.48
+	tuft.height = 0.78
+	tuft.radial_segments = 8
+	tuft.rings = 4
+	var offsets := [Vector3(0.0, 0.18, 0.0), Vector3(-0.48, 0.22, 0.12), Vector3(0.42, 0.28, -0.16), Vector3(0.08, 0.42, 0.42), Vector3(-0.16, 0.34, -0.42)]
+	var scales := [Vector3(0.78, 0.62, 0.78), Vector3(0.72, 0.48, 0.66), Vector3(0.68, 0.56, 0.72), Vector3(0.62, 0.52, 0.62), Vector3(0.66, 0.46, 0.58)]
+	for i in range(offsets.size()):
+		surface.append_from(tuft, 0, Transform3D(Basis.IDENTITY.scaled(scales[i]), offsets[i]))
+	return surface.commit()
+
+
 func _rebuild_environment_dressing() -> void:
 	# La végétation et les vestiges sont instanciés : des centaines de silhouettes
 	# pour quelques appels de rendu, sans créer des milliers de Nodes.
@@ -1023,17 +1056,8 @@ func _rebuild_environment_dressing() -> void:
 		ash_mesh.radial_segments = 7
 		canopy_mesh = ash_mesh
 	else:
-		var olive_mesh := SphereMesh.new()
-		olive_mesh.radius = 0.92 if current_zone == 0 else 0.82
-		olive_mesh.height = 1.7 if current_zone == 0 else 1.55
-		olive_mesh.radial_segments = 10
-		olive_mesh.rings = 6
-		canopy_mesh = olive_mesh
-	var shrub_mesh := SphereMesh.new()
-	shrub_mesh.radius = 1.0
-	shrub_mesh.height = 1.25
-	shrub_mesh.radial_segments = 8
-	shrub_mesh.rings = 5
+		canopy_mesh = _build_olive_canopy_mesh()
+	var shrub_mesh := _build_dry_shrub_mesh()
 	var ruin_mesh := CylinderMesh.new()
 	ruin_mesh.top_radius = 0.12
 	ruin_mesh.bottom_radius = 0.42
