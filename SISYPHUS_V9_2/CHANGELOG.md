@@ -1,3 +1,20 @@
+# V15.2 — Numérotation, historique visuel et CI renforcée
+- Numérotation : la version suit désormais V15.x. Les commits visuels publiés après V15.1 sous les noms « V11.4 » à « V11.15 » n’ont aucun rapport avec les entrées V11.x plus bas ; ils sont regroupés dans le « Lot visuel post-V15.1 » ci-dessous.
+- Test automatique de sauvegarde : `tests/save_roundtrip_test.gd` sauvegarde une progression, la recharge dans une nouvelle instance, puis vérifie la restauration depuis le backup après corruption du fichier principal. Une sauvegarde joueur existante est mise de côté puis restaurée.
+- CI : toute ligne `ERROR:` du moteur fait échouer l’import et le lancement ; étape d’inspection du starter V8 retirée ; `actions/checkout@v5`.
+- Export Windows : le dossier `tests/` est exclu du paquet.
+
+# Lot visuel post-V15.1 (commits étiquetés V11.4 → V11.15)
+- Terrain de montagne reconstruit : relief organique, UV, raccord à la rampe, chemin sinueux, dessous rocheux continu.
+- Falaises stratifiées et rochers facettés sur les pentes.
+- Décor de biome instancié (MultiMesh) avec silhouette d’arbre propre à chaque biome.
+- Lumière méditerranéenne d’heure dorée.
+- Sanctuaires grecs en ruine, puis reconstruits en architecture dorique monumentale (plateforme, marches, colonnes, fronton, débris).
+- Rocher héroïque sculpté avec variations minérales ; anatomie et vêtements de Sisyphe affinés.
+- Volées d’escaliers antiques le long de l’ascension.
+- Oliviers à troncs irréguliers et feuillage étroit ; végétation sphérique remplacée par des massifs méditerranéens asymétriques.
+- Caméra d’exploration (ZQSD/WASD, inspection latérale), tutoriel et HUD alignés sur ces contrôles.
+
 # V15.1 — Contrôle des performances
 - Limite FPS : 60 / 120 / 240 / illimitée, persistée dans les paramètres.
 - Overlay F3 : FPS moyen et temps d’image moyen, sans activation par défaut.

@@ -20,15 +20,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
-      - name: Inspect preserved V8 starter
-        run: |
-          echo "=== V8 archive inventory ==="
-          unzip -l SISYPHUS_Godot_Starter_V8.zip
-          mkdir -p /tmp/sisyphus-v8
-          unzip -q SISYPHUS_Godot_Starter_V8.zip -d /tmp/sisyphus-v8
-          find /tmp/sisyphus-v8 -type f \( -name "*.gd" -o -name "*.tscn" -o -name "project.godot" \) -print -exec sh -c 'echo "--- $1"; sed -n "1,260p" "$1"' _ {} \;
-      - name: Import, parse and launch scene
+        uses: actions/checkout@v5
+      - name: Import and parse scripts
         shell: bash
         run: |
           set -o pipefail
@@ -37,17 +30,37 @@ jobs:
             -w /project \
             barichello/godot-ci:4.4.1 \
             godot --headless --editor --path SISYPHUS_V9_2 --quit 2>&1 | tee /tmp/sisyphus-import.log
-          if grep -E "SCRIPT ERROR|Parse Error|ERROR: Failed to load script" /tmp/sisyphus-import.log; then
-            echo "Le projet contient des erreurs GDScript."
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-import.log; then
+            echo "::error::L'import du projet produit des erreurs."
             exit 1
           fi
+      - name: Launch main scene
+        shell: bash
+        run: |
+          set -o pipefail
           docker run --rm \
             -v "${GITHUB_WORKSPACE}:/project" \
             -w /project \
             barichello/godot-ci:4.4.1 \
             godot --headless --path SISYPHUS_V9_2 --quit-after 120 2>&1 | tee /tmp/sisyphus-runtime.log
-          if grep -E "SCRIPT ERROR|Parse Error|ERROR: Failed to load script" /tmp/sisyphus-runtime.log; then
-            echo "La scène ne démarre pas proprement."
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-runtime.log; then
+            echo "::error::La scène ne démarre pas proprement."
             exit 1
           fi
           grep -q "Zone atteinte" /tmp/sisyphus-runtime.log
+      - name: Save and load round trip
+        shell: bash
+        run: |
+          set -o pipefail
+          # Le test corrompt volontairement la sauvegarde pour vérifier le backup :
+          # le message « Parse JSON failed » attendu n'est donc pas une erreur ici.
+          docker run --rm \
+            -v "${GITHUB_WORKSPACE}:/project" \
+            -w /project \
+            barichello/godot-ci:4.4.1 \
+            godot --headless --path SISYPHUS_V9_2 -s res://tests/save_roundtrip_test.gd 2>&1 | tee /tmp/sisyphus-save.log
+          if grep -E "SCRIPT ERROR|Parse Error" /tmp/sisyphus-save.log; then
+            echo "::error::Le test de sauvegarde contient des erreurs de script."
+            exit 1
+          fi
+          grep -q "SAVE_ROUNDTRIP_OK" /tmp/sisyphus-save.log

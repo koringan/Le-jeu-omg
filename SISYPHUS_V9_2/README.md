@@ -1,3 +1,7 @@
+## V15.2 — Numérotation, historique visuel et CI renforcée
+- La version suit désormais V15.x ; le CHANGELOG documente le lot visuel publié sous les étiquettes V11.4 → V11.15.
+- Test headless de sauvegarde/chargement : `godot --headless --path SISYPHUS_V9_2 -s res://tests/save_roundtrip_test.gd` (exécuté par la CI).
+
 ## V15.1 — Limite FPS et moniteur de performances
 - Ajoute une limite configurable à 60, 120, 240 FPS ou illimitée.
 - Ajoute un moniteur de performances activable avec F3, affichant FPS moyen et temps moyen d’image.
