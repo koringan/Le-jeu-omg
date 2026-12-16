@@ -1,3 +1,11 @@
+# V15.28 — Lumière et heure par zone (DA « Une journée d'Hellade », lot 1)
+- Direction artistique retenue : style A, « Une journée d'Hellade ». L'heure avance avec l'altitude : 16 h au Sentier des Exilés, 18 h au Bois de l'Oubli, coucher aux Marches de Cendre, heure bleue au Seuil des Dieux. Le document de DA fixe la palette, la lumière, les matériaux et l'échelle pour toute la suite.
+- Nouveau `scripts/time_of_day.gd` : une seule table pilote le soleil (hauteur, direction, couleur, intensité), le contre-jour, l'ambiance, la brume et l'exposition. Sur les 50 derniers mètres d'une zone, la lumière glisse vers celle de la zone suivante au lieu de sauter.
+- Nouveau ciel peint `shaders/hellade_sky.gdshader` : dégradé zénith/horizon, halo du soleil, chaînes de montagnes lointaines étagées dans la brume, voile de nuages fins, étoiles à l'heure bleue. Il remplace le ciel HDRI (retiré, 6 Mo de moins), qui ne pouvait pas changer d'heure.
+- Tonemapper ACES au lieu d'AgX, brume nettement allégée, ombres plus franches : la scène n'est plus voilée ni délavée. Plus aucune dominante verte ou rouge plein écran.
+- Le préréglage graphique module seulement la densité de la brume (×0,8 / ×1 / ×1,15).
+- Sauvegardes inchangées.
+
 # V15.27 — Pousser en cadence, une vraie chute
 Retours de la première partie de mARIUS : maintenir Espace ne suffit pas, il manque une vraie chute et l'impression de recommencer.
 - Poussée en cadence (`scripts/push_cadence.gd`) : chaque appui sur ESPACE ou clic est un coup d'épaule. Dans la fenêtre du pas (0,5 à 0,95 s après le précédent), la série monte de ×1 à ×10 (+9 % de force par cran) et nourrit l'élan. Trop tôt, le coup est raté, la série tombe et l'élan perd 10. Maintenir la touche ne donne plus qu'un appui faible (40 % de force, 50 % de dépense).

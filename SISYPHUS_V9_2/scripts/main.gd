@@ -227,11 +227,10 @@ var stonework_hammer: MeshInstance3D
 var stonework_forge_glow: MeshInstance3D
 var follow_camera: Camera3D
 var world_environment: Environment
-var sky_material: ProceduralSkyMaterial
-# Lot visuel 2 : ciel HDRI réel ; sky_material garde la palette de repli.
-var hdri_sky_material: ShaderMaterial
-const HDRI_SKY_SHADER := preload("res://shaders/hdri_sky.gdshader")
-const HDRI_PANORAMA := preload("res://assets/sky/kiara_late_afternoon_2k.hdr")
+# V15.28 : ciel peint « Une journée d'Hellade » piloté par l'heure (time_of_day.gd).
+var hellade_sky_material: ShaderMaterial
+var time_of_day_from_distance := -1.0
+const TimeOfDay = preload("res://scripts/time_of_day.gd")
 var sun_light: DirectionalLight3D
 var fill_light: DirectionalLight3D
 var sfx_player: AudioStreamPlayer
@@ -848,6 +847,10 @@ func _process(delta: float) -> void:
 	_update_cadence_gauge()
 	if is_instance_valid(push_feedback):
 		push_feedback.update(delta, effective_push and stamina > 0.0, stamina, push_momentum, physical_speed, heroic_burst_timer > 0.0, climb_cycle)
+	var time_position := TimeOfDay.position_for_distance(distance_m)
+	if absf(time_position - time_of_day_from_distance) > 0.004:
+		time_of_day_from_distance = time_position
+		_apply_time_of_day(time_position)
 	var zone_index := int(distance_m / 500.0)
 	if zone_index != last_zone:
 		last_zone = zone_index
@@ -936,23 +939,17 @@ func _build_world() -> void:
 	var env := WorldEnvironment.new()
 	world_environment = Environment.new()
 	world_environment.background_mode = Environment.BG_SKY
-	sky_material = ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color("68727d")
-	sky_material.sky_horizon_color = Color("edc49a")
-	sky_material.ground_bottom_color = Color("302d2a")
-	sky_material.ground_horizon_color = Color("a98665")
 	var sky := Sky.new()
-	hdri_sky_material = ShaderMaterial.new()
-	hdri_sky_material.shader = HDRI_SKY_SHADER
-	hdri_sky_material.set_shader_parameter("panorama", HDRI_PANORAMA)
-	sky.sky_material = hdri_sky_material
+	hellade_sky_material = TimeOfDay.create_sky_material()
+	sky.sky_material = hellade_sky_material
+	sky.radiance_size = Sky.RADIANCE_SIZE_128
 	world_environment.sky = sky
-	# Ambiance issue du ciel HDRI, mêlée à la couleur du biome.
+	# Ambiance issue du ciel peint, mêlée à la couleur de l'heure.
 	world_environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	world_environment.ambient_light_sky_contribution = 0.6
 	world_environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	# Lot 1 visuel (Forward+) : AgX garde les hautes lumières dorées sans les brûler.
-	world_environment.tonemap_mode = Environment.TONE_MAPPER_AGX
+	# V15.28 : ACES, plus contrasté et plus chaud qu'AgX (qui délavait la scène).
+	world_environment.tonemap_mode = Environment.TONE_MAPPER_ACES
 	world_environment.tonemap_white = 6.0
 	world_environment.tonemap_exposure = 1.3
 
@@ -965,6 +962,8 @@ func _build_world() -> void:
 	world_environment.fog_depth_end = 145.0
 	world_environment.fog_depth_curve = 1.35
 	world_environment.fog_aerial_perspective = 0.18
+	# Les chaînes lointaines peintes dans le ciel gardent leur dessin.
+	world_environment.fog_sky_affect = 0.35
 	# Effets Forward+ (ignorés en repli Compatibility) ; activés selon le preset
 	# dans _apply_display_settings().
 	world_environment.ssao_radius = 1.6
@@ -983,8 +982,8 @@ func _build_world() -> void:
 	world_environment.glow_bloom = 0.04
 	world_environment.glow_hdr_threshold = 1.15
 	world_environment.adjustment_enabled = true
-	world_environment.adjustment_contrast = 1.06
-	world_environment.adjustment_saturation = 1.14
+	world_environment.adjustment_contrast = 1.1
+	world_environment.adjustment_saturation = 1.0
 	env.environment = world_environment
 	add_child(env)
 	sun_light = DirectionalLight3D.new()
@@ -1008,7 +1007,7 @@ func _build_world() -> void:
 	sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	sun_light.shadow_bias = 0.055
 	sun_light.shadow_normal_bias = 1.1
-	sun_light.shadow_opacity = 0.82
+	sun_light.shadow_opacity = 0.9
 	fill_light = DirectionalLight3D.new()
 	fill_light.name = "CoolSkyFill"
 	fill_light.rotation_degrees = Vector3(-18.0, 145.0, 0.0)
@@ -1018,95 +1017,10 @@ func _build_world() -> void:
 	add_child(fill_light)
 
 func _apply_zone_atmosphere(zone_index: int) -> void:
-	if not is_instance_valid(world_environment) or not is_instance_valid(sky_material) or not is_instance_valid(sun_light) or not is_instance_valid(fill_light):
+	if not is_instance_valid(world_environment) or not is_instance_valid(sun_light) or not is_instance_valid(fill_light):
 		return
-	var top_color := Color("68727d")
-	var horizon_color := Color("edc49a")
-	var ground_color := Color("302d2a")
-	var ground_horizon := Color("a98665")
-	var ambient_color := Color("c9b99f")
-	var sun_color := Color("ffd59a")
-	var fog_color := Color("c5a17e")
-	var fog_amount := 0.0048
-	var sun_energy := 2.1
-	var fog_depth_end := 185.0
-	var fog_curve := 1.18
-	var ambient_energy := 0.45
-	match clampi(zone_index, 0, 3):
-		1:
-			# V15.26 : bois de cyprès sous un soleil de fin d'après-midi, au lieu
-			# d'une brume verte délavée (loin de la cible grecque ensoleillée).
-			top_color = Color("4d6c88")
-			horizon_color = Color("dcc29a")
-			ground_color = Color("23231c")
-			ground_horizon = Color("8f8260")
-			ambient_color = Color("c4bb9f")
-			sun_color = Color("ffdcaa")
-			fog_color = Color("bba985")
-			fog_amount = 0.0052
-			fog_depth_end = 165.0
-			fog_curve = 1.25
-			sun_energy = 1.85
-		2:
-			top_color = Color("201d2b")
-			horizon_color = Color("b34f3d")
-			ground_color = Color("160f18")
-			ground_horizon = Color("63333b")
-			ambient_color = Color("b99a9c")
-			sun_color = Color("ffb18b")
-			fog_color = Color("8b4546")
-			fog_amount = 0.012
-			fog_depth_end = 105.0
-			fog_curve = 1.7
-			sun_energy = 1.15
-		3:
-			top_color = Color("303d5c")
-			horizon_color = Color("c9d8e9")
-			ground_color = Color("252b3b")
-			ground_horizon = Color("9aa9bd")
-			ambient_color = Color("c7d4e8")
-			sun_color = Color("f1f3ff")
-			fog_color = Color("b8c6da")
-			fog_amount = 0.005
-			fog_depth_end = 175.0
-			fog_curve = 1.2
-			sun_energy = 1.3
-			ambient_energy = 0.36
-	sky_material.sky_top_color = top_color
-	sky_material.sky_horizon_color = horizon_color
-	sky_material.ground_bottom_color = ground_color
-	sky_material.ground_horizon_color = ground_horizon
-	if is_instance_valid(hdri_sky_material):
-		var sky_tints := [[Color("ffffff"), 0.0, 0.0, 1.0], [Color("f2e2c4"), 0.12, 0.05, 0.95], [Color("c0604a"), 0.6, 0.3, 0.7], [Color("c8d6ea"), 0.3, 0.35, 1.05]]
-		var sky_tint: Array = sky_tints[clampi(zone_index, 0, 3)]
-		hdri_sky_material.set_shader_parameter("tint", sky_tint[0])
-		hdri_sky_material.set_shader_parameter("tint_amount", sky_tint[1])
-		hdri_sky_material.set_shader_parameter("desaturate", sky_tint[2])
-		hdri_sky_material.set_shader_parameter("energy", sky_tint[3])
-		hdri_sky_material.set_shader_parameter("sun_direction", sun_light.global_transform.basis.z.normalized() if sun_light.is_inside_tree() else Vector3(0.0, 0.34, -0.94))
-	world_environment.ambient_light_color = ambient_color
-	world_environment.ambient_light_energy = ambient_energy
-	world_environment.fog_light_color = fog_color
-	world_environment.fog_density = fog_amount
-	world_environment.volumetric_fog_albedo = fog_color.lightened(0.25)
-	world_environment.fog_depth_end = fog_depth_end
-	world_environment.fog_depth_curve = fog_curve
-	sun_light.light_color = sun_color
-	sun_light.light_energy = sun_energy
-	var fill_color := Color("9aaec8")
-	var fill_energy := 0.32
-	match clampi(zone_index, 0, 3):
-		1:
-			fill_color = Color("a9b8c4")
-			fill_energy = 0.3
-		2:
-			fill_color = Color("c47b70")
-			fill_energy = 0.3
-		3:
-			fill_color = Color("c2d5ee")
-			fill_energy = 0.42
-	fill_light.light_color = fill_color
-	fill_light.light_energy = fill_energy
+	# V15.28 : soleil, ciel et brume viennent de la table des heures (DA style A).
+	_apply_time_of_day(float(clampi(zone_index, 0, TimeOfDay.KEYS.size() - 1)))
 	if is_instance_valid(atmosphere_particles):
 		match clampi(zone_index, 0, 3):
 			1:
@@ -2883,10 +2797,15 @@ func _set_quality_preset(index: int) -> void:
 	_apply_display_settings()
 	_save_game()
 
+func _apply_time_of_day(position: float) -> void:
+	var state := TimeOfDay.sample(position)
+	# Le préréglage graphique module la brume sans changer l'heure.
+	state.fog_density = float(state.fog_density) * [0.8, 1.0, 1.15][clampi(quality_preset, 0, 2)]
+	TimeOfDay.apply(state, world_environment, sun_light, fill_light, hellade_sky_material)
+
 func _apply_display_settings() -> void:
 	var particle_amounts := [14, 30, 48]
 	var atmosphere_amounts := [8, 16, 28]
-	var fog_densities := [0.0045, 0.006, 0.0075]
 	Engine.max_fps = fps_cap
 	if is_instance_valid(sun_light):
 		sun_light.shadow_enabled = shadows_enabled and quality_preset > 0
@@ -2895,7 +2814,7 @@ func _apply_display_settings() -> void:
 	if is_instance_valid(atmosphere_particles):
 		atmosphere_particles.amount = atmosphere_amounts[quality_preset]
 	if is_instance_valid(world_environment):
-		world_environment.fog_density = fog_densities[quality_preset]
+		_apply_time_of_day(maxf(time_of_day_from_distance, 0.0) if time_of_day_from_distance >= 0.0 else float(clampi(last_zone, 0, 3)))
 		# Faible : aucun effet coûteux.
 		# Équilibrée : occlusion, halo et brume volumétrique. Élevée : ombres plus lointaines.
 		var forward_plus := RenderingServer.get_current_rendering_method() == "forward_plus"

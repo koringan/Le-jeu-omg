@@ -1,0 +1,143 @@
+shader_type sky;
+
+// V15.28 — Ciel « Une journée d'Hellade » (DA style A).
+// Dégradé zénith/horizon, halo du soleil, chaînes de montagnes lointaines
+// étagées dans la brume (perspective aérienne de l'image de référence),
+// voile de nuages fins et étoiles pour la nuit. Aucun TIME : la radiance
+// n'est recalculée que quand l'heure change (scripts/time_of_day.gd).
+
+uniform vec3 zenith_color : source_color = vec3(0.42, 0.6, 0.78);
+uniform vec3 horizon_color : source_color = vec3(0.91, 0.83, 0.68);
+uniform vec3 glow_color : source_color = vec3(1.0, 0.82, 0.55);
+uniform vec3 haze_color : source_color = vec3(0.86, 0.76, 0.62);
+uniform vec3 range_color : source_color = vec3(0.45, 0.42, 0.42);
+uniform vec3 cloud_color : source_color = vec3(1.0, 0.93, 0.82);
+uniform vec3 ground_color : source_color = vec3(0.42, 0.34, 0.26);
+uniform float glow_size = 6.0;
+uniform float glow_strength = 0.9;
+uniform float sun_disk = 1.0;
+uniform float cloud_amount = 0.35;
+uniform float stars = 0.0;
+uniform float energy = 1.0;
+uniform float ranges = 1.0;
+
+float hash11(float p) {
+	p = fract(p * 0.1031);
+	p *= p + 33.33;
+	p *= p + p;
+	return fract(p);
+}
+
+float hash21(vec2 p) {
+	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+	p3 += dot(p3, p3.yzx + 33.33);
+	return fract((p3.x + p3.y) * p3.z);
+}
+
+float noise1(float x) {
+	float i = floor(x);
+	float f = fract(x);
+	float u = f * f * (3.0 - 2.0 * f);
+	return mix(hash11(i), hash11(i + 1.0), u);
+}
+
+float noise2(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	float a = hash21(i);
+	float b = hash21(i + vec2(1.0, 0.0));
+	float c = hash21(i + vec2(0.0, 1.0));
+	float d = hash21(i + vec2(1.0, 1.0));
+	return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+// Crête : bosses arrondies et arêtes vives (1 - |bruit|), quatre octaves.
+float ridge(float x, float seed) {
+	float h = 0.0;
+	float amp = 0.55;
+	float freq = 1.0;
+	for (int i = 0; i < 4; i++) {
+		float n = noise1(x * freq + seed * 17.0);
+		n = 1.0 - abs(n * 2.0 - 1.0);
+		h += n * n * amp;
+		freq *= 2.1;
+		amp *= 0.45;
+	}
+	return h;
+}
+
+float fbm2(vec2 p) {
+	float v = 0.0;
+	float a = 0.5;
+	for (int i = 0; i < 5; i++) {
+		v += noise2(p) * a;
+		p = p * 2.03 + vec2(1.7, 9.2);
+		a *= 0.5;
+	}
+	return v;
+}
+
+void sky() {
+	vec3 dir = normalize(EYEDIR);
+	float elevation = asin(clamp(dir.y, -1.0, 1.0));
+	float azimuth = atan(dir.x, -dir.z);
+	vec3 sun_dir = LIGHT0_ENABLED ? LIGHT0_DIRECTION : vec3(0.0, 0.3, -0.95);
+	float sun_dot = max(dot(dir, sun_dir), 0.0);
+
+	// Dégradé : horizon chaud et épais, zénith plus profond.
+	float h = clamp(dir.y, 0.0, 1.0);
+	vec3 col = mix(horizon_color, zenith_color, pow(h, 0.55));
+	// Halo autour du soleil, plus large près de l'horizon.
+	float halo = pow(sun_dot, glow_size) * glow_strength + pow(sun_dot, glow_size * 12.0) * 0.6;
+	col += glow_color * halo * (1.0 - h * 0.5);
+
+	if (!AT_CUBEMAP_PASS) {
+		// Voile de nuages fins, projetés sur un plafond.
+		if (dir.y > 0.0 && cloud_amount > 0.0) {
+			vec2 uv = dir.xz / (dir.y + 0.12) * 1.6;
+			float c = fbm2(uv * vec2(0.7, 2.2) + vec2(3.1, 0.0));
+			c = smoothstep(1.0 - cloud_amount, 1.05 - cloud_amount * 0.3, c);
+			float lit = 0.75 + 0.5 * pow(sun_dot, 4.0);
+			col = mix(col, cloud_color * lit, c * smoothstep(0.0, 0.18, dir.y) * 0.75);
+		}
+		// Étoiles (nuit de la chute, heure bleue).
+		if (stars > 0.0 && dir.y > 0.02) {
+			vec2 grid = vec2(azimuth * 160.0, elevation * 160.0);
+			float s = hash21(floor(grid));
+			float star = step(0.9965, s) * smoothstep(0.02, 0.25, dir.y);
+			col += vec3(star) * stars * (0.6 + 0.4 * hash21(floor(grid) + 3.0));
+		}
+	}
+
+	// Chaînes de montagnes lointaines, de la plus lointaine à la plus proche.
+	if (ranges > 0.0) {
+		for (int i = 0; i < 3; i++) {
+			float fi = float(i);
+			float base = 0.012 + fi * 0.004;
+			float height = base + ridge(azimuth * (2.2 + fi * 1.6), fi + 1.0) * (0.05 + fi * 0.018);
+			if (elevation < height) {
+				// Plus la chaîne est proche, plus elle est dense et sombre.
+				float depth = (fi + 1.0) / 3.0;
+				vec3 range_col = mix(haze_color, range_color, depth * 0.55);
+				// Liseré éclairé côté soleil, ombre portée en bas de pente.
+				float rim = smoothstep(height - 0.006, height, elevation);
+				range_col = mix(range_col, glow_color * 0.85 + haze_color * 0.25, rim * pow(sun_dot, 3.0) * 0.6);
+				range_col = mix(range_col, haze_color, smoothstep(height - 0.03, height - 0.07, elevation) * 0.35);
+				col = mix(col, range_col, ranges);
+			}
+		}
+	}
+
+	// Sous l'horizon : sol voilé de brume (rarement visible derrière le terrain).
+	if (dir.y < 0.0) {
+		col = mix(haze_color, ground_color, smoothstep(0.0, 0.25, -dir.y));
+	}
+
+	// Disque solaire.
+	if (LIGHT0_ENABLED && sun_disk > 0.0) {
+		float disk = smoothstep(0.9993, 0.99965, dot(dir, sun_dir));
+		col += LIGHT0_COLOR * disk * sun_disk * 3.0;
+	}
+	COLOR = col * energy;
+}
