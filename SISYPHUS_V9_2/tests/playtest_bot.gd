@@ -1,0 +1,94 @@
+extends SceneTree
+
+# Joueur simulé (non lancé en CI) : pousse, cale sur les raidillons, ramasse les éclats,
+# achète le nœud le moins cher, forge, brise les Fatalités, et journalise sommets et blocages.
+# Lancement : godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/playtest_bot.gd -- 3600
+# La sauvegarde locale est mise de côté puis restaurée à la fin.
+const Progression = preload("res://scripts/progression.gd")
+var game
+var t := 0.0
+var shop_t := 0.0
+var print_t := 0.0
+var mode := "push"
+var last_summits := 0
+var best_pos := 0.0
+var best_pos_t := 0.0
+var max_t := 3600.0
+const SAVE_FILES := ["user://sisyphus_save.json", "user://sisyphus_save.json.bak", "user://sisyphus_save.json.tmp"]
+var stashed := {}
+func _initialize() -> void:
+	var args := OS.get_cmdline_user_args()
+	if args.size() > 0: max_t = float(args[0])
+func _process(delta: float) -> bool:
+	if game == null:
+		for p in SAVE_FILES:
+			if FileAccess.file_exists(p):
+				stashed[p] = FileAccess.get_file_as_bytes(p)
+				DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
+		game = load("res://scenes/main.tscn").instantiate()
+		root.add_child(game)
+		game.tutorial_panel.visible = false
+		return false
+	t += delta
+	if game.event_panel.visible and game.event_buttons.get_child_count() > 0:
+		(game.event_buttons.get_child(0) as Button).emit_signal("pressed")
+	if game.ascent_phase == "climb":
+		var kind: String = game.current_slope_kind
+		if mode == "push" and game.stamina <= 1.0: mode = "rest"
+		elif mode == "rest" and game.stamina >= game._max_stamina() * 0.95: mode = "push"
+		game.active_push = mode == "push"
+		game.bracing = mode == "rest" and kind == "raidillon"
+		if kind == "raidillon" and mode == "push" and game.heroic_burst_cooldown <= 0.0 and game.stamina > 30.0:
+			game._activate_heroic_burst()
+		var pos: float = game.climb_position_m()
+		if pos > best_pos + 1.0:
+			best_pos = pos; best_pos_t = t
+		if t - best_pos_t > 240.0:
+			print("STUCK t=%d pos=%.1f kind=%s passive=%.2f push=%.2f" % [t, pos, kind, game.passive_power, game.push_power])
+			best_pos_t = t
+	else:
+		best_pos = 0.0; best_pos_t = t
+		if game.ascent_phase == "descent":
+			var target_x: float = game.descent_x
+			var best := 1e9
+			for s in game.descent_shards:
+				if is_instance_valid(s) and s.visible and s.global_position.z > game.descent_z and s.global_position.z - game.descent_z < best:
+					best = s.global_position.z - game.descent_z; target_x = s.global_position.x
+			# bot steers by directly moving (no key input in headless)
+			game.descent_x = move_toward(game.descent_x, target_x, 4.2 * delta)
+	shop_t += delta
+	if shop_t >= 2.0:
+		shop_t = 0.0
+		for i in range(6):
+			var best_key := ""
+			var best_cost := 1e30
+			for key in Progression.NODES.keys():
+				if game._upgrade_lock_reason(key) != "" or Progression.is_maxed(game.upgrade_levels, key): continue
+				var c := Progression.cost(key, int(game.upgrade_levels[key]))
+				if game._currency_amount(str(Progression.NODES[key].currency)) >= c and c < best_cost:
+					best_cost = c; best_key = key
+			if best_key == "": break
+			game._buy_upgrade(best_key)
+		for slot in ["hands", "feet", "lever", "harness"]:
+			game._forge_tool(slot)
+		for god in ["zeus", "hera", "hades", "hermes", "thanatos"]:
+			game._break_fate(god)
+	if game.summit_count != last_summits:
+		last_summits = game.summit_count
+		print("SUMMIT %d at t=%d (record %.0f, revolt %d)" % [last_summits, t, game.distance_m, game.revolt])
+	print_t += delta
+	if print_t >= 300.0:
+		print_t = 0.0
+		print("t=%d phase=%s pos=%.0f rec=%.0f foi=%.0f eclats=%d passive=%.2f push=%.2f speed=%.2f lvl=%s" % [t, game.ascent_phase, game.climb_position_m(), game.distance_m, game.effort, game.stone_fragments, game.passive_power, game.push_power, game.physical_speed, str(game.upgrade_levels)])
+	if t > max_t:
+		print("END t=%d summits=%d record=%.0f" % [t, game.summit_count, game.distance_m])
+		game.set_process(false)
+		game.set_physics_process(false)
+		game.queue_free()
+		for p in SAVE_FILES:
+			if FileAccess.file_exists(p): DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
+		for p in stashed.keys():
+			var f := FileAccess.open(p, FileAccess.WRITE)
+			if f: f.store_buffer(stashed[p])
+		quit(0)
+	return false

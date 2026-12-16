@@ -370,6 +370,8 @@ func _physics_process(delta: float) -> void:
 		if boulder.linear_velocity.z > 0.0:
 			boulder.linear_velocity = Vector3.ZERO
 	boulder.apply_central_force(uphill * driving_force)
+	if boulder.linear_velocity.length() > AscentCycle.MAX_WORLD_SPEED:
+		boulder.linear_velocity = boulder.linear_velocity.normalized() * AscentCycle.MAX_WORLD_SPEED
 	var boulder_z := boulder.global_position.z
 	var delta_world := last_boulder_z - boulder_z
 	physical_speed = maxf(0.0, delta_world / WORLD_Z_PER_METER) / maxf(delta, 0.0001)
@@ -1753,7 +1755,9 @@ func _animate_climb(delta: float, speed: float) -> void:
 		if guardian_impact_timer > 0.0:
 			var shake := guardian_impact_timer / 0.45 * 0.075
 			camera_position += Vector3(sin(float(Time.get_ticks_msec()) * 0.055) * shake, cos(float(Time.get_ticks_msec()) * 0.071) * shake * 0.65, 0.0)
-		follow_camera.global_position = follow_camera.global_position.lerp(camera_position, clampf(delta * (6.0 if walking else 2.5), 0.0, 1.0))
+		# Plus le rocher va vite, plus la caméra colle : elle ne décroche plus à grande vitesse.
+		var follow_rate := maxf(6.0 if walking else 2.5, physical_speed * WORLD_Z_PER_METER * 0.8)
+		follow_camera.global_position = follow_camera.global_position.lerp(camera_position, clampf(delta * follow_rate, 0.0, 1.0))
 		follow_camera.look_at_from_position(follow_camera.global_position, camera_target, Vector3.UP)
 		if is_instance_valid(push_feedback):
 			# Vibration et poussée vers l'avant appliquées après le lissage, dans le repère caméra.

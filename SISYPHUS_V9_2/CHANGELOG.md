@@ -1,3 +1,8 @@
+# V15.12 — Stabilité du cycle sur de longues parties
+- Joueur simulé `tests/playtest_bot.gd` (hors CI) : 2 h de jeu headless sans erreur, 29 sommets. Il a révélé deux problèmes, corrigés ici.
+- Monde fini : la rampe physique s'arrête vers 138 km et le rocher tombait dans le vide au-delà. Les sommets sont désormais plafonnés à 120 km.
+- Vitesse : le rocher est limité à environ 250 m/s ; au-delà, la caméra décrochait de plusieurs mètres. La caméra colle davantage au rocher quand il va vite.
+
 # V15.11 — La montagne aménagée (lot 4/4 de la refonte progression)
 - Nouveau module `scripts/constructions.gd`. Ce que tu bâtis reste en place d'une chute à l'autre :
   - **Cales** (6 éclats + 150 Foi, 12 au plus) : posées à l'endroit où se trouve le rocher. Quand il recule, il s'arrête contre la cale. Visibles sur la pente, côté aval.

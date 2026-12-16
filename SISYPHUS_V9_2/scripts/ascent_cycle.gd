@@ -7,6 +7,11 @@ extends RefCounted
 # Sommets successifs, en mètres depuis le pied de la montagne.
 const SUMMITS := [600.0, 1000.0, 1600.0, 2500.0, 4000.0, 6000.0, 9000.0, 13000.0, 18000.0, 25000.0, 32000.0]
 const SUMMIT_STEP_AFTER_LAST := 8000.0
+# La rampe physique s'arrête vers 138 km : aucun sommet au-delà de 120 km.
+const SUMMIT_CAP := 120000.0
+# Vitesse maximale du rocher en unités monde par seconde (≈ 250 m/s) :
+# au-delà, la caméra et la physique décrochent ; la croissance passe par la Foi.
+const MAX_WORLD_SPEED := 20.0
 
 # Mémoire du chemin : sous le record, la force qui fait monter est triplée
 # (la vitesse suit la force), et chaque mètre regagné rapporte la moitié de sa Foi.
@@ -32,12 +37,12 @@ static func summit_height(index: int) -> float:
 		return SUMMITS[0]
 	if index < SUMMITS.size():
 		return float(SUMMITS[index])
-	return float(SUMMITS[SUMMITS.size() - 1]) + float(index - SUMMITS.size() + 1) * SUMMIT_STEP_AFTER_LAST
+	return minf(SUMMIT_CAP, float(SUMMITS[SUMMITS.size() - 1]) + float(index - SUMMITS.size() + 1) * SUMMIT_STEP_AFTER_LAST)
 
 # Nombre de sommets déjà dépassés par un record (sauvegardes antérieures au lot 2).
 static func summits_below(record_m: float) -> int:
 	var count := 0
-	while summit_height(count) <= record_m and count < 10000:
+	while summit_height(count) <= record_m and summit_height(count) < SUMMIT_CAP and count < 10000:
 		count += 1
 	return count
 
