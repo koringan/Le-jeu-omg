@@ -1,3 +1,12 @@
+# V15.11 — Leçons des bons jeux incrémentaux : un HUD qui se dévoile, des chiffres qui se sentent
+- Nouveau module `scripts/hud_reveal.gd` (main.gd ne fait que l'instancier et lui demander le texte du panneau principal).
+- HUD qui se dévoile : au départ, seuls la distance, la vitesse, la Foi et l'endurance sont affichés. L'élan, la poussée héroïque, les éclats, le biome, les serments, le panneau Progression, le savoir, la Révolte, l'autel d'échange (2 500 m), les Chroniques et le Registre apparaissent quand ils deviennent utiles. Rien n'est ajouté à la sauvegarde : tout se déduit de l'état sauvegardé, et un joueur qui a déjà fait une Offrande voit tout.
+- Ligne d'objectif en haut de l'écran : distance au sommet (ou « Redescends chercher le rocher »), prochain nœud abordable de l'arbre et prochain palier ×2 d'Obstination.
+- Chiffres de Foi qui montent du rocher pendant l'ascension, compteur de Foi qui roule au lieu de sauter, bannière « OBSTINATION n — LA FOI DOUBLE » avec son à chaque palier.
+- Registre (touche I ou bouton REGISTRE) : Foi par mètre avec chaque multiplicateur (Obstination, poussée active, Ferveur, amulette), Foi sans pousser (Prière, Fidèles), Foi mesurée sur 10 s, force de poussée et automatique, recul, endurance, Révolte du prochain sommet, serments et rangs acquis.
+- Chronique : une ligne à chaque nouveau biome, à chaque serment tenu (avec une réplique des dieux de plus en plus lassés), à chaque palier d'Obstination et à chaque millier de mètres.
+- Nouveau test `tests/hud_reveal_test.gd`, lancé en CI.
+
 # V15.10 — Les Fatalités et la Révolte (lot 3/4 de la refonte progression)
 - Nouveau module `scripts/fates.gd` : les dieux ne donnent plus, ils imposent. Cinq Fatalités actives dès le départ, chacune brisable en 5 rangs avec la **Révolte** (coûts 3, 6, 12, 24, 48) :
   - Zeus, *Le Jugement* : la foudre frappe pendant la poussée (toutes les 40 s au départ), fait reculer le rocher et coupe l'élan de moitié. Chaque rang l'espace et l'affaiblit.
