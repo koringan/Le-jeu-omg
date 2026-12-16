@@ -31,6 +31,7 @@ extends Node3D
 const SAVE_PATH := "user://sisyphus_save.json"
 const MountainZone = preload("res://scripts/mountain_zone.gd")
 const EventManager = preload("res://scripts/event_manager.gd")
+const PushFeedback = preload("res://scripts/push_feedback.gd")
 
 var zone
 var events
@@ -61,6 +62,11 @@ var boulder: RigidBody3D
 var dust_particles: CPUParticles3D
 var atmosphere_particles: CPUParticles3D
 var last_boulder_z := -1.15
+# Point le plus haut atteint : seule la progression au-delà compte, une glissade
+# ne peut donc pas être « regagnée » deux fois.
+var boulder_peak_z := -1.15
+var boulder_slip_armed := true
+var push_feedback
 var physical_speed := 0.0
 var push_animation_blend := 0.0
 var climb_cycle := 0.0
@@ -228,6 +234,10 @@ func _ready() -> void:
 	zone.build(self)
 	_build_sisyphus()
 	_build_atmosphere_particles()
+	push_feedback = PushFeedback.new()
+	push_feedback.name = "PushFeedback"
+	add_child(push_feedback)
+	push_feedback.setup(self)
 	events = EventManager.new()
 	add_child(events)
 	events.event_requested.connect(_show_event)
@@ -285,15 +295,16 @@ func _physics_process(delta: float) -> void:
 	var gravity_along_slope := gravity_value * sin(atan(CLIMB_SLOPE))
 	var driving_force := gravity_along_slope + 0.27 + passive_power * _passive_force_multiplier() + active_force * 1.44
 	boulder.apply_central_force(uphill * driving_force)
-	var delta_world := last_boulder_z - boulder.global_position.z
-	if delta_world > 0.0:
-		var gained_distance := delta_world / WORLD_Z_PER_METER
+	var boulder_z := boulder.global_position.z
+	var delta_world := last_boulder_z - boulder_z
+	physical_speed = maxf(0.0, delta_world / WORLD_Z_PER_METER) / maxf(delta, 0.0001)
+	var gained_world := boulder_peak_z - boulder_z
+	if gained_world > 0.0:
+		var gained_distance := gained_world / WORLD_Z_PER_METER
 		distance_m += gained_distance
 		effort += gained_distance
-		physical_speed = gained_distance / maxf(delta, 0.0001)
-	else:
-		physical_speed = 0.0
-	last_boulder_z = boulder.global_position.z
+		boulder_peak_z = boulder_z
+	last_boulder_z = boulder_z
 	if can_push:
 		var stamina_drain_multiplier := 0.75 if specialization == "champion" and specialization_mastery else 1.0
 		stamina_drain_multiplier *= _biome_stamina_cost_multiplier()
@@ -302,6 +313,14 @@ func _physics_process(delta: float) -> void:
 			if _divine_pact_resonance():
 				stamina_drain_multiplier *= 0.90
 		stamina = maxf(0.0, stamina - 17.0 * stamina_drain_multiplier * delta)
+		# Épuisement : le rocher reprend un peu de terrain (une fois par épuisement).
+		if stamina <= 0.0 and boulder_slip_armed:
+			boulder_slip_armed = false
+			boulder.apply_central_impulse(-uphill * 3.0)
+			if is_instance_valid(push_feedback):
+				push_feedback.on_boulder_slip()
+	if stamina >= 30.0:
+		boulder_slip_armed = true
 
 func _process(delta: float) -> void:
 	if game_paused:
@@ -351,6 +370,8 @@ func _process(delta: float) -> void:
 	if guardian_impact_timer > 0.0:
 		guardian_impact_timer = maxf(0.0, guardian_impact_timer - delta)
 	_animate_climb(delta, physical_speed)
+	if is_instance_valid(push_feedback):
+		push_feedback.update(delta, effective_push and stamina > 0.0, stamina, push_momentum, physical_speed, heroic_burst_timer > 0.0, climb_cycle)
 	var zone_index := int(distance_m / 500.0)
 	if zone_index != last_zone:
 		last_zone = zone_index
@@ -921,6 +942,8 @@ func _build_sisyphus() -> void:
 	boulder.angular_damp = 0.25
 	boulder.can_sleep = false
 	boulder.continuous_cd = true
+	# Le roulis est rendu par un pivot visuel piloté par la distance (push_feedback.gd).
+	boulder.lock_rotation = true
 	boulder.position = Vector3(0.15, 1.84, -1.15)
 	add_child(boulder)
 	var rock_collision := CollisionShape3D.new()
@@ -1452,6 +1475,10 @@ func _animate_climb(delta: float, speed: float) -> void:
 			camera_position += Vector3(sin(float(Time.get_ticks_msec()) * 0.055) * shake, cos(float(Time.get_ticks_msec()) * 0.071) * shake * 0.65, 0.0)
 		follow_camera.global_position = follow_camera.global_position.lerp(camera_position, clampf(delta * 2.5, 0.0, 1.0))
 		follow_camera.look_at_from_position(follow_camera.global_position, camera_target, Vector3.UP)
+		if is_instance_valid(push_feedback):
+			# Vibration et poussée vers l'avant appliquées après le lissage, dans le repère caméra.
+			follow_camera.global_position += follow_camera.global_transform.basis * push_feedback.get_camera_offset()
+			follow_camera.fov = 46.0 + push_feedback.get_fov_offset()
 	if is_instance_valid(zone):
 		zone.recycle_landmarks(rock_position.z)
 
@@ -2418,6 +2445,8 @@ func _apply_display_settings() -> void:
 	if is_instance_valid(sfx_player):
 		var volume_values := [-80.0, -18.0, -10.0, -4.0]
 		sfx_player.volume_db = volume_values[clampi(audio_volume_step, 0, 3)]
+		if is_instance_valid(push_feedback):
+			push_feedback.set_volume_db(volume_values[clampi(audio_volume_step, 0, 3)])
 	if DisplayServer.get_name() != "headless":
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen_enabled else DisplayServer.WINDOW_MODE_WINDOWED)
 	_refresh_settings_ui()
@@ -2446,6 +2475,8 @@ func _set_pause_state(paused: bool) -> void:
 		boulder.freeze = game_paused
 	if is_instance_valid(dust_particles) and game_paused:
 		dust_particles.emitting = false
+	if is_instance_valid(push_feedback) and game_paused:
+		push_feedback.silence()
 	if is_instance_valid(pause_panel):
 		pause_panel.visible = game_paused and (not is_instance_valid(settings_panel) or not settings_panel.visible)
 	if is_instance_valid(settings_panel) and not game_paused:
@@ -2843,7 +2874,10 @@ func _activate_heroic_burst() -> void:
 	stamina -= 25.0
 	heroic_burst_timer = 5.0
 	heroic_burst_cooldown = 35.0
-	_play_sfx(_create_tone(180.0, 0.32, 0.42))
+	if is_instance_valid(push_feedback):
+		push_feedback.on_heroic_burst()
+	else:
+		_play_sfx(_create_tone(180.0, 0.32, 0.42))
 	_update_ui()
 	_save_game()
 
@@ -2935,8 +2969,14 @@ func _update_ui() -> void:
 		guardian_status_label.text = str(guardian_status.get("text", "GARDIENS"))
 		guardian_progress_bar.value = float(guardian_status.get("progress", 0.0))
 	var is_push_effective := (active_push or heroic_burst_timer > 0.0) and stamina > 0.0 and (not is_instance_valid(event_panel) or not event_panel.visible)
-	if is_push_effective:
-		push_status_label.text = "POUSSÉE ACTIVE — effort accéléré"
+	if is_push_effective and heroic_burst_timer > 0.0:
+		push_status_label.text = "SURSAUT HÉROÏQUE — la pierre cède"
+		push_status_label.add_theme_color_override("font_color", Color("ffe08a"))
+	elif is_push_effective and stamina < 18.0:
+		push_status_label.text = "À BOUT DE FORCES — le rocher va glisser"
+		push_status_label.add_theme_color_override("font_color", Color("e08a5c"))
+	elif is_push_effective:
+		push_status_label.text = "POUSSÉE ACTIVE — " + ("plein élan" if push_momentum >= 75.0 else ("élan croissant" if push_momentum >= 30.0 else "la pierre résiste"))
 		push_status_label.add_theme_color_override("font_color", Color("e6a56d"))
 	elif stamina <= 0.0:
 		push_status_label.text = "ÉPUISÉ — récupération en cours"
@@ -3206,6 +3246,7 @@ func _perform_prestige() -> void:
 		boulder.angular_velocity = Vector3.ZERO
 		boulder.sleeping = false
 		last_boulder_z = -1.15
+		boulder_peak_z = -1.15
 	physical_speed = 0.0
 	effort = 0.0
 	knowledge = 0.0
@@ -3505,6 +3546,7 @@ func _load_game() -> void:
 			break
 	if parsed.is_empty():
 		last_boulder_z = boulder.global_position.z
+		boulder_peak_z = last_boulder_z
 		return
 	if loaded_backup:
 		print("Sauvegarde principale invalide : restauration depuis le backup.")
@@ -3629,3 +3671,4 @@ func _load_game() -> void:
 	boulder.linear_velocity = Vector3.ZERO
 	boulder.angular_velocity = Vector3.ZERO
 	last_boulder_z = restored_z
+	boulder_peak_z = restored_z

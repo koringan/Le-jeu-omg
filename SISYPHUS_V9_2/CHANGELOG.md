@@ -1,3 +1,12 @@
+# V15.3 — Sensation de poussée
+- Nouveau module `scripts/push_feedback.gd` : retours sonores et visuels de la poussée, sans toucher à l'économie.
+- Son (synthétisé, provisoire) : roulement continu du rocher selon la vitesse, pas synchronisés avec la foulée, grognement au démarrage, souffle haletant au repos, glissade, Sursaut héroïque. Suit le réglage de volume.
+- Rocher : roulis visuel proportionnel à la distance (rotation physique verrouillée), frémissement de résistance au démarrage.
+- Épuisement : quand l'endurance tombe à 0 en poussant, le rocher recule d'environ 1 m (une fois, réarmé à 30 d'endurance). La distance ne compte qu'au-delà du point le plus haut atteint, donc aucun double comptage.
+- Sisyphe : tête qui plonge dans l'effort, bras qui tremblent quand l'endurance baisse, respiration visible, affaissement à l'épuisement, gouttes de sueur, poussière à chaque pas.
+- Caméra : vibration et avancée selon l'élan, champ de vision élargi pendant le Sursaut, secousse lors d'une glissade.
+- Libellé d'état : « la pierre résiste », « élan croissant », « plein élan », « à bout de forces », « Sursaut héroïque ».
+
 # V15.2 — Numérotation, historique visuel et CI renforcée
 - Numérotation : la version suit désormais V15.x. Les commits visuels publiés après V15.1 sous les noms « V11.4 » à « V11.15 » n’ont aucun rapport avec les entrées V11.x plus bas ; ils sont regroupés dans le « Lot visuel post-V15.1 » ci-dessous.
 - Test automatique de sauvegarde : `tests/save_roundtrip_test.gd` sauvegarde une progression, la recharge dans une nouvelle instance, puis vérifie la restauration depuis le backup après corruption du fichier principal. Une sauvegarde joueur existante est mise de côté puis restaurée.
