@@ -156,6 +156,7 @@ func set_zone(index: int) -> void:
 	_rebuild_distant_ridges()
 	_rebuild_cliff_faces()
 	_rebuild_slope_rocks()
+	_rebuild_environment_dressing()
 	_rebuild_road_details()
 	print("Zone atteinte : ", z.name, " — ", z.detail)
 
@@ -820,6 +821,151 @@ func _rebuild_slope_rocks() -> void:
 	rocks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	slope_rock_root.add_child(rocks)
 
+func _rebuild_environment_dressing() -> void:
+	# La végétation et les vestiges sont instanciés : des centaines de silhouettes
+	# pour quelques appels de rendu, sans créer des milliers de Nodes.
+	for child in road_detail_root.get_children():
+		if child.name == "BiomeDressing":
+			child.queue_free()
+	var dressing := Node3D.new()
+	dressing.name = "BiomeDressing"
+	add_child(dressing)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 713000 + current_zone * 7919
+
+	var trunk_mesh := CylinderMesh.new()
+	trunk_mesh.top_radius = 0.12
+	trunk_mesh.bottom_radius = 0.25
+	trunk_mesh.height = 1.0
+	trunk_mesh.radial_segments = 10
+	var canopy_mesh := SphereMesh.new()
+	canopy_mesh.radius = 1.0
+	canopy_mesh.height = 1.75
+	canopy_mesh.radial_segments = 10
+	canopy_mesh.rings = 6
+	var shrub_mesh := SphereMesh.new()
+	shrub_mesh.radius = 1.0
+	shrub_mesh.height = 1.25
+	shrub_mesh.radial_segments = 8
+	shrub_mesh.rings = 5
+	var ruin_mesh := CylinderMesh.new()
+	ruin_mesh.top_radius = 0.12
+	ruin_mesh.bottom_radius = 0.42
+	ruin_mesh.height = 1.0
+	ruin_mesh.radial_segments = 8
+	var fallen_mesh := BoxMesh.new()
+	fallen_mesh.size = Vector3(1.0, 0.42, 0.72)
+
+	var trunks := MultiMesh.new()
+	trunks.transform_format = MultiMesh.TRANSFORM_3D
+	trunks.use_colors = true
+	trunks.mesh = trunk_mesh
+	trunks.instance_count = 112
+	var canopies := MultiMesh.new()
+	canopies.transform_format = MultiMesh.TRANSFORM_3D
+	canopies.use_colors = true
+	canopies.mesh = canopy_mesh
+	canopies.instance_count = 336
+	var shrubs := MultiMesh.new()
+	shrubs.transform_format = MultiMesh.TRANSFORM_3D
+	shrubs.use_colors = true
+	shrubs.mesh = shrub_mesh
+	shrubs.instance_count = 460
+	var ruins := MultiMesh.new()
+	ruins.transform_format = MultiMesh.TRANSFORM_3D
+	ruins.use_colors = true
+	ruins.mesh = ruin_mesh
+	ruins.instance_count = 64
+	var fallen := MultiMesh.new()
+	fallen.transform_format = MultiMesh.TRANSFORM_3D
+	fallen.use_colors = true
+	fallen.mesh = fallen_mesh
+	fallen.instance_count = 128
+
+	var wood_tint := _palette("wood")
+	var leaf_tint := _palette("foliage")
+	var stone_tint := _palette("ridge_light")
+	for tree_index in range(112):
+		var side := -1.0 if tree_index % 2 == 0 else 1.0
+		var world_z := rng.randf_range(-11850.0, 50.0)
+		var x := side * rng.randf_range(10.0, 29.5)
+		var ground_y := _terrain_height_at(x, world_z)
+		var tree_scale := rng.randf_range(0.78, 1.48)
+		var yaw := rng.randf_range(0.0, TAU)
+		var trunk_basis := Basis.IDENTITY.scaled(Vector3(tree_scale, 2.45 * tree_scale, tree_scale)).rotated(Vector3.UP, yaw)
+		trunks.set_instance_transform(tree_index, Transform3D(trunk_basis, Vector3(x, ground_y + 1.22 * tree_scale, world_z)))
+		var bark_tone := rng.randf_range(0.78, 1.12)
+		trunks.set_instance_color(tree_index, Color(wood_tint.r * bark_tone, wood_tint.g * bark_tone, wood_tint.b * bark_tone, 1.0))
+		for canopy_index in range(3):
+			var instance_index := tree_index * 3 + canopy_index
+			var angle := float(canopy_index) * TAU / 3.0 + yaw
+			var canopy_scale := rng.randf_range(0.78, 1.16) * tree_scale
+			var offset := Vector3(cos(angle) * 0.48, rng.randf_range(2.15, 2.85) * tree_scale, sin(angle) * 0.42)
+			var canopy_basis := Basis.IDENTITY.scaled(Vector3(1.0, 0.82, 0.92) * canopy_scale).rotated(Vector3.UP, yaw)
+			canopies.set_instance_transform(instance_index, Transform3D(canopy_basis, Vector3(x, ground_y, world_z) + offset))
+			var leaf_tone := rng.randf_range(0.72, 1.18)
+			canopies.set_instance_color(instance_index, Color(leaf_tint.r * leaf_tone, leaf_tint.g * leaf_tone, leaf_tint.b * leaf_tone, 1.0))
+
+	for index in range(shrubs.instance_count):
+		var side := -1.0 if index % 2 == 0 else 1.0
+		var world_z := rng.randf_range(-11900.0, 80.0)
+		var x := side * rng.randf_range(7.8, 33.5)
+		var ground_y := _terrain_height_at(x, world_z)
+		var scale := Vector3(rng.randf_range(0.42, 1.05), rng.randf_range(0.38, 0.78), rng.randf_range(0.42, 1.0))
+		var basis := Basis.IDENTITY.scaled(scale).rotated(Vector3.UP, rng.randf_range(0.0, TAU))
+		shrubs.set_instance_transform(index, Transform3D(basis, Vector3(x, ground_y + 0.28 * scale.y, world_z)))
+		var tone := rng.randf_range(0.68, 1.2)
+		shrubs.set_instance_color(index, Color(leaf_tint.r * tone, leaf_tint.g * tone, leaf_tint.b * tone, 1.0))
+
+	for index in range(ruins.instance_count):
+		var side := -1.0 if index % 2 == 0 else 1.0
+		var world_z := rng.randf_range(-11800.0, 0.0)
+		var x := side * rng.randf_range(8.5, 31.0)
+		var ground_y := _terrain_height_at(x, world_z)
+		var height := rng.randf_range(1.8, 4.8)
+		var scale := Vector3(rng.randf_range(0.72, 1.25), height, rng.randf_range(0.72, 1.25))
+		var basis := Basis.IDENTITY.scaled(scale).rotated(Vector3.UP, rng.randf_range(0.0, TAU))
+		ruins.set_instance_transform(index, Transform3D(basis, Vector3(x, ground_y + height * 0.5, world_z)))
+		var tone := rng.randf_range(0.78, 1.16)
+		ruins.set_instance_color(index, Color(stone_tint.r * tone, stone_tint.g * tone, stone_tint.b * tone, 1.0))
+
+	for index in range(fallen.instance_count):
+		var side := -1.0 if index % 2 == 0 else 1.0
+		var world_z := rng.randf_range(-11900.0, 70.0)
+		var x := side * rng.randf_range(8.0, 32.5)
+		var ground_y := _terrain_height_at(x, world_z)
+		var scale := Vector3(rng.randf_range(0.8, 2.2), rng.randf_range(0.7, 1.5), rng.randf_range(0.8, 2.0))
+		var basis := Basis.IDENTITY.scaled(scale).rotated(Vector3.UP, rng.randf_range(0.0, TAU))
+		fallen.set_instance_transform(index, Transform3D(basis, Vector3(x, ground_y + 0.18 * scale.y, world_z)))
+		var tone := rng.randf_range(0.72, 1.12)
+		fallen.set_instance_color(index, Color(stone_tint.r * tone, stone_tint.g * tone, stone_tint.b * tone, 1.0))
+
+	for entry in [
+		{"multi":trunks, "name":"AncientTreeTrunks", "material":_shared_material("wood"), "shadow":true},
+		{"multi":canopies, "name":"OliveCanopies", "material":_shared_material("foliage"), "shadow":false},
+		{"multi":shrubs, "name":"DrySlopeShrubs", "material":_shared_material("foliage"), "shadow":false},
+		{"multi":ruins, "name":"BrokenHilltopSteles", "material":_shared_material("stone"), "shadow":true},
+		{"multi":fallen, "name":"ScatteredRuinBlocks", "material":_shared_material("ridge_light"), "shadow":false}
+	]:
+		var instance := MultiMeshInstance3D.new()
+		instance.name = str(entry.name)
+		instance.multimesh = entry.multi
+		instance.material_override = entry.material
+		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if bool(entry.shadow) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		dressing.add_child(instance)
+
+	# Des foyers espacés ponctuent la route sans multiplier les sources lumineuses.
+	for fire_index in range(12):
+		var world_z := -180.0 - float(fire_index) * 930.0
+		var side := -1.0 if fire_index % 2 == 0 else 1.0
+		var x := side * 5.15
+		var fire := Node3D.new()
+		fire.name = "RoadsideBrazier_%02d" % fire_index
+		fire.position = Vector3(x, _terrain_height_at(x, world_z), world_z)
+		dressing.add_child(fire)
+		_add_brazier(fire, Vector3.ZERO)
+
+
 func _build_biome_texture(zone_index: int) -> Texture2D:
 	# Small deterministic grayscale texture; the material palette supplies each biome tint.
 	var noise := FastNoiseLite.new()
@@ -955,7 +1101,7 @@ func _add_brazier(parent: Node3D, local_position: Vector3) -> void:
 	parent.add_child(bowl)
 	var ember := GPUParticles3D.new()
 	ember.name = "LivingBrazierFlame"
-	ember.amount = 18
+	ember.amount = 12
 	ember.lifetime = 0.9
 	ember.explosiveness = 0.0
 	ember.emitting = true
