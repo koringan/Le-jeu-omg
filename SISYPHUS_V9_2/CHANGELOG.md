@@ -1,3 +1,16 @@
+# V15.10 — Les Fatalités et la Révolte (lot 3/4 de la refonte progression)
+- Nouveau module `scripts/fates.gd` : les dieux ne donnent plus, ils imposent. Cinq Fatalités actives dès le départ, chacune brisable en 5 rangs avec la **Révolte** (coûts 3, 6, 12, 24, 48) :
+  - Zeus, *Le Jugement* : la foudre frappe pendant la poussée (toutes les 40 s au départ), fait reculer le rocher et coupe l'élan de moitié. Chaque rang l'espace et l'affaiblit.
+  - Héra, *Le Poids* : le rocher pèse 6 % de plus par zone franchie.
+  - Hadès, *La Lassitude* : endurance maximale −25 %.
+  - Hermès, *L'Oubli* : chaque rang garde 4 % de Foi à l'Offrande.
+  - Thanatos, *La Chute* : chaque rang fait repartir le rocher 150 m plus haut après la redescente.
+- La Révolte se gagne quand les dieux font choir le rocher au sommet (V15.9) : floor(√(hauteur / 25)), soit 4 au premier sommet et 10 à 2 500 m. Le HUD et le panneau montrent ce que rapportera le prochain sommet.
+- Quand les 25 rangs sont brisés, les dieux se lassent : bandeau et Chronique « L'Ennui des dieux ».
+- Panthéon, spécialisations, pactes, reliques et doctrines ne sont plus proposés : leurs effets déjà acquis restent actifs. Migration : chaque ascension passée donne 5 Révolte.
+- Section « Les Fatalités » dans le panneau de l'arbre (touche K). Le bouton de prestige s'appelle maintenant « Offrande ».
+- `tests/progression_test.gd` couvre la Révolte au sommet, les rangs brisés, leurs effets et la sauvegarde.
+
 # V15.9 — Le sommet, la chute, la redescente (lot 2 de la refonte « Ennui des dieux »)
 - Nouveau module `scripts/ascent_cycle.gd` : chaque montagne a un sommet (600, 1 000, 1 600, 2 500, 4 000, 6 000, 9 000, 13 000, 18 000, 25 000, 32 000 m, puis +8 000 m).
 - Au sommet : bandeau « les dieux font choir le rocher », +25 % de la Foi de la montée, ligne de Chronique. Le rocher dévale en 4,5 s pendant que Sisyphe regarde du sommet.

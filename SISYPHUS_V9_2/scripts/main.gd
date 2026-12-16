@@ -36,6 +36,7 @@ const SlopeProfile = preload("res://scripts/slope_profile.gd")
 const AscentCycle = preload("res://scripts/ascent_cycle.gd")
 const Progression = preload("res://scripts/progression.gd")
 const Forge = preload("res://scripts/forge.gd")
+const Fates = preload("res://scripts/fates.gd")
 
 var zone
 var events
@@ -58,6 +59,13 @@ var tools: Dictionary = Forge.empty_tools()
 var amulet := ""
 var forge_button_refs: Dictionary = {}
 var amulet_button_refs: Dictionary = {}
+var fate_ranks: Dictionary = Fates.empty_ranks()
+var revolt := 0
+var revolt_spent := 0
+var gods_bored := false
+var lightning_timer := 0.0
+var fate_button_refs: Dictionary = {}
+var fates_status_label: Label
 var tree_branch_panels: Array[PanelContainer] = []
 var last_zone := -1
 var sisyphus: Node3D
@@ -418,6 +426,9 @@ func _begin_fall() -> void:
 	boulder.freeze = true
 	var summit_faith := reached * _faith_per_meter(0.0, false) * AscentCycle.SUMMIT_FAITH_SHARE
 	effort += summit_faith
+	var revolt_gained := Fates.revolt_for_height(reached)
+	revolt += revolt_gained
+	chronicle_entries.append("%.0f m — Le rocher retombe. Sisyphe redescend, plus révolté : +%d Révolte." % [reached, revolt_gained])
 	chronicle_entries.append("%.0f m — Sommet n°%d atteint. Les dieux poussent le rocher dans le vide. +%s Foi. Tu redescends le chercher." % [reached, summit_count, Progression.format_amount(summit_faith) if summit_faith >= 10000.0 else "%.0f" % summit_faith])
 	if is_instance_valid(guardian_banner_label):
 		guardian_banner_label.text = "SOMMET N°%d — LES DIEUX FONT CHOIR LE ROCHER" % summit_count
@@ -473,7 +484,8 @@ func _end_descent() -> void:
 	_clear_descent_shards()
 	ascent_phase = "climb"
 	phase_timer = 0.0
-	var start_z := BOULDER_START_Z
+	# Thanatos — La Chute : chaque rang brisé arrête le rocher plus haut.
+	var start_z := BOULDER_START_Z - minf(Fates.fall_floor(fate_ranks), distance_m) * WORLD_Z_PER_METER
 	boulder.global_position = Vector3(0.15, _surface_y(start_z) + 0.95, start_z)
 	boulder.linear_velocity = Vector3.ZERO
 	boulder.angular_velocity = Vector3.ZERO
@@ -538,6 +550,8 @@ func _process(delta: float) -> void:
 	var effective_push := ascent_phase == "climb" and (active_push or heroic_burst_timer > 0.0) and stamina > 0.0 and (not is_instance_valid(event_panel) or not event_panel.visible)
 	heroic_burst_timer = maxf(0.0, heroic_burst_timer - delta)
 	heroic_burst_cooldown = maxf(0.0, heroic_burst_cooldown - delta)
+	stamina = minf(stamina, _max_stamina())
+	_process_lightning(delta, effective_push)
 	if effective_push:
 		push_momentum = minf(100.0, push_momentum + (36.0 if heroic_burst_timer > 0.0 else 24.0) * Progression.momentum_gain_multiplier(upgrade_levels) * Forge.momentum_gain_multiplier(amulet) * delta)
 	else:
@@ -1983,7 +1997,7 @@ func _build_ui() -> void:
 	upgrade_panel.add_child(conversion_fragments_button)
 	_build_skill_tree(ui_root)
 	prestige_button = Button.new()
-	prestige_button.text = "Offrande aux dieux"
+	prestige_button.text = "Offrande"
 	prestige_button.pressed.connect(_perform_prestige)
 	prestige_button.visible = false
 	upgrade_panel.add_child(prestige_button)
@@ -2259,6 +2273,7 @@ func _divine_pact_resonance_name() -> String:
 func _active_force_multiplier() -> float:
 	var result := _biome_active_multiplier()
 	result *= Forge.active_force_multiplier(tools)
+	result *= Fates.weight_multiplier(fate_ranks, int(distance_m / 500.0))
 	result *= 1.0 + float(ascension_legacy["champion"]) * 0.025 + float(ascension_legacy["oracle"]) * 0.01
 	if specialization == "champion":
 		result *= 1.20
@@ -2284,6 +2299,7 @@ func _active_force_multiplier() -> float:
 func _passive_force_multiplier() -> float:
 	var result := _biome_passive_multiplier()
 	result *= Progression.passive_force_multiplier(upgrade_levels)
+	result *= Fates.weight_multiplier(fate_ranks, int(distance_m / 500.0))
 	result *= 1.0 + float(ascension_legacy["engineer"]) * 0.025 + float(ascension_legacy["oracle"]) * 0.01
 	if specialization == "engineer":
 		result *= 1.20
@@ -2448,9 +2464,38 @@ func _build_skill_tree(layer: Control) -> void:
 		amulet_button.pressed.connect(_choose_amulet.bind(str(amulet_key)))
 		amulet_row.add_child(amulet_button)
 		amulet_button_refs[str(amulet_key)] = amulet_button
+	var fates_heading := Label.new()
+	fates_heading.text = "LES FATALITÉS — ce que les dieux ont décrété · brise-les avec la Révolte"
+	fates_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	fates_heading.add_theme_font_size_override("font_size", 16)
+	fates_heading.add_theme_color_override("font_color", Color("e07a5c"))
+	root.add_child(fates_heading)
+	var fates_row := HBoxContainer.new()
+	fates_row.add_theme_constant_override("separation", 8)
+	root.add_child(fates_row)
+	for god in Fates.GODS.keys():
+		var fate_button := Button.new()
+		fate_button.custom_minimum_size = Vector2(0, 150)
+		fate_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		fate_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		fate_button.add_theme_font_size_override("font_size", 11)
+		fate_button.add_theme_stylebox_override("normal", _ui_button_style(Color(0.22, 0.07, 0.05, 0.95), Color("a3442f")))
+		fate_button.pressed.connect(_break_fate.bind(str(god)))
+		fates_row.add_child(fate_button)
+		fate_button_refs[str(god)] = fate_button
+	fates_status_label = Label.new()
+	fates_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	fates_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	fates_status_label.add_theme_color_override("font_color", Color("f0b49a"))
+	root.add_child(fates_status_label)
+	# Anciens systèmes (panthéon, spécialisations, pactes, reliques, doctrines) :
+	# leurs effets déjà acquis restent actifs, mais ils ne sont plus proposés.
+	var legacy_box := VBoxContainer.new()
+	legacy_box.visible = false
+	root.add_child(legacy_box)
 	var pantheon_row := HBoxContainer.new()
 	pantheon_row.add_theme_constant_override("separation", 12)
-	root.add_child(pantheon_row)
+	legacy_box.add_child(pantheon_row)
 	_add_skill_branch(pantheon_row, "PANTHÉON — ce que les dieux concèdent encore", "Faveur divine. Ces dons deviendront des Fatalités à briser.", [
 		{"key":"divine_zeus", "name":"Foudre de Zeus", "icon":"ϟ", "detail":"+0,45 force active / niveau"},
 		{"key":"divine_athena", "name":"Sagesse d’Athéna", "icon":"✦", "detail":"+0,05 savoir / seconde"},
@@ -2460,10 +2505,10 @@ func _build_skill_tree(layer: Control) -> void:
 	specialization_heading.text = "CHOISIS TA SPÉCIALISATION — déblocage à 500 m, un choix par ascension"
 	specialization_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	specialization_heading.add_theme_color_override("font_color", Color("e0c18f"))
-	root.add_child(specialization_heading)
+	legacy_box.add_child(specialization_heading)
 	var specialization_row := HBoxContainer.new()
 	specialization_row.add_theme_constant_override("separation", 6)
-	root.add_child(specialization_row)
+	legacy_box.add_child(specialization_row)
 	var specialization_data := [
 		{"key":"champion", "name":"CHAMPION", "detail":"+20 % poussée · +15 % récupération"},
 		{"key":"engineer", "name":"INGÉNIEUR", "detail":"+20 % force automatique"},
@@ -2482,22 +2527,22 @@ func _build_skill_tree(layer: Control) -> void:
 	legacy_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	legacy_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	legacy_status_label.add_theme_color_override("font_color", Color("c9b58e"))
-	root.add_child(legacy_status_label)
+	legacy_box.add_child(legacy_status_label)
 	pantheon_devotion_label = Label.new()
 	pantheon_devotion_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	pantheon_devotion_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	pantheon_devotion_label.add_theme_color_override("font_color", Color("e0c18f"))
-	root.add_child(pantheon_devotion_label)
+	legacy_box.add_child(pantheon_devotion_label)
 	apotheosis_status_label = Label.new()
 	apotheosis_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	apotheosis_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	apotheosis_status_label.add_theme_color_override("font_color", Color("f0d7a1"))
-	root.add_child(apotheosis_status_label)
+	legacy_box.add_child(apotheosis_status_label)
 	specialization_trial_label = Label.new()
 	specialization_trial_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	specialization_trial_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	specialization_trial_label.add_theme_color_override("font_color", Color("e2c58d"))
-	root.add_child(specialization_trial_label)
+	legacy_box.add_child(specialization_trial_label)
 	ascension_history_label = Label.new()
 	ascension_history_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	ascension_history_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -2507,15 +2552,15 @@ func _build_skill_tree(layer: Control) -> void:
 	specialization_mastery_button.custom_minimum_size = Vector2(0, 58)
 	specialization_mastery_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	specialization_mastery_button.pressed.connect(_buy_specialization_mastery)
-	root.add_child(specialization_mastery_button)
+	legacy_box.add_child(specialization_mastery_button)
 	var pact_heading := Label.new()
 	pact_heading.text = "PACTE DIVIN — après le premier prestige · un pacte par ascension · coût : 3 faveurs"
 	pact_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	pact_heading.add_theme_color_override("font_color", Color("e0c18f"))
-	root.add_child(pact_heading)
+	legacy_box.add_child(pact_heading)
 	var pact_row := HBoxContainer.new()
 	pact_row.add_theme_constant_override("separation", 8)
-	root.add_child(pact_row)
+	legacy_box.add_child(pact_row)
 	for pact_key in ["zeus", "athena", "hephaestus"]:
 		var pact_button := Button.new()
 		pact_button.custom_minimum_size = Vector2(0, 76)
@@ -2526,15 +2571,15 @@ func _build_skill_tree(layer: Control) -> void:
 	divine_pact_status = Label.new()
 	divine_pact_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	divine_pact_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	root.add_child(divine_pact_status)
+	legacy_box.add_child(divine_pact_status)
 	var relic_heading := Label.new()
 	relic_heading.text = "RELIQUES ÉTERNELLES — déblocage après le premier prestige · bonus permanents"
 	relic_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	relic_heading.add_theme_color_override("font_color", Color("e0c18f"))
-	root.add_child(relic_heading)
+	legacy_box.add_child(relic_heading)
 	var relic_row := HBoxContainer.new()
 	relic_row.add_theme_constant_override("separation", 8)
-	root.add_child(relic_row)
+	legacy_box.add_child(relic_row)
 	for relic_key in ["laurel", "hourglass", "tablet"]:
 		var relic_button := Button.new()
 		relic_button.custom_minimum_size = Vector2(0, 72)
@@ -2546,20 +2591,20 @@ func _build_skill_tree(layer: Control) -> void:
 	divine_trial_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	divine_trial_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	divine_trial_status.add_theme_font_size_override("font_size", 11)
-	root.add_child(divine_trial_status)
+	legacy_box.add_child(divine_trial_status)
 	synergy_status = Label.new()
 	synergy_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	synergy_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	synergy_status.add_theme_font_size_override("font_size", 11)
-	root.add_child(synergy_status)
+	legacy_box.add_child(synergy_status)
 	var doctrine_heading := Label.new()
 	doctrine_heading.text = "DOCTRINE D’AUTOMATISATION — choix unique à partir de 1 500 m"
 	doctrine_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	doctrine_heading.add_theme_color_override("font_color", Color("e0c18f"))
-	root.add_child(doctrine_heading)
+	legacy_box.add_child(doctrine_heading)
 	var doctrine_row := HBoxContainer.new()
 	doctrine_row.add_theme_constant_override("separation", 8)
-	root.add_child(doctrine_row)
+	legacy_box.add_child(doctrine_row)
 	for doctrine_key in ["traction", "archive", "cooperative"]:
 		var doctrine_button := Button.new()
 		doctrine_button.custom_minimum_size = Vector2(0, 88)
@@ -2859,7 +2904,78 @@ func _upgrade_lock_reason(key: String) -> String:
 	return Progression.lock_reason(upgrade_levels, key)
 
 func _max_stamina() -> float:
-	return Progression.max_stamina(upgrade_levels)
+	return Progression.max_stamina(upgrade_levels) * Fates.stamina_multiplier(fate_ranks)
+
+func _available_revolt() -> int:
+	return revolt - revolt_spent
+
+func _show_banner(text: String, duration: float) -> void:
+	if not is_instance_valid(guardian_banner_label):
+		return
+	guardian_banner_label.text = text
+	guardian_banner_label.visible = true
+	guardian_banner_timer = duration
+
+# Zeus — Le Jugement : la foudre frappe pendant la poussée.
+func _process_lightning(delta: float, pushing: bool) -> void:
+	var interval := Fates.lightning_interval(fate_ranks)
+	if interval <= 0.0 or not pushing or not is_instance_valid(boulder):
+		return
+	lightning_timer += delta
+	if lightning_timer < interval:
+		return
+	lightning_timer = 0.0
+	var uphill := Vector3(0.0, CLIMB_SLOPE, -1.0).normalized()
+	boulder.apply_central_impulse(-uphill * Fates.lightning_impulse(fate_ranks) * _rollback_multiplier())
+	push_momentum *= 0.5
+	if is_instance_valid(push_feedback):
+		push_feedback.on_boulder_slip()
+	_play_sfx(_create_tone(70.0, 0.45, 0.5))
+	_show_banner("ϟ LE JUGEMENT DE ZEUS — le rocher recule", 2.2)
+
+func _break_fate(god: String) -> void:
+	if game_paused or not Fates.GODS.has(god):
+		return
+	var cost := Fates.break_cost(fate_ranks, god)
+	if cost < 0 or _available_revolt() < cost:
+		return
+	revolt_spent += cost
+	fate_ranks[god] = Fates.rank_of(fate_ranks, god) + 1
+	var data: Dictionary = Fates.GODS[god]
+	var rank := int(fate_ranks[god])
+	if rank >= Fates.MAX_RANK:
+		chronicle_entries.append("%.0f m — %s est brisée. %s se détourne." % [distance_m, data.name, data.god])
+		_show_banner("%s BRISÉE" % str(data.name).to_upper(), 3.0)
+	else:
+		chronicle_entries.append("%.0f m — %s se fissure (%d/%d). %s serre les dents." % [distance_m, data.name, rank, Fates.MAX_RANK, data.god])
+	if Fates.all_broken(fate_ranks) and not gods_bored:
+		gods_bored = true
+		chronicle_entries.append("%.0f m — Les dieux se sont lassés. Le rocher n’appartient plus qu’à Sisyphe." % distance_m)
+		_show_banner("L’ENNUI DES DIEUX — ils ne regardent plus. Le rocher est à toi.", 8.0)
+	_play_sfx(prestige_sfx)
+	_update_ui()
+	_save_game()
+
+func _refresh_fates_ui() -> void:
+	for god_variant in fate_button_refs.keys():
+		var god := str(god_variant)
+		var button := fate_button_refs[god] as Button
+		if not is_instance_valid(button):
+			continue
+		var data: Dictionary = Fates.GODS[god]
+		var rank := Fates.rank_of(fate_ranks, god)
+		var cost := Fates.break_cost(fate_ranks, god)
+		var bar := "■".repeat(rank) + "□".repeat(Fates.MAX_RANK - rank)
+		if cost < 0:
+			button.text = "%s  %s — %s\n%s\nBRISÉE" % [data.icon, data.god, data.name, bar]
+		else:
+			button.text = "%s  %s — %s\n%s\n%s\n%s\nBriser : %d Révolte" % [data.icon, data.god, data.name, bar, data.curse, data.broken, cost]
+		button.disabled = cost < 0 or _available_revolt() < cost
+		button.self_modulate = Color(1.0, 0.86, 0.5) if cost < 0 else (Color(1.0, 0.97, 0.88) if not button.disabled else Color(0.85, 0.72, 0.68))
+	if is_instance_valid(fates_status_label):
+		var next_gain := Fates.revolt_for_height(current_summit_m())
+		var ending := "\nL’ENNUI DES DIEUX — ils ne regardent plus." if gods_bored else ""
+		fates_status_label.text = "Révolte disponible : %d    ·    Rangs brisés : %d / %d    ·    Quand les dieux feront choir le rocher au prochain sommet : +%d Révolte%s" % [_available_revolt(), Fates.total_broken_ranks(fate_ranks), Fates.MAX_RANK * Fates.GODS.size(), next_gain, ending]
 
 func _faith_per_meter(momentum: float, pushing: bool) -> float:
 	return Progression.faith_per_meter_multiplier(upgrade_levels, momentum, pushing) * Forge.faith_multiplier(amulet)
@@ -3332,7 +3448,7 @@ func _update_ui() -> void:
 				var mastery_mark := " · maîtrise" if bool(record.get("mastery", false)) else ""
 				history_lines.append("#%d · %.0f m · %s%s · %s · %d infra · %d gardiens" % [int(record.get("number", 0)), float(record.get("distance", 0.0)), spec_name, mastery_mark, doctrine_name, int(record.get("infrastructure", 0)), int(record.get("guardian_count", 0))])
 		ascension_history_label.text = "\n".join(history_lines)
-	ui_label.text = "SISYPHE\nDistance : %.1f m\nVitesse : %.2f m/s\nFoi : %s (+%.1f/s)\nSavoir : %.1f (+%.2f/s)\nÉclats : %d\nFaveur divine : %d\n%s" % [distance_m, physical_speed, Progression.format_amount(effort) if effort >= 10000.0 else "%.1f" % effort, _passive_faith(), knowledge, passive_knowledge, stone_fragments, divine_favor, offline_summary]
+	ui_label.text = "SISYPHE\nDistance : %.1f m\nVitesse : %.2f m/s\nFoi : %s (+%.1f/s)\nSavoir : %.1f (+%.2f/s)\nÉclats : %d\nRévolte : %d (sommet : +%d)\n%s" % [distance_m, physical_speed, Progression.format_amount(effort) if effort >= 10000.0 else "%.1f" % effort, _passive_faith(), knowledge, passive_knowledge, stone_fragments, _available_revolt(), Fates.revolt_for_height(current_summit_m()), offline_summary]
 	stamina_bar.max_value = _max_stamina()
 	stamina_bar.value = stamina
 	if is_instance_valid(heroic_burst_button):
@@ -3434,12 +3550,13 @@ func _update_ui() -> void:
 	if is_instance_valid(prestige_button):
 		prestige_button.visible = distance_m >= 2000.0
 		prestige_button.disabled = distance_m < 2000.0
-		prestige_button.text = "Offrande — gagner %d faveur divine" % maxi(1, int(floor(sqrt(distance_m / 1000.0))))
+		prestige_button.text = "Offrande — tout recommencer · +%d faveur" % maxi(1, int(floor(sqrt(distance_m / 1000.0))))
 	for key_variant in upgrade_button_refs.keys():
 		_refresh_tree_button(upgrade_button_refs[key_variant] as Button, str(key_variant), false)
 	for key_variant in quick_button_refs.keys():
 		_refresh_tree_button(quick_button_refs[key_variant] as Button, str(key_variant), true)
 	_refresh_forge_ui()
+	_refresh_fates_ui()
 	if is_instance_valid(skill_tree_status):
 		var unlocked := 0
 		var ranks := 0
@@ -3662,7 +3779,7 @@ func _perform_prestige() -> void:
 	cycle_peak_z = -1.15
 	memory_active = false
 	physical_speed = 0.0
-	var kept_faith := effort * minf(0.4, Progression.faith_kept_on_prestige(upgrade_levels) + Forge.faith_kept_bonus(amulet))
+	var kept_faith := effort * minf(0.6, Progression.faith_kept_on_prestige(upgrade_levels) + Forge.faith_kept_bonus(amulet) + Fates.faith_kept(fate_ranks))
 	if kept_faith > 0.0:
 		chronicle_entries.append("%.0f m — Mémoire du rocher : %s Foi survit à l’Offrande." % [distance_m, Progression.format_amount(kept_faith)])
 	effort = kept_faith
@@ -3698,7 +3815,7 @@ func _perform_prestige() -> void:
 		zone.set_zone(0)
 		zone.reset_guardians()
 		_apply_zone_atmosphere(0)
-	offline_summary = "Ascension #%d — les dieux ont fait choir le rocher. Faveur divine : +%d. Gardiens vaincus : %d/4." % [ascension_count, gained, int(ascension_record.get("guardian_count", 0))]
+	offline_summary = "Ascension #%d — Offrande accomplie. Faveur : +%d." % [ascension_count, gained]
 	_play_sfx(prestige_sfx)
 	_update_ui()
 	_save_game()
@@ -3923,7 +4040,7 @@ func _choose_event(event_id: int, choice_index: int) -> void:
 	_save_game()
 
 func _save_game() -> void:
-	var data := {"divine_pact": divine_pact, "ascension_count": ascension_count, "ascension_legacy": ascension_legacy, "ascension_records": ascension_records, "divine_relics": divine_relics, "divine_trials_claimed": divine_trials_claimed, "mountain_trials_claimed": mountain_trials_claimed, "guardian_trials_claimed": guardian_trials_claimed, "guardian_trial_baselines": guardian_trial_baselines, "upgrade_purchase_mode": upgrade_purchase_mode, "pantheon_devotion": pantheon_devotion, "apotheosis_claimed": apotheosis_claimed, "lifetime_knowledge_generated": lifetime_knowledge_generated, "lifetime_active_push_seconds": lifetime_active_push_seconds, "lifetime_stamina_recovered": lifetime_stamina_recovered, "lifetime_high_momentum_seconds": lifetime_high_momentum_seconds, "tutorial_seen": tutorial_seen, "shadows_enabled": shadows_enabled, "fullscreen_enabled": fullscreen_enabled, "audio_volume_step": audio_volume_step, "quality_preset": quality_preset, "fps_cap": fps_cap, "heroic_burst_cooldown": heroic_burst_cooldown, "specialization": specialization, "specialization_mastery": specialization_mastery, "automation_doctrine": automation_doctrine, "distance_m": distance_m, "summit_count": summit_count, "climb_position_m": climb_position_m(), "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "divine_favor_spent": divine_favor_spent, "divine_blessings": divine_blessings, "stone_fragments": stone_fragments, "stamina": stamina, "push_momentum": push_momentum, "upgrade_levels": upgrade_levels, "tools": tools, "amulet": amulet, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "milestones_claimed": milestone_claimed, "chronicle_entries": chronicle_entries, "saved_at": int(Time.get_unix_time_from_system())}
+	var data := {"divine_pact": divine_pact, "ascension_count": ascension_count, "ascension_legacy": ascension_legacy, "ascension_records": ascension_records, "divine_relics": divine_relics, "divine_trials_claimed": divine_trials_claimed, "mountain_trials_claimed": mountain_trials_claimed, "guardian_trials_claimed": guardian_trials_claimed, "guardian_trial_baselines": guardian_trial_baselines, "upgrade_purchase_mode": upgrade_purchase_mode, "pantheon_devotion": pantheon_devotion, "apotheosis_claimed": apotheosis_claimed, "lifetime_knowledge_generated": lifetime_knowledge_generated, "lifetime_active_push_seconds": lifetime_active_push_seconds, "lifetime_stamina_recovered": lifetime_stamina_recovered, "lifetime_high_momentum_seconds": lifetime_high_momentum_seconds, "tutorial_seen": tutorial_seen, "shadows_enabled": shadows_enabled, "fullscreen_enabled": fullscreen_enabled, "audio_volume_step": audio_volume_step, "quality_preset": quality_preset, "fps_cap": fps_cap, "heroic_burst_cooldown": heroic_burst_cooldown, "specialization": specialization, "specialization_mastery": specialization_mastery, "automation_doctrine": automation_doctrine, "distance_m": distance_m, "summit_count": summit_count, "climb_position_m": climb_position_m(), "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "divine_favor_spent": divine_favor_spent, "divine_blessings": divine_blessings, "stone_fragments": stone_fragments, "stamina": stamina, "push_momentum": push_momentum, "upgrade_levels": upgrade_levels, "tools": tools, "amulet": amulet, "fate_ranks": fate_ranks, "revolt": revolt, "revolt_spent": revolt_spent, "gods_bored": gods_bored, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "milestones_claimed": milestone_claimed, "chronicle_entries": chronicle_entries, "saved_at": int(Time.get_unix_time_from_system())}
 	var temp_path := SAVE_PATH + ".tmp"
 	var temp_file := FileAccess.open(temp_path, FileAccess.WRITE)
 	if temp_file == null:
@@ -4057,6 +4174,18 @@ func _load_game() -> void:
 	for slot in tools.keys():
 		tools[slot] = clampi(int(saved_tools.get(slot, 0)), 0, Forge.MAX_TIER)
 	amulet = str(parsed.get("amulet", ""))
+	var saved_fates: Dictionary = parsed.get("fate_ranks", {})
+	for god in fate_ranks.keys():
+		fate_ranks[god] = clampi(int(saved_fates.get(god, 0)), 0, Fates.MAX_RANK)
+	gods_bored = bool(parsed.get("gods_bored", false))
+	if parsed.has("revolt"):
+		revolt = maxi(0, int(parsed.get("revolt", 0)))
+		revolt_spent = clampi(int(parsed.get("revolt_spent", 0)), 0, revolt)
+	else:
+		# Migration V15.9 : chaque ascension passée vaut 5 Révolte (pactes, reliques,
+		# spécialisations et doctrines ne sont plus proposés).
+		revolt = maxi(0, int(parsed.get("ascension_count", 0))) * 5
+		revolt_spent = 0
 	if not Forge.AMULETS.has(amulet):
 		amulet = ""
 	if parsed.has("push_power") and parsed.has("passive_power") and parsed.has("stamina_recovery"):

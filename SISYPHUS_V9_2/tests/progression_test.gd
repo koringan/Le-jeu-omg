@@ -8,6 +8,7 @@ const SAVE_PATH := "user://sisyphus_save.json"
 const SAVE_FILES := [SAVE_PATH, SAVE_PATH + ".bak", SAVE_PATH + ".tmp"]
 const Progression = preload("res://scripts/progression.gd")
 const Forge = preload("res://scripts/forge.gd")
+const Fates = preload("res://scripts/fates.gd")
 
 var failures: Array[String] = []
 var stashed := {}
@@ -92,7 +93,25 @@ func _check_scene() -> void:
 	game._choose_amulet("olivier")
 	_expect(game.amulet == "olivier", "amulette non portée")
 	_expect(is_equal_approx(game._passive_faith() / Progression.passive_faith_per_second(game.upgrade_levels, game.distance_m), 1.25), "Rameau d'olivier : +25 % de Foi")
+	# Fatalités (V15.10) : Révolte au sommet, rangs brisés, effets.
+	_expect(Fates.revolt_for_height(2500.0) == 10, "Révolte : floor(sqrt(2500/25)) = 10")
+	var stamina_cap: float = game._max_stamina()
+	var summit: float = game.current_summit_m()
+	var revolt_before: int = game.revolt
+	game._begin_fall()
+	_expect(game.revolt == revolt_before + Fates.revolt_for_height(summit), "la chute au sommet doit rapporter de la Révolte")
+	game.revolt += 100
+	game._break_fate("hades")
+	_expect(int(game.fate_ranks["hades"]) == 1, "Lassitude non fissurée")
+	_expect(game._max_stamina() > stamina_cap, "briser Hadès doit rendre de l'endurance max")
+	for i in range(5):
+		game._break_fate("zeus")
+	_expect(is_zero_approx(Fates.lightning_interval(game.fate_ranks)), "Zeus brisé : plus de foudre")
+	_expect(not game.gods_bored, "les dieux ne doivent pas encore se lasser")
 	# Sauvegarde / rechargement des nouveaux nœuds.
+	var expected_fates: Dictionary = game.fate_ranks.duplicate()
+	var expected_revolt: int = game.revolt
+	var expected_spent: int = game.revolt_spent
 	var expected_tools: Dictionary = game.tools.duplicate()
 	var expected_amulet: String = game.amulet
 	var expected: Dictionary = game.upgrade_levels.duplicate()
@@ -106,6 +125,8 @@ func _check_scene() -> void:
 	for slot in expected_tools.keys():
 		_expect(int(second.tools[slot]) == int(expected_tools[slot]), "outil %s perdu au rechargement" % slot)
 	_expect(second.amulet == expected_amulet, "amulette perdue au rechargement")
+	_expect(second.fate_ranks == expected_fates, "Fatalités perdues au rechargement")
+	_expect(second.revolt == expected_revolt and second.revolt_spent == expected_spent, "Révolte perdue au rechargement")
 	# Mémoire du rocher : une part de Foi survit à l'Offrande.
 	second.distance_m = 2500.0
 	second.effort = 10000.0
