@@ -69,9 +69,11 @@ func build(_parent: Node) -> void:
 	_build_path_details(path)
 	var mountain := MeshInstance3D.new()
 	var mountain_mesh := BoxMesh.new()
-	mountain_mesh.size = Vector3(48, 24, 12000)
+	# Masse rocheuse profonde : son plateau supérieur reste sous la surface
+	# sculptée et ferme le dessous des falaises sans traverser la route.
+	mountain_mesh.size = Vector3(84, 60, 12000)
 	mountain.mesh = mountain_mesh
-	mountain.position = path.position - Vector3(0, 12.6, 0)
+	mountain.position = path.position - Vector3(0, 37.7, 0)
 	mountain.rotation = path.rotation
 	mountain.material_override = terrain_material
 	add_child(mountain)
@@ -156,6 +158,7 @@ func set_zone(index: int) -> void:
 	_add_monumental_gate()
 	_rebuild_distant_ridges()
 	_rebuild_cliff_faces()
+	_rebuild_cliff_skirts()
 	_rebuild_slope_rocks()
 	_rebuild_environment_dressing()
 	_rebuild_road_details()
@@ -784,6 +787,74 @@ func _rebuild_cliff_faces() -> void:
 	terrain_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	terrain_mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	cliff_root.add_child(terrain_mesh)
+
+func _rebuild_cliff_skirts() -> void:
+	# Ferme les bords de la nappe de terrain et les raccorde à la masse rocheuse
+	# située sous la montagne. La géométrie suit le même profil que le plateau.
+	for child in cliff_root.get_children():
+		if child.name == "RockyCliffSkirts":
+			child.queue_free()
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var light_tint := _palette("ridge_light")
+	var dark_tint := _palette("dark")
+	var z_steps := 505
+	var depth_steps := 6
+	var vertices_per_side := (z_steps + 1) * (depth_steps + 1)
+	for side_index in range(2):
+		var side := -1.0 if side_index == 0 else 1.0
+		var vertex_base := side_index * vertices_per_side
+		for zi in range(z_steps + 1):
+			var world_z := 120.0 - float(zi) * 24.0
+			var edge_x := side * 36.08
+			var edge_y := _terrain_vertex_height(edge_x, world_z, side, terrain_shape_noise, terrain_detail_noise)
+			var base_y := _surface_height(world_z) - 8.0
+			for depth_index in range(depth_steps + 1):
+				var u := float(depth_index) / float(depth_steps)
+				var x := lerpf(edge_x, side * 42.0, u)
+				var y := lerpf(edge_y, base_y, u)
+				var tint := light_tint.lerp(dark_tint, u * 0.78)
+				surface.set_uv(Vector2(world_z * 0.012, u * 2.0))
+				surface.set_color(tint)
+				surface.add_vertex(Vector3(x, y, world_z))
+		for zi in range(z_steps):
+			for depth_index in range(depth_steps):
+				var i00 := vertex_base + zi * (depth_steps + 1) + depth_index
+				var i10 := i00 + 1
+				var i01 := i00 + depth_steps + 1
+				var i11 := i01 + 1
+				if side > 0.0:
+					surface.add_index(i00)
+					surface.add_index(i10)
+					surface.add_index(i11)
+					surface.add_index(i00)
+					surface.add_index(i11)
+					surface.add_index(i01)
+				else:
+					surface.add_index(i00)
+					surface.add_index(i11)
+					surface.add_index(i10)
+					surface.add_index(i00)
+					surface.add_index(i01)
+					surface.add_index(i11)
+	surface.generate_normals()
+	var skirt_material := StandardMaterial3D.new()
+	skirt_material.vertex_color_use_as_albedo = true
+	skirt_material.albedo_texture = biome_texture
+	skirt_material.uv1_scale = Vector3.ONE
+	skirt_material.roughness = 0.98
+	skirt_material.normal_enabled = true
+	skirt_material.normal_texture = biome_normal_texture
+	skirt_material.normal_scale = 0.12
+	skirt_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var skirts := MeshInstance3D.new()
+	skirts.name = "RockyCliffSkirts"
+	skirts.mesh = surface.commit()
+	skirts.material_override = skirt_material
+	skirts.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	skirts.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	cliff_root.add_child(skirts)
+
 
 func _rebuild_slope_rocks() -> void:
 	for child in slope_rock_root.get_children():
