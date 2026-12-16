@@ -18,6 +18,7 @@ var best_pos_t := 0.0
 var max_t := 3600.0
 const SAVE_FILES := ["user://sisyphus_save.json", "user://sisyphus_save.json.bak", "user://sisyphus_save.json.tmp"]
 var stashed := {}
+var seen_unlocks := {}
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.size() > 0: max_t = float(args[0])
@@ -93,6 +94,15 @@ func _process(delta: float) -> bool:
 	if game.guardian_trials_claimed.size() != last_claimed:
 		last_claimed = game.guardian_trials_claimed.size()
 		print("GUARDIAN DEFEATED %s at t=%d" % [str(game.guardian_trials_claimed), t])
+	for key in game.upgrade_levels.keys():
+		if int(game.upgrade_levels[key]) > 0 and not seen_unlocks.has(key):
+			seen_unlocks[key] = t
+			print("UNLOCK node %s at t=%d (summit %d)" % [key, t, game.summit_count])
+	for slot in game.tools.keys():
+		var tool_key := "tool_%s_%d" % [slot, int(game.tools[slot])]
+		if int(game.tools[slot]) > 0 and not seen_unlocks.has(tool_key):
+			seen_unlocks[tool_key] = t
+			print("UNLOCK %s at t=%d (summit %d)" % [tool_key, t, game.summit_count])
 	if game.summit_count != last_summits:
 		last_summits = game.summit_count
 		print("SUMMIT %d at t=%d (record %.0f, revolt %d/%d, fates %s, tools %s, cales %d)" % [last_summits, t, game.distance_m, game.revolt - game.revolt_spent, game.revolt, str(game.fate_ranks), str(game.tools), game.construction_state.cales.size()])

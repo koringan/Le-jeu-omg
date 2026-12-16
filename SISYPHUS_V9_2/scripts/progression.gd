@@ -37,6 +37,11 @@ const NODES := {
 	"rage": {"branch":"body", "tier":4, "name":"Rage contre les dieux", "icon":"ϟ", "max":6, "currency":"foi", "base":1500.0, "growth":1.6,
 		"detail":"Poussée héroïque +20 % plus longue, recharge −10 %", "requires":{"appui":2}},
 
+	"foulee": {"branch":"body", "tier":5, "name":"Foulée de titan", "icon":"⚡", "max":5, "currency":"foi", "base":25000.0, "growth":1.9,
+		"detail":"À plus de 90 % d’élan : +10 % de poussée et le rocher ne recule plus", "requires":{"rage":2}, "summits":4},
+	"promethee": {"branch":"body", "tier":6, "name":"Colère de Prométhée", "icon":"☄", "max":3, "currency":"foi", "base":400000.0, "growth":2.5,
+		"detail":"Le Sursaut héroïque projette le rocher vers le haut d’un coup", "requires":{"foulee":2}, "summits":10},
+
 	"priere": {"branch":"will", "tier":1, "name":"Prière muette", "icon":"☉", "max":100, "currency":"foi", "base":40.0, "growth":1.35,
 		"detail":"+0,15 Foi par seconde, même sans pousser", "requires":{"obstination":1}},
 	"scribe": {"branch":"will", "tier":1, "name":"Chroniqueur de la révolte", "icon":"✎", "max":100, "currency":"foi", "base":70.0, "growth":1.6,
@@ -50,6 +55,11 @@ const NODES := {
 	"memoire": {"branch":"will", "tier":4, "name":"Mémoire du rocher", "icon":"∞", "max":6, "currency":"foi", "base":2500.0, "growth":1.6,
 		"detail":"Garde 5 % de ta Foi à chaque Offrande", "requires":{"temoins":3, "martyr":1}},
 
+	"procession": {"branch":"will", "tier":5, "name":"La Procession", "icon":"♟", "max":10, "currency":"foi", "base":40000.0, "growth":1.8,
+		"detail":"Un Fidèle de plus marche derrière toi · +10 % de toute la Foi", "requires":{"temoins":10}, "summits":6},
+	"hymne": {"branch":"will", "tier":6, "name":"Hymne de défi", "icon":"♫", "max":5, "currency":"foi", "base":600000.0, "growth":2.2,
+		"detail":"Quand la foudre de Zeus frappe : élan au maximum et 60 s de Foi passive", "requires":{"procession":3}, "summits":12},
+
 	"method": {"branch":"craft", "tier":1, "name":"Méthode de poussée", "icon":"↗", "max":200, "currency":"foi", "base":35.0, "growth":1.5,
 		"detail":"+0,12 force automatique", "requires":{"obstination":1}},
 	"stonework": {"branch":"craft", "tier":1, "name":"Taille de pierre", "icon":"▦", "max":100, "currency":"eclats", "base":3.0, "growth":1.8,
@@ -62,9 +72,19 @@ const NODES := {
 		"detail":"Treuil visible · +0,42 force automatique", "requires":{"stonework":2, "assistant":1}},
 	"contrepoids": {"branch":"craft", "tier":4, "name":"Contrepoids", "icon":"⚖", "max":40, "currency":"eclats", "base":25.0, "growth":1.45,
 		"detail":"+0,5 force automatique", "requires":{"winch":2, "ruse":1}},
+	"batisseurs": {"branch":"craft", "tier":5, "name":"Bâtisseurs", "icon":"⚒", "max":5, "currency":"eclats", "base":60.0, "growth":1.7,
+		"detail":"Les Fidèles plantent une cale gratuite à chaque raidillon · +4 cales max", "requires":{"contrepoids":2}, "summits":5},
+	"rampe": {"branch":"craft", "tier":6, "name":"Rampe des Titans", "icon":"⛰", "max":5, "currency":"eclats", "base":150.0, "growth":1.8,
+		"detail":"Cales et marches survivent à l’Offrande · marches plus douces, +2 max", "requires":{"batisseurs":2}, "summits":9},
+	"defi": {"branch":"trunk", "tier":7, "name":"Défi éternel", "icon":"✶", "max":10, "currency":"foi", "base":5000000.0, "growth":2.0,
+		"detail":"+10 % de Révolte à chaque sommet", "requires":{"obstination":60}, "summits":15},
 }
 
 const CURRENCY_LABELS := {"foi":"Foi", "eclats":"éclats", "savoir":"savoir"}
+
+# Sommets atteints pendant l'ascension en cours : les nœuds de fin de partie
+# (clé "summits") n'apparaissent qu'au fil des chutes. Tenu à jour par main.gd.
+static var summits_reached := 0
 
 static func empty_levels() -> Dictionary:
 	var levels := {}
@@ -98,6 +118,9 @@ static func is_maxed(levels: Dictionary, key: String) -> bool:
 static func lock_reason(levels: Dictionary, key: String) -> String:
 	var requires: Dictionary = NODES[key].requires
 	var missing: Array[String] = []
+	var summits_needed := int(NODES[key].get("summits", 0))
+	if summits_reached < summits_needed:
+		missing.append("Sommet n°%d" % summits_needed)
 	for required_key in requires.keys():
 		if level_of(levels, required_key) < int(requires[required_key]):
 			missing.append("%s rang %d" % [NODES[required_key].name, int(requires[required_key])])
@@ -135,7 +158,11 @@ static func next_obstination_milestone(levels: Dictionary) -> int:
 # Nœud encore « en silhouette » : aucun de ses prérequis n'est entamé.
 static func is_hidden(levels: Dictionary, key: String) -> bool:
 	var requires: Dictionary = NODES[key].requires
-	if requires.is_empty() or level_of(levels, key) > 0:
+	if level_of(levels, key) > 0:
+		return false
+	if summits_reached < int(NODES[key].get("summits", 0)):
+		return true
+	if requires.is_empty():
 		return false
 	for required_key in requires.keys():
 		if level_of(levels, required_key) > 0:
@@ -143,7 +170,7 @@ static func is_hidden(levels: Dictionary, key: String) -> bool:
 	return true
 
 static func faith_per_meter_multiplier(levels: Dictionary, momentum: float, pushing: bool) -> float:
-	var result := obstination_multiplier(levels)
+	var result := obstination_multiplier(levels) * procession_faith_multiplier(levels)
 	if pushing:
 		result *= 1.5
 	if momentum >= 60.0:
@@ -154,7 +181,37 @@ static func faith_per_meter_multiplier(levels: Dictionary, momentum: float, push
 static func passive_faith_per_second(levels: Dictionary, distance_m: float) -> float:
 	var base := 0.15 * level_of(levels, "priere")
 	base += 0.4 * level_of(levels, "temoins") * (1.0 + distance_m / 10000.0)
-	return base * obstination_multiplier(levels)
+	return base * obstination_multiplier(levels) * procession_faith_multiplier(levels)
+
+# --- Déblocages de fin de partie --------------------------------------
+
+static func procession_faith_multiplier(levels: Dictionary) -> float:
+	return 1.0 + 0.10 * level_of(levels, "procession")
+
+static func stride_active(levels: Dictionary, momentum: float) -> bool:
+	return level_of(levels, "foulee") > 0 and momentum >= 90.0
+
+static func stride_force_multiplier(levels: Dictionary, momentum: float) -> float:
+	return 1.0 + 0.10 * level_of(levels, "foulee") if stride_active(levels, momentum) else 1.0
+
+static func prometheus_impulse(levels: Dictionary) -> float:
+	var rank := level_of(levels, "promethee")
+	return 0.0 if rank <= 0 else 9.0 + 6.0 * rank
+
+static func hymn_faith_seconds(levels: Dictionary) -> float:
+	return 60.0 * level_of(levels, "hymne")
+
+static func extra_cales(levels: Dictionary) -> int:
+	return 4 * level_of(levels, "batisseurs")
+
+static func extra_marches(levels: Dictionary) -> int:
+	return 2 * level_of(levels, "rampe")
+
+static func marche_factor(levels: Dictionary) -> float:
+	return maxf(0.1, 0.35 - 0.05 * level_of(levels, "rampe"))
+
+static func revolt_multiplier(levels: Dictionary) -> float:
+	return 1.0 + 0.10 * level_of(levels, "defi")
 
 static func max_stamina(levels: Dictionary) -> float:
 	return 100.0 + 15.0 * level_of(levels, "souffle")

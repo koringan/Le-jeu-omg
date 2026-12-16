@@ -64,10 +64,10 @@ static func has_cale_near(state: Dictionary, position_m: float) -> bool:
 			return true
 	return false
 
-static func resistance_multiplier(state: Dictionary, position_m: float) -> float:
+static func resistance_multiplier(state: Dictionary, position_m: float, factor: float = MARCHE_RESISTANCE_FACTOR) -> float:
 	for marche in state.marches:
 		if absf(float(marche) - position_m) <= MARCHE_HALF_SPAN:
-			return MARCHE_RESISTANCE_FACTOR
+			return factor
 	return 1.0
 
 # Remplissage d'une horloge : fraction 0..1 ajoutée pour une durée donnée.

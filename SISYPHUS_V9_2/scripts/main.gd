@@ -74,6 +74,8 @@ var construction_state: Dictionary = Constructions.empty_state()
 var construction_nodes: Array[Node3D] = []
 var construction_button_refs: Dictionary = {}
 var construction_status_label: Label
+var followers: Array[Node3D] = []
+var last_auto_cale_kind := ""
 var tree_branch_panels: Array[PanelContainer] = []
 var last_zone := -1
 var sisyphus: Node3D
@@ -355,13 +357,14 @@ func _physics_process(delta: float) -> void:
 				dust_particles.color = target_color
 	var burst_multiplier := 1.8 + Forge.heroic_force_bonus(tools) if heroic_burst_timer > 0.0 else 1.0
 	var active_force := push_power * _active_force_multiplier() * (1.0 + push_momentum * 0.0035) * burst_multiplier if can_push else 0.0
+	active_force *= Progression.stride_force_multiplier(upgrade_levels, push_momentum)
 	var uphill := Vector3(0.0, CLIMB_SLOPE, -1.0).normalized()
 	var gravity_value := float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.81))
 	var gravity_along_slope := gravity_value * sin(atan(CLIMB_SLOPE))
 	var holding_force := gravity_along_slope + 0.27
 	var position_m := maxf(0.0, (BOULDER_START_Z - boulder.global_position.z) / WORLD_Z_PER_METER)
 	current_slope_kind = SlopeProfile.kind_at(position_m)
-	var slope_resistance := SlopeProfile.resistance_at(position_m) * Constructions.resistance_multiplier(construction_state, position_m)
+	var slope_resistance := SlopeProfile.resistance_at(position_m) * Constructions.resistance_multiplier(construction_state, position_m, Progression.marche_factor(upgrade_levels))
 	var driving_force := holding_force + passive_power * _passive_force_multiplier() + active_force * 1.44 - slope_resistance
 	# Mémoire du chemin : sous le record, la montée va trois fois plus vite.
 	memory_active = position_m < distance_m - 0.5
@@ -394,7 +397,8 @@ func _physics_process(delta: float) -> void:
 	# Cale posée : le rocher qui recule s'arrête contre elle.
 	var cale_m := Constructions.cale_below(construction_state, position_m)
 	var on_cale := cale_m >= 0.0 and position_m <= cale_m + Constructions.CALE_MARGIN
-	if driving_force < holding_force and (is_braced or on_cale or position_m <= 0.0):
+	var striding := can_push and Progression.stride_active(upgrade_levels, push_momentum)
+	if driving_force < holding_force and (is_braced or on_cale or striding or position_m <= 0.0):
 		driving_force = holding_force
 		if boulder.linear_velocity.z > 0.0:
 			boulder.linear_velocity = Vector3.ZERO
@@ -524,7 +528,7 @@ func _begin_fall() -> void:
 	boulder.freeze = true
 	var summit_faith := reached * _faith_per_meter(0.0, false) * AscentCycle.SUMMIT_FAITH_SHARE
 	effort += summit_faith
-	var revolt_gained := Fates.revolt_for_height(reached)
+	var revolt_gained := int(floor(float(Fates.revolt_for_height(reached)) * Progression.revolt_multiplier(upgrade_levels)))
 	revolt += revolt_gained
 	chronicle_entries.append("%.0f m — Le rocher retombe. Sisyphe redescend, plus révolté : +%d Révolte." % [reached, revolt_gained])
 	chronicle_entries.append("%.0f m — Sommet n°%d atteint. Les dieux poussent le rocher dans le vide. +%s Foi. Tu redescends le chercher." % [reached, summit_count, Progression.format_amount(summit_faith) if summit_faith >= 10000.0 else "%.0f" % summit_faith])
@@ -648,8 +652,11 @@ func _process(delta: float) -> void:
 	var effective_push := ascent_phase == "climb" and (active_push or heroic_burst_timer > 0.0) and stamina > 0.0 and (not is_instance_valid(event_panel) or not event_panel.visible)
 	heroic_burst_timer = maxf(0.0, heroic_burst_timer - delta)
 	heroic_burst_cooldown = maxf(0.0, heroic_burst_cooldown - delta)
+	Progression.summits_reached = summit_count
 	stamina = minf(stamina, _max_stamina())
 	_process_lightning(delta, effective_push)
+	_process_builders()
+	_update_followers(delta)
 	_advance_construction_clocks(delta)
 	if effective_push:
 		push_momentum = minf(100.0, push_momentum + (36.0 if heroic_burst_timer > 0.0 else 24.0) * Progression.momentum_gain_multiplier(upgrade_levels) * Forge.momentum_gain_multiplier(amulet) * delta)
@@ -2530,6 +2537,10 @@ func _build_skill_tree(layer: Control) -> void:
 	trunk_button.custom_minimum_size = Vector2(420, 120)
 	trunk_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	trunk_row.add_child(trunk_button)
+	var defi_button := _make_tree_node_button("defi")
+	defi_button.custom_minimum_size = Vector2(300, 120)
+	defi_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	trunk_row.add_child(defi_button)
 	var trunk_link := Label.new()
 	trunk_link.text = "╱            │            ╲"
 	trunk_link.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -3102,30 +3113,114 @@ func _construction_spot_reason() -> String:
 		return "Monte d’abord un peu."
 	return ""
 
+func _max_cales() -> int:
+	return Constructions.MAX_CALES + Progression.extra_cales(upgrade_levels)
+
+func _max_marches() -> int:
+	return Constructions.MAX_MARCHES + Progression.extra_marches(upgrade_levels)
+
 func _place_cale() -> void:
 	if game_paused or _construction_spot_reason() != "":
 		return
-	var here := climb_position_m()
+	_plant_cale(climb_position_m(), false)
+
+# Plante une cale ; à pleine capacité, la plus basse est replantée plus haut.
+func _plant_cale(here: float, free: bool) -> bool:
 	if Constructions.has_cale_near(construction_state, here):
-		return
-	var full: bool = construction_state.cales.size() >= Constructions.MAX_CALES
+		return false
+	var full: bool = construction_state.cales.size() >= _max_cales()
 	var lowest := Constructions.lowest_cale_index(construction_state)
 	if full and (lowest < 0 or float(construction_state.cales[lowest]) >= here):
-		return
-	if not _pay(Constructions.CALE_COST):
-		return
+		return false
+	if not free and not _pay(Constructions.CALE_COST):
+		return false
 	if full:
 		construction_state.cales.remove_at(lowest)
 	construction_state.cales.append(here)
 	construction_state.cales.sort()
-	chronicle_entries.append("%.0f m — Une cale plantée dans la pente. Le rocher ne redescendra plus sous ce point." % here)
+	if free:
+		chronicle_entries.append("%.0f m — Les Bâtisseurs plantent une cale au pied du raidillon." % here)
+	else:
+		chronicle_entries.append("%.0f m — Une cale plantée dans la pente. Le rocher ne redescendra plus sous ce point." % here)
 	_after_construction()
+	return true
+
+# Bâtisseurs : une cale gratuite à l'entrée de chaque raidillon.
+func _process_builders() -> void:
+	if ascent_phase != "climb":
+		last_auto_cale_kind = ""
+		return
+	var kind := current_slope_kind
+	if kind == "raidillon" and last_auto_cale_kind != "raidillon" and Progression.level_of(upgrade_levels, "batisseurs") > 0 and climb_position_m() > 5.0:
+		_plant_cale(climb_position_m(), true)
+	last_auto_cale_kind = kind
+
+# La Procession : les Fidèles suivent Sisyphe dans la montée.
+func _update_followers(delta: float) -> void:
+	var wanted := mini(Progression.level_of(upgrade_levels, "procession"), 10)
+	while followers.size() > wanted:
+		var gone: Node3D = followers.pop_back()
+		if is_instance_valid(gone):
+			gone.queue_free()
+	if not is_instance_valid(sisyphus):
+		return
+	while followers.size() < wanted:
+		var follower := _build_follower(followers.size())
+		add_child(follower)
+		follower.global_position = sisyphus.global_position + Vector3(0.0, 0.0, 3.0)
+		followers.append(follower)
+	for i in range(followers.size()):
+		var follower := followers[i]
+		if not is_instance_valid(follower):
+			continue
+		var row := float(i / 2 + 1)
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var target := sisyphus.global_position + Vector3(side * (0.9 + 0.15 * row), 0.0, 1.5 + row * 1.2)
+		target.y = _surface_y(target.z) - 0.42
+		follower.global_position = follower.global_position.lerp(target, clampf(delta * 2.5, 0.0, 1.0))
+		follower.rotation.y = 0.0
+
+func _build_follower(index: int) -> Node3D:
+	var root := Node3D.new()
+	root.name = "Fidele%d" % index
+	var robes := ["d9cfb8", "b88a5a", "8c4939", "c9b27c", "7a6a55"]
+	var robe := MeshInstance3D.new()
+	var robe_mesh := CylinderMesh.new()
+	robe_mesh.top_radius = 0.16
+	robe_mesh.bottom_radius = 0.3
+	robe_mesh.height = 1.1
+	robe.mesh = robe_mesh
+	robe.position = Vector3(0.0, 0.55, 0.0)
+	robe.material_override = _material(Color(robes[index % robes.size()]))
+	root.add_child(robe)
+	var head := MeshInstance3D.new()
+	var head_mesh := SphereMesh.new()
+	head_mesh.radius = 0.15
+	head_mesh.height = 0.3
+	head.mesh = head_mesh
+	head.position = Vector3(0.0, 1.25, 0.0)
+	head.material_override = _material(Color("c99a72"))
+	root.add_child(head)
+	var torch := MeshInstance3D.new()
+	var torch_mesh := SphereMesh.new()
+	torch_mesh.radius = 0.07
+	torch_mesh.height = 0.16
+	torch.mesh = torch_mesh
+	torch.position = Vector3(0.22, 1.35, -0.1)
+	var flame := StandardMaterial3D.new()
+	flame.albedo_color = Color("ffb347")
+	flame.emission_enabled = true
+	flame.emission = Color("ff8a2a")
+	flame.emission_energy_multiplier = 2.5
+	torch.material_override = flame
+	root.add_child(torch)
+	return root
 
 func _carve_marches() -> void:
-	if game_paused or _construction_spot_reason() != "" or construction_state.marches.size() >= Constructions.MAX_MARCHES:
+	if game_paused or _construction_spot_reason() != "" or construction_state.marches.size() >= _max_marches():
 		return
 	var here := climb_position_m()
-	if Constructions.resistance_multiplier(construction_state, here) < 1.0 or not _pay(Constructions.MARCHE_COST):
+	if Constructions.resistance_multiplier(construction_state, here, Progression.marche_factor(upgrade_levels)) < 1.0 or not _pay(Constructions.MARCHE_COST):
 		return
 	construction_state.marches.append(here)
 	construction_state.marches.sort()
@@ -3168,8 +3263,8 @@ func _after_construction() -> void:
 func _refresh_constructions_ui() -> void:
 	var spot := _construction_spot_reason()
 	var texts := {
-		"cale": "▲ POSER UNE CALE ICI — %s\nLe rocher ne reculera plus sous ce point · %d / %d posées" % [Constructions.cost_label(Constructions.CALE_COST), construction_state.cales.size(), Constructions.MAX_CALES],
-		"marches": "▤ TAILLER DES MARCHES ICI — %s\nPente adoucie sur ±%.0f m · %d / %d" % [Constructions.cost_label(Constructions.MARCHE_COST), Constructions.MARCHE_HALF_SPAN, construction_state.marches.size(), Constructions.MAX_MARCHES],
+		"cale": "▲ POSER UNE CALE ICI — %s\nLe rocher ne reculera plus sous ce point · %d / %d posées" % [Constructions.cost_label(Constructions.CALE_COST), construction_state.cales.size(), _max_cales()],
+		"marches": "▤ TAILLER DES MARCHES ICI — %s\nPente adoucie sur ±%.0f m · %d / %d" % [Constructions.cost_label(Constructions.MARCHE_COST), Constructions.MARCHE_HALF_SPAN, construction_state.marches.size(), _max_marches()],
 	}
 	var affordable_cale := stone_fragments >= int(Constructions.CALE_COST[0]) and effort >= float(Constructions.CALE_COST[1])
 	var affordable_marche := stone_fragments >= int(Constructions.MARCHE_COST[0]) and effort >= float(Constructions.MARCHE_COST[1])
@@ -3181,12 +3276,12 @@ func _refresh_constructions_ui() -> void:
 		match key:
 			"cale", "quick_cale":
 				button.text = texts["cale"] + ("" if spot == "" else "\n" + spot)
-				if construction_state.cales.size() >= Constructions.MAX_CALES and spot == "":
+				if construction_state.cales.size() >= _max_cales() and spot == "":
 					button.text += "\nToutes posées : la plus basse sera replantée ici"
 				button.disabled = spot != "" or not affordable_cale
 			"marches":
 				button.text = texts["marches"] + ("" if spot == "" else "\n" + spot)
-				button.disabled = spot != "" or not affordable_marche or construction_state.marches.size() >= Constructions.MAX_MARCHES
+				button.disabled = spot != "" or not affordable_marche or construction_state.marches.size() >= _max_marches()
 			"altar", "quick_altar":
 				if not bool(construction_state.altar):
 					button.text = "☉ BÂTIR L’AUTEL DES FIDÈLES — %s\nSe remplit en 20 min, même hors ligne" % Constructions.cost_label(Constructions.ALTAR_COST)
@@ -3244,11 +3339,16 @@ func _process_lightning(delta: float, pushing: bool) -> void:
 	lightning_timer = 0.0
 	var uphill := Vector3(0.0, CLIMB_SLOPE, -1.0).normalized()
 	boulder.apply_central_impulse(-uphill * Fates.lightning_impulse(fate_ranks) * _rollback_multiplier())
-	push_momentum *= 0.5
+	var hymn_seconds := Progression.hymn_faith_seconds(upgrade_levels)
+	if hymn_seconds > 0.0:
+		push_momentum = 100.0
+		effort += _passive_faith() * hymn_seconds
+	else:
+		push_momentum *= 0.5
 	if is_instance_valid(push_feedback):
 		push_feedback.on_boulder_slip()
 	_play_sfx(_create_tone(70.0, 0.45, 0.5))
-	_show_banner("ϟ LE JUGEMENT DE ZEUS — le rocher recule", 2.2)
+	_show_banner("♫ HYMNE DE DÉFI — la foudre nourrit ta révolte" if hymn_seconds > 0.0 else "ϟ LE JUGEMENT DE ZEUS — le rocher recule", 2.2)
 
 func _break_fate(god: String) -> void:
 	if game_paused or not Fates.GODS.has(god):
@@ -3673,10 +3773,15 @@ func _activate_heroic_burst() -> void:
 		push_feedback.on_heroic_burst()
 	else:
 		_play_sfx(_create_tone(180.0, 0.32, 0.42))
+	var prometheus := Progression.prometheus_impulse(upgrade_levels)
+	if prometheus > 0.0 and is_instance_valid(boulder):
+		boulder.apply_central_impulse(Vector3(0.0, CLIMB_SLOPE, -1.0).normalized() * prometheus)
+		_show_banner("☄ COLÈRE DE PROMÉTHÉE — le rocher est arraché à la pente", 2.0)
 	_update_ui()
 	_save_game()
 
 func _update_ui() -> void:
+	Progression.summits_reached = summit_count
 	if not is_instance_valid(ui_label):
 		return
 	if is_instance_valid(legacy_status_label):
@@ -4051,11 +4156,15 @@ func _perform_prestige() -> void:
 	passive_power = 0.18 + float(divine_favor) * 0.12 + float(divine_blessings["hephaestus"]) * 0.20
 	passive_knowledge = 0.04 + float(divine_favor) * 0.01 + float(divine_blessings["athena"]) * 0.05
 	stamina_recovery = 7.0
+	var keep_works := Progression.level_of(upgrade_levels, "rampe") > 0
 	upgrade_levels = Progression.empty_levels()
 	tools = Forge.empty_tools()
 	amulet = ""
-	construction_state.cales = []
-	construction_state.marches = []
+	if keep_works:
+		chronicle_entries.append("La Rampe des Titans tient : cales et marches restent dans la montagne.")
+	else:
+		construction_state.cales = []
+		construction_state.marches = []
 	_rebuild_constructions()
 	_apply_tool_visuals()
 	specialization = ""

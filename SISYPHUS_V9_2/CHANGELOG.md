@@ -1,3 +1,14 @@
+# V15.20 — L'arbre se dévoile jusqu'à la fin : 7 nœuds ouverts par les sommets
+- Constat (joueur simulé, jeu parfait) : les 19 nœuds étaient tous ouverts au 5e sommet (12 min) ; ensuite seuls les outils et les Fatalités évoluaient.
+- 7 nouveaux nœuds (26 au total), chacun scellé jusqu'à un sommet donné de l'ascension en cours, chacun avec une mécanique ou un visuel neuf :
+  - Corps : **Foulée de titan** (sommet 5) : au-delà de 90 % d'élan, +10 %/rang de poussée et le rocher ne recule plus. **Colère de Prométhée** (sommet 10) : le Sursaut héroïque projette le rocher vers le haut.
+  - Volonté : **La Procession** (sommet 6) : des Fidèles à torche suivent Sisyphe dans la montée (un par rang), +10 % de toute la Foi par rang. **Hymne de défi** (sommet 12) : la foudre de Zeus remplit l'élan et rapporte 60 s de Foi passive par rang au lieu de couper l'élan.
+  - Ingéniosité : **Bâtisseurs** (sommet 5) : une cale gratuite plantée à l'entrée de chaque raidillon, +4 cales max par rang. **Rampe des Titans** (sommet 9) : cales et marches survivent à l'Offrande, marches plus douces, +2 marches max par rang.
+  - Tronc : **Défi éternel** (sommet 15, à côté d'Obstination) : +10 % de Révolte par sommet et par rang.
+- Tant que le sommet requis n'est pas atteint, ces nœuds restent en silhouette avec « Prérequis : Sommet n°N ».
+- Calendrier mesuré (jeu parfait, 70 min) : un nouveau nœud aux sommets 5, 6, 8, 10, 12, 15 et 19 ; un vrai joueur sera 2 à 3 fois plus lent.
+- Joueur simulé : journalise chaque premier rang de nœud et chaque palier d'outil.
+
 # V15.19 — Rochers scannés et rocher opaque (lot visuel 3)
 - Rochers et affleurements scannés Poly Haven (CC0) : namaqualand_boulder_02/04 et rock_face_01/02, allégés à 3 500–6 000 triangles (pymeshlab). Textures 1K couleur, normales et ARM (occlusion + rugosité).
 - Nouveau `shaders/scanned_rock.gdshader` : les scans sont recolorés vers la roche du biome (calcaire au Sentier, basalte aux Marches de Cendre…).

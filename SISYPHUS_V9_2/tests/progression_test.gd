@@ -52,6 +52,20 @@ func _check_rules() -> void:
 	_expect(is_equal_approx(fervent / calm, 1.5), "Ferveur rang 2 : +50 % avec élan haut")
 	levels["souffle"] = 4
 	_expect(is_equal_approx(Progression.max_stamina(levels), 160.0), "Souffle long : endurance max 160")
+	# Déblocages de fin de partie : scellés tant que le sommet requis n'est pas atteint.
+	Progression.summits_reached = 0
+	_expect(Progression.is_hidden(levels, "procession"), "La Procession doit rester en silhouette avant le 6e sommet")
+	levels["temoins"] = 10
+	_expect(Progression.lock_reason(levels, "procession").contains("Sommet n°6"), "La Procession doit exiger le sommet n°6")
+	Progression.summits_reached = 6
+	_expect(Progression.lock_reason(levels, "procession") == "", "La Procession doit s'ouvrir au 6e sommet")
+	levels["procession"] = 2
+	_expect(is_equal_approx(Progression.procession_faith_multiplier(levels), 1.2), "Procession rang 2 : +20 % de Foi")
+	levels["foulee"] = 1
+	_expect(Progression.stride_active(levels, 95.0) and not Progression.stride_active(levels, 50.0), "Foulée de titan seulement au-delà de 90 % d'élan")
+	levels["rampe"] = 2
+	_expect(is_equal_approx(Progression.marche_factor(levels), 0.25), "Rampe rang 2 : marches plus douces")
+	Progression.summits_reached = 0
 	levels["memoire"] = 10
 	_expect(Progression.faith_kept_on_prestige(levels) <= 0.30, "Mémoire du rocher plafonnée à 30 %")
 
