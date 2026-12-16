@@ -1291,51 +1291,144 @@ func _palette(role: String) -> Color:
 func _add_ruined_temple(parent: Node3D, rng: RandomNumberGenerator, variant: int) -> void:
 	var stone := _shared_material("ridge_light")
 	var shadow_stone := _shared_material("stone")
-	var base := MeshInstance3D.new()
-	var base_mesh := BoxMesh.new()
-	base_mesh.size = Vector3(7.8, 0.48, 5.2)
-	base.mesh = base_mesh
-	base.position.y = 0.24
-	base.material_override = shadow_stone
-	parent.add_child(base)
-	# Deux rangées de colonnes cannelées, avec quelques absences pour raconter l'effondrement.
+	var dark_stone := _shared_material("dark")
+	# Socle à degrés : le sanctuaire doit sembler construit dans la montagne.
+	for tier in range(3):
+		var platform := MeshInstance3D.new()
+		var platform_mesh := BoxMesh.new()
+		platform_mesh.size = Vector3(8.7 - float(tier) * 0.48, 0.24, 6.35 - float(tier) * 0.42)
+		platform.mesh = platform_mesh
+		platform.position.y = 0.12 + float(tier) * 0.24
+		platform.material_override = shadow_stone if tier == 0 else stone
+		parent.add_child(platform)
+	# Dalles de seuil et marches frontales, avec une profondeur régulière.
+	for step in range(4):
+		var stair := MeshInstance3D.new()
+		var stair_mesh := BoxMesh.new()
+		stair_mesh.size = Vector3(4.0 - float(step) * 0.18, 0.18, 0.58)
+		stair.mesh = stair_mesh
+		stair.position = Vector3(0.0, 0.42 + float(step) * 0.18, 3.15 + float(step) * 0.48)
+		stair.material_override = shadow_stone
+		parent.add_child(stair)
+	# Colonnes doriques : bases, fûts légèrement galbés et chapiteaux en deux pièces.
+	var column_tops: Array[Vector2] = []
 	for row in range(2):
 		for column in range(4):
 			if (variant + row * 3 + column) % 7 == 0:
 				continue
 			var x := -2.65 + float(column) * 1.76
 			var z := -1.55 if row == 0 else 1.55
-			var height := rng.randf_range(2.75, 3.35)
+			var height := rng.randf_range(2.85, 3.28)
+			var base_ring := MeshInstance3D.new()
+			var base_mesh := CylinderMesh.new()
+			base_mesh.top_radius = 0.34
+			base_mesh.bottom_radius = 0.39
+			base_mesh.height = 0.18
+			base_mesh.radial_segments = 12
+			base_ring.mesh = base_mesh
+			base_ring.position = Vector3(x, 0.62, z)
+			base_ring.material_override = shadow_stone
+			parent.add_child(base_ring)
 			var shaft := MeshInstance3D.new()
 			var shaft_mesh := CylinderMesh.new()
 			shaft_mesh.top_radius = 0.25
 			shaft_mesh.bottom_radius = 0.34
 			shaft_mesh.height = height
-			shaft_mesh.radial_segments = 12
-			shaft_mesh.rings = 3
+			shaft_mesh.radial_segments = 14
+			shaft_mesh.rings = 4
 			shaft.mesh = shaft_mesh
-			shaft.position = Vector3(x, 0.48 + height * 0.5, z)
+			shaft.position = Vector3(x, 0.78 + height * 0.5, z)
 			shaft.material_override = stone
 			parent.add_child(shaft)
-			var capital := MeshInstance3D.new()
-			var capital_mesh := BoxMesh.new()
-			capital_mesh.size = Vector3(0.82, 0.24, 0.82)
-			capital.mesh = capital_mesh
-			capital.position = Vector3(x, 0.48 + height + 0.12, z)
-			capital.material_override = shadow_stone
-			parent.add_child(capital)
-	# Fragments de linteau et toiture : géométrie volontairement disjointe.
-	for beam_index in range(3):
+			var echinus := MeshInstance3D.new()
+			var echinus_mesh := CylinderMesh.new()
+			echinus_mesh.top_radius = 0.39
+			echinus_mesh.bottom_radius = 0.27
+			echinus_mesh.height = 0.22
+			echinus_mesh.radial_segments = 12
+			echinus.mesh = echinus_mesh
+			echinus.position = Vector3(x, 0.78 + height + 0.11, z)
+			echinus.material_override = shadow_stone
+			parent.add_child(echinus)
+			var abacus := MeshInstance3D.new()
+			var abacus_mesh := BoxMesh.new()
+			abacus_mesh.size = Vector3(0.82, 0.18, 0.82)
+			abacus.mesh = abacus_mesh
+			abacus.position = Vector3(x, 0.78 + height + 0.29, z)
+			abacus.material_override = stone
+			parent.add_child(abacus)
+			column_tops.append(Vector2(x, 0.78 + height + 0.38))
+	# Linteaux périphériques : segments séparés et quelques ruptures visibles.
+	for row in range(2):
 		var beam := MeshInstance3D.new()
 		var beam_mesh := BoxMesh.new()
-		beam_mesh.size = Vector3(rng.randf_range(2.2, 4.0), 0.38, 0.62)
+		beam_mesh.size = Vector3(7.1, 0.34, 0.48)
 		beam.mesh = beam_mesh
-		beam.position = Vector3(rng.randf_range(-1.6, 1.6), 4.05, rng.randf_range(-1.6, 1.6))
-		beam.rotation.y = rng.randf_range(-0.18, 0.18)
-		beam.rotation.z = rng.randf_range(-0.08, 0.08)
-		beam.material_override = stone
+		beam.position = Vector3(0.0, 4.45, -1.55 if row == 0 else 1.55)
+		beam.material_override = shadow_stone
 		parent.add_child(beam)
-	# Un tambour de colonne tombé devant le sanctuaire.
+	for side in [-1.0, 1.0]:
+		var side_beam := MeshInstance3D.new()
+		var side_mesh := BoxMesh.new()
+		side_mesh.size = Vector3(0.42, 0.32, 3.1)
+		side_beam.mesh = side_mesh
+		side_beam.position = Vector3(side * 3.35, 4.42, 0.0)
+		side_beam.material_override = stone
+		parent.add_child(side_beam)
+	# Fronton triangulaire en géométrie réelle, ouvert vers l'approche du temple.
+	var pediment_surface := SurfaceTool.new()
+	pediment_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	pediment_surface.add_vertex(Vector3(-3.55, 4.66, 1.82))
+	pediment_surface.add_vertex(Vector3(3.55, 4.66, 1.82))
+	pediment_surface.add_vertex(Vector3(0.0, 6.18, 1.82))
+	pediment_surface.generate_normals()
+	var pediment := MeshInstance3D.new()
+	pediment.mesh = pediment_surface.commit()
+	pediment.material_override = stone
+	parent.add_child(pediment)
+	# Tympan : disque solaire sculptural et petite statue votive stylisée.
+	var relief := MeshInstance3D.new()
+	var relief_mesh := CylinderMesh.new()
+	relief_mesh.top_radius = 0.48
+	relief_mesh.bottom_radius = 0.48
+	relief_mesh.height = 0.13
+	relief_mesh.radial_segments = 20
+	relief.mesh = relief_mesh
+	relief.position = Vector3(0.0, 5.12, 1.91)
+	relief.rotation.x = deg_to_rad(90.0)
+	relief.material_override = dark_stone
+	parent.add_child(relief)
+	var votive := Node3D.new()
+	votive.position = Vector3(0.0, 5.13, 2.04)
+	parent.add_child(votive)
+	var torso := MeshInstance3D.new()
+	var torso_mesh := CapsuleMesh.new()
+	torso_mesh.radius = 0.19
+	torso_mesh.height = 0.82
+	torso.mesh = torso_mesh
+	torso.position.y = 0.18
+	torso.material_override = shadow_stone
+	votive.add_child(torso)
+	var head := MeshInstance3D.new()
+	var head_mesh := SphereMesh.new()
+	head_mesh.radius = 0.17
+	head_mesh.height = 0.34
+	head.mesh = head_mesh
+	head.position.y = 0.73
+	head.material_override = stone
+	votive.add_child(head)
+	for arm_side in [-1.0, 1.0]:
+		var arm := MeshInstance3D.new()
+		var arm_mesh := CylinderMesh.new()
+		arm_mesh.top_radius = 0.065
+		arm_mesh.bottom_radius = 0.09
+		arm_mesh.height = 0.48
+		arm.mesh = arm_mesh
+		arm.position = Vector3(arm_side * 0.23, 0.31, 0.0)
+		arm.rotation.z = deg_to_rad(arm_side * -28.0)
+		arm.material_override = shadow_stone
+		votive.add_child(arm)
+	# Fragments effondrés au sol : une colonne et des blocs de corniche.
 	var fallen_column := MeshInstance3D.new()
 	var fallen_mesh := CylinderMesh.new()
 	fallen_mesh.top_radius = 0.30
@@ -1343,20 +1436,21 @@ func _add_ruined_temple(parent: Node3D, rng: RandomNumberGenerator, variant: int
 	fallen_mesh.height = 2.7
 	fallen_mesh.radial_segments = 12
 	fallen_column.mesh = fallen_mesh
-	fallen_column.position = Vector3(rng.randf_range(-4.4, 4.4), 0.42, rng.randf_range(-3.7, 3.7))
+	fallen_column.position = Vector3(rng.randf_range(-4.4, 4.4), 0.55, rng.randf_range(-3.7, 3.7))
 	fallen_column.rotation.z = deg_to_rad(82.0)
 	fallen_column.rotation.x = rng.randf_range(-0.12, 0.12)
 	fallen_column.material_override = stone
 	parent.add_child(fallen_column)
-	# Marches d'accès courtes et basses, posées sur le socle.
-	for step in range(3):
-		var stair := MeshInstance3D.new()
-		var stair_mesh := BoxMesh.new()
-		stair_mesh.size = Vector3(3.2, 0.16, 0.55)
-		stair.mesh = stair_mesh
-		stair.position = Vector3(0.0, 0.12 + float(step) * 0.16, 2.65 + float(step) * 0.48)
-		stair.material_override = shadow_stone
-		parent.add_child(stair)
+	for fragment_index in range(3):
+		var fragment := MeshInstance3D.new()
+		var fragment_mesh := BoxMesh.new()
+		fragment_mesh.size = Vector3(rng.randf_range(0.8, 1.6), 0.28, 0.42)
+		fragment.mesh = fragment_mesh
+		fragment.position = Vector3(rng.randf_range(-3.8, 3.8), 0.58, rng.randf_range(-2.8, 2.8))
+		fragment.rotation.y = rng.randf_range(-0.8, 0.8)
+		fragment.rotation.z = rng.randf_range(-0.12, 0.12)
+		fragment.material_override = shadow_stone
+		parent.add_child(fragment)
 
 func _add_brazier(parent: Node3D, local_position: Vector3) -> void:
 	var dark_stone := _shared_material("dark")
