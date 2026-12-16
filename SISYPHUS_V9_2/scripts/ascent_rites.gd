@@ -299,6 +299,8 @@ func stats() -> Dictionary:
 		"offerings": float(game.hazards.offerings) if is_instance_valid(game.hazards) else 0.0,
 		"smashed": float(game.hazards.smashed) if is_instance_valid(game.hazards) else 0.0,
 		"clean_summits": float(game.hazards.clean_summits) if is_instance_valid(game.hazards) else 0.0,
+		"perfect_falls": float(game.cry.perfect_falls) if is_instance_valid(game.cry) else 0.0,
+		"cries": float(game.cry.cries) if is_instance_valid(game.cry) else 0.0,
 	}
 
 # announce = false au premier passage après un chargement : une partie ancienne
@@ -347,6 +349,8 @@ func registre_lines() -> Array[String]:
 	if best_regain_pace > 0.0:
 		lines.append("   Meilleure allure de remontée : %s m/s" % _num(best_regain_pace))
 	lines.append("   Série ×10 la plus longue : %.0f s" % best_streak_hold)
+	if is_instance_valid(game.cry) and game.cry.cries > 0:
+		lines.append("   Cris de Révolte : %d · chutes parfaites : %d · meilleur cri : +%d Révolte" % [game.cry.cries, game.cry.perfect_falls, game.cry.best_bonus])
 	return lines
 
 # --- Sauvegarde ----------------------------------------------------------------
