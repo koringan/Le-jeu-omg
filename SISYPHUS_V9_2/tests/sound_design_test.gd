@@ -96,6 +96,14 @@ func _process(delta: float) -> bool:
 				for i in 4:
 					game.fall_bounce.emit(i, 0.5 * i)
 				game.furrow_depth.emit(0.9)
+				# Cri de révolte (appel direct : le signal arrive avec la V15.40).
+				sound.state_override["ascent_phase"] = "fall"
+				sound._process(0.016)
+				for i in 3:
+					sound._on_revolt_cry(i, true)
+				sound.state_override.erase("ascent_phase")
+				sound._process(0.016)
+				_expect(int(sound.event_counts.get("perfect_fall", 0)) == 1, "la chute parfaite devrait finir sur le chœur")
 				for key in ["hazard", "offering", "summit", "furrow"]:
 					_expect(sound.event_counts[key] >= 1, "événement %s non sonorisé" % key)
 				_expect(sound.event_counts["bounce"] >= 4, "rebonds de la chute non sonorisés")

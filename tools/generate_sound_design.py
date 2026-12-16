@@ -15,6 +15,8 @@ Tout est généré par calcul (graine fixe) : aucun échantillon tiers, donc CC0
   drum_dum / drum_tek (tambour sur cadre).
 - Événements (mono) : fall_thud (rebond du rocher dans la chute),
   rock_crash (éboulis heurté).
+- Voix : revolt_cry (« HA ! » de quelques hommes, Cri de révolte),
+  chorus_swell (chœur tenu de la chute parfaite).
 """
 import os, subprocess, sys, tempfile, wave
 import numpy as np
@@ -304,6 +306,50 @@ def rock_crash(seconds=1.2):
     return out
 
 
+# --- Voix (Cri de révolte) --------------------------------------------------
+
+def vowel_voice(f0, n, formants, jitter=0.004, seed=0):
+    """Voix d'homme synthétique : impulsions glottiques filtrées par des formants."""
+    r = np.random.default_rng(seed)
+    t = np.arange(n) / SR
+    freq = f0 * (1 + jitter * np.sin(2 * np.pi * r.uniform(4.5, 6.0) * t) + 0.002 * r.normal(size=n).cumsum() / np.sqrt(n))
+    phase = np.cumsum(freq) / SR
+    source = (phase % 1.0) - 0.5  # dent de scie riche en harmoniques
+    source += fft_filter(r.normal(size=n), band(3000, 1500)) * 0.05  # souffle
+    spec_shape = lambda f: sum(a * np.exp(-0.5 * ((f - fc) / bw) ** 2) for fc, bw, a in formants) + 0.02
+    return fft_filter(source, spec_shape)
+
+
+VOWEL_A = ((730, 90, 1.0), (1090, 110, 0.5), (2440, 160, 0.25))
+VOWEL_O = ((500, 80, 1.0), (850, 100, 0.45), (2400, 160, 0.12))
+
+
+def revolt_cry(seconds=0.75):
+    """« HA ! » de quelques hommes : attaque sèche, voyelle a, chute de hauteur."""
+    n = int(SR * seconds)
+    t = np.arange(n) / SR
+    out = np.zeros(n)
+    for k, f0 in enumerate((110, 111.5, 147, 165, 220)):
+        v = vowel_voice(f0, n, VOWEL_A, 0.006, seed=40 + k)
+        out += v * (1.0 if k < 3 else 0.6)
+    env = np.minimum(1.0, t / 0.012) * np.exp(-t * 4.5)
+    pitch_drop = 1.0  # la chute de hauteur est faite par pitch_scale dans le jeu
+    attack = fft_filter(rng.normal(size=n), band(1800, 1200)) * np.exp(-t * 60) * 0.6  # « H » expiré
+    return (out / np.max(np.abs(out)) + attack) * env * pitch_drop
+
+
+def chorus_swell(seconds=4.0):
+    """Chœur tenu (ré-la-ré-fa#) qui gonfle : la chute parfaite."""
+    n = int(SR * seconds)
+    t = np.arange(n) / SR
+    out = np.zeros(n)
+    for k, f0 in enumerate((73.42, 110.0, 146.83, 185.0, 220.0, 293.66)):
+        for voice in range(2):
+            out += vowel_voice(f0 * (1 + 0.003 * (voice - 0.5)), n, VOWEL_O if k < 2 else VOWEL_A, 0.007, seed=80 + k * 2 + voice)
+    env = np.minimum(1.0, t / 0.9) ** 1.5 * np.minimum(1.0, (seconds - t) / 1.4)
+    return out * np.maximum(env, 0.0)
+
+
 def main(out_dir):
     os.makedirs(out_dir, exist_ok=True)
     jobs = {
@@ -323,6 +369,8 @@ def main(out_dir):
         jobs["bird_%d" % v] = ((lambda v=v: bird(v)), 3)
     for name, freq in (("lyre_d3", 146.83), ("lyre_a3", 220.0), ("lyre_d4", 293.66)):
         jobs[name] = ((lambda f=freq: lyre(f)), 4)
+    jobs["revolt_cry"] = (revolt_cry, 4)
+    jobs["chorus_swell"] = (chorus_swell, 4)
     for name, (fn, q) in jobs.items():
         write_ogg(os.path.join(out_dir, name + ".ogg"), fn(), q)
         print("écrit", name)

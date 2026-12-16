@@ -1,3 +1,10 @@
+# V15.41 — Sound design : le Cri de révolte
+- Branché sur le signal `revolt_cry(index, success)` du Cri (le son reste muet tant que le jeu n'émet pas ce signal).
+- Chaque cri réussi : un « HA ! » de quelques hommes, un peu plus aigu et plus fort à chaque temps, avec un coup de tambour. Un cri manqué n'ajoute rien : le rebond sourd de la chute suffit.
+- Chute parfaite (au moins un cri, aucun manqué) : un chœur tenu (ré-la-ré-fa♯) monte à la fin de la chute.
+- Deux échantillons de voix synthétisés (formants, `tools/generate_sound_design.py`) : `revolt_cry.ogg`, `chorus_swell.ogg` (49 Ko).
+- Sauvegardes inchangées.
+
 # V15.40 — Passage à Godot 4.8, sauvegarde qui ne se perd plus d'une version à l'autre
 Demande de mARIUS : le jeu passe de Godot 4.4.1 à Godot 4.8 (la version installée sur son PC).
 - `project.godot` déclare Godot 4.8 (Forward+). Aucun script ni shader n'a eu besoin de changer : import, scène principale et les 14 tests passent en 4.8 sans erreur.

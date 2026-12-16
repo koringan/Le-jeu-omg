@@ -22,6 +22,9 @@ extends Node
 #   sommet atteint, rebonds sourds de la chute (crescendo).
 # - Sillon (V15.37) : dans l'ornière des montées passées, le bourdon se pose
 #   et s'épaissit ; on y entre sur une note, on en sort sur une autre.
+# - Cri de révolte (V15.40, signal revolt_cry) : chaque cri réussi est un
+#   « HA ! » d'hommes, plus aigu à chaque temps, avec un coup de tambour ; une
+#   chute parfaite (tous les cris réussis) se termine sur un chœur tenu.
 #
 # Les échantillons sont synthétisés par tools/generate_sound_design.py (CC0).
 
@@ -100,6 +103,9 @@ var furrow_target := 0.0
 var furrow_level := 0.0
 var furrow_silence := 0.0
 var in_furrow := false
+var event_player_3: AudioStreamPlayer
+var cry_success := 0
+var cry_missed := 0
 
 func _init() -> void:
 	name = "SoundDesign"
@@ -161,7 +167,7 @@ func _route_existing_sfx() -> void:
 # --- Chargement ------------------------------------------------------------
 
 func _load_streams() -> void:
-	var names := ["owl", "aulos_drone", "aulos_note", "drum_dum", "drum_tek", "bird_1", "bird_2", "bird_3", "bird_4", "fall_thud", "rock_crash"]
+	var names := ["owl", "aulos_drone", "aulos_note", "drum_dum", "drum_tek", "bird_1", "bird_2", "bird_3", "bird_4", "fall_thud", "rock_crash", "revolt_cry", "chorus_swell"]
 	names.append_array(AMBIENCE_KEYS.keys())
 	names.append_array(LYRE_SAMPLES.keys())
 	for stream_name in names:
@@ -207,6 +213,7 @@ func _build_players() -> void:
 	tek_player = _make_player(BUS_MUSIC, streams.get("drum_tek"))
 	event_player = _make_player(BUS_SFX)
 	event_player_2 = _make_player(BUS_SFX)
+	event_player_3 = _make_player(BUS_SFX)
 
 # --- Boucle ----------------------------------------------------------------
 
@@ -302,6 +309,14 @@ func _play_oneshot(stream_name: String, gain: float, pitch: float) -> void:
 # --- Musique ---------------------------------------------------------------
 
 func _on_phase_changed(previous: String, phase: String) -> void:
+	if previous == "fall":
+		# Chute parfaite : tous les cris ont porté.
+		if cry_success > 0 and cry_missed == 0:
+			event_counts["perfect_fall"] = int(event_counts.get("perfect_fall", 0)) + 1
+			_event("chorus_swell", 1.0, 1.0, false, event_player_3)
+	if phase == "fall":
+		cry_success = 0
+		cry_missed = 0
 	if phase == "climb" and previous == "descent":
 		# Aube : les oiseaux reviennent, la lyre monte.
 		bird_timer = 0.6
@@ -498,6 +513,7 @@ func _connect_game_signals() -> void:
 		"summit_reached": _on_summit_reached,
 		"fall_bounce": _on_fall_bounce,
 		"furrow_depth": _on_furrow_depth,
+		"revolt_cry": _on_revolt_cry,
 	}
 	for signal_name in links.keys():
 		if main.has_signal(signal_name) and not main.is_connected(signal_name, links[signal_name]):
@@ -507,10 +523,12 @@ func _connect_game_signals() -> void:
 func _sfx_db() -> float:
 	return [-80.0, -18.0, -10.0, -4.0][maxi(current_volume_step, 0)]
 
-func _event(stream_name: String, gain_db: float, pitch: float, second := false) -> void:
+func _event(stream_name: String, gain_db: float, pitch: float, second := false, player_override: AudioStreamPlayer = null) -> void:
 	if not streams.has(stream_name) or current_volume_step <= 0:
 		return
 	var player := event_player_2 if second else event_player
+	if player_override != null:
+		player = player_override
 	player.stream = streams[stream_name]
 	player.pitch_scale = pitch
 	player.volume_db = _sfx_db() + gain_db
@@ -580,6 +598,17 @@ func _update_furrow(delta: float, mood: Dictionary, phase: String) -> void:
 	elif in_furrow and furrow_level < 0.2:
 		in_furrow = false
 		_pluck(mood, _closest_root(mood) + 6, 0.4)
+
+# Cri de révolte : un temps par rebond (au plus 8), index depuis 0.
+func _on_revolt_cry(index: int, success: bool) -> void:
+	event_counts["cry"] = int(event_counts.get("cry", 0)) + 1
+	if not success:
+		cry_missed += 1
+		return
+	cry_success += 1
+	var rise := minf(float(index), 8.0)
+	_event("revolt_cry", -1.0 + rise * 0.6, 0.96 + rise * 0.035 + rng.randf_range(-0.01, 0.01), false, event_player_3)
+	_event("drum_dum", -3.0 + rise * 0.5, 0.9 + rise * 0.02, true)
 
 # Rebonds de la chute : coups sourds de plus en plus forts et graves.
 func _on_fall_bounce(index: int, _time: float) -> void:
