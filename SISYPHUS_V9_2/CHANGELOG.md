@@ -1,3 +1,10 @@
+# V15.16 — Ciel HDRI et textures photo (lot visuel 2)
+- Ciel réel : HDRI Poly Haven « Kiara 7 Late-Afternoon » (CC0) via `shaders/hdri_sky.gdshader`. Le panorama tourne pour que son soleil reste aligné sur la lumière du jeu, puis il est teinté et désaturé par biome. L'éclairage ambiant et les reflets viennent désormais du ciel (60 %), mêlés à la couleur du biome.
+- Soleil bas devant le joueur (20°) : contre-jour doré et ombres longues, comme sur l'image de référence.
+- Textures photo CC0 (ambientCG) : sol Ground102, chemin Ground081 (projection monde, rugosité incluse), falaises et blocs Rock051 en triplanaire, recolorées vers la palette des biomes (le Sentier garde la photo d'origine).
+- Rocher de Sisyphe : roche photo en espace objet (elle roule avec lui) ; les sphères, capsules et cristaux collés dessus sont retirés.
+- Montagnes lointaines : pitons rocheux irréguliers à la place des cônes.
+- Crédits et licences : `assets/CREDITS.md`. Aucune donnée de sauvegarde ni mécanique modifiée.
 # V15.15 — Leçons des bons jeux incrémentaux : un HUD qui se dévoile, des chiffres qui se sentent
 - Nouveau module `scripts/hud_reveal.gd` (main.gd ne fait que l'instancier et lui demander le texte du panneau principal).
 - HUD qui se dévoile : au départ, seuls la distance, la vitesse, la Foi et l'endurance sont affichés. L'élan, la poussée héroïque, les éclats, le biome, les serments, le panneau Progression, le savoir, la Révolte, l'autel d'échange (2 500 m), les Chroniques et le Registre apparaissent quand ils deviennent utiles. Rien n'est ajouté à la sauvegarde : tout se déduit de l'état sauvegardé, et un joueur qui a déjà fait une Offrande voit tout.

@@ -14,6 +14,9 @@ extends Node3D
 
 const WORLD_Z_PER_METER := 0.0792208
 const TerrainSurface = preload("res://scripts/terrain_surface.gd")
+const PATH_ALBEDO := preload("res://assets/textures/Ground081_1K-JPG_Color.jpg")
+const PATH_NORMAL := preload("res://assets/textures/Ground081_1K-JPG_NormalGL.jpg")
+const PATH_ROUGHNESS := preload("res://assets/textures/Ground081_1K-JPG_Roughness.jpg")
 
 const ZONES := [
 	{"name":"Le Sentier des Exilés", "ground":Color("67594e"), "detail":"Pins secs, poussière ocre et stèles brisées."},
@@ -161,12 +164,18 @@ func set_zone(index: int) -> void:
 	if is_instance_valid(mountain_mass):
 		mountain_mass.material_override = TerrainSurface.create_material(current_zone, 1.0, false)
 	var z: Dictionary = ZONES[current_zone]
-	terrain_material.albedo_color = z.ground
-	terrain_material.albedo_texture = biome_texture
+	# V15.9 : chemin en terre caillouteuse photo (ambientCG, CC0), projeté en
+	# coordonnées monde ; la couleur du biome teinte la photo.
+	terrain_material.albedo_color = Color.WHITE.lerp(z.ground * 1.9, 0.0 if current_zone == 0 else 0.75)
+	terrain_material.albedo_texture = PATH_ALBEDO
 	terrain_material.normal_enabled = true
-	terrain_material.normal_texture = biome_normal_texture
-	terrain_material.normal_scale = 0.28
-	terrain_material.uv1_scale = Vector3(2.5, 320.0, 1.0)
+	terrain_material.normal_texture = PATH_NORMAL
+	terrain_material.normal_scale = 1.0
+	terrain_material.roughness_texture = PATH_ROUGHNESS
+	terrain_material.uv1_triplanar = true
+	terrain_material.uv1_world_triplanar = true
+	terrain_material.uv1_scale = Vector3(0.22, 0.22, 0.22)
+	terrain_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	terrain_material.roughness = 0.78 if current_zone == 2 else 0.96
 	terrain_material.emission_enabled = current_zone == 2
 	terrain_material.emission = Color("211019") if current_zone == 2 else Color.BLACK
@@ -270,6 +279,8 @@ func _rebuild_distant_ridges() -> void:
 		child.queue_free()
 	var ridge_mat := _shared_material("ridge")
 	var ridge_light_mat := _shared_material("ridge_light")
+	var crag_mesh := _create_slope_rock_mesh()
+	var crag_material := TerrainSurface.create_material(current_zone, 1.0, false)
 	# Six low-poly formations recycle behind the camera: fixed mesh count,
 	# shared materials, no shadows and no per-frame geometry generation.
 	for index in range(6):
@@ -280,17 +291,16 @@ func _rebuild_distant_ridges() -> void:
 		group.position = Vector3(side * (24.5 + float(index % 3) * 2.0), 0.6 + (1.0 - ridge_z) * tan(deg_to_rad(8.0)), ridge_z)
 		distant_ridge_root.add_child(group)
 		for peak_index in range(3):
+			# V15.9 : pitons rocheux irréguliers (même roche triplanaire que les
+			# falaises) à la place des cônes lisses.
 			var peak := MeshInstance3D.new()
-			var peak_mesh := CylinderMesh.new()
-			peak_mesh.top_radius = 0.08
-			peak_mesh.bottom_radius = 7.0 + float((index + peak_index) % 3) * 2.0
-			peak_mesh.height = 13.0 + float((index * 2 + peak_index) % 4) * 4.0
-			peak_mesh.radial_segments = 12
-			peak_mesh.rings = 1
-			peak.mesh = peak_mesh
-			peak.position = Vector3((float(peak_index) - 1.0) * 6.0, peak_mesh.height * 0.5 - 1.0, -float(peak_index) * 2.5)
+			var radius := 6.0 + float((index + peak_index) % 3) * 1.8
+			var height := 13.0 + float((index * 2 + peak_index) % 4) * 4.0
+			peak.mesh = crag_mesh
+			peak.scale = Vector3(radius / 0.72, height * 0.5 / 0.72, radius * 0.8 / 0.72)
+			peak.position = Vector3((float(peak_index) - 1.0) * 6.0, height * 0.32 - 1.0, -float(peak_index) * 2.5)
 			peak.rotation_degrees = Vector3(0.0, float((index * 37 + peak_index * 53) % 360), float(-7 + peak_index * 7))
-			peak.material_override = ridge_light_mat if peak_index == 1 else ridge_mat
+			peak.material_override = crag_material
 			peak.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			group.add_child(peak)
 		_add_distant_biome_landmark(group, index, ridge_mat, ridge_light_mat)

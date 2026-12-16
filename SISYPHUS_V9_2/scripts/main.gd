@@ -30,6 +30,7 @@ extends Node3D
 
 const SAVE_PATH := "user://sisyphus_save.json"
 const MountainZone = preload("res://scripts/mountain_zone.gd")
+const TerrainSurface = preload("res://scripts/terrain_surface.gd")
 const EventManager = preload("res://scripts/event_manager.gd")
 const PushFeedback = preload("res://scripts/push_feedback.gd")
 const SlopeProfile = preload("res://scripts/slope_profile.gd")
@@ -207,6 +208,10 @@ var stonework_forge_glow: MeshInstance3D
 var follow_camera: Camera3D
 var world_environment: Environment
 var sky_material: ProceduralSkyMaterial
+# Lot visuel 2 : ciel HDRI réel ; sky_material garde la palette de repli.
+var hdri_sky_material: ShaderMaterial
+const HDRI_SKY_SHADER := preload("res://shaders/hdri_sky.gdshader")
+const HDRI_PANORAMA := preload("res://assets/sky/kiara_late_afternoon_2k.hdr")
 var sun_light: DirectionalLight3D
 var fill_light: DirectionalLight3D
 var sfx_player: AudioStreamPlayer
@@ -782,9 +787,15 @@ func _build_world() -> void:
 	sky_material.ground_bottom_color = Color("302d2a")
 	sky_material.ground_horizon_color = Color("a98665")
 	var sky := Sky.new()
-	sky.sky_material = sky_material
+	hdri_sky_material = ShaderMaterial.new()
+	hdri_sky_material.shader = HDRI_SKY_SHADER
+	hdri_sky_material.set_shader_parameter("panorama", HDRI_PANORAMA)
+	sky.sky_material = hdri_sky_material
 	world_environment.sky = sky
-	world_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	# Ambiance issue du ciel HDRI, mêlée à la couleur du biome.
+	world_environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	world_environment.ambient_light_sky_contribution = 0.6
+	world_environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	# Lot 1 visuel (Forward+) : AgX garde les hautes lumières dorées sans les brûler.
 	world_environment.tonemap_mode = Environment.TONE_MAPPER_AGX
 	world_environment.tonemap_white = 6.0
@@ -822,7 +833,8 @@ func _build_world() -> void:
 	env.environment = world_environment
 	add_child(env)
 	sun_light = DirectionalLight3D.new()
-	sun_light.rotation_degrees = Vector3(-34, -32, 0)
+	# Soleil bas devant le joueur, comme sur l'image de référence : contre-jour doré.
+	sun_light.rotation_degrees = Vector3(-20, 160, 0)
 	sun_light.light_energy = 1.52
 	add_child(sun_light)
 	follow_camera = Camera3D.new()
@@ -907,6 +919,14 @@ func _apply_zone_atmosphere(zone_index: int) -> void:
 	sky_material.sky_horizon_color = horizon_color
 	sky_material.ground_bottom_color = ground_color
 	sky_material.ground_horizon_color = ground_horizon
+	if is_instance_valid(hdri_sky_material):
+		var sky_tints := [[Color("ffffff"), 0.0, 0.0, 1.0], [Color("8fa58a"), 0.35, 0.2, 0.8], [Color("c0604a"), 0.6, 0.3, 0.7], [Color("c8d6ea"), 0.3, 0.35, 1.05]]
+		var sky_tint: Array = sky_tints[clampi(zone_index, 0, 3)]
+		hdri_sky_material.set_shader_parameter("tint", sky_tint[0])
+		hdri_sky_material.set_shader_parameter("tint_amount", sky_tint[1])
+		hdri_sky_material.set_shader_parameter("desaturate", sky_tint[2])
+		hdri_sky_material.set_shader_parameter("energy", sky_tint[3])
+		hdri_sky_material.set_shader_parameter("sun_direction", sun_light.global_transform.basis.z.normalized() if sun_light.is_inside_tree() else Vector3(0.0, 0.34, -0.94))
 	world_environment.ambient_light_color = ambient_color
 	world_environment.ambient_light_energy = ambient_energy
 	world_environment.fog_light_color = fog_color
@@ -1308,54 +1328,14 @@ func _build_sisyphus() -> void:
 	var rock := MeshInstance3D.new()
 	rock.mesh = _create_faceted_boulder_mesh(0.95)
 	rock.scale = Vector3(1.0, 0.94, 1.08)
-	var boulder_material := StandardMaterial3D.new()
-	boulder_material.albedo_color = Color.WHITE
-	boulder_material.vertex_color_use_as_albedo = true
-	boulder_material.roughness = 0.94
-	boulder_material.metallic = 0.015
+	var boulder_material := TerrainSurface.create_material(0, 1.0, false)
+	boulder_material.set_shader_parameter("object_space", true)
+	boulder_material.set_shader_parameter("photo_rock_scale", 0.55)
+	boulder_material.set_shader_parameter("rock_scale", 0.4)
 	rock.material_override = boulder_material
 	boulder.add_child(rock)
-	var rock_facets := _material(Color("625d57"))
-	for facet_data in [Vector3(0.52, 0.36, -0.38), Vector3(-0.58, 0.12, 0.28), Vector3(0.12, -0.48, 0.52)]:
-		var facet := MeshInstance3D.new()
-		var facet_mesh := SphereMesh.new()
-		facet_mesh.radius = 0.22
-		facet_mesh.height = 0.42
-		facet.mesh = facet_mesh
-		facet.scale = Vector3(1.0, 0.8, 1.15)
-		facet.position = facet_data
-		facet.material_override = rock_facets
-		boulder.add_child(facet)
-	# Veines minérales sombres et éclats de quartz : détails fixés au rocher physique.
-	var fissure_mat := _material(Color("393b3e"))
-	var fissure_mesh := CapsuleMesh.new()
-	fissure_mesh.radius = 0.026
-	fissure_mesh.height = 0.58
-	for fissure_data in [Vector3(0.28, 0.56, 0.58), Vector3(-0.48, 0.12, 0.62), Vector3(0.12, -0.48, 0.68)]:
-		var fissure := MeshInstance3D.new()
-		fissure.mesh = fissure_mesh
-		fissure.position = fissure_data
-		fissure.rotation_degrees = Vector3(0.0, 0.0, 28.0 if fissure_data.x > 0.0 else -34.0)
-		fissure.material_override = fissure_mat
-		boulder.add_child(fissure)
-	var quartz_mat := StandardMaterial3D.new()
-	quartz_mat.albedo_color = Color("d5b77d")
-	quartz_mat.roughness = 0.32
-	quartz_mat.metallic = 0.18
-	quartz_mat.emission_enabled = true
-	quartz_mat.emission = Color("9b7040")
-	quartz_mat.emission_energy_multiplier = 0.28
-	for crystal_data in [Vector3(0.58, 0.28, 0.48), Vector3(-0.22, 0.62, 0.52), Vector3(-0.58, -0.28, 0.38)]:
-		var crystal := MeshInstance3D.new()
-		var crystal_mesh := CylinderMesh.new()
-		crystal_mesh.top_radius = 0.015
-		crystal_mesh.bottom_radius = 0.075
-		crystal_mesh.height = 0.22
-		crystal.mesh = crystal_mesh
-		crystal.position = crystal_data
-		crystal.rotation_degrees = Vector3(0.0, 0.0, -18.0)
-		crystal.material_override = quartz_mat
-		boulder.add_child(crystal)
+	# V15.9 : les sphères, capsules et cristaux collés au rocher sont retirés ;
+	# la roche photo triplanaire (en espace objet, elle roule avec lui) porte le détail.
 	dust_particles = CPUParticles3D.new()
 	dust_particles.name = "PushingDust"
 	dust_particles.amount = 28

@@ -8,6 +8,13 @@ extends RefCounted
 
 const TERRAIN_SHADER := preload("res://shaders/mountain_terrain.gdshader")
 const TEXTURE_SIZE := 256
+# V15.9 : textures photo CC0 (ambientCG) — voir assets/CREDITS.md.
+const SOIL_ALBEDO := preload("res://assets/textures/Ground102_1K-JPG_Color.jpg")
+const SOIL_NORMAL := preload("res://assets/textures/Ground102_1K-JPG_NormalGL.jpg")
+const ROCK_ALBEDO := preload("res://assets/textures/Rock051_1K-JPG_Color.jpg")
+const ROCK_NORMAL := preload("res://assets/textures/Rock051_1K-JPG_NormalGL.jpg")
+# Part de recoloration vers la palette : le Sentier garde la photo d'origine.
+const PHOTO_RECOLOR := [0.2, 0.8, 0.9, 0.75]
 
 # Palettes de surface par biome : poussière ocre, humus et mousse,
 # basalte et braises, marbre et neige.
@@ -108,6 +115,11 @@ static func create_material(zone_index: int, rock_bias: float, use_vertex_tint: 
 	material.set_shader_parameter("ember_strength", palette.ember_strength)
 	material.set_shader_parameter("rock_bias", rock_bias)
 	material.set_shader_parameter("use_vertex_tint", 1.0 if use_vertex_tint else 0.0)
+	material.set_shader_parameter("soil_albedo", SOIL_ALBEDO)
+	material.set_shader_parameter("soil_normal", SOIL_NORMAL)
+	material.set_shader_parameter("rock_albedo", ROCK_ALBEDO)
+	material.set_shader_parameter("rock_normal", ROCK_NORMAL)
+	material.set_shader_parameter("photo_recolor", PHOTO_RECOLOR[clampi(zone_index, 0, PHOTO_RECOLOR.size() - 1)])
 	return material
 
 static func _noise(noise_seed: int, noise_type: int, frequency: float, octaves: int) -> FastNoiseLite:

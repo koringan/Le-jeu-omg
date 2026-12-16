@@ -10,6 +10,16 @@ render_mode cull_disabled;
 
 uniform sampler2D detail_tex : hint_default_white, filter_linear_mipmap, repeat_enable;
 uniform sampler2D detail_normal : hint_normal, filter_linear_mipmap, repeat_enable;
+// V15.9 : textures photo PBR (ambientCG, CC0). Recolorées vers la palette du biome.
+uniform sampler2D soil_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D soil_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D rock_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D rock_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float use_photo_textures = 1.0;
+// 0 = couleurs photo d'origine, 1 = luminance photo × palette du biome.
+uniform float photo_recolor = 0.2;
+uniform float photo_soil_scale = 0.16;
+uniform float photo_rock_scale = 0.09;
 
 uniform vec4 soil_color : source_color = vec4(0.54, 0.44, 0.33, 1.0);
 uniform vec4 dust_color : source_color = vec4(0.72, 0.6, 0.46, 1.0);
@@ -36,9 +46,17 @@ uniform float slope_tan = 0.140541;
 varying vec3 world_pos;
 varying vec3 world_nrm;
 
+// Espace objet : la texture suit l'objet (rocher qui roule) au lieu du monde.
+uniform bool object_space = false;
+
 void vertex() {
-	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	world_nrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	if (object_space) {
+		world_pos = VERTEX;
+		world_nrm = NORMAL;
+	} else {
+		world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		world_nrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	}
 }
 
 void fragment() {
@@ -73,6 +91,13 @@ void fragment() {
 
 	vec3 soil = mix(soil_color.rgb, dust_color.rgb, smoothstep(0.32, 0.78, g_macro.r));
 	soil *= 0.74 + 0.48 * g_fine.r;
+	// Photo du sol à deux échelles tournées : la répétition disparaît.
+	vec2 soil_uv = world_pos.xz * photo_soil_scale;
+	vec2 soil_uv_b = mat2(vec2(0.8, -0.6), vec2(0.6, 0.8)) * world_pos.xz * photo_soil_scale * 0.37;
+	vec3 soil_photo = mix(texture(soil_albedo, soil_uv).rgb, texture(soil_albedo, soil_uv_b).rgb, smoothstep(0.35, 0.65, macro));
+	float soil_photo_lum = dot(soil_photo, vec3(0.2126, 0.7152, 0.0722));
+	vec3 soil_recolored = soil_photo_lum / 0.28 * mix(soil_color.rgb, dust_color.rgb, smoothstep(0.32, 0.78, g_macro.r));
+	soil = mix(soil, mix(soil_photo, soil_recolored, photo_recolor), use_photo_textures);
 	// Poussière piétinée au bord du chemin.
 	soil = mix(soil, dust_color.rgb * (0.9 + 0.2 * g_fine.b), (1.0 - smoothstep(0.0, 0.09, edge)) * 0.5);
 	float veg = smoothstep(0.52, 0.74, macro + (g_fine.b - 0.5) * 0.3)
@@ -89,6 +114,15 @@ void fragment() {
 	float strata_groove = 1.0 - smoothstep(-0.98, -0.82, strata_wave);
 	vec3 rock = mix(rock_color.rgb, strata_color.rgb, strata * 0.5);
 	rock *= 0.78 + 0.36 * rock_s.b + (rock_s.r - 0.5) * 0.22;
+	vec2 ruv_x = world_pos.zy * photo_rock_scale;
+	vec2 ruv_y = world_pos.xz * photo_rock_scale;
+	vec2 ruv_z = world_pos.xy * photo_rock_scale;
+	vec3 rock_photo = texture(rock_albedo, ruv_x).rgb * blend_w.x
+		+ texture(rock_albedo, ruv_y).rgb * blend_w.y
+		+ texture(rock_albedo, ruv_z).rgb * blend_w.z;
+	float rock_photo_lum = dot(rock_photo, vec3(0.2126, 0.7152, 0.0722));
+	vec3 rock_recolored = rock_photo_lum / 0.42 * mix(rock_color.rgb, strata_color.rgb, strata * 0.5);
+	rock = mix(rock, mix(rock_photo, rock_recolored, photo_recolor), use_photo_textures);
 	rock = mix(rock, rock_dark_color.rgb, clamp(crack_line * 0.85 + strata_groove * 0.55, 0.0, 1.0));
 	vec3 albedo = mix(soil, rock, rock_mask);
 	float snow = snow_amount * (1.0 - smoothstep(0.06, 0.26, steep)) * smoothstep(0.35, 0.62, macro + elevation * 0.035 + (g_fine.r - 0.5) * 0.2);
@@ -110,6 +144,18 @@ void fragment() {
 		+ vec3(ny.x, 0.0, ny.y) * blend_w.y
 		+ vec3(nz.x, nz.y, 0.0) * blend_w.z;
 	float strength = normal_strength * mix(0.45, 1.0, rock_mask) * (1.0 - snow * 0.7);
-	vec3 world_detail_normal = normalize(n + detail * strength);
-	NORMAL = normalize((VIEW_MATRIX * vec4(world_detail_normal, 0.0)).xyz);
+	vec3 photo_detail = vec3(0.0);
+	if (use_photo_textures > 0.5) {
+		vec2 pnx = texture(rock_normal, ruv_x).xy * 2.0 - 1.0;
+		vec2 pny = texture(rock_normal, ruv_y).xy * 2.0 - 1.0;
+		vec2 pnz = texture(rock_normal, ruv_z).xy * 2.0 - 1.0;
+		vec3 rock_detail = vec3(0.0, pnx.y, pnx.x) * blend_w.x + vec3(pny.x, 0.0, pny.y) * blend_w.y + vec3(pnz.x, pnz.y, 0.0) * blend_w.z;
+		vec2 sn = texture(soil_normal, soil_uv).xy * 2.0 - 1.0;
+		vec3 soil_detail = vec3(sn.x, 0.0, sn.y);
+		photo_detail = mix(soil_detail, rock_detail, rock_mask) * (1.0 - snow * 0.7);
+		strength *= 0.35;
+	}
+	vec3 world_detail_normal = normalize(n + detail * strength + photo_detail * 0.9);
+	vec3 lit_normal = object_space ? normalize((MODEL_MATRIX * vec4(world_detail_normal, 0.0)).xyz) : world_detail_normal;
+	NORMAL = normalize((VIEW_MATRIX * vec4(lit_normal, 0.0)).xyz);
 }
