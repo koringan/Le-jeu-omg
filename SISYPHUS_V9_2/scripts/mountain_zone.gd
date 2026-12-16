@@ -1558,7 +1558,6 @@ func _add_landmark(index: int) -> void:
 	landmark_root.add_child(root)
 	var stone_mat := _shared_material("stone")
 	var dark_mat := _shared_material("dark")
-	var wood_mat := _shared_material("wood")
 	if index % 4 == 1:
 		var tree_side := -1.0 if landmark_x < 0.0 else 1.0
 		var tree_x := tree_side * 1.25
@@ -1656,65 +1655,28 @@ func _add_landmark(index: int) -> void:
 		return
 	# Chaque biome possède des silhouettes propres, pas seulement une teinte.
 	if current_zone == 1 and index % 4 == 1:
-		var trunk := MeshInstance3D.new()
-		var trunk_mesh := CylinderMesh.new()
-		trunk_mesh.top_radius = 0.12
-		trunk_mesh.bottom_radius = 0.22
-		trunk_mesh.height = 2.4
-		trunk.mesh = trunk_mesh
-		trunk.position.y = 1.2
-		trunk.material_override = wood_mat
-		root.add_child(trunk)
-		for tier in range(3):
-			var crown := MeshInstance3D.new()
-			var crown_mesh := CylinderMesh.new()
-			crown_mesh.top_radius = 0.0
-			crown_mesh.bottom_radius = 1.05 - float(tier) * 0.22
-			crown_mesh.height = 1.35
-			crown.mesh = crown_mesh
-			crown.position.y = 1.65 + float(tier) * 0.55
-			crown.material_override = dark_mat
-			root.add_child(crown)
+		# V15.25 : cyprès des Bois de l'Oubli (même maillage que la végétation).
+		_add_olive_tree(root, Vector3(-0.6, 0.0, 0.5), 1.25)
 		return
 
 	if current_zone == 0 and index % 4 == 0:
-		var obelisk := MeshInstance3D.new()
-		var obelisk_mesh := CylinderMesh.new()
-		obelisk_mesh.top_radius = 0.035
-		obelisk_mesh.bottom_radius = 0.42
-		obelisk_mesh.height = 3.6
-		obelisk.mesh = obelisk_mesh
-		obelisk.position.y = 1.8
-		obelisk.material_override = dark_mat
-		root.add_child(obelisk)
-		var crown := MeshInstance3D.new()
-		var crown_mesh := BoxMesh.new()
-		crown_mesh.size = Vector3(0.72, 0.16, 0.72)
-		crown.mesh = crown_mesh
-		crown.position.y = 3.15
-		crown.material_override = stone_mat
-		root.add_child(crown)
-		var sigil := MeshInstance3D.new()
-		var sigil_mesh := SphereMesh.new()
-		sigil_mesh.radius = 0.16
-		sigil_mesh.height = 0.32
-		sigil.mesh = sigil_mesh
-		sigil.position = Vector3(0.0, 3.42, 0.0)
-		sigil.material_override = _shared_material("flame")
-		root.add_child(sigil)
+		# V15.25 : obélisque taillé (fût carré effilé, pyramidion) sur socle à
+		# degrés, au lieu du cône sombre surmonté d'une sphère lumineuse.
+		_add_obelisk(root, stone_mat)
 		return
 
 	if current_zone == 2 and index % 4 != 3:
+		# V15.25 : blocs de roche scannés et brûlés au lieu de cônes.
+		var shard_models := ["rock_face_01", "rock_face_02", "namaqualand_boulder_04"]
 		for shard_index in range(3):
+			var model: String = shard_models[(shard_index + index) % 3]
 			var shard := MeshInstance3D.new()
-			var shard_mesh := CylinderMesh.new()
-			shard_mesh.top_radius = 0.04
-			shard_mesh.bottom_radius = 0.42 + float(shard_index % 2) * 0.16
-			shard_mesh.height = 1.8 + float(shard_index % 2) * 0.8
-			shard.mesh = shard_mesh
-			shard.position = Vector3(-0.55 + float(shard_index) * 0.55, shard_mesh.height * 0.5, 0.0)
-			shard.rotation_degrees = Vector3(0.0, 0.0, -8.0 + float(shard_index) * 8.0)
-			shard.material_override = stone_mat if shard_index == 1 else dark_mat
+			shard.mesh = _scanned_rock_mesh(model)
+			shard.material_override = _scanned_rock_material(model)
+			var shard_scale := 0.55 + float((shard_index + index) % 3) * 0.2
+			shard.scale = Vector3(shard_scale, shard_scale * 1.2, shard_scale)
+			shard.position = Vector3(-0.9 + float(shard_index) * 0.9, -0.15, float(shard_index % 2) * 0.4)
+			shard.rotation.y = float(index * 3 + shard_index) * 1.3
 			root.add_child(shard)
 		var lava_vein := MeshInstance3D.new()
 		var lava_mesh := SphereMesh.new()
@@ -1778,59 +1740,57 @@ func _add_landmark(index: int) -> void:
 		cap.position.y = 2.85
 		cap.material_override = stone_mat
 		root.add_child(cap)
-	elif index % 4 == 1:
-		var trunk := MeshInstance3D.new()
-		var trunk_mesh := CylinderMesh.new()
-		trunk_mesh.top_radius = 0.13
-		trunk_mesh.bottom_radius = 0.24
-		trunk_mesh.height = 2.8
-		trunk.mesh = trunk_mesh
-		trunk.position.y = 1.4
-		trunk.rotation.z = deg_to_rad(9.0)
-		trunk.material_override = wood_mat
-		root.add_child(trunk)
-		for branch_index in range(3):
-			var branch := MeshInstance3D.new()
-			var branch_mesh := CylinderMesh.new()
-			branch_mesh.top_radius = 0.055
-			branch_mesh.bottom_radius = 0.11
-			branch_mesh.height = 1.15
-			branch.mesh = branch_mesh
-			branch.position = Vector3(-0.3 + float(branch_index) * 0.3, 1.7 + float(branch_index) * 0.35, 0.0)
-			branch.rotation_degrees = Vector3(0.0, 0.0, -48.0 if branch_index % 2 == 0 else 48.0)
-			branch.material_override = wood_mat
-			root.add_child(branch)
 	elif index % 4 == 2:
-		for rock_index in range(4):
+		# V15.25 : éboulis de roches scannées (avant : sphères aplaties).
+		for rock_index in range(3):
+			var model := "namaqualand_boulder_02" if rock_index % 2 == 0 else "namaqualand_boulder_04"
 			var boulder_prop := MeshInstance3D.new()
-			var rock_mesh := SphereMesh.new()
-			rock_mesh.radius = 0.65
-			rock_mesh.height = 1.1
-			boulder_prop.mesh = rock_mesh
-			boulder_prop.position = Vector3(-0.65 + float(rock_index % 2) * 0.85, 0.38 + float(rock_index % 2) * 0.12, -0.3 + float(rock_index / 2) * 0.65)
-			boulder_prop.scale = Vector3(1.1, 0.8, 0.9)
-			boulder_prop.material_override = dark_mat if rock_index % 2 == 0 else stone_mat
+			boulder_prop.mesh = _scanned_rock_mesh(model)
+			boulder_prop.material_override = _scanned_rock_material(model)
+			var rock_scale := 0.45 + float((rock_index + index) % 3) * 0.18
+			boulder_prop.scale = Vector3.ONE * rock_scale
+			boulder_prop.position = [Vector3(-1.15, -0.08, -0.2), Vector3(1.05, -0.08, 0.3), Vector3(-0.2, -0.08, 1.0)][rock_index]
+			boulder_prop.rotation.y = float(index + rock_index) * 2.1
 			root.add_child(boulder_prop)
-	else:
+	elif index % 4 == 3:
+		# V15.25 : brasero de bronze sur pied (avant : cylindre et sphère lumineuse).
+		_add_brazier(root, Vector3.ZERO)
+	# index % 4 == 1 : l'olivier placé plus haut suffit (les croix de bois sont retirées).
+
+func _add_obelisk(root: Node3D, stone_mat: StandardMaterial3D) -> void:
+	for step in range(2):
 		var base := MeshInstance3D.new()
-		var base_mesh := CylinderMesh.new()
-		base_mesh.top_radius = 0.24
-		base_mesh.bottom_radius = 0.38
-		base_mesh.height = 1.1
+		var base_mesh := BoxMesh.new()
+		var w := 1.25 - float(step) * 0.3
+		base_mesh.size = Vector3(w, 0.24, w)
 		base.mesh = base_mesh
-		base.position.y = 0.55
+		base.position.y = 0.12 + float(step) * 0.24
 		base.material_override = stone_mat
 		root.add_child(base)
-		var flame := MeshInstance3D.new()
-		var flame_mesh := SphereMesh.new()
-		flame_mesh.radius = 0.22
-		flame_mesh.height = 0.5
-		flame.mesh = flame_mesh
-		flame.position.y = 1.35
-		var flame_mat := _shared_material("flame")
-		flame.material_override = flame_mat
-		root.add_child(flame)
-		_add_omni_glow(root, Vector3(0.0, 1.35, 0.0), _palette("flame"), 0.48, 4.5)
+	var shaft := MeshInstance3D.new()
+	var shaft_mesh := CylinderMesh.new()
+	shaft_mesh.radial_segments = 4
+	shaft_mesh.rings = 1
+	shaft_mesh.top_radius = 0.2
+	shaft_mesh.bottom_radius = 0.34
+	shaft_mesh.height = 3.2
+	shaft.mesh = shaft_mesh
+	shaft.position.y = 0.48 + 1.6
+	shaft.rotation.y = PI * 0.25
+	shaft.material_override = stone_mat
+	root.add_child(shaft)
+	var tip := MeshInstance3D.new()
+	var tip_mesh := CylinderMesh.new()
+	tip_mesh.radial_segments = 4
+	tip_mesh.rings = 1
+	tip_mesh.top_radius = 0.0
+	tip_mesh.bottom_radius = 0.2
+	tip_mesh.height = 0.34
+	tip.mesh = tip_mesh
+	tip.position.y = 0.48 + 3.2 + 0.17
+	tip.rotation.y = PI * 0.25
+	tip.material_override = stone_mat
+	root.add_child(tip)
 
 func _shared_material(role: String) -> StandardMaterial3D:
 	if shared_materials.has(role):

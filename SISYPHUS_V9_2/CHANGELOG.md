@@ -1,3 +1,9 @@
+# V15.25 — Repères du chemin sans formes primitives (lot visuel 7)
+- Sentier des Exilés : les cônes sombres surmontés d'une sphère lumineuse deviennent des obélisques taillés (fût carré effilé, pyramidion, socle à degrés) en calcaire.
+- Bois de l'Oubli : le « pin » en cônes empilés est remplacé par des cyprès (même maillage que la végétation).
+- Marches de Cendre : les éclats coniques deviennent des blocs de roche scannés.
+- Partout : les croix de bois (tronc et deux branches) sont retirées, l'olivier du repère suffit ; les éboulis de sphères aplaties deviennent des roches scannées ; les lampes « cylindre + sphère » deviennent des braseros de bronze à flammes vivantes.
+
 # V15.24 — Nouvelle silhouette de Sisyphe (lot visuel 6)
 - Nouveau module `scripts/sisyphus_model.gd` : corps articulé en volumes lissés (lofts) au lieu des capsules et cylindres empilés. Exomis à épaule droite nue, jupe plissée, ceinture et écharpe au vent, bras et jambes galbés, genoux, pieds, sandales, tête avec cheveux courts, barbe et couronne de laurier.
 - Vraie pose de poussée : buste penché vers le rocher, mains posées dessus, jambe d'appui tendue en arrière et genou fléchi ; Sisyphe se place de trois quarts contre la pierre. Pendant la redescente, bras ballants et pas de marche.
