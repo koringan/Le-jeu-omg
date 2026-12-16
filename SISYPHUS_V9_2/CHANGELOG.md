@@ -1,3 +1,11 @@
+# V15.35 — Cohérence : un seul recommencement, la Révolte partout, Hermès et Thanatos qui comptent
+Review d'ensemble (avec les fils de supervision), correctifs sans risque :
+- Le bouton « Offrande — tout recommencer » n'est plus proposé. Il effaçait l'arbre, les outils, les constructions et la Foi pour une Faveur divine qui ne s'achetait plus nulle part. Le cycle sommet / chute est la seule remise à zéro. La fonction et les clés de sauvegarde restent en place.
+- Les gardiens vaincus rapportent de la Révolte, autant qu'un sommet à leur hauteur (10, 15, 18, 21), au lieu de Faveurs divines. Les épreuves de la montagne rapportent 2 Révolte par ancienne faveur. Les choix d'événements qui donnaient des faveurs donnent autant de Révolte (textes corrigés). Le panneau de l'arbre affiche « Révolte disponible ».
+- Hermès (L'Oubli) avait un effet seulement au prestige retiré. Sa malédiction voile désormais la mémoire du chemin : la remontée sous le record va ×2 au lieu de ×3, et chaque rang brisé rend +0,2. La Mémoire du rocher (arbre) et l'Obole de Charon (amulette) augmentent la Foi des mètres regagnés (de 50 % jusqu'à 90 %).
+- Thanatos (La Chute) : le rocher s'arrête 6 % du record plus haut par rang, au lieu de 150 m fixes, soit 30 % du record quand elle est brisée.
+- Joueur simulé, 40 min : 20 sommets (19 avant), Révolte totale 1 064 (821 avant).
+- Sauvegardes inchangées (divine_favor et les anciennes clés sont toujours lues).
 # V15.34 — Prairie sèche, sentier jouable, Sillon prêt (DA « Une journée d'Hellade », lot 5)
 - L'herbe pousse en touffes groupées et évasées (lisibles vue de haut), serrées le long du sentier ; une touffe sur trois est vert olive, les autres dorées. Les talus jusqu'à 45° restent couverts de terre et d'herbe sèche : la roche nue ne commence qu'au-dessus (avant : dès 35°, d'où des talus « sable »).
 - Oliviers gris-vert argenté, buissons (lentisques) vert sombre en bosquets de 2 à 4.

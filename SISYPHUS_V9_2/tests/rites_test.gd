@@ -9,6 +9,7 @@ const SAVE_FILES := [SAVE_PATH, SAVE_PATH + ".bak", SAVE_PATH + ".tmp"]
 const Omens = preload("res://scripts/omens.gd")
 const Vows = preload("res://scripts/vows.gd")
 const Feats = preload("res://scripts/feats.gd")
+const Fates = preload("res://scripts/fates.gd")
 
 var failures: Array[String] = []
 var stashed := {}
@@ -97,6 +98,13 @@ func _check_rules() -> void:
 	_expect(keys.has("pas") and keys.has("haut2k") and keys.has("sommet1"), "exploits d'altitude et de sommet reconnus")
 	_expect(not keys.has("haut10k"), "pas d'exploit à 10 km avec un record de 2,5 km")
 	_expect(is_equal_approx(Feats.faith_multiplier(10), 1.3), "10 exploits : Foi ×1,3")
+	# V15.34 : Thanatos en part du record, Hermès voile la mémoire du chemin.
+	var ranks := Fates.empty_ranks()
+	_expect(is_equal_approx(Fates.memory_multiplier(ranks), 2.0), "Hermès intact : mémoire ×2")
+	ranks["hermes"] = 5
+	ranks["thanatos"] = 5
+	_expect(is_equal_approx(Fates.memory_multiplier(ranks), 3.0), "Hermès brisé : mémoire ×3")
+	_expect(is_equal_approx(Fates.fall_floor(ranks, 10000.0), 3000.0), "Thanatos brisé : le rocher s'arrête à 30 % du record")
 
 func _check_multipliers() -> void:
 	var rites = game.rites

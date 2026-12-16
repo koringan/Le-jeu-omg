@@ -43,7 +43,7 @@ const TIER_COSTS := [[0, 0.0], [4, 80.0], [15, 600.0], [45, 4000.0], [120, 25000
 
 const AMULETS := {
 	"olivier": {"name":"Rameau d’olivier", "detail":"+25 % de Foi", "cost":[10, 1500.0]},
-	"obole": {"name":"Obole de Charon", "detail":"+10 % de Foi gardée à l’Offrande", "cost":[25, 3000.0]},
+	"obole": {"name":"Obole de Charon", "detail":"+10 % de Foi pour chaque mètre regagné sous ton record", "cost":[25, 3000.0]},
 	"icare": {"name":"Plume d’Icare", "detail":"L’élan monte 25 % plus vite", "cost":[20, 2500.0]},
 }
 const AMULET_REQUIREMENT := {"priere":3}

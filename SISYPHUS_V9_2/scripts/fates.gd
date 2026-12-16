@@ -20,11 +20,11 @@ const GODS := {
 		"curse":"Ton endurance maximale est réduite de 25 %.",
 		"broken":"Chaque rang rend 5 % d’endurance maximale."},
 	"hermes": {"god":"Hermès", "name":"L’Oubli", "icon":"☿",
-		"curse":"Toute ta Foi est oubliée quand le rocher retombe.",
-		"broken":"Chaque rang : 4 % de Foi conservée à l’Offrande."},
+		"curse":"La mémoire du chemin est voilée : sous ton record, la remontée ne va que ×2 au lieu de ×3.",
+		"broken":"Chaque rang rend un cinquième de la mémoire (×2,2, ×2,4… jusqu’à ×3)."},
 	"thanatos": {"god":"Thanatos", "name":"La Chute", "icon":"✝",
 		"curse":"Le rocher retombe toujours tout en bas.",
-		"broken":"Chaque rang : le rocher s’arrête 150 m plus haut dans sa chute."},
+		"broken":"Chaque rang : le rocher s’arrête 6 % plus haut dans sa chute (30 % de ton record une fois brisée)."},
 }
 
 static func empty_ranks() -> Dictionary:
@@ -77,10 +77,15 @@ static func weight_multiplier(ranks: Dictionary, zone_index: int) -> float:
 static func stamina_multiplier(ranks: Dictionary) -> float:
 	return 1.0 - 0.25 * severity(ranks, "hades")
 
-# Hermès : part de Foi conservée à l'Offrande.
+# Hermès (V15.34) : multiplicateur de la mémoire du chemin (×2 maudit → ×3 brisé).
+static func memory_multiplier(ranks: Dictionary) -> float:
+	return 2.0 + 0.2 * rank_of(ranks, "hermes")
+
+# Ancienne règle (prestige retiré) : gardée pour la compatibilité, ne sert plus en jeu.
 static func faith_kept(ranks: Dictionary) -> float:
 	return 0.04 * rank_of(ranks, "hermes")
 
-# Thanatos : hauteur où le rocher s'arrête après l'Offrande.
-static func fall_floor(ranks: Dictionary) -> float:
-	return 150.0 * rank_of(ranks, "thanatos")
+# Thanatos (V15.34) : hauteur où le rocher s'arrête dans sa chute,
+# 6 % du record par rang (avant : 150 m fixes, insignifiants après quelques km).
+static func fall_floor(ranks: Dictionary, record_m: float = 2500.0) -> float:
+	return 0.06 * float(rank_of(ranks, "thanatos")) * maxf(0.0, record_m)
