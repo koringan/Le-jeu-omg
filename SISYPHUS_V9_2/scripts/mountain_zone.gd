@@ -749,6 +749,12 @@ func _rebuild_cliff_faces() -> void:
 				var tint := inner_tint.lerp(outer_tint, u * 0.72)
 				if u > 0.72:
 					tint = tint.lerp(shadow_tint, (u - 0.72) * 0.8)
+				# Strates minérales fines, légèrement irrégulières, pour casser
+				# l'aspect uniforme des grandes nappes de terrain.
+				var elevation := point.y - _surface_height(world_z)
+				var strata_noise := terrain_detail_noise.get_noise_2d(x * 0.11, world_z * 0.08)
+				var strata := pow(maxf(0.0, sin(elevation * 2.2 + strata_noise * 0.45)), 8.0)
+				tint = tint.lerp(shadow_tint, strata * 0.16)
 				surface.set_uv(Vector2(x * 0.055, world_z * 0.012))
 				surface.set_color(tint)
 				surface.add_vertex(point)
@@ -856,14 +862,69 @@ func _rebuild_cliff_skirts() -> void:
 	cliff_root.add_child(skirts)
 
 
+func _create_slope_rock_mesh() -> ArrayMesh:
+	# Icosaèdre subdivisé une fois, déformé par sommet et à normales plates :
+	# des silhouettes cassées plutôt que des sphères lisses répétées.
+	var phi := (1.0 + sqrt(5.0)) * 0.5
+	var points: Array[Vector3] = [
+		Vector3(-1, phi, 0).normalized(), Vector3(1, phi, 0).normalized(),
+		Vector3(-1, -phi, 0).normalized(), Vector3(1, -phi, 0).normalized(),
+		Vector3(0, -1, phi).normalized(), Vector3(0, 1, phi).normalized(),
+		Vector3(0, -1, -phi).normalized(), Vector3(0, 1, -phi).normalized(),
+		Vector3(phi, 0, -1).normalized(), Vector3(phi, 0, 1).normalized(),
+		Vector3(-phi, 0, -1).normalized(), Vector3(-phi, 0, 1).normalized()
+	]
+	var faces: Array[Vector3i] = [
+		Vector3i(0, 11, 5), Vector3i(0, 5, 1), Vector3i(0, 1, 7), Vector3i(0, 7, 10), Vector3i(0, 10, 11),
+		Vector3i(1, 5, 9), Vector3i(5, 11, 4), Vector3i(11, 10, 2), Vector3i(10, 7, 6), Vector3i(7, 1, 8),
+		Vector3i(3, 9, 4), Vector3i(3, 4, 2), Vector3i(3, 2, 6), Vector3i(3, 6, 8), Vector3i(3, 8, 9),
+		Vector3i(4, 9, 5), Vector3i(2, 4, 11), Vector3i(6, 2, 10), Vector3i(8, 6, 7), Vector3i(9, 8, 1)
+	]
+	var refined: Array[Vector3i] = []
+	for face in faces:
+		var ab_index := points.size()
+		points.append((points[face.x] + points[face.y]).normalized())
+		var bc_index := points.size()
+		points.append((points[face.y] + points[face.z]).normalized())
+		var ca_index := points.size()
+		points.append((points[face.z] + points[face.x]).normalized())
+		refined.append(Vector3i(face.x, ab_index, ca_index))
+		refined.append(Vector3i(face.y, bc_index, ab_index))
+		refined.append(Vector3i(face.z, ca_index, bc_index))
+		refined.append(Vector3i(ab_index, bc_index, ca_index))
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for face in refined:
+		var a := points[face.x]
+		var b := points[face.y]
+		var c := points[face.z]
+		if (b - a).cross(c - a).dot(a + b + c) < 0.0:
+			var swap := b
+			b = c
+			c = swap
+		var va := _distort_slope_rock_vertex(a)
+		var vb := _distort_slope_rock_vertex(b)
+		var vc := _distort_slope_rock_vertex(c)
+		var normal := (vb - va).cross(vc - va).normalized()
+		surface.set_normal(normal)
+		surface.add_vertex(va)
+		surface.set_normal(normal)
+		surface.add_vertex(vb)
+		surface.set_normal(normal)
+		surface.add_vertex(vc)
+	return surface.commit()
+
+func _distort_slope_rock_vertex(direction: Vector3) -> Vector3:
+	var primary := sin(direction.x * 17.0 + direction.y * 11.0 + direction.z * 19.0) * 0.12
+	var secondary := cos(direction.x * 9.0 - direction.y * 15.0 + direction.z * 7.0) * 0.065
+	var vertical_bias := direction.y * 0.045
+	return direction.normalized() * 0.72 * (1.0 + primary + secondary + vertical_bias)
+
+
 func _rebuild_slope_rocks() -> void:
 	for child in slope_rock_root.get_children():
 		child.queue_free()
-	var rock_mesh := SphereMesh.new()
-	rock_mesh.radius = 0.72
-	rock_mesh.height = 1.18
-	rock_mesh.radial_segments = 14
-	rock_mesh.rings = 8
+	var rock_mesh := _create_slope_rock_mesh()
 	var rock_material := StandardMaterial3D.new()
 	rock_material.albedo_color = Color.WHITE
 	rock_material.roughness = 1.0
