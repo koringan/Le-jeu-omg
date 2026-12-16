@@ -557,10 +557,10 @@ func _begin_descent() -> void:
 	var shard_mesh := PrismMesh.new()
 	shard_mesh.size = Vector3(0.32, 0.46, 0.32)
 	var shard_material := StandardMaterial3D.new()
-	shard_material.albedo_color = Color("e8c27a")
+	shard_material.albedo_color = Color("c99a3e")
 	shard_material.emission_enabled = true
 	shard_material.emission = Color("f1b95a")
-	shard_material.emission_energy_multiplier = 1.6
+	shard_material.emission_energy_multiplier = 0.7
 	for i in range(count):
 		var shard := MeshInstance3D.new()
 		shard.mesh = shard_mesh
@@ -1790,6 +1790,11 @@ func _animate_climb(delta: float, speed: float) -> void:
 		# Visée au-dessus et en avant du rocher : le chemin monte dans le cadre.
 		var camera_target := focus_position + Vector3(0.0, 1.35, -3.2)
 		var camera_direction := Vector3(sin(camera_orbit_yaw) * cos(camera_orbit_pitch), sin(camera_orbit_pitch), cos(camera_orbit_yaw) * cos(camera_orbit_pitch))
+		if walking:
+			# Redescente : la caméra passe en amont de Sisyphe et regarde vers la vallée,
+			# pour voir les éclats qui arrivent.
+			camera_target = focus_position + Vector3(0.0, 0.9, 4.5)
+			camera_direction = Vector3(-camera_direction.x, camera_direction.y + 0.12, -camera_direction.z).normalized()
 		var camera_side := Vector3(cos(camera_orbit_yaw), 0.0, -sin(camera_orbit_yaw))
 		var camera_forward := Vector3(-sin(camera_orbit_yaw), 0.0, -cos(camera_orbit_yaw))
 		var explore_axis := Vector2.ZERO
@@ -1918,6 +1923,10 @@ func _build_ui() -> void:
 	guardian_banner_label.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	guardian_banner_label.position = Vector2(0.0, 112.0)
 	guardian_banner_label.custom_minimum_size = Vector2(0.0, 44.0)
+	# Bandeau centré entre les panneaux latéraux, sur plusieurs lignes si besoin.
+	guardian_banner_label.offset_left = 430.0
+	guardian_banner_label.offset_right = -430.0
+	guardian_banner_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	guardian_banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	guardian_banner_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	guardian_banner_label.add_theme_font_size_override("font_size", 24)

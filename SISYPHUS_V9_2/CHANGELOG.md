@@ -1,3 +1,9 @@
+# V15.18 — Vérification à l'image : bandeau, redescente
+- Premières captures d'écran réelles du jeu (rendu Compatibility, Mesa llvmpipe sous Xvfb) : elles ont révélé les défauts corrigés ici.
+- Le bandeau des gardiens et des sommets reste entre les colonnes latérales et passe sur deux lignes au lieu de déborder sur le panneau des serments.
+- Redescente : la caméra se place en amont de Sisyphe et regarde vers la vallée, pour voir arriver les éclats (elle regardait vers le sommet, éclats hors champ).
+- Éclats de la redescente dorés plutôt que blancs.
+
 # V15.17 — Vérification de la progression : forge du joueur simulé, nœuds plus profonds, cales replantées, panneau déplacé
 - Joueur simulé (`tests/playtest_bot.gd`) : il n'utilisait jamais la Forge (noms d'emplacements erronés). Il forge maintenant, porte une amulette, bâtit l'autel et le treuil de réserve, et pose des cales sur les raidillons. Journal des sommets enrichi (Révolte disponible/totale, Fatalités, outils, cales).
 - Arbre : les nœuds limités plafonnaient tous vers 10 min de jeu parfait, et la Foi n'avait plus d'usage. Rangs maximaux relevés : Souffle long 25, Élan du damné 20, Appui ferme 7, Rage 6, Prière muette 100, Ferveur 25, Martyr 20, Témoins 60, Ruse de Sisyphe 30, Contrepoids 40.
