@@ -2206,9 +2206,11 @@ func _build_ui() -> void:
 
 	tutorial_panel = PanelContainer.new()
 	tutorial_panel.visible = false
+	# Centré quelle que soit la hauteur du texte : le bouton reste toujours à l'écran.
 	tutorial_panel.set_anchors_preset(Control.PRESET_CENTER)
-	tutorial_panel.position = Vector2(-270, -180)
-	tutorial_panel.custom_minimum_size = Vector2(540, 360)
+	tutorial_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	tutorial_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	tutorial_panel.custom_minimum_size = Vector2(720, 0)
 	tutorial_panel.z_index = 40
 	ui_root.add_child(tutorial_panel)
 	var tutorial_box := VBoxContainer.new()
@@ -2219,8 +2221,9 @@ func _build_ui() -> void:
 	tutorial_title.add_theme_font_size_override("font_size", 22)
 	tutorial_box.add_child(tutorial_title)
 	var tutorial_copy := Label.new()
-	tutorial_copy.text = "Le rocher avance déjà tout seul. Maintiens le clic gauche ou ESPACE pour pousser plus fort, mais surveille ton endurance.\n\nSur les RAIDILLONS, la fatalité reprend le rocher dès que tu cesses de pousser. Maintiens C pour le caler : il ne recule plus, mais tu récupères moins vite. Les REPLATS sont les seuls endroits où souffler sans risque.\n\nChaque montagne a un SOMMET. Quand tu l’atteins, les dieux font choir le rocher : redescends le chercher (Q/D pour ramasser les éclats, Z pour presser le pas), puis remonte. Jusqu’à ton ancien record, la mémoire du chemin triple ta vitesse.\n\nLa poussée héroïque (MAJ) dépense 25 endurance et se recharge en 35 secondes.\n\nClic droit maintenu + glisser : tourner la caméra. ZQSD (ou WASD) : déplacer doucement la caméra autour de la zone, dans un rayon maximal de 12 m. Molette : zoom. R : recentrer.\n\nAchète des améliorations dans Progression, puis ouvre l’arbre avec K. Les ateliers, assistants et treuils augmentent l’automatisation.\n\nÀ partir de 2 000 m, tu peux offrir ton ascension aux dieux pour obtenir une faveur permanente.\n\nF3 : afficher les FPS · Échap : pause et paramètres."
+	tutorial_copy.text = "POUSSER : clic gauche ou ESPACE (le rocher avance aussi seul). MAJ : poussée héroïque, 25 endurance.\nCALER : maintiens C sur les RAIDILLONS, sinon la fatalité reprend le rocher. Les REPLATS laissent souffler.\n\nAu SOMMET, les dieux font choir le rocher. Redescends le chercher (Q/D ramassent les éclats, Z presse le pas), puis remonte : jusqu’à ton ancien record, la mémoire du chemin triple ta vitesse. Chaque chute nourrit ta RÉVOLTE contre les Fatalités des dieux.\n\nLa FOI paie les améliorations de Progression ; l’arbre et la Forge s’ouvrent avec K.\n\nCaméra : clic droit + glisser, ZQSD, molette, R pour recentrer. F3 : FPS · Échap : pause."
 	tutorial_copy.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tutorial_copy.custom_minimum_size = Vector2(680, 0)
 	tutorial_box.add_child(tutorial_copy)
 	var tutorial_button := Button.new()
 	tutorial_button.text = "Compris — commencer l’ascension"

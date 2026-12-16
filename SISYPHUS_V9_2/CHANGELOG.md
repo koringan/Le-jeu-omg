@@ -1,3 +1,8 @@
+# V15.21 — Tutoriel lisible en entier
+- Vérification à l'image après V15.19 : le rocher de Sisyphe est bien opaque. Le joueur simulé fait 10 sommets et bat les 4 gardiens en 22 minutes, sans blocage.
+- Le panneau « Premiers pas » débordait sous l'écran en 1600×900 : le bouton « Compris » était invisible. Le panneau est maintenant centré selon sa hauteur réelle, plus large, et son texte est resserré.
+- Texte mis à jour : Révolte, Fatalités, Foi, arbre et Forge (touche K) au lieu des anciens ateliers, assistants et faveur à 2 000 m.
+
 # V15.20 — L'arbre se dévoile jusqu'à la fin : 7 nœuds ouverts par les sommets
 - Constat (joueur simulé, jeu parfait) : les 19 nœuds étaient tous ouverts au 5e sommet (12 min) ; ensuite seuls les outils et les Fatalités évoluaient.
 - 7 nouveaux nœuds (26 au total), chacun scellé jusqu'à un sommet donné de l'ascension en cours, chacun avec une mécanique ou un visuel neuf :
