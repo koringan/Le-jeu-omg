@@ -52,6 +52,10 @@ var divine_favor := 0
 var stone_fragments := 0
 var next_fragment_distance := 100.0
 var stamina := 100.0
+# V15.26 : épuisement réel. Avant, l'endurance remontait d'un poil dès qu'elle
+# touchait 0 et la poussée repartait à pleine force : on poussait sans fin à 0 %.
+var exhausted := false
+const EXHAUSTION_RECOVERY_RATIO := 0.35
 var push_momentum := 0.0
 var active_push := false
 var push_power := 2.4
@@ -226,11 +230,17 @@ var camera_zoom := 1.0
 const CAMERA_DEFAULT_YAW := 0.3
 const CAMERA_DEFAULT_PITCH := 0.24
 const CAMERA_DISTANCE := 10.5
+const LEGACY_FOLLOWER_PROPS := false
 var camera_orbit_yaw := CAMERA_DEFAULT_YAW
 var camera_orbit_pitch := CAMERA_DEFAULT_PITCH
 var camera_orbit_dragging := false
 var camera_orbit_sensitivity := 0.006
 var camera_explore_offset := Vector3.ZERO
+# V15.26 : position lissée de la caméra, sans les secousses de poussée.
+# Avant, la secousse était ajoutée à la position lissée et s'accumulait :
+# la caméra glissait jusqu'à 5 m du rocher pendant la poussée.
+var camera_base_position := Vector3.ZERO
+var camera_base_ready := false
 var camera_explore_velocity := Vector3.ZERO
 var last_dust_amount := -1
 var last_dust_color := Color(-1.0, -1.0, -1.0)
@@ -336,7 +346,7 @@ func _physics_process(delta: float) -> void:
 	if ascent_phase != "climb":
 		_physics_ascent_phase(delta)
 		return
-	var can_push := (active_push or heroic_burst_timer > 0.0) and stamina > 0.0 and (not is_instance_valid(event_panel) or not event_panel.visible)
+	var can_push := _push_is_effective()
 	if is_instance_valid(dust_particles):
 		if can_push != last_dust_emitting:
 			last_dust_emitting = can_push
@@ -435,6 +445,9 @@ func _physics_process(delta: float) -> void:
 				stamina_drain_multiplier *= 0.90
 		stamina = maxf(0.0, stamina - 17.0 * stamina_drain_multiplier * delta)
 		# Épuisement : le rocher reprend un peu de terrain (une fois par épuisement).
+		if stamina <= 0.0:
+			exhausted = true
+			heroic_burst_timer = 0.0
 		if stamina <= 0.0 and boulder_slip_armed:
 			boulder_slip_armed = false
 			boulder.apply_central_impulse(-uphill * 3.0 * _rollback_multiplier())
@@ -449,6 +462,9 @@ func _physics_process(delta: float) -> void:
 	var gate_blocks_summit := not gate_info.is_empty() and float(gate_info.gate) <= current_summit_m() + 0.5
 	if position_m >= current_summit_m() and encounter == null and not gate_blocks_summit:
 		_begin_fall()
+
+func _push_is_effective() -> bool:
+	return ascent_phase == "climb" and (active_push or heroic_burst_timer > 0.0) and stamina > 0.0 and not exhausted and (not is_instance_valid(event_panel) or not event_panel.visible)
 
 func _start_encounter(guardian_key: String) -> void:
 	encounter = Guardians.new()
@@ -600,6 +616,7 @@ func _end_descent() -> void:
 		zone.reset_landmarks(start_z)
 	if is_instance_valid(follow_camera):
 		follow_camera.global_position = boulder.global_position + Vector3(0.0, 4.0, 10.0)
+		camera_base_position = follow_camera.global_position
 	chronicle_entries.append("Redescente : %d éclat(s) ramassé(s) sur %d (+%d éclats). La mémoire du chemin te portera jusqu'à %.0f m." % [descent_collected, descent_total, descent_fragments_gained, distance_m])
 	if chronicle_entries.size() > 40:
 		chronicle_entries.pop_front()
@@ -650,11 +667,13 @@ func _physics_ascent_phase(delta: float) -> void:
 func _process(delta: float) -> void:
 	if game_paused:
 		return
-	var effective_push := ascent_phase == "climb" and (active_push or heroic_burst_timer > 0.0) and stamina > 0.0 and (not is_instance_valid(event_panel) or not event_panel.visible)
+	var effective_push := _push_is_effective()
 	heroic_burst_timer = maxf(0.0, heroic_burst_timer - delta)
 	heroic_burst_cooldown = maxf(0.0, heroic_burst_cooldown - delta)
 	Progression.summits_reached = summit_count
 	stamina = minf(stamina, _max_stamina())
+	if exhausted and stamina >= _max_stamina() * EXHAUSTION_RECOVERY_RATIO:
+		exhausted = false
 	_process_lightning(delta, effective_push)
 	_process_builders()
 	_update_followers(delta)
@@ -887,17 +906,19 @@ func _apply_zone_atmosphere(zone_index: int) -> void:
 	var ambient_energy := 0.45
 	match clampi(zone_index, 0, 3):
 		1:
-			top_color = Color("1c3440")
-			horizon_color = Color("788a72")
-			ground_color = Color("111d20")
-			ground_horizon = Color("536451")
-			ambient_color = Color("8fa99b")
-			sun_color = Color("d7e5c4")
-			fog_color = Color("71866f")
-			fog_amount = 0.009
-			fog_depth_end = 118.0
-			fog_curve = 1.55
-			sun_energy = 1.05
+			# V15.26 : bois de cyprès sous un soleil de fin d'après-midi, au lieu
+			# d'une brume verte délavée (loin de la cible grecque ensoleillée).
+			top_color = Color("4d6c88")
+			horizon_color = Color("dcc29a")
+			ground_color = Color("23231c")
+			ground_horizon = Color("8f8260")
+			ambient_color = Color("c4bb9f")
+			sun_color = Color("ffdcaa")
+			fog_color = Color("bba985")
+			fog_amount = 0.0052
+			fog_depth_end = 165.0
+			fog_curve = 1.25
+			sun_energy = 1.85
 		2:
 			top_color = Color("201d2b")
 			horizon_color = Color("b34f3d")
@@ -928,7 +949,7 @@ func _apply_zone_atmosphere(zone_index: int) -> void:
 	sky_material.ground_bottom_color = ground_color
 	sky_material.ground_horizon_color = ground_horizon
 	if is_instance_valid(hdri_sky_material):
-		var sky_tints := [[Color("ffffff"), 0.0, 0.0, 1.0], [Color("8fa58a"), 0.35, 0.2, 0.8], [Color("c0604a"), 0.6, 0.3, 0.7], [Color("c8d6ea"), 0.3, 0.35, 1.05]]
+		var sky_tints := [[Color("ffffff"), 0.0, 0.0, 1.0], [Color("f2e2c4"), 0.12, 0.05, 0.95], [Color("c0604a"), 0.6, 0.3, 0.7], [Color("c8d6ea"), 0.3, 0.35, 1.05]]
 		var sky_tint: Array = sky_tints[clampi(zone_index, 0, 3)]
 		hdri_sky_material.set_shader_parameter("tint", sky_tint[0])
 		hdri_sky_material.set_shader_parameter("tint_amount", sky_tint[1])
@@ -948,8 +969,8 @@ func _apply_zone_atmosphere(zone_index: int) -> void:
 	var fill_energy := 0.32
 	match clampi(zone_index, 0, 3):
 		1:
-			fill_color = Color("9db6a0")
-			fill_energy = 0.28
+			fill_color = Color("a9b8c4")
+			fill_energy = 0.3
 		2:
 			fill_color = Color("c47b70")
 			fill_energy = 0.3
@@ -961,7 +982,7 @@ func _apply_zone_atmosphere(zone_index: int) -> void:
 	if is_instance_valid(atmosphere_particles):
 		match clampi(zone_index, 0, 3):
 			1:
-				atmosphere_particles.color = Color("b9c9a0")
+				atmosphere_particles.color = Color("d8c9a4")
 				atmosphere_particles.gravity = Vector3(0.0, 0.08, 0.42)
 			2:
 				atmosphere_particles.color = Color("ff875f")
@@ -1039,10 +1060,10 @@ func _build_sisyphus() -> void:
 	# matériau standard opaque (la version shader paraissait translucide).
 	var boulder_material := StandardMaterial3D.new()
 	boulder_material.albedo_texture = TerrainSurface.ROCK_ALBEDO
-	boulder_material.albedo_color = Color(0.92, 0.88, 0.82)
+	boulder_material.albedo_color = Color(0.96, 0.92, 0.86)
 	boulder_material.normal_enabled = true
 	boulder_material.normal_texture = TerrainSurface.ROCK_NORMAL
-	boulder_material.normal_scale = 1.2
+	boulder_material.normal_scale = 1.0
 	boulder_material.roughness = 0.92
 	boulder_material.uv1_triplanar = true
 	boulder_material.uv1_triplanar_sharpness = 4.0
@@ -1066,30 +1087,11 @@ func _build_sisyphus() -> void:
 	dust_particles.initial_velocity_max = 1.05
 	dust_particles.scale_amount_min = 0.3
 	dust_particles.scale_amount_max = 0.85
-	# V15.24 : poussière douce (billboards translucides qui s'estompent) au lieu
-	# de sphères sans matériau, qui sortaient bleutées à l'image.
-	var dust_ramp := Gradient.new()
-	dust_ramp.set_color(0, Color(0.71, 0.6, 0.47, 0.55))
-	dust_ramp.set_color(1, Color(0.71, 0.6, 0.47, 0.0))
-	dust_particles.color_ramp = dust_ramp
-	var puff := GradientTexture2D.new()
-	puff.fill = GradientTexture2D.FILL_RADIAL
-	puff.fill_from = Vector2(0.5, 0.5)
-	puff.fill_to = Vector2(0.5, 0.0)
-	var puff_gradient := Gradient.new()
-	puff_gradient.set_color(0, Color(1, 1, 1, 1))
-	puff_gradient.set_color(1, Color(1, 1, 1, 0))
-	puff.gradient = puff_gradient
-	var dust_material := StandardMaterial3D.new()
-	dust_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	dust_material.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	dust_material.vertex_color_use_as_albedo = true
-	dust_material.albedo_texture = puff
-	dust_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	var dust_mesh := QuadMesh.new()
-	dust_mesh.size = Vector2(0.42, 0.42)
-	dust_mesh.material = dust_material
-	dust_particles.mesh = dust_mesh
+	# V15.26 : billboards doux sans ombre portée (les ombres des quads faisaient
+	# des disques et des facettes sombres sur le rocher et le sol).
+	dust_particles.color_ramp = PushFeedback.fade_ramp(Color.WHITE, 0.42)
+	dust_particles.mesh = PushFeedback.soft_puff_mesh(0.55, Color.WHITE)
+	dust_particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	boulder.add_child(dust_particles)
 
 func _build_atmosphere_particles() -> void:
@@ -1110,13 +1112,9 @@ func _build_atmosphere_particles() -> void:
 	atmosphere_particles.scale_amount_min = 0.22
 	atmosphere_particles.scale_amount_max = 0.62
 	atmosphere_particles.color = Color("d6b38b")
-	var mote_mesh := SphereMesh.new()
-	mote_mesh.radius = 0.035
-	mote_mesh.height = 0.07
-	var mote_material := StandardMaterial3D.new()
-	mote_material.albedo_color = Color("d6b38b")
-	mote_material.roughness = 1.0
-	mote_mesh.material = mote_material
+	var mote_mesh := PushFeedback.soft_puff_mesh(0.09, Color.WHITE)
+	atmosphere_particles.color_ramp = PushFeedback.fade_ramp(Color.WHITE, 0.6)
+	atmosphere_particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	atmosphere_particles.mesh = mote_mesh
 	atmosphere_particles.position = Vector3(0.0, 4.0, 0.0)
 	add_child(atmosphere_particles)
@@ -1176,15 +1174,16 @@ func _create_faceted_boulder_mesh(radius: float) -> ArrayMesh:
 		var warm := Color("9b8977").lerp(Color("b5aa98"), mineral_wave * 0.42)
 		var cool := Color("55575a").lerp(Color("817c73"), mineral_wave * 0.5)
 		var face_color := cool.lerp(warm, clampf(0.28 + sun_facing * 0.34 + mineral_wave * 0.12, 0.0, 0.78)) * shade
-		surface.set_normal(normal)
-		surface.set_color(face_color)
-		surface.add_vertex(va)
-		surface.set_normal(normal)
-		surface.set_color(face_color)
-		surface.add_vertex(vb)
-		surface.set_normal(normal)
-		surface.set_color(face_color)
-		surface.add_vertex(vc)
+		# V15.26 : normales adoucies (moitié facette, moitié sphère). Avec des
+		# normales plates, les facettes à l'ombre ressortaient en pans noirs
+		# déchiquetés ; la silhouette reste celle d'un rocher taillé.
+		var directions := [a, b, c]
+		var vertices := [va, vb, vc]
+		for k in range(3):
+			var soft_normal: Vector3 = (normal + (directions[k] as Vector3).normalized() * 1.6).normalized()
+			surface.set_normal(soft_normal)
+			surface.set_color(face_color)
+			surface.add_vertex(vertices[k])
 	return surface.commit()
 
 func _distort_rock_vertex(direction: Vector3, radius: float) -> Vector3:
@@ -1206,6 +1205,10 @@ func _rebuild_assistants() -> void:
 			helper.queue_free()
 	assistants.clear()
 	assistant_arms.clear()
+	# V15.26 : ce décor en boîtes et capsules qui suivait le rocher (jugé « moche et
+	# chelou ») n'est plus construit ; l'amélioration garde tous ses effets de jeu.
+	if not LEGACY_FOLLOWER_PROPS:
+		return
 	for i in range(int(upgrade_levels.get("assistant", 0))):
 		var helper := Node3D.new()
 		helper.position = Vector3(1.55 + float(i % 3) * 0.65, 0.0, 0.65 + float(i / 3) * 0.55)
@@ -1243,6 +1246,10 @@ func _rebuild_scribe_station() -> void:
 		scribe_station.queue_free()
 	scribe_station = null
 	scribe_arm = null
+	# V15.26 : ce décor en boîtes et capsules qui suivait le rocher (jugé « moche et
+	# chelou ») n'est plus construit ; l'amélioration garde tous ses effets de jeu.
+	if not LEGACY_FOLLOWER_PROPS:
+		return
 	if int(upgrade_levels.get("scribe", 0)) <= 0:
 		return
 	scribe_station = Node3D.new()
@@ -1306,6 +1313,10 @@ func _rebuild_stonework_station() -> void:
 	stonework_station = null
 	stonework_hammer = null
 	stonework_forge_glow = null
+	# V15.26 : ce décor en boîtes et capsules qui suivait le rocher (jugé « moche et
+	# chelou ») n'est plus construit ; l'amélioration garde tous ses effets de jeu.
+	if not LEGACY_FOLLOWER_PROPS:
+		return
 	var level := int(upgrade_levels.get("stonework", 0))
 	if level <= 0:
 		return
@@ -1366,6 +1377,10 @@ func _rebuild_winches() -> void:
 	winches.clear()
 	winch_drums.clear()
 	winch_cables.clear()
+	# V15.26 : ce décor en boîtes et capsules qui suivait le rocher (jugé « moche et
+	# chelou ») n'est plus construit ; l'amélioration garde tous ses effets de jeu.
+	if not LEGACY_FOLLOWER_PROPS:
+		return
 	for i in range(int(upgrade_levels.get("winch", 0))):
 		var machine := Node3D.new()
 		machine.position = Vector3(-2.5 - float(i % 2) * 0.8, 0.0, 0.2 + float(i / 2) * 1.0)
@@ -1432,7 +1447,7 @@ func _animate_climb(delta: float, speed: float) -> void:
 	if not is_instance_valid(boulder):
 		return
 	var rock_position := boulder.global_position
-	var pushing := ascent_phase == "climb" and (active_push or heroic_burst_timer > 0.0) and stamina > 0.0 and (not is_instance_valid(event_panel) or not event_panel.visible)
+	var pushing := _push_is_effective()
 	var walking := ascent_phase == "descent"
 	var focus_position := rock_position
 	if ascent_phase == "fall":
@@ -1573,8 +1588,11 @@ func _animate_climb(delta: float, speed: float) -> void:
 			camera_position += Vector3(sin(float(Time.get_ticks_msec()) * 0.055) * shake, cos(float(Time.get_ticks_msec()) * 0.071) * shake * 0.65, 0.0)
 		# Plus le rocher va vite, plus la caméra colle : elle ne décroche plus à grande vitesse.
 		var follow_rate := maxf(6.0 if walking else 2.5, physical_speed * WORLD_Z_PER_METER * 0.8)
-		follow_camera.global_position = follow_camera.global_position.lerp(camera_position, clampf(delta * follow_rate, 0.0, 1.0))
-		follow_camera.look_at_from_position(follow_camera.global_position, camera_target, Vector3.UP)
+		if not camera_base_ready:
+			camera_base_position = follow_camera.global_position
+			camera_base_ready = true
+		camera_base_position = camera_base_position.lerp(camera_position, clampf(delta * follow_rate, 0.0, 1.0))
+		follow_camera.look_at_from_position(camera_base_position, camera_target, Vector3.UP)
 		if is_instance_valid(push_feedback):
 			# Vibration et poussée vers l'avant appliquées après le lissage, dans le repère caméra.
 			follow_camera.global_position += follow_camera.global_transform.basis * push_feedback.get_camera_offset()
@@ -3499,7 +3517,7 @@ func _guardian_trial_status() -> Dictionary:
 func _activate_heroic_burst() -> void:
 	if ascent_phase != "climb":
 		return
-	if game_paused or heroic_burst_cooldown > 0.0 or heroic_burst_timer > 0.0 or stamina < 25.0:
+	if game_paused or exhausted or heroic_burst_cooldown > 0.0 or heroic_burst_timer > 0.0 or stamina < 25.0:
 		return
 	if is_instance_valid(event_panel) and event_panel.visible:
 		return
@@ -3554,7 +3572,7 @@ func _update_ui() -> void:
 			heroic_burst_button.disabled = true
 		else:
 			heroic_burst_button.text = "POUSSÉE HÉROÏQUE — 25 endurance · MAJ"
-			heroic_burst_button.disabled = game_paused or stamina < 25.0 or (is_instance_valid(event_panel) and event_panel.visible)
+			heroic_burst_button.disabled = game_paused or exhausted or stamina < 25.0 or (is_instance_valid(event_panel) and event_panel.visible)
 	if is_instance_valid(momentum_bar) and is_instance_valid(momentum_label):
 		momentum_bar.value = push_momentum
 		momentum_label.text = "ÉLAN : %.0f%% — force active +%.0f%%" % [push_momentum, push_momentum * 0.35]
@@ -3606,7 +3624,7 @@ func _update_ui() -> void:
 		var guardian_status := _guardian_trial_status()
 		guardian_status_label.text = str(guardian_status.get("text", "GARDIENS"))
 		guardian_progress_bar.value = float(guardian_status.get("progress", 0.0))
-	var is_push_effective := ascent_phase == "climb" and (active_push or heroic_burst_timer > 0.0) and stamina > 0.0 and (not is_instance_valid(event_panel) or not event_panel.visible)
+	var is_push_effective := _push_is_effective()
 	if is_push_effective and heroic_burst_timer > 0.0:
 		push_status_label.text = "SURSAUT HÉROÏQUE — la pierre cède"
 		push_status_label.add_theme_color_override("font_color", Color("ffe08a"))
@@ -3625,11 +3643,11 @@ func _update_ui() -> void:
 	elif rollback_speed > 0.05:
 		push_status_label.text = "LE ROCHER RECULE — pousse ou cale-le (C)"
 		push_status_label.add_theme_color_override("font_color", Color("e0705c"))
-	elif stamina <= 0.0:
-		push_status_label.text = "ÉPUISÉ — récupération en cours"
+	elif exhausted:
+		push_status_label.text = "ÉPUISÉ — Sisyphe reprend son souffle (%d %%)" % int(round(stamina / maxf(1.0, _max_stamina()) * 100.0))
 		push_status_label.add_theme_color_override("font_color", Color("d97868"))
 	else:
-		push_status_label.text = "AU REPOS — progression automatique"
+		push_status_label.text = "AU REPOS — progression automatique" if physical_speed > 0.05 else "AU REPOS — le rocher tient, pousse (clic / espace)"
 		push_status_label.add_theme_color_override("font_color", Color("9cc6a0"))
 	if ascent_phase == "fall":
 		push_status_label.text = "LE ROCHER DÉVALE — les dieux ont parlé"

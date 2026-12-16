@@ -1,8 +1,15 @@
 config_version=5
 
 [application]
-config/name="Sisyphus - An Incremental Myth (V15.25)"
+config/name="Sisyphus - An Incremental Myth (V15.26)"
 run/main_scene="res://scenes/main.tscn"
+
+[display]
+
+window/size/viewport_width=1600
+window/size/viewport_height=900
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
 
 [rendering]
 

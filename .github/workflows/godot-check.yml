@@ -64,6 +64,20 @@ jobs:
             exit 1
           fi
           grep -q "SAVE_ROUNDTRIP_OK" /tmp/sisyphus-save.log
+      - name: Push camera and exhaustion
+        shell: bash
+        run: |
+          set -o pipefail
+          docker run --rm \
+            -v "${GITHUB_WORKSPACE}:/project" \
+            -w /project \
+            barichello/godot-ci:4.4.1 \
+            godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/push_camera_test.gd 2>&1 | tee /tmp/sisyphus-push-camera.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-push-camera.log; then
+            echo "::error::Le test caméra/épuisement contient des erreurs."
+            exit 1
+          fi
+          grep -q "PUSH_CAMERA_TEST_OK" /tmp/sisyphus-push-camera.log
       - name: Slope profile and boulder rollback
         shell: bash
         run: |

@@ -1,3 +1,15 @@
+# V15.26 — Corrections d'après la première partie filmée (build Windows)
+- Caméra : elle ne glisse plus jusqu'à 5 m du rocher pendant la poussée. La secousse de poussée s'ajoutait à la position lissée et s'accumulait à chaque image ; elle est maintenant appliquée à part. Elle ne revient donc plus d'un coup en place à l'épuisement.
+- Épuisement réel : à 0 % d'endurance, la poussée s'arrête jusqu'à ce que Sisyphe ait repris 35 % de son souffle. Avant, l'endurance remontait d'un poil et la poussée repartait à pleine force : on poussait sans fin à 0 % avec « À BOUT DE FORCES » affiché en permanence. Le Sursaut héroïque est indisponible pendant l'épuisement.
+- Statut : « ÉPUISÉ — Sisyphe reprend son souffle (x %) » ; au repos sans progression automatique, « le rocher tient » au lieu de « progression automatique » à 0 m/s.
+- Rocher : normales adoucies (moitié facette, moitié sphère). Les facettes à l'ombre ressortaient en pans noirs déchiquetés, surtout en gros plan ; la silhouette taillée est conservée.
+- Particules : poussière du rocher, poussière des pas, gouttes de sueur et poussière d'ambiance en billboards doux sans ombre portée (avant : disques sombres sous le rocher, facettes noires sur la pierre, perles blanches flottantes).
+- Le décor en boîtes et capsules qui suivait le rocher (treuil, atelier de taille, scribe, assistants) n'est plus affiché ; ces améliorations gardent tous leurs effets.
+- Bois de l'Oubli : soleil de fin d'après-midi, brume légère et chaude, herbes sèches et sol plus clair au lieu de la brume verte délavée.
+- Interface : mise à l'échelle selon la résolution (base 1600×900, mode canvas_items/expand). En 3440×1440 l'interface est 1,6× plus grande et la vue s'élargit sur les écrans 21:9. Objectif du haut sur bandeau sombre, lisible sur le ciel.
+- Nouveau test `tests/push_camera_test.gd` (caméra pendant la poussée, épuisement), lancé en CI.
+- Sauvegardes inchangées (aucune clé ajoutée ni retirée).
+
 # V15.25 — Repères du chemin sans formes primitives (lot visuel 7)
 - Sentier des Exilés : les cônes sombres surmontés d'une sphère lumineuse deviennent des obélisques taillés (fût carré effilé, pyramidion, socle à degrés) en calcaire.
 - Bois de l'Oubli : le « pin » en cônes empilés est remplacé par des cyprès (même maillage que la végétation).

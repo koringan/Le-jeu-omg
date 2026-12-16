@@ -26,9 +26,9 @@ const BIOME_SURFACES := [
 		"vegetation_amount": 0.55, "snow_amount": 0.0, "ember_strength": 0.0
 	},
 	{
-		"soil": Color("4a4333"), "dust": Color("6a624c"), "rock": Color("6f7366"),
-		"rock_dark": Color("2a2e28"), "strata": Color("898e7a"), "vegetation": Color("3d5531"),
-		"vegetation_amount": 0.8, "snow_amount": 0.0, "ember_strength": 0.0
+		"soil": Color("5c4e3b"), "dust": Color("877862"), "rock": Color("8b8677"),
+		"rock_dark": Color("3b362d"), "strata": Color("a59c86"), "vegetation": Color("5b6240"),
+		"vegetation_amount": 0.6, "snow_amount": 0.0, "ember_strength": 0.0
 	},
 	{
 		"soil": Color("3a3436"), "dust": Color("57504e"), "rock": Color("443d40"),

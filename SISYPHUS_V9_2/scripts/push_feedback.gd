@@ -100,21 +100,52 @@ func _build_head_pivot() -> void:
 		head_pivot.add_child(part)
 		part.position = local_position
 
+# V15.26 : poussière et gouttes en billboards doux, sans ombre portée.
+# Les sphères éclairées sortaient en perles blanches, et les quads de poussière
+# projetaient des ombres (disques et facettes sombres sur le rocher).
+static func soft_puff_mesh(size: float, tint: Color) -> QuadMesh:
+	var puff := GradientTexture2D.new()
+	puff.width = 64
+	puff.height = 64
+	puff.fill = GradientTexture2D.FILL_RADIAL
+	puff.fill_from = Vector2(0.5, 0.5)
+	puff.fill_to = Vector2(0.5, 0.0)
+	var gradient := Gradient.new()
+	gradient.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+	gradient.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0.45), Color(1, 1, 1, 0)])
+	puff.gradient = gradient
+	var material := StandardMaterial3D.new()
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	material.vertex_color_use_as_albedo = true
+	material.vertex_color_is_srgb = true
+	material.albedo_texture = puff
+	material.albedo_color = tint
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.disable_receive_shadows = true
+	material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	var mesh := QuadMesh.new()
+	mesh.size = Vector2(size, size)
+	mesh.material = material
+	return mesh
+
+static func fade_ramp(color: Color, alpha: float) -> Gradient:
+	var ramp := Gradient.new()
+	ramp.offsets = PackedFloat32Array([0.0, 0.2, 1.0])
+	ramp.colors = PackedColorArray([Color(color, 0.0), Color(color, alpha), Color(color, 0.0)])
+	return ramp
+
 func _build_particles() -> void:
-	var drop_mesh := SphereMesh.new()
-	drop_mesh.radius = 0.022
-	drop_mesh.height = 0.05
-	var drop_mat := StandardMaterial3D.new()
-	drop_mat.albedo_color = Color(0.86, 0.9, 0.95, 0.85)
-	drop_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	drop_mat.roughness = 0.12
-	drop_mesh.material = drop_mat
+	# Gouttes : petites touches claires et discrètes.
+	var drop_mesh := soft_puff_mesh(0.05, Color(0.92, 0.94, 0.96))
 	sweat_particles = CPUParticles3D.new()
 	sweat_particles.name = "SweatDrops"
 	sweat_particles.amount = 6
 	sweat_particles.lifetime = 0.55
 	sweat_particles.emitting = false
 	sweat_particles.mesh = drop_mesh
+	sweat_particles.color_ramp = fade_ramp(Color.WHITE, 0.5)
+	sweat_particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	sweat_particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	sweat_particles.emission_sphere_radius = 0.2
 	sweat_particles.direction = Vector3(0.0, 0.4, -0.3)
@@ -125,13 +156,7 @@ func _build_particles() -> void:
 	sweat_particles.position = Vector3(0.0, 0.3, 0.0)
 	if is_instance_valid(head_pivot):
 		head_pivot.add_child(sweat_particles)
-	var puff_mesh := SphereMesh.new()
-	puff_mesh.radius = 0.06
-	puff_mesh.height = 0.1
-	var puff_mat := StandardMaterial3D.new()
-	puff_mat.albedo_color = Color("b69a7c")
-	puff_mat.roughness = 1.0
-	puff_mesh.material = puff_mat
+	var puff_mesh := soft_puff_mesh(0.22, Color("c2a888"))
 	step_dust = CPUParticles3D.new()
 	step_dust.name = "FootstepDust"
 	step_dust.amount = 7
@@ -141,6 +166,8 @@ func _build_particles() -> void:
 	step_dust.emitting = false
 	step_dust.local_coords = false
 	step_dust.mesh = puff_mesh
+	step_dust.color_ramp = fade_ramp(Color.WHITE, 0.45)
+	step_dust.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	step_dust.direction = Vector3(0.0, 0.6, 1.0)
 	step_dust.spread = 70.0
 	step_dust.initial_velocity_min = 0.25

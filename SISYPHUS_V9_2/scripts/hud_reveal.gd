@@ -84,11 +84,22 @@ func setup(main_node: Node, ui_root: Control) -> void:
 
 	_objective_label = Label.new()
 	_objective_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_objective_label.position = Vector2(-330, 20)
-	_objective_label.custom_minimum_size = Vector2(660, 0)
+	_objective_label.position = Vector2(-400, 14)
+	_objective_label.custom_minimum_size = Vector2(800, 0)
 	_objective_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_objective_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_objective_label.add_theme_font_size_override("font_size", 13)
+	_objective_label.add_theme_font_size_override("font_size", 15)
+	# V15.26 : bandeau sombre derrière l'objectif, illisible sur le ciel clair.
+	var objective_style := StyleBoxFlat.new()
+	objective_style.bg_color = Color(0.035, 0.045, 0.058, 0.62)
+	objective_style.set_corner_radius_all(8)
+	objective_style.content_margin_left = 14.0
+	objective_style.content_margin_right = 14.0
+	objective_style.content_margin_top = 5.0
+	objective_style.content_margin_bottom = 5.0
+	_objective_label.add_theme_stylebox_override("normal", objective_style)
+	_objective_label.add_theme_constant_override("outline_size", 3)
+	_objective_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.55))
 	_objective_label.add_theme_color_override("font_color", Color("f2e2c4"))
 	_objective_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
 	_objective_label.add_theme_constant_override("shadow_offset_x", 1)
@@ -207,6 +218,7 @@ func _process(delta: float) -> void:
 		_check_story()
 		_apply_reveal()
 		_objective_label.text = objective_text()
+		_objective_label.visible = _objective_label.text != ""
 		if _registre_panel.visible:
 			_registre_text.text = registre_text()
 
