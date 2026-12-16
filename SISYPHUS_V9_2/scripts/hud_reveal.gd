@@ -293,7 +293,7 @@ func _apply_reveal() -> void:
 
 # Texte du panneau principal (remplace l'ancien bloc fixe de main.gd).
 func stats_text() -> String:
-	var lines: Array[String] = ["SISYPHE", "Distance : %.1f m" % game.distance_m, "Vitesse : %.2f m/s" % game.physical_speed]
+	var lines: Array[String] = ["SISYPHE", ("Position : %.0f m · record %.0f m" % [game.rock_position_m(), game.distance_m] if int(game.summit_count) > 0 or str(game.ascent_phase) != "climb" else "Distance : %.1f m" % game.distance_m), "Vitesse : %.2f m/s" % game.physical_speed]
 	if is_revealed("faith"):
 		var shown: float = _displayed_faith if _baseline_ready else float(game.effort)
 		var faith_text := Progression.format_amount(shown) if shown >= 10000.0 else "%.1f" % shown

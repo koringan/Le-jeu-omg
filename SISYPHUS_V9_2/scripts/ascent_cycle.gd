@@ -18,8 +18,13 @@ const MAX_WORLD_SPEED := 20.0
 const MEMORY_FORCE_MULTIPLIER := 3.0
 const MEMORY_FAITH_RATE := 0.5
 
-# Chute : le rocher dévale en quelques secondes pendant que Sisyphe regarde du sommet.
-const FALL_DURATION := 4.5
+# Chute (V15.27) : le rocher vacille au sommet, dévale toute la pente en accélérant,
+# s'écrase au pied ; la caméra le poursuit. FALL_DURATION est la durée maximale.
+const FALL_TEETER := 1.1
+const FALL_IMPACT_HOLD := 1.8
+const FALL_ROLL_MIN := 3.0
+const FALL_ROLL_MAX := 7.5
+const FALL_DURATION := FALL_TEETER + FALL_ROLL_MAX + FALL_IMPACT_HOLD
 # Redescente : Sisyphe descend le haut de la montagne (le reste est franchi en un fondu).
 const DESCENT_SPEED := 6.0
 const DESCENT_FAST_MULTIPLIER := 1.9
@@ -54,3 +59,14 @@ static func shards_per_pickup(summit_index: int) -> int:
 
 static func descent_world_distance(summit_world_distance: float) -> float:
 	return minf(summit_world_distance, DESCENT_MAX_WORLD)
+
+# Durée de la dégringolade selon la hauteur perdue : 600 m ≈ 3,3 s, 25 km ≈ 5,5 s.
+static func fall_roll_duration(length_m: float) -> float:
+	return clampf(2.6 + 1.5 * log(1.0 + maxf(0.0, length_m) / 300.0) / log(10.0), FALL_ROLL_MIN, FALL_ROLL_MAX)
+
+static func fall_total_duration(length_m: float) -> float:
+	return FALL_TEETER + fall_roll_duration(length_m) + FALL_IMPACT_HOLD
+
+# Nombre de rebonds pendant la chute : plus la pente est longue, plus il y en a.
+static func fall_bounces(length_m: float) -> float:
+	return clampf(3.0 + length_m / 500.0, 3.0, 14.0)

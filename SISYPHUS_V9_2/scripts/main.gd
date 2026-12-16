@@ -36,6 +36,7 @@ const EventManager = preload("res://scripts/event_manager.gd")
 const PushFeedback = preload("res://scripts/push_feedback.gd")
 const SlopeProfile = preload("res://scripts/slope_profile.gd")
 const AscentCycle = preload("res://scripts/ascent_cycle.gd")
+const PushCadence = preload("res://scripts/push_cadence.gd")
 const Guardians = preload("res://scripts/guardians.gd")
 const Progression = preload("res://scripts/progression.gd")
 const Forge = preload("res://scripts/forge.gd")
@@ -103,6 +104,14 @@ var push_feedback
 var physical_speed := 0.0
 # V15.5 : pente variable, recul réel et calage du rocher.
 var bracing := false
+# V15.27 — poussée en cadence (coups d'épaule) ; cadence_autoplay sert aux tests et au joueur simulé.
+var cadence = PushCadence.new()
+var cadence_autoplay := false
+var cadence_gauge: Control
+var cadence_window_rect: ColorRect
+var cadence_needle: ColorRect
+var cadence_label: Label
+var cadence_gauge_width := 320.0
 var rollback_speed := 0.0
 var current_slope_kind := "replat"
 const BOULDER_START_Z := -1.15
@@ -114,6 +123,10 @@ var cycle_peak_z := -1.15
 var phase_timer := 0.0
 var fall_from_z := -1.15
 var summit_z := -1.15
+var fall_to_z := -1.15
+var fall_length_m := 0.0
+var fall_roll_time := 3.0
+var fall_impacted := false
 var descent_from_z := -1.15
 var descent_to_z := -1.15
 var descent_z := -1.15
@@ -369,6 +382,11 @@ func _physics_process(delta: float) -> void:
 	var burst_multiplier := 1.8 + Forge.heroic_force_bonus(tools) if heroic_burst_timer > 0.0 else 1.0
 	var active_force := push_power * _active_force_multiplier() * (1.0 + push_momentum * 0.0035) * burst_multiplier if can_push else 0.0
 	active_force *= Progression.stride_force_multiplier(upgrade_levels, push_momentum)
+	# Cadence : la force vient des coups d'épaule ; maintenir ne fait qu'appuyer.
+	var cadence_factor: float = cadence.force_factor(active_push)
+	if heroic_burst_timer > 0.0:
+		cadence_factor = maxf(1.0, cadence_factor)
+	active_force *= cadence_factor
 	var uphill := Vector3(0.0, CLIMB_SLOPE, -1.0).normalized()
 	var gravity_value := float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.81))
 	var gravity_along_slope := gravity_value * sin(atan(CLIMB_SLOPE))
@@ -392,7 +410,8 @@ func _physics_process(delta: float) -> void:
 			if boulder.linear_velocity.z < 0.0:
 				boulder.linear_velocity = Vector3.ZERO
 	if encounter != null:
-		var outcome: Dictionary = encounter.update(delta, can_push, bracing and not can_push, push_momentum)
+		var straining := can_push and (active_push or cadence.pulsing() or heroic_burst_timer > 0.0)
+		var outcome: Dictionary = encounter.update(delta, straining, bracing and not straining, push_momentum)
 		if float(outcome.setback_m) > 0.0:
 			boulder.apply_central_impulse(-uphill * float(outcome.setback_m) * WORLD_Z_PER_METER * 18.1)
 			push_momentum *= 0.5
@@ -443,7 +462,10 @@ func _physics_process(delta: float) -> void:
 			stamina_drain_multiplier *= 1.20
 			if _divine_pact_resonance():
 				stamina_drain_multiplier *= 0.90
-		stamina = maxf(0.0, stamina - 17.0 * stamina_drain_multiplier * delta)
+		var drain_share: float = cadence.drain_factor(active_push)
+		if heroic_burst_timer > 0.0:
+			drain_share = maxf(drain_share, 0.5)
+		stamina = maxf(0.0, stamina - 17.0 * stamina_drain_multiplier * drain_share * delta)
 		# Épuisement : le rocher reprend un peu de terrain (une fois par épuisement).
 		if stamina <= 0.0:
 			exhausted = true
@@ -464,7 +486,50 @@ func _physics_process(delta: float) -> void:
 		_begin_fall()
 
 func _push_is_effective() -> bool:
-	return ascent_phase == "climb" and (active_push or heroic_burst_timer > 0.0) and stamina > 0.0 and not exhausted and (not is_instance_valid(event_panel) or not event_panel.visible)
+	return ascent_phase == "climb" and (active_push or _in_cadence() or heroic_burst_timer > 0.0) and stamina > 0.0 and not exhausted and (not is_instance_valid(event_panel) or not event_panel.visible)
+
+# Dans le rythme : un coup vient d'être donné, ou le suivant est encore attendu.
+func _in_cadence() -> bool:
+	return cadence.pulsing() or (cadence.streak > 0 and cadence.since <= PushCadence.window(_cadence_window_bonus()).y)
+
+func _cadence_window_bonus() -> float:
+	return minf(0.15, float(upgrade_levels.get("method", 0)) * 0.004)
+
+# Un coup d'épaule : Espace ou clic gauche, à chaque appui.
+func _heave() -> void:
+	if ascent_phase != "climb" or game_paused or stamina <= 0.0 or exhausted:
+		return
+	if is_instance_valid(event_panel) and event_panel.visible:
+		return
+	var grade: String = cadence.heave(_cadence_window_bonus())
+	if grade == "early":
+		push_momentum = maxf(0.0, push_momentum - PushCadence.EARLY_MOMENTUM_LOSS)
+	if is_instance_valid(push_feedback) and push_feedback.has_method("on_heave"):
+		push_feedback.on_heave(grade, cadence.streak)
+
+func _update_cadence_gauge() -> void:
+	if not is_instance_valid(cadence_gauge):
+		return
+	cadence_gauge.visible = ascent_phase == "climb" and not game_paused
+	if not cadence_gauge.visible:
+		return
+	var w := PushCadence.window(_cadence_window_bonus())
+	var scale_x := cadence_gauge_width / PushCadence.LATE_LIMIT
+	cadence_window_rect.position.x = w.x * scale_x
+	cadence_window_rect.size.x = (w.y - w.x) * scale_x
+	cadence_needle.position.x = cadence.needle_ratio() * cadence_gauge_width - 2.0
+	var in_window: bool = cadence.since >= w.x and cadence.since <= w.y
+	cadence_window_rect.color = Color(0.95, 0.76, 0.36, 0.85 if in_window else 0.45)
+	var text: String = cadence.grade_text() if cadence.grade_timer > 0.0 else ""
+	if text == "":
+		text = "CADENCE ×%d — frappe ESPACE quand l'aiguille est dans l'or" % cadence.streak if cadence.streak > 0 else "ESPACE / CLIC en rythme : un coup d'épaule par pas"
+	cadence_label.text = text
+	var color := Color("f3d28b")
+	if cadence.last_grade == "early" and cadence.grade_timer > 0.0:
+		color = Color("e0705c")
+	elif cadence.streak >= 7:
+		color = Color("fff0b0")
+	cadence_label.add_theme_color_override("font_color", color)
 
 func _start_encounter(guardian_key: String) -> void:
 	encounter = Guardians.new()
@@ -538,6 +603,11 @@ func _begin_fall() -> void:
 	encounter = null
 	fall_from_z = boulder.global_position.z
 	summit_z = fall_from_z
+	fall_to_z = _fall_floor_z()
+	fall_length_m = maxf(0.0, (fall_to_z - fall_from_z) / WORLD_Z_PER_METER)
+	fall_roll_time = AscentCycle.fall_roll_duration(fall_length_m)
+	fall_impacted = false
+	cadence.reset()
 	active_push = false
 	bracing = false
 	push_momentum = 0.0
@@ -551,14 +621,40 @@ func _begin_fall() -> void:
 	chronicle_entries.append("%.0f m — Sommet n°%d atteint. Les dieux poussent le rocher dans le vide. +%s Foi. Tu redescends le chercher." % [reached, summit_count, Progression.format_amount(summit_faith) if summit_faith >= 10000.0 else "%.0f" % summit_faith])
 	if is_instance_valid(guardian_banner_label):
 		guardian_banner_label.text = "SOMMET N°%d — LES DIEUX FONT CHOIR LE ROCHER" % summit_count
+		guardian_banner_timer = AscentCycle.FALL_TEETER + fall_roll_time
 		guardian_banner_label.modulate = Color("f6dfaa")
 		guardian_banner_label.visible = true
-		guardian_banner_timer = 4.0
 		guardian_impact_timer = 0.45
 	if is_instance_valid(push_feedback):
 		push_feedback.on_boulder_slip()
 	_play_sfx(prestige_sfx)
 	_save_game()
+
+# Où le rocher s'arrête après la chute : le pied, ou plus haut avec Thanatos brisé.
+func _fall_floor_z() -> float:
+	return BOULDER_START_Z - minf(Fates.fall_floor(fate_ranks), distance_m) * WORLD_Z_PER_METER
+
+# Position actuelle du rocher sur la montagne, à toutes les phases du cycle.
+func rock_position_m() -> float:
+	if not is_instance_valid(boulder):
+		return 0.0
+	if ascent_phase == "descent":
+		return maxf(0.0, (BOULDER_START_Z - fall_to_z) / WORLD_Z_PER_METER)
+	return maxf(0.0, (BOULDER_START_Z - boulder.global_position.z) / WORLD_Z_PER_METER)
+
+func _fall_impact() -> void:
+	fall_impacted = true
+	guardian_impact_timer = 0.9
+	if is_instance_valid(push_feedback) and push_feedback.has_method("on_fall_impact"):
+		push_feedback.on_fall_impact()
+	if is_instance_valid(guardian_banner_label):
+		guardian_banner_label.text = "AU PIED DE LA MONTAGNE — TOUT EST À REFAIRE" if fall_to_z >= BOULDER_START_Z - 0.01 else "LE ROCHER S'ÉCRASE À %.0f m — TOUT EST À REFAIRE" % rock_position_m()
+		guardian_banner_label.modulate = Color("f2c6a0")
+		guardian_banner_label.visible = true
+		guardian_banner_timer = AscentCycle.FALL_IMPACT_HOLD + 0.6
+	if is_instance_valid(dust_particles):
+		dust_particles.emitting = true
+		last_dust_emitting = true
 
 func _begin_descent() -> void:
 	ascent_phase = "descent"
@@ -604,7 +700,7 @@ func _end_descent() -> void:
 	ascent_phase = "climb"
 	phase_timer = 0.0
 	# Thanatos — La Chute : chaque rang brisé arrête le rocher plus haut.
-	var start_z := BOULDER_START_Z - minf(Fates.fall_floor(fate_ranks), distance_m) * WORLD_Z_PER_METER
+	var start_z := _fall_floor_z()
 	boulder.global_position = Vector3(0.15, _surface_y(start_z) + 0.95, start_z)
 	boulder.linear_velocity = Vector3.ZERO
 	boulder.angular_velocity = Vector3.ZERO
@@ -629,13 +725,36 @@ func _physics_ascent_phase(delta: float) -> void:
 	phase_timer += delta
 	match ascent_phase:
 		"fall":
-			var t := clampf(phase_timer / AscentCycle.FALL_DURATION, 0.0, 1.0)
-			var eased := t * t
-			var z := lerpf(fall_from_z, BOULDER_START_Z, eased)
-			boulder.global_position = Vector3(0.15, _surface_y(z) + 0.95, z)
-			last_boulder_z = z
-			if t >= 1.0:
-				_begin_descent()
+			var visual: Node3D = push_feedback.boulder_visual if is_instance_valid(push_feedback) else null
+			var teeter := AscentCycle.FALL_TEETER
+			if phase_timer < teeter:
+				# Le rocher vacille au bord, puis bascule vers l'arrière.
+				var u := phase_timer / teeter
+				var z_t := fall_from_z + 0.35 * u * u
+				var sway := sin(phase_timer * 19.0) * 0.06 * u
+				boulder.global_position = Vector3(0.15 + sway, _surface_y(z_t) + 0.95, z_t)
+				last_boulder_z = z_t
+			else:
+				var r := clampf((phase_timer - teeter) / fall_roll_time, 0.0, 1.0)
+				var start_z := fall_from_z + 0.35
+				var z := lerpf(start_z, fall_to_z, r * r)
+				# Vitesse monde (dérivée de la courbe) : rebonds, rotation et secousse en dépendent.
+				var world_speed := absf(fall_to_z - start_z) * 2.0 * r / fall_roll_time if not fall_impacted else 0.0
+				var bounce := 0.0
+				if not fall_impacted:
+					var amp := minf(1.3, 0.25 + world_speed * 0.015) * (1.0 - r * 0.35)
+					bounce = absf(sin(r * PI * AscentCycle.fall_bounces(fall_length_m))) * amp
+				boulder.global_position = Vector3(0.15 + sin(r * 23.0) * 0.18 * (1.0 - r), _surface_y(z) + 0.95 + bounce, z)
+				last_boulder_z = z
+				physical_speed = world_speed / WORLD_Z_PER_METER
+				if is_instance_valid(visual) and not fall_impacted:
+					visual.rotation.x = wrapf(visual.rotation.x + minf(world_speed, 45.0) * delta / 0.95, -TAU, TAU)
+				if r >= 1.0 and not fall_impacted:
+					_fall_impact()
+				if is_instance_valid(guardian_banner_label) and not fall_impacted:
+					guardian_impact_timer = maxf(guardian_impact_timer, minf(0.3, world_speed * 0.004))
+				if phase_timer >= teeter + fall_roll_time + AscentCycle.FALL_IMPACT_HOLD:
+					_begin_descent()
 		"descent":
 			var axis := 0.0
 			if Input.is_key_pressed(KEY_Q) or Input.is_key_pressed(KEY_A): axis -= 1.0
@@ -669,6 +788,9 @@ func _process(delta: float) -> void:
 		return
 	var effective_push := _push_is_effective()
 	heroic_burst_timer = maxf(0.0, heroic_burst_timer - delta)
+	cadence.update(delta)
+	if cadence_autoplay and active_push and cadence.since >= 0.72:
+		_heave()
 	heroic_burst_cooldown = maxf(0.0, heroic_burst_cooldown - delta)
 	Progression.summits_reached = summit_count
 	stamina = minf(stamina, _max_stamina())
@@ -679,7 +801,8 @@ func _process(delta: float) -> void:
 	_update_followers(delta)
 	_advance_construction_clocks(delta)
 	if effective_push:
-		push_momentum = minf(100.0, push_momentum + (36.0 if heroic_burst_timer > 0.0 else 24.0) * Progression.momentum_gain_multiplier(upgrade_levels) * Forge.momentum_gain_multiplier(amulet) * delta)
+		var cadence_gain: float = 1.0 if heroic_burst_timer > 0.0 else cadence.momentum_factor()
+		push_momentum = minf(100.0, push_momentum + (36.0 if heroic_burst_timer > 0.0 else 24.0) * cadence_gain * Progression.momentum_gain_multiplier(upgrade_levels) * Forge.momentum_gain_multiplier(amulet) * delta)
 	else:
 		push_momentum = maxf(0.0, push_momentum - 18.0 * Progression.momentum_decay_multiplier(upgrade_levels) * delta)
 	if effective_push:
@@ -722,6 +845,7 @@ func _process(delta: float) -> void:
 	if guardian_impact_timer > 0.0:
 		guardian_impact_timer = maxf(0.0, guardian_impact_timer - delta)
 	_animate_climb(delta, physical_speed)
+	_update_cadence_gauge()
 	if is_instance_valid(push_feedback):
 		push_feedback.update(delta, effective_push and stamina > 0.0, stamina, push_momentum, physical_speed, heroic_burst_timer > 0.0, climb_cycle)
 	var zone_index := int(distance_m / 500.0)
@@ -793,8 +917,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		if is_instance_valid(tutorial_panel) and tutorial_panel.visible:
 			return
 		active_push = event.pressed
-	if event is InputEventKey and event.keycode == KEY_SPACE:
+		if event.pressed:
+			_heave()
+	if event is InputEventKey and event.keycode == KEY_SPACE and not event.echo:
 		active_push = event.pressed
+		if event.pressed:
+			_heave()
 	if event is InputEventKey and event.keycode == KEY_C and not event.echo:
 		bracing = event.pressed and not game_paused
 	if event is InputEventKey and event.pressed and event.keycode == KEY_R:
@@ -1450,8 +1578,12 @@ func _animate_climb(delta: float, speed: float) -> void:
 	var pushing := _push_is_effective()
 	var walking := ascent_phase == "descent"
 	var focus_position := rock_position
-	if ascent_phase == "fall":
-		focus_position = Vector3(-1.25, _surface_y(summit_z + 2.2) + 0.95, summit_z + 2.2)
+	# Chute : la caméra poursuit le rocher qui dévale, puis se retourne vers la montagne.
+	var chasing := ascent_phase == "fall" and phase_timer >= AscentCycle.FALL_TEETER and not fall_impacted
+	var fall_landed := ascent_phase == "fall" and fall_impacted
+	var sisyphus_spot := Vector3(-1.25, _surface_y(summit_z + 2.2) + 0.95, summit_z + 2.2)
+	if ascent_phase == "fall" and not chasing and not fall_landed:
+		focus_position = sisyphus_spot
 	elif walking:
 		focus_position = Vector3(descent_x, _surface_y(descent_z) + 0.95, descent_z)
 	var target_effort := 1.0 if pushing else (0.55 if walking else 0.0)
@@ -1477,7 +1609,8 @@ func _animate_climb(delta: float, speed: float) -> void:
 			sisyphus.rotation.y = -0.38
 		else:
 			# Pendant la chute, Sisyphe reste au sommet ; à la redescente, il fait demi-tour.
-			sisyphus.global_position = focus_position + Vector3(0.0, SISYPHUS_GROUND_OFFSET + bob, 0.0)
+			var body_spot := sisyphus_spot if ascent_phase == "fall" else focus_position
+			sisyphus.global_position = body_spot + Vector3(0.0, SISYPHUS_GROUND_OFFSET + bob, 0.0)
 			sisyphus.rotation.y = PI if walking else 0.0
 		sisyphus.rotation.x = deg_to_rad(lean_angle)
 		sisyphus.rotation.z = deg_to_rad(gait * 2.8 * effort)
@@ -1554,7 +1687,11 @@ func _animate_climb(delta: float, speed: float) -> void:
 		# Visée au-dessus et en avant du rocher : le chemin monte dans le cadre.
 		var camera_target := focus_position + Vector3(0.0, 1.35, -3.2)
 		var camera_direction := Vector3(sin(camera_orbit_yaw) * cos(camera_orbit_pitch), sin(camera_orbit_pitch), cos(camera_orbit_yaw) * cos(camera_orbit_pitch))
-		if walking:
+		if chasing:
+			# Dégringolade : la caméra suit en amont du rocher et regarde la vallée où il file.
+			camera_target = focus_position + Vector3(0.0, 0.4, 7.0)
+			camera_direction = Vector3(-camera_direction.x * 0.6, camera_direction.y + 0.05, -camera_direction.z).normalized()
+		elif walking:
 			# Redescente : la caméra passe en amont de Sisyphe et regarde vers la vallée,
 			# pour voir les éclats qui arrivent.
 			camera_target = focus_position + Vector3(0.0, 0.9, 4.5)
@@ -1584,10 +1721,12 @@ func _animate_climb(delta: float, speed: float) -> void:
 		if not camera_hit.is_empty():
 			camera_position = camera_hit.position + camera_hit.normal * 0.32
 		if guardian_impact_timer > 0.0:
-			var shake := guardian_impact_timer / 0.45 * 0.075
+			var shake := minf(guardian_impact_timer, 0.9) / 0.45 * 0.075
 			camera_position += Vector3(sin(float(Time.get_ticks_msec()) * 0.055) * shake, cos(float(Time.get_ticks_msec()) * 0.071) * shake * 0.65, 0.0)
 		# Plus le rocher va vite, plus la caméra colle : elle ne décroche plus à grande vitesse.
 		var follow_rate := maxf(6.0 if walking else 2.5, physical_speed * WORLD_Z_PER_METER * 0.8)
+		if chasing:
+			follow_rate = 40.0
 		if not camera_base_ready:
 			camera_base_position = follow_camera.global_position
 			camera_base_ready = true
@@ -1726,6 +1865,39 @@ func _build_ui() -> void:
 	push_status_label.text = "AU REPOS"
 	push_status_label.add_theme_font_size_override("font_size", 13)
 	stats.add_child(push_status_label)
+	# Jauge de cadence, au centre bas de l'écran : la fenêtre dorée est le bon moment.
+	cadence_gauge = Control.new()
+	cadence_gauge.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	cadence_gauge.position = Vector2(-cadence_gauge_width * 0.5, -122.0)
+	cadence_gauge.size = Vector2(cadence_gauge_width, 40.0)
+	cadence_gauge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui_root.add_child(cadence_gauge)
+	cadence_label = Label.new()
+	cadence_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cadence_label.position = Vector2(-90.0, -2.0)
+	cadence_label.size = Vector2(cadence_gauge_width + 180.0, 20.0)
+	cadence_label.add_theme_font_size_override("font_size", 15)
+	cadence_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	cadence_label.add_theme_constant_override("outline_size", 4)
+	cadence_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cadence_gauge.add_child(cadence_label)
+	var cadence_back := ColorRect.new()
+	cadence_back.color = Color(0.04, 0.05, 0.06, 0.72)
+	cadence_back.position = Vector2(0.0, 24.0)
+	cadence_back.size = Vector2(cadence_gauge_width, 10.0)
+	cadence_back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cadence_gauge.add_child(cadence_back)
+	cadence_window_rect = ColorRect.new()
+	cadence_window_rect.position = Vector2(0.0, 24.0)
+	cadence_window_rect.size = Vector2(10.0, 10.0)
+	cadence_window_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cadence_gauge.add_child(cadence_window_rect)
+	cadence_needle = ColorRect.new()
+	cadence_needle.color = Color(1, 1, 1, 0.95)
+	cadence_needle.position = Vector2(0.0, 20.0)
+	cadence_needle.size = Vector2(4.0, 18.0)
+	cadence_needle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cadence_gauge.add_child(cadence_needle)
 	heroic_burst_button = Button.new()
 	heroic_burst_button.custom_minimum_size = Vector2(280, 38)
 	heroic_burst_button.pressed.connect(_activate_heroic_burst)
@@ -1763,7 +1935,7 @@ func _build_ui() -> void:
 	hint_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui_root.add_child(hint_panel)
 	var hint := Label.new()
-	hint.text = "CLIC / ESPACE : POUSSER   ·   C : CALER   ·   MAJ : HÉROÏQUE   ·   K : COMPÉTENCES   ·   I : REGISTRE   ·   CLIC DROIT : ORBITE   ·   ZQSD : EXPLORER   ·   MOLETTE : ZOOM   ·   R : RECENTRER   ·   F3 : FPS   ·   ÉCHAP : PAUSE"
+	hint.text = "ESPACE / CLIC EN RYTHME : POUSSER   ·   C : CALER   ·   MAJ : HÉROÏQUE   ·   K : COMPÉTENCES   ·   I : REGISTRE   ·   CLIC DROIT : ORBITE   ·   ZQSD : EXPLORER   ·   MOLETTE : ZOOM   ·   R : RECENTRER   ·   F3 : FPS   ·   ÉCHAP : PAUSE"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	hint.add_theme_font_size_override("font_size", 10)
@@ -1973,7 +2145,7 @@ func _build_ui() -> void:
 	tutorial_title.add_theme_font_size_override("font_size", 22)
 	tutorial_box.add_child(tutorial_title)
 	var tutorial_copy := Label.new()
-	tutorial_copy.text = "POUSSER : clic gauche ou ESPACE (le rocher avance aussi seul). MAJ : poussée héroïque, 25 endurance.\nCALER : maintiens C sur les RAIDILLONS, sinon la fatalité reprend le rocher. Les REPLATS laissent souffler.\n\nAu SOMMET, les dieux font choir le rocher. Redescends le chercher (Q/D ramassent les éclats, Z presse le pas), puis remonte : jusqu’à ton ancien record, la mémoire du chemin triple ta vitesse. Chaque chute nourrit ta RÉVOLTE contre les Fatalités des dieux.\n\nLa FOI paie les améliorations de Progression ; l’arbre et la Forge s’ouvrent avec K.\n\nCaméra : clic droit + glisser, ZQSD, molette, R pour recentrer. F3 : FPS · Échap : pause."
+	tutorial_copy.text = "POUSSER : frappe ESPACE (ou clic) EN RYTHME, un coup d’épaule par pas, quand l’aiguille de la jauge est dans l’or. La série monte jusqu’à ×10 ; trop tôt, elle retombe. Maintenir ne fait que tenir le rocher. MAJ : poussée héroïque.\nCALER : maintiens C sur les RAIDILLONS, sinon la fatalité reprend le rocher. Les REPLATS laissent souffler.\n\nAu SOMMET, les dieux font choir le rocher : il dévale jusqu’au pied, tout est à refaire. Redescends le chercher (Q/D ramassent les éclats, Z presse le pas), puis remonte : jusqu’à ton ancien record, la mémoire du chemin triple ta vitesse. Chaque chute nourrit ta RÉVOLTE contre les Fatalités des dieux.\n\nLa FOI paie les améliorations de Progression ; l’arbre et la Forge s’ouvrent avec K.\n\nCaméra : clic droit + glisser, ZQSD, molette, R pour recentrer. F3 : FPS · Échap : pause."
 	tutorial_copy.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tutorial_copy.custom_minimum_size = Vector2(680, 0)
 	tutorial_box.add_child(tutorial_copy)
@@ -3650,7 +3822,7 @@ func _update_ui() -> void:
 		push_status_label.text = "AU REPOS — progression automatique" if physical_speed > 0.05 else "AU REPOS — le rocher tient, pousse (clic / espace)"
 		push_status_label.add_theme_color_override("font_color", Color("9cc6a0"))
 	if ascent_phase == "fall":
-		push_status_label.text = "LE ROCHER DÉVALE — les dieux ont parlé"
+		push_status_label.text = "AU PIED — tout est à refaire" if fall_impacted else "LE ROCHER DÉVALE — les dieux ont parlé"
 		push_status_label.add_theme_color_override("font_color", Color("f6dfaa"))
 	elif ascent_phase == "descent":
 		push_status_label.text = "REDESCENTE — éclats : %d / %d · Q/D : se déplacer · Z : presser le pas" % [descent_collected, descent_total]

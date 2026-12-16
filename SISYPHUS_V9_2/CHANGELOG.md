@@ -1,3 +1,11 @@
+# V15.27 — Pousser en cadence, une vraie chute
+Retours de la première partie de mARIUS : maintenir Espace ne suffit pas, il manque une vraie chute et l'impression de recommencer.
+- Poussée en cadence (`scripts/push_cadence.gd`) : chaque appui sur ESPACE ou clic est un coup d'épaule. Dans la fenêtre du pas (0,5 à 0,95 s après le précédent), la série monte de ×1 à ×10 (+9 % de force par cran) et nourrit l'élan. Trop tôt, le coup est raté, la série tombe et l'élan perd 10. Maintenir la touche ne donne plus qu'un appui faible (40 % de force, 50 % de dépense).
+- Jauge de cadence au centre bas de l'écran : aiguille, fenêtre dorée, série en cours. Chaque coup fait un à-coup du rocher, un choc sourd et un léger élan de caméra. La Méthode de poussée élargit un peu la fenêtre (+0,004 s par niveau, jusqu'à 0,15 s).
+- Chute en trois temps : le rocher vacille au sommet (1,1 s), puis dévale toute la pente en accélérant, avec rebonds et rotation (3 à 7,5 s selon la hauteur). La caméra le poursuit et la position redescend à vue. Enfin, il s'écrase au pied (secousse, poussière, « TOUT EST À REFAIRE ») et la caméra se retourne vers la montagne. Thanatos brisé arrête toujours le rocher plus haut.
+- Le panneau principal affiche « Position · record » dès le premier sommet.
+- Nouveau test `tests/cadence_test.gd`, lancé en CI : en 8 s, le rythme fait plus de 1,6 fois la distance du maintien. Le joueur simulé frappe en rythme parfait (`cadence_autoplay`) : 13 sommets et 4 gardiens en 24 min, sans blocage. C'est une borne haute, car un joueur réel manque des coups.
+
 # V15.26 — Corrections d'après la première partie filmée (build Windows)
 - Caméra : elle ne glisse plus jusqu'à 5 m du rocher pendant la poussée. La secousse de poussée s'ajoutait à la position lissée et s'accumulait à chaque image ; elle est maintenant appliquée à part. Elle ne revient donc plus d'un coup en place à l'épuisement.
 - Épuisement réel : à 0 % d'endurance, la poussée s'arrête jusqu'à ce que Sisyphe ait repris 35 % de son souffle. Avant, l'endurance remontait d'un poil et la poussée repartait à pleine force : on poussait sans fin à 0 % avec « À BOUT DE FORCES » affiché en permanence. Le Sursaut héroïque est indisponible pendant l'épuisement.

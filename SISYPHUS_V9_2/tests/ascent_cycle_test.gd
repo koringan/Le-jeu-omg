@@ -25,6 +25,7 @@ func _process(delta: float) -> bool:
 			game = load("res://scenes/main.tscn").instantiate()
 			root.add_child(game)
 			game.tutorial_panel.visible = false
+			game.cadence_autoplay = true
 			_place(590.0)
 			game.stamina = 100000.0
 			game.push_momentum = 100.0

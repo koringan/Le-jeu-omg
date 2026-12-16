@@ -41,6 +41,9 @@ var roll_volume := 0.0
 var strain_timer := 0.0
 var slip_timer := 0.0
 var burst_flash_timer := 0.0
+var heave_timer := 0.0
+var heave_power := 0.0
+var impact_timer := 0.0
 var last_gait_sign := 0.0
 var step_index := 0
 var breath_timer := 0.0
@@ -230,6 +233,22 @@ func on_heroic_burst() -> void:
 	burst_flash_timer = 0.6
 	_play(impact_player, burst_stream, 1.0)
 
+# V15.27 — un coup d'épaule : à-coup du rocher, petit choc sourd, la caméra suit l'élan.
+func on_heave(grade: String, streak: int) -> void:
+	heave_timer = 0.3
+	heave_power = 0.4 if grade == "early" else (1.0 + float(streak) * 0.06)
+	strain_timer = 0.42 * (0.5 if grade == "early" else 1.0)
+	var pitch := 0.8 if grade == "early" else 0.92 + float(streak) * 0.02
+	_play(impact_player, start_impact_stream, pitch + rng.randf_range(-0.03, 0.03))
+	if grade == "perfect" and streak > 0 and streak % 5 == 0 and grunt_streams.size() > 0:
+		_play(body_player, grunt_streams[rng.randi_range(0, grunt_streams.size() - 1)], rng.randf_range(0.95, 1.05))
+
+# V15.27 — impact du rocher au pied de la montagne.
+func on_fall_impact() -> void:
+	impact_timer = 1.1
+	slip_timer = 0.75
+	_play(impact_player, slip_stream, 0.62)
+
 func on_boulder_slip() -> void:
 	slip_timer = 0.75
 	_play(impact_player, slip_stream, rng.randf_range(0.92, 1.05))
@@ -258,6 +277,8 @@ func update(delta: float, raw_pushing: bool, stamina: float, momentum: float, sp
 	strain_timer = maxf(0.0, strain_timer - delta)
 	slip_timer = maxf(0.0, slip_timer - delta)
 	burst_flash_timer = maxf(0.0, burst_flash_timer - delta)
+	heave_timer = maxf(0.0, heave_timer - delta)
+	impact_timer = maxf(0.0, impact_timer - delta)
 	exertion = move_toward(exertion, 1.0 if pushing else 0.0, delta * (0.5 if pushing else 0.12))
 	_update_boulder(delta, pushing, speed)
 	_update_body(delta, pushing, fatigue, momentum, burst_active)
@@ -285,6 +306,8 @@ func _update_boulder(_delta: float, pushing: bool, _speed: float) -> void:
 		wobble += Vector3(sin(t * 38.0) * 0.035, 0.0, sin(t * 29.0) * 0.02) * s
 	if pushing:
 		wobble.x += sin(t * 23.0) * 0.004
+	if heave_timer > 0.0:
+		wobble.z -= sin(heave_timer / 0.3 * PI) * 0.06 * heave_power
 	boulder_visual.position = wobble
 
 func _update_body(_delta: float, pushing: bool, fatigue: float, momentum: float, burst_active: bool) -> void:
@@ -385,6 +408,13 @@ func _update_camera(delta: float, pushing: bool, momentum: float, burst_active: 
 		target += Vector3(sin(t * 41.0) * 0.12 * s, cos(t * 33.0) * 0.08 * s, 0.35 * s)
 	if burst_flash_timer > 0.0:
 		target.y += sin(t * 55.0) * 0.1 * (burst_flash_timer / 0.6)
+	if heave_timer > 0.0:
+		# À-coup vers l'avant puis retour : chaque coup d'épaule se sent.
+		var h := heave_timer / 0.3
+		target += Vector3(0.0, -0.03 * h, -0.16 * h * heave_power)
+	if impact_timer > 0.0:
+		var k := impact_timer / 1.1
+		target += Vector3(sin(t * 47.0) * 0.35 * k, cos(t * 39.0) * 0.28 * k, 0.0)
 	camera_offset = camera_offset.lerp(target, clampf(delta * 12.0, 0.0, 1.0))
 	var fov_target := 0.0
 	if burst_active:

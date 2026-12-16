@@ -24,6 +24,7 @@ func _process(delta: float) -> bool:
 			game = load("res://scenes/main.tscn").instantiate()
 			root.add_child(game)
 			game.tutorial_panel.visible = false
+			game.cadence_autoplay = true
 			_place(RAIDILLON_M)
 			step = 1
 		1:

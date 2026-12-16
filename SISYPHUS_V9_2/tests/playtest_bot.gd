@@ -31,6 +31,7 @@ func _process(delta: float) -> bool:
 		game = load("res://scenes/main.tscn").instantiate()
 		root.add_child(game)
 		game.tutorial_panel.visible = false
+		game.cadence_autoplay = true
 		return false
 	t += delta
 	if game.event_panel.visible and game.event_buttons.get_child_count() > 0:
