@@ -178,6 +178,8 @@ func set_zone(index: int) -> void:
 	terrain_material.uv1_world_triplanar = true
 	terrain_material.uv1_scale = Vector3(0.22, 0.22, 0.22)
 	terrain_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	# Terre sèche : peu de reflet spéculaire, même en contre-jour.
+	terrain_material.metallic_specular = 0.18
 	terrain_material.roughness = 0.78 if current_zone == 2 else 0.96
 	terrain_material.emission_enabled = current_zone == 2
 	terrain_material.emission = Color("211019") if current_zone == 2 else Color.BLACK
@@ -685,15 +687,11 @@ func _build_path_details(path: MeshInstance3D) -> void:
 	var paving := MultiMeshInstance3D.new()
 	paving.name = "MeanderingWeatheredPaving"
 	paving.multimesh = paving_multi
-	var paving_material := StandardMaterial3D.new()
-	paving_material.albedo_color = Color("786b5d")
-	paving_material.roughness = 1.0
-	paving_material.vertex_color_use_as_albedo = true
-	paving.material_override = paving_material
+	paving.material_override = _ancient_stone_material(Color("f2e9dc"))
 	paving.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	path_detail_root.add_child(paving)
 	var wall_mesh := BoxMesh.new()
-	wall_mesh.size = Vector3(0.62, 0.32, 1.9)
+	wall_mesh.size = Vector3(0.7, 0.42, 1.6)
 	var wall_multi := MultiMesh.new()
 	wall_multi.transform_format = MultiMesh.TRANSFORM_3D
 	wall_multi.use_colors = true
@@ -704,8 +702,8 @@ func _build_path_details(path: MeshInstance3D) -> void:
 		for side_index in range(2):
 			var side := -1.0 if side_index == 0 else 1.0
 			var x := _path_center_x(local_z) + side * rng.randf_range(4.35, 4.62)
-			var scale := Vector3(rng.randf_range(0.72, 1.22), rng.randf_range(0.7, 1.15), rng.randf_range(0.7, 1.35))
-			var basis := Basis.IDENTITY.scaled(scale).rotated(Vector3.UP, rng.randf_range(-0.12, 0.12))
+			var scale := Vector3(rng.randf_range(0.72, 1.3), rng.randf_range(0.6, 1.4), rng.randf_range(0.6, 1.35))
+			var basis := Basis.IDENTITY.scaled(scale).rotated(Vector3.UP, rng.randf_range(-0.2, 0.2)).rotated(Vector3.FORWARD, rng.randf_range(-0.08, 0.08))
 			var instance_index := index * 2 + side_index
 			wall_multi.set_instance_transform(instance_index, Transform3D(basis, Vector3(x, 0.67 + rng.randf_range(-0.035, 0.045), local_z)))
 			var tone := rng.randf_range(0.82, 1.12)
@@ -713,34 +711,12 @@ func _build_path_details(path: MeshInstance3D) -> void:
 	var wall_instance := MultiMeshInstance3D.new()
 	wall_instance.name = "BrokenDryStoneMurets"
 	wall_instance.multimesh = wall_multi
-	var wall_material := StandardMaterial3D.new()
-	wall_material.albedo_color = Color("8b7b6a")
-	wall_material.roughness = 1.0
-	wall_material.vertex_color_use_as_albedo = true
-	wall_instance.material_override = wall_material
+	wall_instance.material_override = _ancient_stone_material(Color("ece2d2"))
+	wall_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	wall_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	path_detail_root.add_child(wall_instance)
-	var track_mesh := BoxMesh.new()
-	track_mesh.size = Vector3(0.13, 0.014, 4.8)
-	var track_multi := MultiMesh.new()
-	track_multi.transform_format = MultiMesh.TRANSFORM_3D
-	track_multi.mesh = track_mesh
-	track_multi.instance_count = 900
-	for index in range(450):
-		var local_z := 5980.0 - float(index) * 26.55
-		for side_index in range(2):
-			var side := -1.0 if side_index == 0 else 1.0
-			var x := _path_center_x(local_z) + side * 1.05
-			track_multi.set_instance_transform(index * 2 + side_index, Transform3D(Basis.IDENTITY, Vector3(x, 0.646, local_z)))
-	var track := MultiMeshInstance3D.new()
-	track.name = "WornTrailTracks"
-	track.multimesh = track_multi
-	var track_material := StandardMaterial3D.new()
-	track_material.albedo_color = Color("51483f")
-	track_material.roughness = 1.0
-	track.material_override = track_material
-	track.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	path_detail_root.add_child(track)
+	# V15.23 : les ornières sombres (boîtes plates) sont retirées ; la texture photo
+	# du chemin porte déjà l'usure.
 
 	# V11.12: monumental worn stair flights interrupt the long ascent.
 	# They are visual overlays on the existing ramp; gameplay collision stays unchanged.
@@ -766,13 +742,25 @@ func _build_path_details(path: MeshInstance3D) -> void:
 	var stairs := MultiMeshInstance3D.new()
 	stairs.name = "AncientMonumentalStairFlights"
 	stairs.multimesh = stair_multi
-	var stair_material := StandardMaterial3D.new()
-	stair_material.albedo_color = Color("817364")
-	stair_material.roughness = 1.0
-	stair_material.vertex_color_use_as_albedo = true
-	stairs.material_override = stair_material
+	stairs.material_override = _ancient_stone_material(Color("f5ecdf"))
 	stairs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	path_detail_root.add_child(stairs)
+
+func _ancient_stone_material(tint: Color) -> StandardMaterial3D:
+	# V15.23 : pierre calcaire photo (ambientCG Rock051) projetée en coordonnées
+	# monde pour les dalles, murets, bordures et marches ; la couleur d'instance
+	# garde les variations de chaque bloc.
+	var material := StandardMaterial3D.new()
+	material.albedo_texture = TerrainSurface.ROCK_ALBEDO
+	material.albedo_color = tint
+	material.vertex_color_use_as_albedo = true
+	material.normal_enabled = true
+	material.normal_texture = TerrainSurface.ROCK_NORMAL
+	material.roughness = 0.9
+	material.uv1_triplanar = true
+	material.uv1_world_triplanar = true
+	material.uv1_scale = Vector3(0.7, 0.7, 0.7)
+	return material
 
 func _surface_height(world_z: float) -> float:
 	return 0.6 + (1.0 - world_z) * tan(deg_to_rad(8.0))
@@ -1856,6 +1844,24 @@ func _shared_material(role: String) -> StandardMaterial3D:
 		material.normal_texture = biome_normal_texture
 		material.normal_scale = 0.2
 	material.roughness = 1.0
+	# V15.23 : pierre et bois des temples, stèles et repères en textures photo
+	# (calcaire Rock051, écorce Bark015), projetées en coordonnées monde.
+	if role in ["stone", "curb", "ridge", "ridge_light", "dark", "paving_a", "paving_b"]:
+		material.albedo_texture = TerrainSurface.ROCK_ALBEDO
+		material.normal_texture = TerrainSurface.ROCK_NORMAL
+		material.normal_scale = 1.0
+		material.albedo_color = (_palette(role) * 1.55).clamp()
+		material.uv1_triplanar = true
+		material.uv1_world_triplanar = true
+		material.uv1_scale = Vector3(0.55, 0.55, 0.55)
+		material.roughness = 0.9
+	elif role == "wood":
+		material.albedo_texture = Vegetation.BARK_ALBEDO
+		material.normal_texture = Vegetation.BARK_NORMAL
+		material.normal_scale = 1.0
+		material.albedo_color = (_palette(role) * 1.8).clamp()
+		material.uv1_triplanar = true
+		material.uv1_scale = Vector3(1.2, 1.2, 1.2)
 	if role == "flame":
 		material.emission_enabled = true
 		material.emission = _palette("flame")

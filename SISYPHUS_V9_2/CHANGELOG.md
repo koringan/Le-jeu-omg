@@ -1,3 +1,9 @@
+# V15.23 — Pierre photo pour le chemin et l'architecture (lot visuel 5)
+- Dalles, murets, bordures et marches monumentales : calcaire photo (ambientCG Rock051) projeté en coordonnées monde, avec les variations de teinte de chaque bloc. Murets plus irréguliers et qui projettent leur ombre.
+- Temples, stèles, colonnes et repères (matériaux partagés « stone », « curb », « ridge », « dark », « paving ») : même calcaire photo teinté par biome ; le bois prend l'écorce photo.
+- Les ornières sombres (boîtes plates sur le chemin) sont retirées : la texture du chemin porte déjà l'usure.
+- Chemin moins brillant en contre-jour (spéculaire réduit).
+
 # V15.22 — Végétation : oliviers, cyprès, arbustes et herbes sèches (lot visuel 4)
 - Nouveau module `scripts/vegetation.gd` : oliviers noueux (tronc penché, 3–4 charpentières, bouquets de feuilles en cartes découpées), cyprès en colonne aux Bois de l'Oubli, arbres brûlés sans feuilles aux Marches de Cendre, oliviers clairsemés et argentés au Seuil des Dieux. Écorce photo ambientCG Bark015 (CC0).
 - Nouveau `shaders/foliage.gdshader` : alpha découpé (compatible Compatibility), balancement au vent, translucidité en contre-jour, teinte par biome.
