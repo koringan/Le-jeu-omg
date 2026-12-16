@@ -1,3 +1,13 @@
+# V15.36 — Deux verbes : pousser et diriger. Savoir fondu, dons des dieux sur le chemin, héroïque à la série ×10
+Suite de la review d'ensemble : moins de systèmes, plus de jeu.
+- **Savoir fondu dans la Foi.** Le savoir d'une ancienne sauvegarde devient de la Foi au chargement (×5 ; la clé `knowledge` reste lue). Tout savoir reçu ensuite (événements, serments) devient aussitôt de la Foi, et sa production (Chroniqueur, événements) s'ajoute à la Foi sans pousser. Les échanges « Foi → savoir » et « savoir → éclats » disparaissent. Les Aides mécaniques se paient en Foi. Les textes des événements, des serments et du résumé hors ligne ne parlent plus de savoir.
+- **Les offrandes portent les dons des dieux.** Les défis abstraits des présages sont retirés. Chaque amphore ramassée sur le chemin donne le don d'un dieu tiré au sort : Zeus (force ×1,6, 20 s), Athéna (Foi ×3, 25 s), Hermès (endurance inépuisable, 20 s) ou Perséphone (éclats), plus 20 % d'endurance. Le Vœu d'augure double les offrandes. Les exploits « présages » comptent les dons reçus.
+- **Poussée héroïque à la série ×10.** Elle n'a plus de touche (MAJ) ni de bouton : atteindre la série ×10 la déclenche, gratuitement, et le rocher traverse alors les éboulis. Rage contre les dieux, Colère de Prométhée et le Levier gardent leurs effets sur cette poussée (textes mis à jour).
+- **Bord du ravin.** Côté vallée (à gauche), au-delà de x = −0,8, chaque mètre rapporte jusqu'à ×1,5 de Foi, mais les objets tombent jusqu'à 45 % plus souvent. Le centre est sûr. Affiché sous la jauge.
+- **Signaux pour le son** (aucune logique audio dans main.gd) : `cadence_beat(grade, streak)`, `cadence_window_opened(seconds_until_center)`, `hazard_hit`, `offering_taken(god)`, `summit_reached(summit_index, height_m)`, `fall_bounce(index, time)`.
+- Tutoriel réécrit autour des deux verbes. Tests mis à jour (sauvegarde : savoir fondu ; HUD : plus de bouton héroïque ; direction : don des dieux).
+- Joueur simulé, 40 min : 20 sommets, 136 offrandes, 170 esquives. Sauvegardes : aucune clé retirée.
+
 # V15.35 — Cohérence : un seul recommencement, la Révolte partout, Hermès et Thanatos qui comptent
 Review d'ensemble (avec les fils de supervision), correctifs sans risque :
 - Le bouton « Offrande — tout recommencer » n'est plus proposé. Il effaçait l'arbre, les outils, les constructions et la Foi pour une Faveur divine qui ne s'achetait plus nulle part. Le cycle sommet / chute est la seule remise à zéro. La fonction et les clés de sauvegarde restent en place.

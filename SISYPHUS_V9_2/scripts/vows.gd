@@ -14,7 +14,7 @@ const VOWS := {
 		"passive_faith": 0.0, "meter_faith": 1.6},
 	"sueur": {"title": "Vœu de sueur", "text": "Endurance maximale ×0,7.\nToute la Foi ×1,4.",
 		"stamina": 0.7, "meter_faith": 1.4, "passive_faith": 1.4},
-	"augure": {"title": "Vœu d'augure", "text": "Les présages viennent deux fois plus souvent.\nFoi sans pousser ×0,8.",
+	"augure": {"title": "Vœu d'augure", "text": "Deux fois plus d'offrandes sur le chemin.\nFoi sans pousser ×0,8.",
 		"omen_interval": 0.5, "passive_faith": 0.8},
 	"pierre": {"title": "Vœu de pierre", "text": "Au sommet : 6 éclats + 3 par sommet déjà atteint.\nFoi par mètre ×0,85.",
 		"meter_faith": 0.85, "summit_shards": true},

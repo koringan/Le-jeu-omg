@@ -98,6 +98,20 @@ func on_heave(grade: String, interval_mult: float = 1.0) -> String:
 	cooldown = rng.randf_range(INTERVAL_MIN, INTERVAL_MAX) * interval_mult
 	return "success"
 
+# V15.36 : les dons des dieux arrivent par les offrandes du chemin, sans défi.
+func grant(key: String) -> void:
+	if not OMENS.has(key):
+		return
+	var data: Dictionary = OMENS[key]
+	active = ""
+	caught += 1
+	last_caught = key
+	boon = key if float(data.duration) > 0.0 else ""
+	boon_left = float(data.duration)
+
+func random_key() -> String:
+	return ORDER[rng.randi_range(0, ORDER.size() - 1)]
+
 # Le rocher tombe : le présage en cours s'efface, la faveur s'arrête.
 func cancel() -> void:
 	active = ""

@@ -166,11 +166,8 @@ func _process(delta: float) -> void:
 		event_open = true
 	var climbing: bool = str(game.ascent_phase) == "climb" and game.encounter == null and not event_open
 	var position_m: float = float(game.climb_position_m())
-	var omen_event: String = omens.update(delta, climbing, position_m, _omen_interval())
-	if omen_event == "appear":
-		var data: Dictionary = Omens.info(omens.active)
-		game._play_sfx(game.event_sfx)
-		_banner("%s — %s le défie" % [data.title, data.god])
+	# V15.36 : plus de défis abstraits ; seules les faveurs reçues par les offrandes s'écoulent.
+	omens.update(delta, false, position_m, _omen_interval())
 	if bool(game.exhausted):
 		exhausted_this_climb = true
 	if climbing and int(game.cadence.streak) >= 10:
@@ -193,6 +190,16 @@ func _process(delta: float) -> void:
 		ui_timer = 0.0
 		_refresh_ui()
 
+# Une offrande ramassée sur le chemin : le don d'un dieu tiré au sort.
+func grant_offering() -> String:
+	var key: String = omens.random_key()
+	omens.grant(key)
+	_grant_omen(key)
+	return str(Omens.info(key).get("god", ""))
+
+func offering_share_multiplier() -> float:
+	return 1.0 / maxf(0.25, _omen_interval())
+
 func _grant_omen(key: String) -> void:
 	var data: Dictionary = Omens.info(key)
 	match str(data.get("reward", "")):
@@ -206,8 +213,8 @@ func _grant_omen(key: String) -> void:
 			_chronicle("%.0f m — %s accorde %d éclats." % [game.distance_m, data.god, amount])
 			game._play_sfx(game.purchase_sfx)
 			return
-	_banner("%s — %s" % [data.boon, data.reward_text])
-	_chronicle("%.0f m — Présage saisi : %s (%s)." % [game.distance_m, data.title, data.reward_text])
+	_banner("OFFRANDE À %s — %s : %s" % [str(data.god).to_upper(), data.boon, data.reward_text])
+	_chronicle("%.0f m — Offrande reçue par %s : %s." % [game.distance_m, data.god, data.reward_text])
 	game._play_sfx(game.purchase_sfx)
 
 func _finish_regain() -> void:
@@ -318,6 +325,8 @@ func _refresh_ui() -> void:
 	_omen_label.text = omen_text
 	var parts: Array[String] = []
 	if str(game.ascent_phase) == "climb":
+		if is_instance_valid(game.hazards) and game.hazards.edge_factor() > 0.15:
+			parts.append("BORD DU RAVIN — Foi ×%.2f" % game.hazards.edge_faith_multiplier())
 		if vow != "":
 			parts.append("Vœu : %s" % Vows.title(vow))
 		if regain_active:
@@ -333,7 +342,7 @@ func registre_lines() -> Array[String]:
 	var next := Feats.closest(feats_done, stats())
 	if not next.is_empty():
 		lines.append("   Prochain exploit : %s — %s" % [next.title, next.text])
-	lines.append("   Présages saisis : %d · vœux tenus : %d" % [omens.caught, vows_kept])
+	lines.append("   Dons des dieux reçus : %d · vœux tenus : %d" % [omens.caught, vows_kept])
 	lines.append("   Vœu en cours : %s" % Vows.title(vow))
 	if best_regain_pace > 0.0:
 		lines.append("   Meilleure allure de remontée : %s m/s" % _num(best_regain_pace))

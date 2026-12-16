@@ -25,7 +25,7 @@ const SLOTS := {
 	"levier": {
 		"title":"LEVIER", "icon":"╱",
 		"tiers":["Aucun levier", "Bâton d’olivier", "Levier de chêne", "Levier cerclé de fer", "Pieu de Prométhée"],
-		"effect":"Sursaut héroïque +0,25 de force et −8 % de recharge par palier",
+		"effect":"Poussée héroïque (série ×10) +0,25 de force et −8 % de recharge par palier",
 		"requires":{"stonework":1}, "lock":"Taille de pierre rang 1",
 		"colors":["000000", "8a7a4a", "6e4a2a", "5c5c5c", "d98c3a"],
 	},

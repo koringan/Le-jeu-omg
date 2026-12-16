@@ -55,8 +55,9 @@ func _run() -> void:
 	first._process_mountain_trials()
 	var expected := {
 		"distance_m": first.distance_m,
-		"effort": first.effort,
-		"knowledge": first.knowledge,
+		# V15.35+ : le savoir est fondu dans la Foi au chargement.
+		"effort": first.effort + first.knowledge * first.KNOWLEDGE_TO_FAITH,
+		"knowledge": 0.0,
 		"stone_fragments": first.stone_fragments,
 		"divine_favor": first.divine_favor,
 		"ascension_count": first.ascension_count,

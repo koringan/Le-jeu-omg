@@ -107,7 +107,8 @@ func _check_scene() -> void:
 	game.upgrade_levels["priere"] = 3
 	game._choose_amulet("olivier")
 	_expect(game.amulet == "olivier", "amulette non portée")
-	_expect(is_equal_approx(game._passive_faith() / Progression.passive_faith_per_second(game.upgrade_levels, game.distance_m), 1.25), "Rameau d'olivier : +25 % de Foi")
+	# V15.36 : la Foi sans pousser comprend aussi l'ancienne production de savoir.
+	_expect(is_equal_approx(game._passive_faith() / (Progression.passive_faith_per_second(game.upgrade_levels, game.distance_m) + game._knowledge_faith_per_second()), 1.25), "Rameau d'olivier : +25 % de Foi")
 	# Fatalités (V15.10) : Révolte au sommet, rangs brisés, effets.
 	_expect(Fates.revolt_for_height(2500.0) == 10, "Révolte : floor(sqrt(2500/25)) = 10")
 	var stamina_cap: float = game._max_stamina()

@@ -90,7 +90,7 @@ func process_step(delta: float, climbing: bool) -> void:
 	spawn_timer -= delta
 	if spawn_timer > 0.0 or items.size() >= MAX_ITEMS:
 		return
-	spawn_timer = rng.randf_range(SPAWN_MIN, SPAWN_MAX)
+	spawn_timer = rng.randf_range(SPAWN_MIN, SPAWN_MAX) * (1.0 - 0.45 * edge_factor())
 	var ahead := maxf(LEAD_MIN, speed_world * LEAD_SECONDS)
 	var z: float = game.boulder.global_position.z - ahead
 	# Pas d'objet au-delà du sommet ni sur une porte de gardien.
@@ -98,7 +98,8 @@ func process_step(delta: float, climbing: bool) -> void:
 	if target_m >= float(game.current_summit_m()) - 2.0:
 		return
 	var rock_x: float = game.boulder.global_position.x
-	if rng.randf() < OFFERING_SHARE:
+	var share: float = OFFERING_SHARE * (game.rites.offering_share_multiplier() if is_instance_valid(game.rites) else 1.0)
+	if rng.randf() < minf(0.6, share):
 		# L'offrande est posée loin du rocher : il faut aller la chercher.
 		var side := LANE_MAX if rock_x < 0.15 else LANE_MIN
 		_spawn("offering", lerpf(side, 0.15, rng.randf_range(0.0, 0.35)), z)
@@ -161,6 +162,8 @@ func _hit(node: Node3D) -> void:
 		game.guardian_impact_timer = maxf(float(game.guardian_impact_timer), 0.35)
 		return
 	hits_this_climb += 1
+	if game.has_signal("hazard_hit"):
+		game.hazard_hit.emit()
 	game.cadence.streak = 0
 	game.push_momentum = float(game.push_momentum) * 0.35
 	var boulder: RigidBody3D = game.boulder
@@ -172,16 +175,39 @@ func _hit(node: Node3D) -> void:
 		game.push_feedback.on_boulder_slip()
 	_banner("ÉBOULIS — la série est brisée")
 
+# V15.36 : chaque offrande porte le don d'un dieu (rites : force, Foi, souffle ou éclats),
+# et rend un peu de souffle.
 func _pick(node: Node3D) -> void:
 	node.visible = false
 	offerings += 1
-	var stamina_gain: float = game._max_stamina() * 0.35
+	var stamina_gain: float = game._max_stamina() * 0.2
 	game.stamina = minf(game._max_stamina(), float(game.stamina) + stamina_gain)
 	game.exhausted = false
-	var faith: float = game._faith_per_meter(game.push_momentum, true) * maxf(40.0, float(game.distance_m) * 0.02)
-	game.effort += faith
-	game._play_sfx(game.purchase_sfx)
-	_banner("OFFRANDE — souffle repris, +%s Foi" % _amount(faith))
+	var god := ""
+	if is_instance_valid(game.rites) and game.rites.has_method("grant_offering"):
+		god = game.rites.grant_offering()
+	else:
+		var faith: float = game._faith_per_meter(game.push_momentum, true) * maxf(40.0, float(game.distance_m) * 0.02)
+		game.effort += faith
+		_banner("OFFRANDE — souffle repris, +%s Foi" % _amount(faith))
+	if game.has_signal("offering_taken"):
+		game.offering_taken.emit(god)
+
+# --- Bord du ravin (V15.36) ----------------------------------------------------
+# Côté vallée (x < 0), au-delà de EDGE_START : plus de Foi par mètre, plus d'éboulis.
+# Fonction de la seule position latérale (le Sillon s'y branchera).
+const EDGE_START := -0.8
+const EDGE_FAITH_BONUS := 0.5
+
+func edge_factor(x: float = NAN) -> float:
+	if is_nan(x):
+		if game == null or not is_instance_valid(game.boulder):
+			return 0.0
+		x = game.boulder.global_position.x
+	return clampf((EDGE_START - x) / (EDGE_START - LANE_MIN), 0.0, 1.0)
+
+func edge_faith_multiplier() -> float:
+	return 1.0 + EDGE_FAITH_BONUS * edge_factor()
 
 # --- Cycle ---------------------------------------------------------------------
 

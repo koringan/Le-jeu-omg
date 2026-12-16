@@ -49,7 +49,8 @@ func _check_revealed() -> void:
 	_expect(hud.is_revealed("exchange"), "l'autel doit apparaître à 2 500 m")
 	_expect(game.conversion_status_label.visible, "le texte de l'autel doit être visible")
 	_expect(hud.is_revealed("registre"), "le Registre doit apparaître après le premier rang")
-	_expect(game.heroic_burst_button.visible, "la poussée héroïque doit être visible")
+	# V15.36 : la poussée héroïque se déclenche par la série ×10, sans bouton.
+	_expect(not game.heroic_burst_button.visible, "la poussée héroïque n'a plus de bouton")
 	_expect(hud.stats_text().contains("Éclats"), "les éclats doivent s'afficher")
 	_expect(hud.objective_text().begins_with("OBJECTIF"), "une ligne d'objectif doit être affichée (%s)" % hud.objective_text())
 	_expect(hud.objective_text().contains("rang 25"), "l'objectif doit annoncer le prochain palier d'Obstination")

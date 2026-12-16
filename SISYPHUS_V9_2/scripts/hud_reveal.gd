@@ -266,7 +266,8 @@ func _apply_reveal() -> void:
 	var momentum := is_revealed("momentum")
 	_set_visible(game.momentum_label, momentum)
 	_set_visible(game.momentum_bar, momentum)
-	_set_visible(game.heroic_burst_button, is_revealed("heroic"))
+	# V15.36 : la poussée héroïque se déclenche par la série ×10, plus de bouton.
+	_set_visible(game.heroic_burst_button, false)
 	var fragments := is_revealed("fragments")
 	_set_visible(game.fragment_bar, fragments)
 	if is_instance_valid(game.fragment_bar) and game.fragment_bar.get_index() > 0:
@@ -285,8 +286,9 @@ func _apply_reveal() -> void:
 		if index > 0:
 			_set_visible(game.upgrade_panel.get_child(index - 1), exchange)
 		_set_visible(game.conversion_status_label, exchange)
-		_set_visible(game.conversion_effort_button, exchange)
-		_set_visible(game.conversion_knowledge_button, exchange)
+		# V15.35 : le savoir est fondu dans la Foi, ses échanges disparaissent.
+		_set_visible(game.conversion_effort_button, false)
+		_set_visible(game.conversion_knowledge_button, false)
 		_set_visible(game.conversion_fragments_button, exchange)
 	_set_visible(game.chronicle_button, is_revealed("chronicle"))
 	_set_visible(_registre_button, is_revealed("registre"))

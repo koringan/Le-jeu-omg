@@ -1,5 +1,13 @@
 extends Node3D
 
+# V15.36 — Signaux pour le son (un script audio séparé les écoute ; aucune logique audio ici).
+signal cadence_beat(grade: String, streak: int)
+signal cadence_window_opened(seconds_until_center: float)
+signal hazard_hit
+signal offering_taken(god: String)
+signal summit_reached(summit_index: int, height_m: float)
+signal fall_bounce(index: int, time: float)
+
 # V10.56: add four persistent per-ascent mountain trials with cumulative activity goals.\n\n# V10.55: add biome-specific gameplay modifiers and readable environmental effects.\n\n# V10.48: make the climb animation react smoothly to effort, speed and fatigue.
 
 # V10.44: add a lightweight wind-reactive trailing sash cloth to Sisyphus.
@@ -29,6 +37,10 @@ extends Node3D
 # V10.24: persistent journal of narrative choices and prestige cycles.
 
 const SAVE_PATH := "user://sisyphus_save.json"
+# V15.35 : le savoir est fondu dans la Foi. Tout savoir reçu (événements, serments,
+# anciennes sauvegardes) devient de la Foi à ce taux ; la production de savoir
+# s'ajoute à la Foi sans pousser.
+const KNOWLEDGE_TO_FAITH := 5.0
 const MountainZone = preload("res://scripts/mountain_zone.gd")
 const SisyphusModel = preload("res://scripts/sisyphus_model.gd")
 const TerrainSurface = preload("res://scripts/terrain_surface.gd")
@@ -109,6 +121,8 @@ var bracing := false
 # V15.27 — poussée en cadence (coups d'épaule) ; cadence_autoplay sert aux tests et au joueur simulé.
 var cadence = PushCadence.new()
 var cadence_autoplay := false
+var cadence_window_announced := true
+var fall_bounce_index := -1
 var cadence_gauge: Control
 var cadence_window_rect: ColorRect
 var cadence_needle: ColorRect
@@ -459,7 +473,7 @@ func _physics_process(delta: float) -> void:
 	if gained_world > 0.0:
 		var gained_distance := gained_world / WORLD_Z_PER_METER
 		distance_m += gained_distance
-		effort += gained_distance * _faith_per_meter(push_momentum, can_push)
+		effort += gained_distance * _faith_per_meter(push_momentum, can_push) * (hazards.edge_faith_multiplier() if is_instance_valid(hazards) else 1.0)
 		boulder_peak_z = boulder_z
 	last_boulder_z = boulder_z
 	if can_push:
@@ -514,6 +528,10 @@ func _heave() -> void:
 	if is_instance_valid(event_panel) and event_panel.visible:
 		return
 	var grade: String = cadence.heave(_cadence_window_bonus())
+	cadence_beat.emit(grade, cadence.streak)
+	cadence_window_announced = false
+	if grade == "perfect" and cadence.streak >= PushCadence.MAX_STREAK:
+		_activate_heroic_burst(true)
 	if grade == "early":
 		push_momentum = maxf(0.0, push_momentum - PushCadence.EARLY_MOMENTUM_LOSS)
 	if is_instance_valid(rites):
@@ -614,6 +632,8 @@ func _surface_y(world_z: float) -> float:
 func _begin_fall() -> void:
 	var reached := current_summit_m()
 	summit_count += 1
+	fall_bounce_index = -1
+	summit_reached.emit(summit_count, reached)
 	ascent_phase = "fall"
 	phase_timer = 0.0
 	encounter = null
@@ -782,6 +802,10 @@ func _physics_ascent_phase(delta: float) -> void:
 				physical_speed = world_speed / WORLD_Z_PER_METER
 				if is_instance_valid(visual) and not fall_impacted:
 					visual.rotation.x = wrapf(visual.rotation.x + minf(world_speed, 45.0) * delta / 0.95, -TAU, TAU)
+				var bounce_index := int(floor(r * AscentCycle.fall_bounces(fall_length_m)))
+				if bounce_index != fall_bounce_index and not fall_impacted:
+					fall_bounce_index = bounce_index
+					fall_bounce.emit(bounce_index, phase_timer)
 				if r >= 1.0 and not fall_impacted:
 					_fall_impact()
 				if is_instance_valid(guardian_banner_label) and not fall_impacted:
@@ -822,6 +846,12 @@ func _process(delta: float) -> void:
 	var effective_push := _push_is_effective()
 	heroic_burst_timer = maxf(0.0, heroic_burst_timer - delta)
 	cadence.update(delta)
+	# Annonce du prochain temps parfait, pour un tambour qui joue en avance.
+	if not cadence_window_announced and ascent_phase == "climb":
+		var beat_window := PushCadence.window(_cadence_window_bonus())
+		if cadence.since >= beat_window.x - 0.25:
+			cadence_window_announced = true
+			cadence_window_opened.emit(maxf(0.0, (beat_window.x + beat_window.y) * 0.5 - cadence.since))
 	if cadence_autoplay and active_push and cadence.since >= 0.72:
 		_heave()
 	heroic_burst_cooldown = maxf(0.0, heroic_burst_cooldown - delta)
@@ -850,9 +880,8 @@ func _process(delta: float) -> void:
 		stamina += recovered_stamina
 		lifetime_stamina_recovered += recovered_stamina
 	effort += _passive_faith() * delta
-	var generated_knowledge := passive_knowledge * _knowledge_multiplier() * delta
-	knowledge += generated_knowledge
-	lifetime_knowledge_generated += generated_knowledge
+	lifetime_knowledge_generated += passive_knowledge * _knowledge_multiplier() * delta
+	_melt_knowledge()
 	if distance_m >= next_fragment_distance:
 		var gained := int(floor(distance_m / 100.0)) - int(floor((next_fragment_distance - 100.0) / 100.0))
 		stone_fragments += maxi(1, gained)
@@ -948,9 +977,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		if event.keycode == KEY_K and not game_paused:
 			_toggle_skill_tree()
-			return
-		if event.keycode == KEY_SHIFT and not game_paused:
-			_activate_heroic_burst()
 			return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if is_instance_valid(tutorial_panel) and tutorial_panel.visible:
@@ -1886,7 +1912,7 @@ func _build_ui() -> void:
 	hint_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui_root.add_child(hint_panel)
 	var hint := Label.new()
-	hint.text = "ESPACE / CLIC EN RYTHME : POUSSER   ·   Q/D : DIRIGER   ·   C : CALER   ·   MAJ : HÉROÏQUE   ·   K : COMPÉTENCES   ·   I : REGISTRE   ·   CLIC DROIT : ORBITE   ·   Z/S : EXPLORER   ·   MOLETTE : ZOOM   ·   R : RECENTRER   ·   F3 : FPS   ·   ÉCHAP : PAUSE"
+	hint.text = "ESPACE / CLIC EN RYTHME : POUSSER   ·   Q/D : DIRIGER   ·   C : CALER   ·   K : COMPÉTENCES   ·   I : REGISTRE   ·   CLIC DROIT : ORBITE   ·   Z/S : EXPLORER   ·   MOLETTE : ZOOM   ·   R : RECENTRER   ·   F3 : FPS   ·   ÉCHAP : PAUSE"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	hint.add_theme_font_size_override("font_size", 10)
@@ -2096,7 +2122,7 @@ func _build_ui() -> void:
 	tutorial_title.add_theme_font_size_override("font_size", 22)
 	tutorial_box.add_child(tutorial_title)
 	var tutorial_copy := Label.new()
-	tutorial_copy.text = "POUSSER : frappe ESPACE (ou clic) EN RYTHME, un coup d’épaule par pas, quand l’aiguille de la jauge est dans l’or. La série monte jusqu’à ×10 ; trop tôt, elle retombe. Maintenir ne fait que tenir le rocher. MAJ : poussée héroïque.\nDIRIGER : Q/D (ou ←/→) déplacent le rocher sur le chemin. Évite les ÉBOULIS (ils brisent la série, une poussée héroïque les pulvérise) et va chercher les OFFRANDES (souffle et Foi).\nCALER : maintiens C sur les RAIDILLONS, sinon la fatalité reprend le rocher. Les REPLATS laissent souffler.\n\nAu SOMMET, les dieux font choir le rocher : il dévale jusqu’au pied, tout est à refaire. Redescends le chercher (Q/D ramassent les éclats, Z presse le pas), puis remonte : jusqu’à ton ancien record, la mémoire du chemin accélère ta remontée (×2, jusqu’à ×3 quand Hermès est brisé). Chaque chute nourrit ta RÉVOLTE contre les Fatalités des dieux. Au pied, prononce un VŒU pour la montée suivante ; en montant, saisis les PRÉSAGES en frappant les coups demandés avant la fin du sablier.\n\nLa FOI paie les améliorations de Progression ; l’arbre et la Forge s’ouvrent avec K.\n\nCaméra : clic droit + glisser, Z/S, molette, R pour recentrer. F3 : FPS · Échap : pause."
+	tutorial_copy.text = "POUSSER : frappe ESPACE (ou clic) EN RYTHME, un coup d’épaule par pas, quand l’aiguille est dans l’or. La série monte jusqu’à ×10 ; à ×10, la POUSSÉE HÉROÏQUE part d’elle-même et le rocher traverse les éboulis. Trop tôt, la série retombe.\nDIRIGER : Q/D (ou ←/→). Évite les ÉBOULIS, ramasse les OFFRANDES : chacune porte le don d’un dieu (force, Foi, souffle ou éclats). Le BORD DU RAVIN, à gauche, rapporte plus de Foi, mais les éboulis y tombent plus souvent.\nCALER : maintiens C sur les RAIDILLONS, sinon la fatalité reprend le rocher.\n\nAu SOMMET, les dieux font choir le rocher : il dévale jusqu’au pied, tout est à refaire. Redescends le chercher (Q/D ramassent les éclats, Z presse le pas), prononce un VŒU, puis remonte : jusqu’à ton record, la mémoire du chemin accélère ta remontée. Chaque chute nourrit ta RÉVOLTE contre les Fatalités des dieux.\n\nLa FOI paie l’arbre et la Forge (K). Le Registre (I) détaille tout.\n\nCaméra : clic droit + glisser, Z/S, molette, R pour recentrer. F3 : FPS · Échap : pause."
 	tutorial_copy.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tutorial_copy.custom_minimum_size = Vector2(680, 0)
 	tutorial_box.add_child(tutorial_copy)
@@ -3287,11 +3313,20 @@ func _refresh_fates_ui() -> void:
 		var ending := "\nL’ENNUI DES DIEUX — ils ne regardent plus." if gods_bored else ""
 		fates_status_label.text = "Révolte disponible : %d    ·    Rangs brisés : %d / %d    ·    Quand les dieux feront choir le rocher au prochain sommet : +%d Révolte%s" % [_available_revolt(), Fates.total_broken_ranks(fate_ranks), Fates.MAX_RANK * Fates.GODS.size(), next_gain, ending]
 
+# Le savoir reçu d'un coup (événements, serments) devient aussitôt de la Foi.
+func _melt_knowledge() -> void:
+	if knowledge > 0.0:
+		effort += knowledge * KNOWLEDGE_TO_FAITH
+		knowledge = 0.0
+
+func _knowledge_faith_per_second() -> float:
+	return passive_knowledge * _knowledge_multiplier() * KNOWLEDGE_TO_FAITH
+
 func _faith_per_meter(momentum: float, pushing: bool) -> float:
 	return Progression.faith_per_meter_multiplier(upgrade_levels, momentum, pushing) * Forge.faith_multiplier(amulet) * (rites.meter_faith_multiplier() if is_instance_valid(rites) else 1.0)
 
 func _passive_faith() -> float:
-	return Progression.passive_faith_per_second(upgrade_levels, distance_m) * Forge.faith_multiplier(amulet) * (rites.passive_faith_multiplier() if is_instance_valid(rites) else 1.0)
+	return (Progression.passive_faith_per_second(upgrade_levels, distance_m) + _knowledge_faith_per_second()) * Forge.faith_multiplier(amulet) * (rites.passive_faith_multiplier() if is_instance_valid(rites) else 1.0)
 
 func _rollback_multiplier() -> float:
 	return Progression.rollback_multiplier(upgrade_levels) * Forge.rollback_multiplier(tools)
@@ -3652,14 +3687,19 @@ func _guardian_trial_status() -> Dictionary:
 	var gate := float(gate_info.gate)
 	return {"text":"PROCHAIN GARDIEN : %s à %.0f m" % [str(spec.name).to_upper(), gate], "progress":clampf(climb_position_m() / gate * 100.0, 0.0, 100.0)}
 
-func _activate_heroic_burst() -> void:
+# V15.36 : la poussée héroïque n'a plus de touche ; atteindre la série ×10 la déclenche
+# (gratuitement). L'appel direct (joueur simulé) garde l'ancien coût d'endurance.
+func _activate_heroic_burst(from_streak: bool = false) -> void:
 	if ascent_phase != "climb":
 		return
-	if game_paused or exhausted or heroic_burst_cooldown > 0.0 or heroic_burst_timer > 0.0 or stamina < 25.0:
+	if game_paused or exhausted or heroic_burst_cooldown > 0.0 or heroic_burst_timer > 0.0 or (stamina < 25.0 and not from_streak):
 		return
 	if is_instance_valid(event_panel) and event_panel.visible:
 		return
-	stamina -= 25.0
+	if not from_streak:
+		stamina -= 25.0
+	else:
+		_show_banner("SÉRIE ×10 — POUSSÉE HÉROÏQUE : le rocher traverse les éboulis", 1.8)
 	heroic_burst_timer = 5.0 * Progression.heroic_duration_multiplier(upgrade_levels)
 	heroic_burst_cooldown = 35.0 * Progression.heroic_cooldown_multiplier(upgrade_levels) * Forge.heroic_cooldown_multiplier(tools)
 	if is_instance_valid(push_feedback):
@@ -3754,7 +3794,7 @@ func _update_ui() -> void:
 					previous_distance = float(milestone.distance)
 			var span := maxf(1.0, target_distance - previous_distance)
 			var progress := clampf((distance_m - previous_distance) / span, 0.0, 1.0)
-			milestone_label.text = "SERMENT : %s — %.0f / %.0f m\nRécompense : %.0f Foi · %.0f savoir · %d éclats" % [str(next_milestone.name), distance_m, target_distance, float(next_milestone.effort), float(next_milestone.knowledge), int(next_milestone.fragments)]
+			milestone_label.text = "SERMENT : %s — %.0f / %.0f m\nRécompense : %.0f Foi · %d éclats" % [str(next_milestone.name), distance_m, target_distance, float(next_milestone.effort) + float(next_milestone.knowledge) * KNOWLEDGE_TO_FAITH, int(next_milestone.fragments)]
 			if milestone_notice != "":
 				milestone_label.text += "\n" + milestone_notice
 			milestone_bar.value = progress * 100.0
@@ -4486,9 +4526,9 @@ func _load_game() -> void:
 			loaded_position += climbed
 			var offline_gain := maxf(0.0, loaded_position - distance_m)
 			var memory_meters := climbed - offline_gain
+			# V15.35 : la production de savoir est comptée dans la Foi sans pousser.
 			var offline_knowledge := passive_knowledge * _knowledge_multiplier() * elapsed * SlopeProfile.OFFLINE_RATE
 			distance_m += offline_gain
-			knowledge += offline_knowledge
 			var offline_faith := (offline_gain + memory_meters * _memory_faith_rate()) * _faith_per_meter(0.0, false) + _passive_faith() * elapsed * SlopeProfile.OFFLINE_RATE
 			effort += offline_faith
 			lifetime_knowledge_generated += offline_knowledge
@@ -4496,8 +4536,10 @@ func _load_game() -> void:
 			# Le palier suivant doit tenir compte des mètres déjà gagnés hors ligne,
 			# sinon le premier traitement en jeu attribue une seconde fois les mêmes éclats.
 			next_fragment_distance = (floor(distance_m / 100.0) + 1.0) * 100.0
-			offline_summary = "Hors ligne : +%.1f m gravis / +%.1f Foi / +%.1f savoir" % [climbed, offline_faith, offline_knowledge]
+			offline_summary = "Hors ligne : +%.1f m gravis / +%s Foi" % [climbed, Progression.format_amount(offline_faith)]
 	_process_milestones()
+	# V15.35 : le savoir d'une ancienne sauvegarde devient de la Foi (la clé reste lue).
+	_melt_knowledge()
 	_process_divine_trials()
 	_process_mountain_trials()
 	last_zone = int(distance_m / 500.0)

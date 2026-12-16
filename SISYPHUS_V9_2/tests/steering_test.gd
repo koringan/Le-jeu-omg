@@ -57,12 +57,12 @@ func _process(delta: float) -> bool:
 			_expect(game.push_momentum < 40.0, "un éboulis heurté casse l'élan")
 			# Offrande : souffle repris.
 			game.stamina = 10.0
-			var faith_before: float = game.effort
+			var gifts_before: int = game.rites.omens.caught
 			game.hazards._spawn("offering", pos.x, pos.z - 0.05)
 			game.hazards.last_z = pos.z + 0.1
 			game.hazards._check_items(pos)
 			_expect(game.stamina > 10.0 + 1.0, "une offrande rend de l'endurance")
-			_expect(game.effort > faith_before, "une offrande donne de la Foi")
+			_expect(game.rites.omens.caught == gifts_before + 1, "une offrande porte le don d'un dieu")
 			_expect(game.hazards.offerings == 1, "offrande comptée")
 			# Poussée héroïque : l'éboulis est pulvérisé sans pénalité.
 			game.heroic_burst_timer = 3.0
