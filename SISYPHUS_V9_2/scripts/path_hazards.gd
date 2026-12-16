@@ -70,6 +70,13 @@ func physics_step(delta: float, can_steer: bool) -> void:
 	steer_axis = move_toward(steer_axis, axis if can_steer else 0.0, delta * 8.0)
 	var pos := boulder.global_position
 	var x := clampf(pos.x + steer_axis * STEER_SPEED * delta, LANE_MIN, LANE_MAX)
+	# V15.37 : dans le sillon, sous le record, un recentrage doux guide le rocher.
+	if absf(steer_axis) < 0.1 and bool(game.memory_active) and game.furrow != null:
+		var position_m: float = float(game.climb_position_m())
+		var fx: float = game.furrow.x_at(position_m)
+		var pull: float = game.furrow.proximity(x - fx) * game.furrow.depth_at(position_m)
+		if pull > 0.0:
+			x = move_toward(x, fx, 0.9 * pull * delta)
 	if not is_equal_approx(x, pos.x):
 		boulder.global_position = Vector3(x, pos.y, pos.z)
 	boulder.linear_velocity.x = 0.0
@@ -244,6 +251,10 @@ func _autopilot_axis() -> float:
 			best_dist = dist
 			best = item
 	if best.is_empty():
+		# Sous le record, le joueur simulé suit son sillon.
+		if bool(game.memory_active) and game.furrow != null:
+			var fdx: float = game.furrow.x_at(float(game.climb_position_m())) - pos.x
+			return signf(fdx) if absf(fdx) > 0.4 else 0.0
 		return 0.0
 	var dx := float(best.x) - pos.x
 	if str(best.kind) == "offering":

@@ -190,6 +190,20 @@ jobs:
             exit 1
           fi
           grep -q "STEERING_TEST_OK" /tmp/sisyphus-steering.log
+      - name: Furrow (path memory)
+        shell: bash
+        run: |
+          set -o pipefail
+          docker run --rm \
+            -v "${GITHUB_WORKSPACE}:/project" \
+            -w /project \
+            barichello/godot-ci:4.4.1 \
+            godot --headless --path SISYPHUS_V9_2 -s res://tests/furrow_test.gd 2>&1 | tee /tmp/sisyphus-furrow.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-furrow.log; then
+            echo "::error::Le test du sillon contient des erreurs."
+            exit 1
+          fi
+          grep -q "FURROW_TEST_OK" /tmp/sisyphus-furrow.log
       - name: No bare primitives near the boulder (art direction)
         shell: bash
         run: |

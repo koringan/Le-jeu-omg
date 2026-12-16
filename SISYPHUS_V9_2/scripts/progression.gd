@@ -75,7 +75,7 @@ const NODES := {
 	"batisseurs": {"branch":"craft", "tier":5, "name":"Bâtisseurs", "icon":"⚒", "max":5, "currency":"eclats", "base":60.0, "growth":1.7,
 		"detail":"Les Fidèles plantent une cale gratuite à chaque raidillon · +4 cales max", "requires":{"contrepoids":2}, "summits":5},
 	"rampe": {"branch":"craft", "tier":6, "name":"Rampe des Titans", "icon":"⛰", "max":5, "currency":"eclats", "base":150.0, "growth":1.8,
-		"detail":"Cales et marches survivent à l’Offrande · marches plus douces, +2 max", "requires":{"batisseurs":2}, "summits":9},
+		"detail":"Marches plus douces, +2 max · le sillon garde 8 % de profondeur de plus après une chute", "requires":{"batisseurs":2}, "summits":9},
 	"defi": {"branch":"trunk", "tier":7, "name":"Défi éternel", "icon":"✶", "max":10, "currency":"foi", "base":5000000.0, "growth":2.0,
 		"detail":"+10 % de Révolte à chaque sommet", "requires":{"obstination":60}, "summits":15},
 }

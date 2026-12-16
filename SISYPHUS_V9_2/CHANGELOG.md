@@ -1,3 +1,12 @@
+# V15.37 — Le Sillon : la mémoire du chemin devient une trace à suivre
+- Nouveau `scripts/furrow.gd`. Chaque montée creuse une ornière, par tranches de 10 m. Sous le record, la remontée accélère seulement dans le sillon : multiplicateur = 1 + 2 × profondeur × proximité. La proximité vaut 1 jusqu'à 0,75 m d'écart latéral, puis tombe à 0 à 1,5 m. Hors du sillon, ×1. Dans le sillon, un recentrage doux guide le rocher. Si tu diriges, tu en sors : vers le bord du ravin ou vers une offrande.
+- Creusement : sous le record, chaque passage approfondit la tranche de 0,2 (jusqu'à 1) et la rapproche de la trajectoire du rocher. Au-delà du record, le rocher trace une ornière neuve (profondeur 0,8).
+- Hermès (L'Oubli) : à chaque chute, le sillon perd 0,25 de profondeur, jamais sous 40 %. Chaque rang brisé réduit cet effacement d'un cinquième. Brisée, le sillon ne s'efface plus. Cela remplace la mémoire ×2 de la V15.35. La Rampe des Titans garde 8 % de fond en plus par rang.
+- Rendu : texture RG8 de 256 tranches (fenêtre glissante) transmise au terrain par `MountainZone.set_rut_map`, rafraîchie au plus 4 fois par seconde.
+- Signal pour le son : `furrow_depth(depth)` à chaque tranche franchie sous le record.
+- Sauvegarde : clé optionnelle `furrow` (deux tableaux d'octets en base64, plafonnés au record et à 12 000 tranches). Sans cette clé, le sillon est centré, à pleine profondeur jusqu'au record : une ancienne partie garde sa mémoire ×3.
+- Nouveau test `tests/furrow_test.gd`, lancé en CI : creusement, proximité, effacement, aller-retour avec et sans clé, borne de taille. Joueur simulé, 40 min : 19 sommets ; meilleure allure de remontée 622 m/s (825 m/s avant le Sillon, car le sillon s'efface tant qu'Hermès n'est pas brisé).
+
 # V15.36 — Deux verbes : pousser et diriger. Savoir fondu, dons des dieux sur le chemin, héroïque à la série ×10
 Suite de la review d'ensemble : moins de systèmes, plus de jeu.
 - **Savoir fondu dans la Foi.** Le savoir d'une ancienne sauvegarde devient de la Foi au chargement (×5 ; la clé `knowledge` reste lue). Tout savoir reçu ensuite (événements, serments) devient aussitôt de la Foi, et sa production (Chroniqueur, événements) s'ajoute à la Foi sans pousser. Les échanges « Foi → savoir » et « savoir → éclats » disparaissent. Les Aides mécaniques se paient en Foi. Les textes des événements, des serments et du résumé hors ligne ne parlent plus de savoir.

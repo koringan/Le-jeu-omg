@@ -7,6 +7,7 @@ signal hazard_hit
 signal offering_taken(god: String)
 signal summit_reached(summit_index: int, height_m: float)
 signal fall_bounce(index: int, time: float)
+signal furrow_depth(depth: float)
 
 # V10.56: add four persistent per-ascent mountain trials with cumulative activity goals.\n\n# V10.55: add biome-specific gameplay modifiers and readable environmental effects.\n\n# V10.48: make the climb animation react smoothly to effort, speed and fatigue.
 
@@ -57,6 +58,7 @@ const Constructions = preload("res://scripts/constructions.gd")
 const HudReveal = preload("res://scripts/hud_reveal.gd")
 const AscentRites = preload("res://scripts/ascent_rites.gd")
 const PathHazards = preload("res://scripts/path_hazards.gd")
+const Furrow = preload("res://scripts/furrow.gd")
 
 var zone
 var events
@@ -305,6 +307,9 @@ var chronicle_entries: Array[String] = []
 var hud_reveal: Node
 var rites: Node
 var hazards: Node
+var furrow = Furrow.new(PathHazards.LANE_MAX)
+var furrow_refresh_timer := 0.0
+var furrow_dirty := true
 const CLIMB_SLOPE := 0.1405408
 const WORLD_UNITS_PER_METER := 0.08
 const WORLD_Z_PER_METER := 0.0792208
@@ -459,6 +464,14 @@ func _physics_process(delta: float) -> void:
 		boulder.linear_velocity = boulder.linear_velocity.normalized() * AscentCycle.MAX_WORLD_SPEED
 	if is_instance_valid(hazards):
 		hazards.physics_step(delta, not (is_instance_valid(event_panel) and event_panel.visible))
+	# Le Sillon (V15.37) : le rocher creuse sa trace tranche par tranche.
+	if furrow.pass_over(position_m, boulder.global_position.x, distance_m):
+		furrow_dirty = true
+		if memory_active:
+			furrow_depth.emit(furrow.depth_at(position_m) * Furrow.proximity(boulder.global_position.x - furrow.x_at(position_m)))
+	furrow_refresh_timer -= delta
+	if furrow_dirty and furrow_refresh_timer <= 0.0:
+		_refresh_furrow_texture()
 	var boulder_z := boulder.global_position.z
 	var delta_world := last_boulder_z - boulder_z
 	physical_speed = maxf(0.0, delta_world / WORLD_Z_PER_METER) / maxf(delta, 0.0001)
@@ -673,10 +686,28 @@ func _begin_fall() -> void:
 func _fall_floor_z() -> float:
 	return BOULDER_START_Z - minf(Fates.fall_floor(fate_ranks, distance_m), distance_m) * WORLD_Z_PER_METER
 
-# Mémoire du chemin sous le record : ×3 de base, voilée par Hermès (V15.34), Vœu de hâte.
+# Mémoire du chemin sous le record (V15.37) : jusqu'à ×3 dans le sillon, ×1 hors du sillon ;
+# Vœu de hâte en plus. Seule fonction à lire pour la mémoire (le hors-ligne compte « dans le sillon »).
 func _memory_force_multiplier() -> float:
 	var vow: float = rites.memory_multiplier() if is_instance_valid(rites) else 1.0
-	return AscentCycle.MEMORY_FORCE_MULTIPLIER * Fates.memory_multiplier(fate_ranks) / 3.0 * vow
+	if not is_instance_valid(boulder):
+		return AscentCycle.MEMORY_FORCE_MULTIPLIER * vow
+	return furrow.memory_multiplier(climb_position_m(), boulder.global_position.x) * vow
+
+func _refresh_furrow_texture() -> void:
+	furrow_dirty = false
+	furrow_refresh_timer = 0.25
+	if not is_instance_valid(zone) or not zone.has_method("set_rut_map"):
+		return
+	var window: Dictionary = furrow.texture_for(climb_position_m())
+	zone.set_rut_map(window.texture, float(window.origin_m), PathHazards.LANE_MAX, BOULDER_START_Z)
+
+# Après une chute : Hermès efface une part du sillon ; la Rampe des Titans en garde le fond.
+func _erode_furrow() -> void:
+	var floor_depth := minf(0.9, Furrow.FLOOR_DEPTH + 0.08 * float(upgrade_levels.get("rampe", 0)))
+	furrow.erode(Fates.severity(fate_ranks, "hermes"), floor_depth)
+	furrow.reset_pass()
+	furrow_dirty = true
 
 # Foi des mètres regagnés : moitié de base, plus Mémoire du rocher et Obole (V15.34 :
 # ces bonus « Foi gardée à l'Offrande » ne servaient plus depuis le retrait du prestige).
@@ -765,6 +796,7 @@ func _end_descent() -> void:
 	chronicle_entries.append("Redescente : %d éclat(s) ramassé(s) sur %d (+%d éclats). La mémoire du chemin te portera jusqu'à %.0f m." % [descent_collected, descent_total, descent_fragments_gained, distance_m])
 	if is_instance_valid(hazards):
 		hazards.on_climb_start()
+	_erode_furrow()
 	if is_instance_valid(rites):
 		rites.on_descent_end()
 	if chronicle_entries.size() > 40:
@@ -4346,6 +4378,7 @@ func _save_game() -> void:
 		data["rites"] = rites.to_save()
 	if is_instance_valid(hazards):
 		data["path"] = hazards.to_save()
+	data["furrow"] = furrow.to_save(distance_m)
 	var temp_path := SAVE_PATH + ".tmp"
 	var temp_file := FileAccess.open(temp_path, FileAccess.WRITE)
 	if temp_file == null:
@@ -4418,6 +4451,8 @@ func _load_game() -> void:
 	# V15.9 : position dans le cycle (anciennes sauvegardes : au record, sommets déjà dépassés comptés).
 	var loaded_position := clampf(float(parsed.get("climb_position_m", distance_m)), 0.0, distance_m)
 	summit_count = maxi(0, int(parsed.get("summit_count", AscentCycle.summits_below(distance_m))))
+	furrow.load_from(parsed.get("furrow", null), distance_m)
+	furrow_dirty = true
 	ascent_phase = "climb"
 	effort = float(parsed.get("effort", 0.0))
 	knowledge = float(parsed.get("knowledge", 0.0))
