@@ -82,11 +82,13 @@ void fragment() {
 
 	float plane_y = 0.6 + (1.0 - world_pos.z) * slope_tan;
 	float elevation = world_pos.y - plane_y;
-	float edge = clamp((abs(world_pos.x) - 3.3) / 32.7, 0.0, 1.0);
+	float edge = clamp((abs(world_pos.x) - 3.9) / 32.1, 0.0, 1.0);
 	float steep = 1.0 - clamp(n.y, 0.0, 1.0);
 
 	// Bord sol/roche irrégulier : la texture de fissures décale le seuil.
-	float rock_mask = smoothstep(0.16, 0.34, steep + (rock_s.g - 0.5) * 0.12 + (macro - 0.5) * 0.1);
+	// V15.32 : la roche nue commence vers 45° ; les talus plus doux restent
+	// couverts de terre et d'herbe sèche (avant : roche dès 35°, talus « sable »).
+	float rock_mask = smoothstep(0.27, 0.45, steep + (rock_s.g - 0.5) * 0.12 + (macro - 0.5) * 0.1);
 	rock_mask = clamp(rock_mask + rock_bias, 0.0, 1.0);
 
 	vec3 soil = mix(soil_color.rgb, dust_color.rgb, smoothstep(0.32, 0.78, g_macro.r));
@@ -100,11 +102,14 @@ void fragment() {
 	soil = mix(soil, mix(soil_photo, soil_recolored, photo_recolor), use_photo_textures);
 	// Poussière piétinée au bord du chemin.
 	soil = mix(soil, dust_color.rgb * (0.9 + 0.2 * g_fine.b), (1.0 - smoothstep(0.0, 0.09, edge)) * 0.5);
-	float veg = smoothstep(0.52, 0.74, macro + (g_fine.b - 0.5) * 0.3)
-		* (1.0 - smoothstep(0.04, 0.17, steep))
-		* smoothstep(0.04, 0.16, edge)
+	// V15.32 : prairie sèche plus couvrante, jusqu'au bord du sentier, en
+	// plaques dorées et vert olive (DA, lot 5).
+	float veg = smoothstep(0.4, 0.68, macro + (g_fine.b - 0.5) * 0.3)
+		* (1.0 - smoothstep(0.2, 0.36, steep))
+		* smoothstep(0.0, 0.05, edge)
 		* vegetation_amount;
-	soil = mix(soil, vegetation_color.rgb * (0.7 + 0.55 * g_fine.r), clamp(veg * 1.7, 0.0, 1.0));
+	vec3 veg_color = mix(vegetation_color.rgb, vegetation_color.rgb * vec3(1.3, 1.15, 0.82), smoothstep(0.35, 0.65, g_macro.g));
+	soil = mix(soil, veg_color * (0.7 + 0.55 * g_fine.r), clamp(veg * 1.7, 0.0, 1.0));
 
 	// Calcaire : grandes plaques claires, fissures fines et sombres, strates.
 	float cracks = rock_s.g;

@@ -13,10 +13,12 @@ const BARK_NORMAL := preload("res://assets/textures/Bark015_1K-JPG_NormalGL.jpg"
 
 # Teintes par biome : feuilles, herbes, écorce, densité d'herbe.
 const BIOME_FOLIAGE := [
-	{"leaf": Color(0.72, 0.78, 0.6), "grass": Color(0.95, 0.84, 0.58), "bark": Color(0.72, 0.66, 0.6), "grass_density": 1.0, "tree": "olive"},
-	{"leaf": Color(0.5, 0.6, 0.42), "grass": Color(0.8, 0.77, 0.5), "bark": Color(0.55, 0.5, 0.44), "grass_density": 1.0, "tree": "cypress"},
-	{"leaf": Color(0.4, 0.33, 0.27), "grass": Color(0.36, 0.29, 0.24), "bark": Color(0.28, 0.24, 0.23), "grass_density": 0.25, "tree": "burnt"},
-	{"leaf": Color(0.7, 0.78, 0.76), "grass": Color(0.82, 0.84, 0.82), "bark": Color(0.66, 0.66, 0.68), "grass_density": 0.5, "tree": "olive_sparse"}
+# V15.32 (DA, lot 5) : oliviers gris-vert argenté, buissons (lentisques) vert
+# sombre, herbes dorées mêlées de touffes plus vertes (couleur par instance).
+	{"leaf": Color(0.8, 0.78, 0.72), "shrub": Color(0.5, 0.6, 0.38), "grass": Color(0.95, 0.84, 0.58), "bark": Color(0.72, 0.66, 0.6), "grass_density": 1.0, "tree": "olive"},
+	{"leaf": Color(0.5, 0.6, 0.42), "shrub": Color(0.42, 0.52, 0.34), "grass": Color(0.8, 0.77, 0.5), "bark": Color(0.55, 0.5, 0.44), "grass_density": 1.0, "tree": "cypress"},
+	{"leaf": Color(0.4, 0.33, 0.27), "shrub": Color(0.38, 0.31, 0.26), "grass": Color(0.36, 0.29, 0.24), "bark": Color(0.28, 0.24, 0.23), "grass_density": 0.25, "tree": "burnt"},
+	{"leaf": Color(0.7, 0.78, 0.76), "shrub": Color(0.58, 0.66, 0.6), "grass": Color(0.82, 0.84, 0.82), "bark": Color(0.66, 0.66, 0.68), "grass_density": 0.5, "tree": "olive_sparse"}
 ]
 
 static func palette(zone: int) -> Dictionary:
@@ -29,6 +31,13 @@ static func leaf_material(zone: int) -> ShaderMaterial:
 	m.set_shader_parameter("tint", palette(zone).leaf)
 	m.set_shader_parameter("wind_strength", 0.07)
 	m.set_shader_parameter("sway_height", 4.0)
+	return m
+
+static func shrub_material(zone: int) -> ShaderMaterial:
+	var m := leaf_material(zone)
+	m.set_shader_parameter("tint", palette(zone).shrub)
+	m.set_shader_parameter("wind_strength", 0.04)
+	m.set_shader_parameter("sway_height", 1.2)
 	return m
 
 static func grass_material(zone: int) -> ShaderMaterial:
@@ -124,13 +133,23 @@ static func build_shrub(rng_seed: int) -> ArrayMesh:
 	leaves.index()
 	return leaves.commit()
 
+# V15.32 : touffe évasée. Deux cartes verticales au centre et cinq cartes
+# penchées vers l'extérieur : vue de haut (caméra plongeante), la touffe couvre
+# le sol au lieu de se réduire à quelques traits.
 static func build_grass_tuft() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in range(3):
-		var a := PI * float(i) / 3.0
-		var dir := Vector3(cos(a), 0.0, sin(a)) * 0.55
-		_quad(st, -dir, dir, Vector3(0.0, 0.85, 0.0), Vector3.UP)
+	for i in range(2):
+		var a := PI * 0.5 * float(i) + 0.4
+		var dir := Vector3(cos(a), 0.0, sin(a)) * 0.42
+		_quad(st, -dir, dir, Vector3(0.0, 0.95, 0.0), Vector3.UP)
+	for i in range(5):
+		var a := TAU * float(i) / 5.0 + 0.3 * sin(float(i) * 2.7)
+		var out := Vector3(cos(a), 0.0, sin(a))
+		var side := Vector3(-out.z, 0.0, out.x) * 0.3
+		var tilt := 0.55 + 0.12 * float(i % 2)
+		var up := (out * sin(tilt) + Vector3.UP * cos(tilt)) * 0.8
+		_quad(st, out * 0.08 - side, out * 0.08 + side, up, Vector3.UP)
 	st.index()
 	return st.commit()
 

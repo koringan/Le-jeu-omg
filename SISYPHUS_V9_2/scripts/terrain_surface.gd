@@ -22,8 +22,8 @@ const BIOME_SURFACES := [
 	{
 		# Référence : chemin de terre battue, herbes sèches dorées, calcaire gris-beige.
 		"soil": Color("675847"), "dust": Color("948270"), "rock": Color("a39885"),
-		"rock_dark": Color("4a4038"), "strata": Color("b3a895"), "vegetation": Color("6c6a42"),
-		"vegetation_amount": 0.55, "snow_amount": 0.0, "ember_strength": 0.0
+		"rock_dark": Color("4a4038"), "strata": Color("b3a895"), "vegetation": Color("7d7244"),
+		"vegetation_amount": 0.8, "snow_amount": 0.0, "ember_strength": 0.0
 	},
 	{
 		"soil": Color("5c4e3b"), "dust": Color("877862"), "rock": Color("8b8677"),

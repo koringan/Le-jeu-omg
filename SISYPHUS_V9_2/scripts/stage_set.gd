@@ -12,8 +12,8 @@ extends Node3D
 const Vegetation = preload("res://scripts/vegetation.gd")
 const RuinsKit = preload("res://scripts/ruins_kit.gd")
 
-# Bord visible du chemin (même valeur que MountainZone.PATH_EDGE).
-const PATH_EDGE := 3.3
+# Bord visible du chemin : lu dans MountainZone.PATH_EDGE au montage.
+var PATH_EDGE := 3.9
 
 # Fenêtre d'emplacements occupés autour du rocher (unités monde).
 const AHEAD := 170.0
@@ -34,6 +34,7 @@ var pools: Dictionary = {}
 func setup(owner_zone: Node3D) -> void:
 	zone = owner_zone
 	name = "StagedRuins"
+	PATH_EDGE = float(owner_zone.get_script().get_script_constant_map().get("PATH_EDGE", PATH_EDGE))
 
 func rebuild() -> void:
 	for child in get_children():
@@ -140,7 +141,7 @@ func _shrub(parent: Node3D, pos: Vector3, scale: float = 1.0) -> void:
 	var key := "stage_shrub"
 	if not zone.shared_materials.has(key):
 		var mesh := Vegetation.build_shrub(907 + zone.current_zone)
-		mesh.surface_set_material(0, Vegetation.leaf_material(zone.current_zone))
+		mesh.surface_set_material(0, Vegetation.shrub_material(zone.current_zone))
 		zone.shared_materials[key] = mesh
 	var shrub := MeshInstance3D.new()
 	shrub.mesh = zone.shared_materials[key]

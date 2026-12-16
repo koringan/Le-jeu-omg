@@ -18,6 +18,7 @@ const SCANNED_ROCK_SHADER := preload("res://shaders/scanned_rock.gdshader")
 const Vegetation = preload("res://scripts/vegetation.gd")
 const RuinsKit = preload("res://scripts/ruins_kit.gd")
 const StageSet = preload("res://scripts/stage_set.gd")
+const PATH_SHADER := preload("res://shaders/path_ground.gdshader")
 const PATH_ALBEDO := preload("res://assets/textures/Ground081_1K-JPG_Color.jpg")
 const PATH_NORMAL := preload("res://assets/textures/Ground081_1K-JPG_NormalGL.jpg")
 const PATH_ROUGHNESS := preload("res://assets/textures/Ground081_1K-JPG_Roughness.jpg")
@@ -28,7 +29,7 @@ const ZONES := [
 	{"name":"Les Marches de Cendre", "ground":Color("393941"), "detail":"Basalte, cendres et lumière volcanique."},
 	{"name":"Le Seuil des Dieux", "ground":Color("777b83"), "detail":"Marbre pâle, colonnes et air raréfié."}
 ]
-var terrain_material: StandardMaterial3D
+var terrain_material: ShaderMaterial
 var landmark_root: Node3D
 var distant_ridge_root: Node3D
 var guardian_root: Node3D
@@ -51,8 +52,8 @@ var mountain_mass: MeshInstance3D
 var terrain_detail_noise: FastNoiseLite
 
 func build(_parent: Node) -> void:
-	terrain_material = StandardMaterial3D.new()
-	terrain_material.roughness = 0.95
+	terrain_material = ShaderMaterial.new()
+	terrain_material.shader = PATH_SHADER
 	var path := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
 	# Le bord haut de la rampe doit dépasser le point de départ du rocher.
@@ -113,6 +114,19 @@ func build(_parent: Node) -> void:
 	add_child(stage_root)
 	set_zone(0)
 	_build_guardians()
+
+# V15.34 — Sillon (fil gameplay, V15.36) : ornière des montées passées.
+# texture : 256 × 1 RG8, une tranche de 10 m de jeu par texel ; R = x du sillon
+# sur ±lane_max ramené à 0..1, G = profondeur 0..1. origin_m : distance (m de
+# jeu) de la première tranche. Passer null pour effacer le sillon.
+func set_rut_map(texture: Texture2D, origin_m: float, lane_max: float, start_z: float = -1.15) -> void:
+	terrain_material.set_shader_parameter("rut_tex", texture)
+	terrain_material.set_shader_parameter("rut_origin_m", origin_m)
+	terrain_material.set_shader_parameter("rut_lane_max", lane_max)
+	terrain_material.set_shader_parameter("rut_start_z", start_z)
+	terrain_material.set_shader_parameter("rut_z_per_m", WORLD_Z_PER_METER)
+	if texture != null:
+		terrain_material.set_shader_parameter("rut_slices", float(texture.get_width()))
 
 func get_zone_name() -> String:
 	return str(ZONES[current_zone].name)
@@ -222,22 +236,17 @@ func set_zone(index: int) -> void:
 	# V15.9 : chemin en terre caillouteuse photo (ambientCG, CC0), projeté en
 	# coordonnées monde ; la couleur du biome teinte la photo.
 	# V15.31 : terre ocre chaude dans la zone 0 (DA), au lieu du gravier gris.
-	terrain_material.albedo_color = Color(0.93, 0.84, 0.75) if current_zone == 0 else Color.WHITE.lerp(z.ground * 1.9, 0.75)
-	terrain_material.albedo_texture = PATH_ALBEDO
-	terrain_material.normal_enabled = true
-	terrain_material.normal_texture = PATH_NORMAL
-	terrain_material.normal_scale = 1.0
-	terrain_material.roughness_texture = PATH_ROUGHNESS
-	terrain_material.uv1_triplanar = true
-	terrain_material.uv1_world_triplanar = true
-	terrain_material.uv1_scale = Vector3(0.22, 0.22, 0.22)
-	terrain_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	# V15.34 : shader dédié (shaders/path_ground.gdshader), qui porte aussi le Sillon.
+	terrain_material.set_shader_parameter("tint", Color(0.93, 0.84, 0.75) if current_zone == 0 else Color.WHITE.lerp(z.ground * 1.9, 0.75))
+	terrain_material.set_shader_parameter("albedo_tex", PATH_ALBEDO)
+	terrain_material.set_shader_parameter("normal_tex", PATH_NORMAL)
+	terrain_material.set_shader_parameter("roughness_tex", PATH_ROUGHNESS)
+	terrain_material.set_shader_parameter("uv_scale", 0.22)
 	# Terre sèche : peu de reflet spéculaire, même en contre-jour.
-	terrain_material.metallic_specular = 0.18
-	terrain_material.roughness = 0.78 if current_zone == 2 else 0.96
-	terrain_material.emission_enabled = current_zone == 2
-	terrain_material.emission = Color("211019") if current_zone == 2 else Color.BLACK
-	terrain_material.emission_energy_multiplier = 0.22
+	terrain_material.set_shader_parameter("specular_amount", 0.18)
+	terrain_material.set_shader_parameter("roughness_base", 0.78 if current_zone == 2 else 0.96)
+	terrain_material.set_shader_parameter("emission_color", Color("211019") if current_zone == 2 else Color.BLACK)
+	terrain_material.set_shader_parameter("emission_energy", 0.22 if current_zone == 2 else 0.0)
 	# Reconstruit les repères avec la palette du biome courant.
 	for child in landmark_root.get_children():
 		landmark_root.remove_child(child)
@@ -661,29 +670,8 @@ func _build_path_details(path: MeshInstance3D) -> void:
 	add_child(path_detail_root)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 110011
-	var paving_mesh := BoxMesh.new()
-	paving_mesh.size = Vector3(1.0, 0.055, 1.0)
-	var paving_multi := MultiMesh.new()
-	paving_multi.transform_format = MultiMesh.TRANSFORM_3D
-	paving_multi.use_colors = true
-	paving_multi.mesh = paving_mesh
-	# V15.31 : dalles rares et repoussées vers les bords ; le milieu du chemin
-	# reste de la terre battue, comme sur l'image de référence.
-	paving_multi.instance_count = 520
-	for index in range(paving_multi.instance_count):
-		var local_z := rng.randf_range(-5990.0, 5990.0)
-		var scale := Vector3(rng.randf_range(0.35, 1.2), rng.randf_range(0.45, 0.9), rng.randf_range(0.45, 1.4))
-		var x := _path_center_x(local_z) + (-1.0 if rng.randf() < 0.5 else 1.0) * rng.randf_range(1.5, 2.8)
-		var basis := Basis.IDENTITY.scaled(scale).rotated(Vector3.UP, rng.randf_range(-0.2, 0.2))
-		paving_multi.set_instance_transform(index, Transform3D(basis, Vector3(x, 0.625 + rng.randf_range(0.0, 0.018), local_z)))
-		var tone := rng.randf_range(0.72, 1.12)
-		paving_multi.set_instance_color(index, Color(tone, tone * 0.97, tone * 0.91, 1.0))
-	var paving := MultiMeshInstance3D.new()
-	paving.name = "MeanderingWeatheredPaving"
-	paving.multimesh = paving_multi
-	paving.material_override = _ancient_stone_material(Color("f2e9dc"))
-	paving.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	path_detail_root.add_child(paving)
+	# V15.34 : plus de dalles plates sur le sentier ; la terre battue reste
+	# lisible sous les éboulis et offrandes que le joueur doit contourner.
 	var wall_mesh := BoxMesh.new()
 	wall_mesh.size = Vector3(0.7, 0.42, 1.6)
 	var wall_multi := MultiMesh.new()
@@ -761,9 +749,10 @@ func _surface_height(world_z: float) -> float:
 
 const VALLEY_WIDTH := 165.0
 # V15.31 : bord visible du chemin. La rampe physique garde 9 m de large, mais le
-# terrain la recouvre au-delà de 3,3 m : le sentier paraît deux fois et demie
-# plus large que le rocher, comme sur l'image de référence (avant : 3,5 fois).
-const PATH_EDGE := 3.3
+# terrain la recouvre au-delà de PATH_EDGE. V15.34 : 3,9 m (7,8 m visibles) pour
+# laisser manœuvrer le rocher dirigé à Q/D (centre à |x| ≤ 2,5). Copie de la
+# valeur dans scripts/stage_set.gd et dans shaders/mountain_terrain.gdshader.
+const PATH_EDGE := 3.9
 const VALLEY_DEPTH := 46.0
 
 func _terrain_vertex_height(x: float, world_z: float, side: float, noise: FastNoiseLite, detail_noise: FastNoiseLite) -> float:
@@ -1057,8 +1046,66 @@ func _rebuild_slope_rocks() -> void:
 			slope_rock_root.add_child(rocks)
 
 static var _scanned_mesh_cache: Dictionary = {}
-# Luminance moyenne linéaire des photos scannées (mesurée sur *_diff_1k.jpg).
-const SCANNED_ROCK_LUMINANCE := {"namaqualand_boulder_02": 0.101, "namaqualand_boulder_04": 0.117, "rock_face_01": 0.134, "rock_face_02": 0.147}
+static var _contact_shadow_mesh: ArrayMesh
+static var _contact_shadow_material: StandardMaterial3D
+
+# V15.34 — Lisibilité des objets de jeu posés sur le sentier (éboulis à
+# éviter, offrandes) : roche à liseré chaud et ombre de contact franche.
+func hazard_rock_material(model: String) -> ShaderMaterial:
+	var key := "hazard_" + model
+	if not shared_materials.has(key):
+		var material := _scanned_rock_material(model).duplicate() as ShaderMaterial
+		material.set_shader_parameter("rim_strength", 0.22)
+		material.set_shader_parameter("brightness", 0.92)
+		shared_materials[key] = material
+	return shared_materials[key]
+
+# Disque d'ombre douce couché sur le sentier (pente de 8°), sans primitive.
+func add_contact_shadow(parent: Node3D, radius: float, strength: float = 0.78) -> MeshInstance3D:
+	if _contact_shadow_mesh == null:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var sides := 28
+		var rings := [[0.0, 1.0], [0.45, 0.82], [0.75, 0.42], [1.0, 0.0]]
+		for ring_index in range(rings.size() - 1):
+			var r0: float = rings[ring_index][0]
+			var a0: float = rings[ring_index][1]
+			var r1: float = rings[ring_index + 1][0]
+			var a1: float = rings[ring_index + 1][1]
+			for i in range(sides):
+				var t0 := TAU * float(i) / float(sides)
+				var t1 := TAU * float(i + 1) / float(sides)
+				var p00 := Vector3(cos(t0) * r0, 0.0, sin(t0) * r0)
+				var p01 := Vector3(cos(t1) * r0, 0.0, sin(t1) * r0)
+				var p10 := Vector3(cos(t0) * r1, 0.0, sin(t0) * r1)
+				var p11 := Vector3(cos(t1) * r1, 0.0, sin(t1) * r1)
+				for v in [[p00, a0], [p11, a1], [p10, a1], [p00, a0], [p01, a0], [p11, a1]]:
+					st.set_color(Color(0.0, 0.0, 0.0, v[1]))
+					st.set_normal(Vector3.UP)
+					st.add_vertex(v[0])
+		_contact_shadow_mesh = st.commit()
+		_contact_shadow_material = StandardMaterial3D.new()
+		_contact_shadow_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_contact_shadow_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_contact_shadow_material.vertex_color_use_as_albedo = true
+		_contact_shadow_material.albedo_color = Color(0.12, 0.07, 0.03, 1.0)
+		_contact_shadow_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_contact_shadow_material.render_priority = -1
+	var shadow := MeshInstance3D.new()
+	shadow.name = "ContactShadow"
+	shadow.mesh = _contact_shadow_mesh
+	var material := _contact_shadow_material.duplicate() as StandardMaterial3D
+	material.albedo_color.a = strength
+	shadow.material_override = material
+	shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shadow.position = Vector3(0.0, 0.035, 0.0)
+	shadow.rotation.x = deg_to_rad(8.0)
+	shadow.scale = Vector3(radius, 1.0, radius)
+	parent.add_child(shadow)
+	return shadow
+# Luminance moyenne des photos scannées (mesurée sur *_diff_1k.jpg) :
+# [valeurs linéaires (Forward+), valeurs sRGB (Compatibility)].
+const SCANNED_ROCK_LUMINANCE := {"namaqualand_boulder_02": [0.101, 0.326], "namaqualand_boulder_04": [0.117, 0.354], "rock_face_01": [0.134, 0.374], "rock_face_02": [0.147, 0.402]}
 
 func _scanned_rock_mesh(model: String) -> Mesh:
 	if not _scanned_mesh_cache.has(model):
@@ -1079,7 +1126,9 @@ func _scanned_rock_material(model: String) -> ShaderMaterial:
 	var palette: Dictionary = TerrainSurface.BIOME_SURFACES[current_zone]
 	material.set_shader_parameter("tint", palette.rock)
 	material.set_shader_parameter("recolor", 0.8)
-	material.set_shader_parameter("lum_ref", SCANNED_ROCK_LUMINANCE.get(model, 0.3))
+	var luminance: Array = SCANNED_ROCK_LUMINANCE.get(model, [0.12, 0.35])
+	material.set_shader_parameter("lum_ref", luminance[0])
+	material.set_shader_parameter("lum_ref_srgb", luminance[1])
 	shared_materials[key] = material
 	return material
 
@@ -1095,7 +1144,7 @@ func _add_chunked_vegetation(rng: RandomNumberGenerator) -> void:
 		if mesh.get_surface_count() > 1:
 			mesh.surface_set_material(1, leaf)
 	var shrub_mesh := Vegetation.build_shrub(5150 + current_zone)
-	shrub_mesh.surface_set_material(0, leaf)
+	shrub_mesh.surface_set_material(0, Vegetation.shrub_material(current_zone))
 	var grass_mesh := Vegetation.build_grass_tuft()
 	grass_mesh.surface_set_material(0, Vegetation.grass_material(current_zone))
 	var palette := Vegetation.palette(current_zone)
@@ -1122,37 +1171,61 @@ func _add_chunked_vegetation(rng: RandomNumberGenerator) -> void:
 			grove[index % 3].append(Transform3D(basis, Vector3(x, _terrain_height_at(x, world_z) - 0.1, world_z)))
 		for m in range(3):
 			_add_vegetation_multimesh(tree_meshes[m], grove[m], "ValleyGrove_%02d_%d" % [chunk, m], 320.0, false)
+		# V15.32 : buissons par bosquets de 2 à 4, plus nombreux près du chemin.
 		var shrubs: Array = []
-		for index in range(30):
+		for index in range(22):
 			var side := -1.0 if index % 2 == 0 else 1.0
 			var world_z := chunk_start - rng.randf() * chunk_length
-			var x := side * (PATH_EDGE + 0.9 + pow(rng.randf(), 1.5) * 24.0)
-			var basis := Basis.IDENTITY.rotated(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.6, 1.3))
-			shrubs.append(Transform3D(basis, Vector3(x, _terrain_height_at(x, world_z) - 0.05, world_z)))
+			var x := side * (PATH_EDGE + 0.7 + pow(rng.randf(), 1.7) * 24.0)
+			for member in range(rng.randi_range(2, 4)):
+				var mx := x + rng.randf_range(-1.3, 1.3)
+				var mz := world_z + rng.randf_range(-1.3, 1.3)
+				if absf(mx) < PATH_EDGE + 0.4:
+					continue
+				var basis := Basis.IDENTITY.rotated(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.7, 1.45))
+				shrubs.append(Transform3D(basis, Vector3(mx, _terrain_height_at(mx, mz) - 0.08, mz)))
 		_add_vegetation_multimesh(shrub_mesh, shrubs, "Shrubs_%02d" % chunk, 160.0, false)
+	# V15.32 (DA, lot 5) : l'herbe pousse en touffes groupées, serrées le long du
+	# chemin et au pied des pierres, au lieu d'un semis régulier ; une touffe sur
+	# trois est plus verte (couleur par instance).
 	var grass_chunk := 80.0
-	var grass_per_chunk := int(320.0 * float(palette.grass_density))
+	var clusters_per_chunk := int(105.0 * float(palette.grass_density))
 	for chunk in range(int(12000.0 / grass_chunk)):
 		var chunk_start := 80.0 - float(chunk) * grass_chunk
 		var tufts: Array = []
-		for index in range(grass_per_chunk):
+		var tints: Array = []
+		for index in range(clusters_per_chunk):
 			var side := -1.0 if index % 2 == 0 else 1.0
 			var world_z := chunk_start - rng.randf() * grass_chunk
-			var x := side * (4.7 + pow(rng.randf(), 1.6) * 20.0)
-			var s := rng.randf_range(0.6, 1.35)
-			var basis := Basis.IDENTITY.rotated(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(s, s * rng.randf_range(0.8, 1.3), s))
-			tufts.append(Transform3D(basis, Vector3(x, _terrain_height_at(x, world_z) - 0.04, world_z)))
-		_add_vegetation_multimesh(grass_mesh, tufts, "Grass_%03d" % chunk, 110.0, false)
+			var x := side * (PATH_EDGE + 0.15 + pow(rng.randf(), 1.9) * 21.0)
+			var green := rng.randf() < 0.36
+			var cluster_tint := Color(0.74, 0.98, 0.78) if green else Color(1.0, rng.randf_range(0.92, 1.0), rng.randf_range(0.85, 1.0))
+			var radius := rng.randf_range(0.6, 1.8)
+			for member in range(rng.randi_range(4, 9)):
+				var angle := rng.randf_range(0.0, TAU)
+				var r := sqrt(rng.randf()) * radius
+				var tx := x + cos(angle) * r
+				var tz := world_z + sin(angle) * r
+				if absf(tx) < PATH_EDGE - 0.1:
+					continue
+				var s := rng.randf_range(0.75, 1.55) * (1.0 - 0.35 * r / maxf(radius, 0.01))
+				var basis := Basis.IDENTITY.rotated(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(s, s * rng.randf_range(0.85, 1.35), s))
+				tufts.append(Transform3D(basis, Vector3(tx, _terrain_height_at(tx, tz) - 0.04, tz)))
+				tints.append(cluster_tint)
+		_add_vegetation_multimesh(grass_mesh, tufts, "Grass_%03d" % chunk, 110.0, false, tints)
 
-func _add_vegetation_multimesh(mesh: Mesh, transforms: Array, node_name: String, visible_range: float, shadows: bool) -> void:
+func _add_vegetation_multimesh(mesh: Mesh, transforms: Array, node_name: String, visible_range: float, shadows: bool, colors: Array = []) -> void:
 	if transforms.is_empty():
 		return
 	var multimesh := MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.use_colors = not colors.is_empty()
 	multimesh.mesh = mesh
 	multimesh.instance_count = transforms.size()
 	for i in range(transforms.size()):
 		multimesh.set_instance_transform(i, transforms[i])
+		if multimesh.use_colors:
+			multimesh.set_instance_color(i, colors[i])
 	var instance := MultiMeshInstance3D.new()
 	instance.name = node_name
 	instance.multimesh = multimesh
@@ -1570,7 +1643,7 @@ func _add_dry_shrub(parent: Node3D, local_position: Vector3) -> void:
 	var key := "landmark_shrub"
 	if not shared_materials.has(key):
 		var mesh := Vegetation.build_shrub(611 + current_zone)
-		mesh.surface_set_material(0, Vegetation.leaf_material(current_zone))
+		mesh.surface_set_material(0, Vegetation.shrub_material(current_zone))
 		shared_materials[key] = mesh
 	var shrub := MeshInstance3D.new()
 	shrub.mesh = shared_materials[key]

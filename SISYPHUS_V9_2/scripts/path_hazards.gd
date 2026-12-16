@@ -252,7 +252,8 @@ func _build_rubble(node: Node3D) -> void:
 		var rock := MeshInstance3D.new()
 		if is_instance_valid(zone) and zone.has_method("_scanned_rock_mesh"):
 			rock.mesh = zone._scanned_rock_mesh(model)
-			rock.material_override = zone._scanned_rock_material(model)
+			# V15.34 (DA) : liseré chaud, pour que l'éboulis se lise sur la terre.
+			rock.material_override = zone.hazard_rock_material(model) if zone.has_method("hazard_rock_material") else zone._scanned_rock_material(model)
 		else:
 			rock.mesh = RuinsKit.block(Vector3(0.8, 0.6, 0.7), 0.9, i)
 		var s := rng.randf_range(0.45, 0.7)
@@ -260,6 +261,8 @@ func _build_rubble(node: Node3D) -> void:
 		rock.position = Vector3(rng.randf_range(-0.55, 0.55), -0.05, rng.randf_range(-0.4, 0.4))
 		rock.rotation.y = rng.randf_range(0.0, TAU)
 		node.add_child(rock)
+	if is_instance_valid(zone) and zone.has_method("add_contact_shadow"):
+		zone.add_contact_shadow(node, 1.45)
 
 func _build_offering(node: Node3D) -> void:
 	if _offering_mesh == null:
@@ -274,6 +277,10 @@ func _build_offering(node: Node3D) -> void:
 		_offering_material.emission_enabled = true
 		_offering_material.emission = Color("f1b95a")
 		_offering_material.emission_energy_multiplier = 0.25
+		# V15.34 (DA) : bord clair qui détache l'amphore du sentier.
+		_offering_material.rim_enabled = true
+		_offering_material.rim = 0.7
+		_offering_material.rim_tint = 0.6
 	var amphora := MeshInstance3D.new()
 	amphora.mesh = _offering_mesh
 	amphora.material_override = _offering_material
@@ -284,6 +291,9 @@ func _build_offering(node: Node3D) -> void:
 	laurel.material_override = _offering_material
 	laurel.position = Vector3(0.0, 0.05, 0.0)
 	node.add_child(laurel)
+	var zone = game.zone
+	if is_instance_valid(zone) and zone.has_method("add_contact_shadow"):
+		zone.add_contact_shadow(node, 0.62, 0.55)
 
 func _banner(text: String) -> void:
 	if is_instance_valid(game.hud_reveal) and game.hud_reveal.has_method("show_banner"):

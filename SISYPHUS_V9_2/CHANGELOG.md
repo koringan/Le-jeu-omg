@@ -1,3 +1,12 @@
+# V15.34 — Prairie sèche, sentier jouable, Sillon prêt (DA « Une journée d'Hellade », lot 5)
+- L'herbe pousse en touffes groupées et évasées (lisibles vue de haut), serrées le long du sentier ; une touffe sur trois est vert olive, les autres dorées. Les talus jusqu'à 45° restent couverts de terre et d'herbe sèche : la roche nue ne commence qu'au-dessus (avant : dès 35°, d'où des talus « sable »).
+- Oliviers gris-vert argenté, buissons (lentisques) vert sombre en bosquets de 2 à 4.
+- Sentier visible élargi à 7,8 m (PATH_EDGE 3,9) pour diriger le rocher à Q/D ; stage_set.gd lit la constante de MountainZone. Plus de dalles plates sur la terre battue.
+- Éboulis et offrandes (V15.33) plus lisibles : ombre de contact sous chacun, liseré chaud sur les pierres d'éboulis, bord clair sur l'amphore.
+- Nouveau shader du sentier `shaders/path_ground.gdshader` avec le « Sillon » : MountainZone.set_rut_map(texture RG8 256×1, origin_m, lane_max) assombrit et polit une bande d'environ 1,5 m, avec un léger creux visuel. Neutre tant que le gameplay ne fournit pas la texture.
+- Roches scannées : même luminosité en Forward+ et en Compatibility (elles sortaient blanches en Compatibility).
+- Sauvegardes inchangées.
+
 # V15.33 — Diriger le rocher : éboulis à éviter, offrandes à ramasser
 Idée de mARIUS : pouvoir diriger Sisyphe rendrait la poussée plus active. On joue désormais à deux mains : le rythme (ESPACE) et la trajectoire (Q/D).
 - Pendant la montée, Q/D (ou A, ←/→) déplacent le rocher sur le sentier ; Sisyphe suit et se tourne. La bande est dérivée de `MountainZone.PATH_EDGE` (le rocher reste entier sur la terre si le sentier s'élargit). Q/D ne déplacent plus la caméra en montée (Z/S oui) ; à la redescente, rien ne change.
