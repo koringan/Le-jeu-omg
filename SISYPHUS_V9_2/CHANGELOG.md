@@ -1,3 +1,10 @@
+# V15.19 — Rochers scannés et rocher opaque (lot visuel 3)
+- Rochers et affleurements scannés Poly Haven (CC0) : namaqualand_boulder_02/04 et rock_face_01/02, allégés à 3 500–6 000 triangles (pymeshlab). Textures 1K couleur, normales et ARM (occlusion + rugosité).
+- Nouveau `shaders/scanned_rock.gdshader` : les scans sont recolorés vers la roche du biome (calcaire au Sentier, basalte aux Marches de Cendre…).
+- Répartition par tronçons de 400 m (MultiMesh séparés, distance de visibilité 230 m) : seuls les tronçons proches sont dessinés. 70 blocs par tronçon, plus denses près du chemin ; affleurements sur le talus intérieur, tournés vers le chemin. Remplace les 520 icosphères déformées.
+- Rocher de Sisyphe : matériau standard opaque, calcaire photo en triplanaire objet. Corrige l'aspect translucide (« verre ») signalé en Compatibility avec la version shader de V15.16.
+- Brume volumétrique allégée (densité 0,012 → 0,006) : la vallée reste lisible au loin.
+
 # V15.18 — Vérification à l'image : bandeau, redescente
 - Premières captures d'écran réelles du jeu (rendu Compatibility, Mesa llvmpipe sous Xvfb) : elles ont révélé les défauts corrigés ici.
 - Le bandeau des gardiens et des sommets reste entre les colonnes latérales et passe sur deux lignes au lieu de déborder sur le panneau des serments.

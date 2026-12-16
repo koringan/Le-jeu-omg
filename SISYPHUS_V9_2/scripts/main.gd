@@ -817,7 +817,7 @@ func _build_world() -> void:
 	world_environment.ssao_power = 1.6
 	world_environment.ssao_detail = 0.6
 	world_environment.ssao_light_affect = 0.15
-	world_environment.volumetric_fog_density = 0.012
+	world_environment.volumetric_fog_density = 0.006
 	world_environment.volumetric_fog_albedo = Color("e8c9a0")
 	world_environment.volumetric_fog_anisotropy = 0.55
 	world_environment.volumetric_fog_length = 96.0
@@ -1328,10 +1328,18 @@ func _build_sisyphus() -> void:
 	var rock := MeshInstance3D.new()
 	rock.mesh = _create_faceted_boulder_mesh(0.95)
 	rock.scale = Vector3(1.0, 0.94, 1.08)
-	var boulder_material := TerrainSurface.create_material(0, 1.0, false)
-	boulder_material.set_shader_parameter("object_space", true)
-	boulder_material.set_shader_parameter("photo_rock_scale", 0.55)
-	boulder_material.set_shader_parameter("rock_scale", 0.4)
+	# Rocher de Sisyphe : calcaire photo (ambientCG Rock051) en triplanaire objet,
+	# matériau standard opaque (la version shader paraissait translucide).
+	var boulder_material := StandardMaterial3D.new()
+	boulder_material.albedo_texture = TerrainSurface.ROCK_ALBEDO
+	boulder_material.albedo_color = Color(0.92, 0.88, 0.82)
+	boulder_material.normal_enabled = true
+	boulder_material.normal_texture = TerrainSurface.ROCK_NORMAL
+	boulder_material.normal_scale = 1.2
+	boulder_material.roughness = 0.92
+	boulder_material.uv1_triplanar = true
+	boulder_material.uv1_triplanar_sharpness = 4.0
+	boulder_material.uv1_scale = Vector3(0.3, 0.3, 0.3)
 	rock.material_override = boulder_material
 	boulder.add_child(rock)
 	# V15.9 : les sphères, capsules et cristaux collés au rocher sont retirés ;

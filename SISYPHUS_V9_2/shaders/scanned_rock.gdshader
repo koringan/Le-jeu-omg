@@ -1,0 +1,21 @@
+shader_type spatial;
+// V15.17 — Roches scannées (Poly Haven, CC0) recolorées vers la palette du biome.
+uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+// R = occlusion, G = rugosité (texture « ARM » de Poly Haven).
+uniform sampler2D arm_tex : hint_default_white, filter_linear_mipmap, repeat_enable;
+uniform vec4 tint : source_color = vec4(0.62, 0.58, 0.53, 1.0);
+// 0 = couleur scannée d'origine, 1 = luminance × teinte du biome.
+uniform float recolor = 0.7;
+uniform float brightness = 1.0;
+
+void fragment() {
+	vec3 photo = texture(albedo_tex, UV).rgb;
+	float luminance = dot(photo, vec3(0.2126, 0.7152, 0.0722));
+	ALBEDO = mix(photo, luminance / 0.3 * tint.rgb, recolor) * brightness;
+	vec3 arm = texture(arm_tex, UV).rgb;
+	AO = arm.r;
+	AO_LIGHT_AFFECT = 0.4;
+	ROUGHNESS = arm.g;
+	NORMAL_MAP = texture(normal_tex, UV).rgb;
+}

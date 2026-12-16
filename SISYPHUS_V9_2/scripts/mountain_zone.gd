@@ -14,6 +14,7 @@ extends Node3D
 
 const WORLD_Z_PER_METER := 0.0792208
 const TerrainSurface = preload("res://scripts/terrain_surface.gd")
+const SCANNED_ROCK_SHADER := preload("res://shaders/scanned_rock.gdshader")
 const PATH_ALBEDO := preload("res://assets/textures/Ground081_1K-JPG_Color.jpg")
 const PATH_NORMAL := preload("res://assets/textures/Ground081_1K-JPG_NormalGL.jpg")
 const PATH_ROUGHNESS := preload("res://assets/textures/Ground081_1K-JPG_Roughness.jpg")
@@ -968,35 +969,86 @@ func _distort_slope_rock_vertex(direction: Vector3) -> Vector3:
 
 
 func _rebuild_slope_rocks() -> void:
+	# V15.17 : rochers et parois scannés (Poly Haven, CC0, allégés à 3 500–6 000
+	# triangles). Répartis par tronçons de 400 m : chaque tronçon est un
+	# MultiMesh séparé, donc les tronçons hors champ ou au-delà de 230 m ne sont
+	# pas dessinés.
 	for child in slope_rock_root.get_children():
 		child.queue_free()
-	var rock_mesh := _create_slope_rock_mesh()
-	# Les blocs reprennent exactement la roche des falaises du biome.
-	var rock_material := TerrainSurface.create_material(current_zone, 1.0, true)
-	var multimesh := MultiMesh.new()
-	multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	multimesh.use_colors = true
-	multimesh.mesh = rock_mesh
-	multimesh.instance_count = 520
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 110066 + current_zone * 7919
-	for index in range(multimesh.instance_count):
-		var side := -1.0 if index % 2 == 0 else 1.0
-		var world_z := rng.randf_range(-11900.0, 80.0)
-		var x := side * rng.randf_range(5.8, 34.0)
-		var scale := Vector3(rng.randf_range(0.62, 1.9), rng.randf_range(0.48, 1.2), rng.randf_range(0.62, 1.75))
-		var ground_y := _terrain_vertex_height(x, world_z, side, terrain_shape_noise, terrain_detail_noise)
-		var center_y := ground_y + 0.59 * scale.y - 0.035
-		var basis := Basis.IDENTITY.scaled(scale).rotated(Vector3.UP, rng.randf_range(0.0, TAU))
-		multimesh.set_instance_transform(index, Transform3D(basis, Vector3(x, center_y, world_z)))
-		var rock_tone := rng.randf_range(0.76, 1.14)
-		multimesh.set_instance_color(index, Color(rock_tone, rock_tone * 0.98, rock_tone * 0.94, 1.0))
-	var rocks := MultiMeshInstance3D.new()
-	rocks.name = "SculptedSlopeBoulders"
-	rocks.multimesh = multimesh
-	rocks.material_override = rock_material
-	rocks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	slope_rock_root.add_child(rocks)
+	var boulder_models := ["namaqualand_boulder_02", "namaqualand_boulder_04"]
+	var chunk_length := 400.0
+	var chunk_count := 31
+	for chunk in range(chunk_count):
+		var chunk_start := 80.0 - float(chunk) * chunk_length
+		var transforms := {"namaqualand_boulder_02": [], "namaqualand_boulder_04": [], "rock_face_01": [], "rock_face_02": []}
+		# Blocs épars sur les terrasses et au pied des parois.
+		for index in range(70):
+			var side := -1.0 if index % 2 == 0 else 1.0
+			var world_z := chunk_start - rng.randf() * chunk_length
+			# Plus dense près du chemin, comme les éboulis de l'image de référence.
+			var x := side * (5.6 + pow(rng.randf(), 1.8) * 27.0)
+			var scale := rng.randf_range(0.3, 1.1) * (1.5 if absf(x) > 14.0 else 1.0)
+			var ground_y := _terrain_vertex_height(x, world_z, side, terrain_shape_noise, terrain_detail_noise)
+			var basis := Basis.IDENTITY.rotated(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(scale, scale * rng.randf_range(0.75, 1.15), scale))
+			transforms[boulder_models[index % 2]].append(Transform3D(basis, Vector3(x, ground_y - 0.12 * scale, world_z)))
+		# Parois rocheuses le long du ressaut de falaise, tournées vers le chemin.
+		var face_z := chunk_start - rng.randf_range(0.0, 10.0)
+		while face_z > chunk_start - chunk_length:
+			for side in [-1.0, 1.0]:
+				if rng.randf() < 0.35:
+					continue
+				# Affleurements sur le talus intérieur, visibles depuis le chemin.
+				var x: float = side * rng.randf_range(8.5, 15.0)
+				var ground_y := _terrain_vertex_height(x, face_z, side, terrain_shape_noise, terrain_detail_noise) - 0.6
+				var scale := rng.randf_range(0.7, 1.4)
+				var yaw: float = (PI * 0.5 if side < 0.0 else -PI * 0.5) + rng.randf_range(-0.5, 0.5)
+				var basis := Basis.IDENTITY.rotated(Vector3.UP, yaw).scaled(Vector3(scale, scale * rng.randf_range(0.9, 1.5), scale))
+				var model := "rock_face_01" if rng.randf() < 0.5 else "rock_face_02"
+				transforms[model].append(Transform3D(basis, Vector3(x, ground_y - 0.4, face_z)))
+			face_z -= rng.randf_range(14.0, 26.0)
+		for model in transforms.keys():
+			var list: Array = transforms[model]
+			if list.is_empty():
+				continue
+			var multimesh := MultiMesh.new()
+			multimesh.transform_format = MultiMesh.TRANSFORM_3D
+			multimesh.mesh = _scanned_rock_mesh(model)
+			multimesh.instance_count = list.size()
+			for i in range(list.size()):
+				multimesh.set_instance_transform(i, list[i])
+			var rocks := MultiMeshInstance3D.new()
+			rocks.name = "ScannedRocks_%s_%02d" % [model, chunk]
+			rocks.multimesh = multimesh
+			rocks.material_override = _scanned_rock_material(model)
+			rocks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			rocks.visibility_range_end = 230.0
+			slope_rock_root.add_child(rocks)
+
+static var _scanned_mesh_cache: Dictionary = {}
+
+func _scanned_rock_mesh(model: String) -> Mesh:
+	if not _scanned_mesh_cache.has(model):
+		_scanned_mesh_cache[model] = load("res://assets/models/%s/%s.obj" % [model, model])
+	return _scanned_mesh_cache[model]
+
+func _scanned_rock_material(model: String) -> ShaderMaterial:
+	var key := "scan_" + model
+	if shared_materials.has(key):
+		return shared_materials[key]
+	var base := "res://assets/models/%s/%s_" % [model, model]
+	var material := ShaderMaterial.new()
+	material.shader = SCANNED_ROCK_SHADER
+	material.set_shader_parameter("albedo_tex", load(base + "diff_1k.jpg"))
+	material.set_shader_parameter("normal_tex", load(base + "nor_gl_1k.jpg"))
+	material.set_shader_parameter("arm_tex", load(base + "arm_1k.jpg"))
+	# Même roche que les falaises du biome : les scans orangés deviennent calcaire.
+	var palette: Dictionary = TerrainSurface.BIOME_SURFACES[current_zone]
+	material.set_shader_parameter("tint", palette.rock)
+	material.set_shader_parameter("recolor", 0.8)
+	shared_materials[key] = material
+	return material
 
 func _build_olive_canopy_mesh() -> Mesh:
 	# Couronne d'olivier composée de bouquets asymétriques, instanciable en MultiMesh.
