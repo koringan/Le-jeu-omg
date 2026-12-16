@@ -34,6 +34,7 @@ const EventManager = preload("res://scripts/event_manager.gd")
 const PushFeedback = preload("res://scripts/push_feedback.gd")
 const SlopeProfile = preload("res://scripts/slope_profile.gd")
 const Progression = preload("res://scripts/progression.gd")
+const Forge = preload("res://scripts/forge.gd")
 
 var zone
 var events
@@ -52,6 +53,10 @@ var passive_knowledge := 0.04
 var stamina_recovery := 7.0
 var upgrade_levels: Dictionary = Progression.empty_levels()
 var quick_button_refs: Dictionary = {}
+var tools: Dictionary = Forge.empty_tools()
+var amulet := ""
+var forge_button_refs: Dictionary = {}
+var amulet_button_refs: Dictionary = {}
 var tree_branch_panels: Array[PanelContainer] = []
 var last_zone := -1
 var sisyphus: Node3D
@@ -264,6 +269,7 @@ func _ready() -> void:
 	_rebuild_winches()
 	_rebuild_scribe_station()
 	_rebuild_stonework_station()
+	_apply_tool_visuals()
 	_update_ui()
 
 func _notification(what: int) -> void:
@@ -299,7 +305,7 @@ func _physics_process(delta: float) -> void:
 			if target_color != last_dust_color:
 				last_dust_color = target_color
 				dust_particles.color = target_color
-	var burst_multiplier := 1.8 if heroic_burst_timer > 0.0 else 1.0
+	var burst_multiplier := 1.8 + Forge.heroic_force_bonus(tools) if heroic_burst_timer > 0.0 else 1.0
 	var active_force := push_power * _active_force_multiplier() * (1.0 + push_momentum * 0.0035) * burst_multiplier if can_push else 0.0
 	var uphill := Vector3(0.0, CLIMB_SLOPE, -1.0).normalized()
 	var gravity_value := float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.81))
@@ -313,7 +319,7 @@ func _physics_process(delta: float) -> void:
 	var is_braced := bracing and not can_push
 	# Appui ferme (arbre de la Révolte) : réduit la force qui fait reculer le rocher.
 	if driving_force < holding_force:
-		driving_force = holding_force - (holding_force - driving_force) * Progression.rollback_multiplier(upgrade_levels)
+		driving_force = holding_force - (holding_force - driving_force) * _rollback_multiplier()
 	if driving_force < holding_force and (is_braced or position_m <= 0.0):
 		driving_force = holding_force
 		if boulder.linear_velocity.z > 0.0:
@@ -327,12 +333,13 @@ func _physics_process(delta: float) -> void:
 	if gained_world > 0.0:
 		var gained_distance := gained_world / WORLD_Z_PER_METER
 		distance_m += gained_distance
-		effort += gained_distance * Progression.faith_per_meter_multiplier(upgrade_levels, push_momentum, can_push)
+		effort += gained_distance * _faith_per_meter(push_momentum, can_push)
 		boulder_peak_z = boulder_z
 	last_boulder_z = boulder_z
 	if can_push:
 		var stamina_drain_multiplier := 0.75 if specialization == "champion" and specialization_mastery else 1.0
 		stamina_drain_multiplier *= _biome_stamina_cost_multiplier()
+		stamina_drain_multiplier *= Forge.stamina_drain_multiplier(tools)
 		if divine_pact == "zeus":
 			stamina_drain_multiplier *= 1.20
 			if _divine_pact_resonance():
@@ -341,7 +348,7 @@ func _physics_process(delta: float) -> void:
 		# Épuisement : le rocher reprend un peu de terrain (une fois par épuisement).
 		if stamina <= 0.0 and boulder_slip_armed:
 			boulder_slip_armed = false
-			boulder.apply_central_impulse(-uphill * 3.0 * Progression.rollback_multiplier(upgrade_levels))
+			boulder.apply_central_impulse(-uphill * 3.0 * _rollback_multiplier())
 			var martyr_gain := Progression.martyr_faith(upgrade_levels, distance_m)
 			if martyr_gain > 0.0:
 				effort += martyr_gain
@@ -357,7 +364,7 @@ func _process(delta: float) -> void:
 	heroic_burst_timer = maxf(0.0, heroic_burst_timer - delta)
 	heroic_burst_cooldown = maxf(0.0, heroic_burst_cooldown - delta)
 	if effective_push:
-		push_momentum = minf(100.0, push_momentum + (36.0 if heroic_burst_timer > 0.0 else 24.0) * Progression.momentum_gain_multiplier(upgrade_levels) * delta)
+		push_momentum = minf(100.0, push_momentum + (36.0 if heroic_burst_timer > 0.0 else 24.0) * Progression.momentum_gain_multiplier(upgrade_levels) * Forge.momentum_gain_multiplier(amulet) * delta)
 	else:
 		push_momentum = maxf(0.0, push_momentum - 18.0 * Progression.momentum_decay_multiplier(upgrade_levels) * delta)
 	if effective_push:
@@ -365,11 +372,11 @@ func _process(delta: float) -> void:
 		if push_momentum >= 75.0:
 			lifetime_high_momentum_seconds += delta
 	else:
-		var brace_factor := BRACE_RECOVERY_FACTOR if bracing else 1.0
+		var brace_factor := minf(1.0, BRACE_RECOVERY_FACTOR * Forge.brace_recovery_bonus(tools)) if bracing else 1.0
 		var recovered_stamina := maxf(0.0, minf(_max_stamina() - stamina, stamina_recovery * _recovery_multiplier() * brace_factor * delta))
 		stamina += recovered_stamina
 		lifetime_stamina_recovered += recovered_stamina
-	effort += Progression.passive_faith_per_second(upgrade_levels, distance_m) * delta
+	effort += _passive_faith() * delta
 	var generated_knowledge := passive_knowledge * _knowledge_multiplier() * delta
 	knowledge += generated_knowledge
 	lifetime_knowledge_generated += generated_knowledge
@@ -1722,7 +1729,7 @@ func _build_ui() -> void:
 	open_tree_button.pressed.connect(_toggle_skill_tree)
 	upgrade_panel.add_child(open_tree_button)
 	var tree_hint := Label.new()
-	tree_hint.text = "Arbre de la Révolte · 3 branches · %d compétences · touche K" % Progression.NODES.size()
+	tree_hint.text = "Arbre de la Révolte (%d compétences) et Forge · touche K" % Progression.NODES.size()
 	tree_hint.add_theme_font_size_override("font_size", 11)
 	upgrade_panel.add_child(tree_hint)
 	var purchase_mode_row := HBoxContainer.new()
@@ -2040,6 +2047,7 @@ func _divine_pact_resonance_name() -> String:
 
 func _active_force_multiplier() -> float:
 	var result := _biome_active_multiplier()
+	result *= Forge.active_force_multiplier(tools)
 	result *= 1.0 + float(ascension_legacy["champion"]) * 0.025 + float(ascension_legacy["oracle"]) * 0.01
 	if specialization == "champion":
 		result *= 1.20
@@ -2195,6 +2203,40 @@ func _build_skill_tree(layer: Control) -> void:
 		if str(branch.key) == "trunk":
 			continue
 		_add_revolt_branch(branches, branch)
+	var forge_heading := Label.new()
+	forge_heading.text = "LA FORGE — des outils pour défier la pente · éclats + Foi"
+	forge_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	forge_heading.add_theme_font_size_override("font_size", 16)
+	forge_heading.add_theme_color_override("font_color", Color("e8a25c"))
+	root.add_child(forge_heading)
+	var forge_row := HBoxContainer.new()
+	forge_row.add_theme_constant_override("separation", 8)
+	root.add_child(forge_row)
+	for slot in Forge.SLOTS.keys():
+		var forge_button := Button.new()
+		forge_button.custom_minimum_size = Vector2(0, 124)
+		forge_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		forge_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		forge_button.add_theme_font_size_override("font_size", 11)
+		forge_button.pressed.connect(_forge_tool.bind(str(slot)))
+		forge_row.add_child(forge_button)
+		forge_button_refs[str(slot)] = forge_button
+	var amulet_heading := Label.new()
+	amulet_heading.text = "AMULETTE — une seule portée à la fois"
+	amulet_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	amulet_heading.add_theme_color_override("font_color", Color("e0c18f"))
+	root.add_child(amulet_heading)
+	var amulet_row := HBoxContainer.new()
+	amulet_row.add_theme_constant_override("separation", 8)
+	root.add_child(amulet_row)
+	for amulet_key in Forge.AMULETS.keys():
+		var amulet_button := Button.new()
+		amulet_button.custom_minimum_size = Vector2(0, 66)
+		amulet_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		amulet_button.add_theme_font_size_override("font_size", 11)
+		amulet_button.pressed.connect(_choose_amulet.bind(str(amulet_key)))
+		amulet_row.add_child(amulet_button)
+		amulet_button_refs[str(amulet_key)] = amulet_button
 	var pantheon_row := HBoxContainer.new()
 	pantheon_row.add_theme_constant_override("separation", 12)
 	root.add_child(pantheon_row)
@@ -2599,6 +2641,87 @@ func _upgrade_lock_reason(key: String) -> String:
 func _max_stamina() -> float:
 	return Progression.max_stamina(upgrade_levels)
 
+func _faith_per_meter(momentum: float, pushing: bool) -> float:
+	return Progression.faith_per_meter_multiplier(upgrade_levels, momentum, pushing) * Forge.faith_multiplier(amulet)
+
+func _passive_faith() -> float:
+	return Progression.passive_faith_per_second(upgrade_levels, distance_m) * Forge.faith_multiplier(amulet)
+
+func _rollback_multiplier() -> float:
+	return Progression.rollback_multiplier(upgrade_levels) * Forge.rollback_multiplier(tools)
+
+func _apply_tool_visuals() -> void:
+	Forge.apply_visuals(sisyphus, [sisyphus_left_arm, sisyphus_right_arm], [sisyphus_left_leg, sisyphus_right_leg], tools)
+
+func _forge_tool(slot: String) -> void:
+	if game_paused or not Forge.SLOTS.has(slot) or Forge.lock_reason(upgrade_levels, slot) != "":
+		return
+	var cost := Forge.next_cost(tools, slot)
+	if cost.is_empty() or stone_fragments < int(cost[0]) or effort < float(cost[1]):
+		return
+	stone_fragments -= int(cost[0])
+	effort -= float(cost[1])
+	tools[slot] = Forge.tier_of(tools, slot) + 1
+	if slot == "harnais":
+		passive_power += Forge.passive_force_bonus({"harnais": 1})
+	var tier := int(tools[slot])
+	var taunt: String = GOD_TAUNTS[(int(distance_m) + tier * 3) % GOD_TAUNTS.size()]
+	chronicle_entries.append("%.0f m — Il a forgé : %s. %s" % [distance_m, Forge.SLOTS[slot].tiers[tier], taunt])
+	_apply_tool_visuals()
+	_play_sfx(purchase_sfx)
+	_update_ui()
+	_save_game()
+
+func _choose_amulet(key: String) -> void:
+	if game_paused or not Forge.AMULETS.has(key) or amulet == key or Forge.amulet_lock_reason(upgrade_levels) != "":
+		return
+	var cost: Array = Forge.AMULETS[key].cost
+	if stone_fragments < int(cost[0]) or effort < float(cost[1]):
+		return
+	stone_fragments -= int(cost[0])
+	effort -= float(cost[1])
+	amulet = key
+	chronicle_entries.append("%.0f m — Il porte désormais : %s." % [distance_m, Forge.AMULETS[key].name])
+	_play_sfx(purchase_sfx)
+	_update_ui()
+	_save_game()
+
+func _refresh_forge_ui() -> void:
+	for slot_variant in forge_button_refs.keys():
+		var slot := str(slot_variant)
+		var button := forge_button_refs[slot] as Button
+		if not is_instance_valid(button):
+			continue
+		var data: Dictionary = Forge.SLOTS[slot]
+		var tier := Forge.tier_of(tools, slot)
+		var cost := Forge.next_cost(tools, slot)
+		var lock := Forge.lock_reason(upgrade_levels, slot)
+		var next_name: String = data.tiers[tier + 1] if tier < Forge.MAX_TIER else "—"
+		var affordable := not cost.is_empty() and stone_fragments >= int(cost[0]) and effort >= float(cost[1])
+		if lock != "":
+			button.text = "%s  %s\n%s\n%s" % [data.icon, data.title, data.tiers[tier], lock]
+		else:
+			button.text = "%s  %s — palier %d/%d\n%s\n%s\nForger : %s\n%s" % [data.icon, data.title, tier, Forge.MAX_TIER, data.tiers[tier], data.effect, next_name, Forge.cost_label(cost)]
+		button.tooltip_text = str(data.effect)
+		button.disabled = lock != "" or not affordable
+		button.self_modulate = Color(0.55, 0.5, 0.46) if lock != "" else (Color(1.0, 0.86, 0.5) if cost.is_empty() else (Color(1.0, 0.97, 0.88) if affordable else Color(0.82, 0.76, 0.68)))
+	var amulet_lock := Forge.amulet_lock_reason(upgrade_levels)
+	for key_variant in amulet_button_refs.keys():
+		var key := str(key_variant)
+		var button := amulet_button_refs[key] as Button
+		if not is_instance_valid(button):
+			continue
+		var data: Dictionary = Forge.AMULETS[key]
+		var cost: Array = data.cost
+		var affordable := stone_fragments >= int(cost[0]) and effort >= float(cost[1])
+		if amulet == key:
+			button.text = "✓ %s\n%s\nPORTÉE" % [data.name, data.detail]
+		elif amulet_lock != "":
+			button.text = "%s\n%s" % [data.name, amulet_lock]
+		else:
+			button.text = "%s\n%s\n%s" % [data.name, data.detail, Forge.cost_label(cost)]
+		button.disabled = amulet == key or amulet_lock != "" or not affordable
+
 func _currency_amount(currency: String) -> float:
 	match currency:
 		"eclats": return float(stone_fragments)
@@ -2955,7 +3078,7 @@ func _activate_heroic_burst() -> void:
 		return
 	stamina -= 25.0
 	heroic_burst_timer = 5.0 * Progression.heroic_duration_multiplier(upgrade_levels)
-	heroic_burst_cooldown = 35.0 * Progression.heroic_cooldown_multiplier(upgrade_levels)
+	heroic_burst_cooldown = 35.0 * Progression.heroic_cooldown_multiplier(upgrade_levels) * Forge.heroic_cooldown_multiplier(tools)
 	if is_instance_valid(push_feedback):
 		push_feedback.on_heroic_burst()
 	else:
@@ -2987,7 +3110,7 @@ func _update_ui() -> void:
 				var mastery_mark := " · maîtrise" if bool(record.get("mastery", false)) else ""
 				history_lines.append("#%d · %.0f m · %s%s · %s · %d infra · %d gardiens" % [int(record.get("number", 0)), float(record.get("distance", 0.0)), spec_name, mastery_mark, doctrine_name, int(record.get("infrastructure", 0)), int(record.get("guardian_count", 0))])
 		ascension_history_label.text = "\n".join(history_lines)
-	ui_label.text = "SISYPHE\nDistance : %.1f m\nVitesse : %.2f m/s\nFoi : %s (+%.1f/s)\nSavoir : %.1f (+%.2f/s)\nÉclats : %d\nFaveur divine : %d\n%s" % [distance_m, physical_speed, Progression.format_amount(effort) if effort >= 10000.0 else "%.1f" % effort, Progression.passive_faith_per_second(upgrade_levels, distance_m), knowledge, passive_knowledge, stone_fragments, divine_favor, offline_summary]
+	ui_label.text = "SISYPHE\nDistance : %.1f m\nVitesse : %.2f m/s\nFoi : %s (+%.1f/s)\nSavoir : %.1f (+%.2f/s)\nÉclats : %d\nFaveur divine : %d\n%s" % [distance_m, physical_speed, Progression.format_amount(effort) if effort >= 10000.0 else "%.1f" % effort, _passive_faith(), knowledge, passive_knowledge, stone_fragments, divine_favor, offline_summary]
 	stamina_bar.max_value = _max_stamina()
 	stamina_bar.value = stamina
 	if is_instance_valid(heroic_burst_button):
@@ -3085,6 +3208,7 @@ func _update_ui() -> void:
 		_refresh_tree_button(upgrade_button_refs[key_variant] as Button, str(key_variant), false)
 	for key_variant in quick_button_refs.keys():
 		_refresh_tree_button(quick_button_refs[key_variant] as Button, str(key_variant), true)
+	_refresh_forge_ui()
 	if is_instance_valid(skill_tree_status):
 		var unlocked := 0
 		var ranks := 0
@@ -3092,7 +3216,7 @@ func _update_ui() -> void:
 			ranks += int(upgrade_levels[key_variant])
 			if Progression.lock_reason(upgrade_levels, str(key_variant)) == "":
 				unlocked += 1
-		skill_tree_status.text = "Nœuds accessibles : %d / %d    ·    Rangs arrachés : %d    ·    Foi : %s (+%.1f/s)    ·    Faveur disponible : %d" % [unlocked, Progression.NODES.size(), ranks, Progression.format_amount(effort), Progression.passive_faith_per_second(upgrade_levels, distance_m), divine_favor - divine_favor_spent]
+		skill_tree_status.text = "Nœuds accessibles : %d / %d    ·    Rangs arrachés : %d    ·    Foi : %s (+%.1f/s)    ·    Faveur disponible : %d" % [unlocked, Progression.NODES.size(), ranks, Progression.format_amount(effort), _passive_faith(), divine_favor - divine_favor_spent]
 	for choice_key_variant in specialization_button_refs.keys():
 		var choice_key := str(choice_key_variant)
 		var choice_button := specialization_button_refs[choice_key_variant] as Button
@@ -3300,7 +3424,7 @@ func _perform_prestige() -> void:
 		last_boulder_z = -1.15
 		boulder_peak_z = -1.15
 	physical_speed = 0.0
-	var kept_faith := effort * Progression.faith_kept_on_prestige(upgrade_levels)
+	var kept_faith := effort * minf(0.4, Progression.faith_kept_on_prestige(upgrade_levels) + Forge.faith_kept_bonus(amulet))
 	if kept_faith > 0.0:
 		chronicle_entries.append("%.0f m — Mémoire du rocher : %s Foi survit à l’Offrande." % [distance_m, Progression.format_amount(kept_faith)])
 	effort = kept_faith
@@ -3319,6 +3443,9 @@ func _perform_prestige() -> void:
 	passive_knowledge = 0.04 + float(divine_favor) * 0.01 + float(divine_blessings["athena"]) * 0.05
 	stamina_recovery = 7.0
 	upgrade_levels = Progression.empty_levels()
+	tools = Forge.empty_tools()
+	amulet = ""
+	_apply_tool_visuals()
 	specialization = ""
 	specialization_mastery = false
 	automation_doctrine = ""
@@ -3558,7 +3685,7 @@ func _choose_event(event_id: int, choice_index: int) -> void:
 	_save_game()
 
 func _save_game() -> void:
-	var data := {"divine_pact": divine_pact, "ascension_count": ascension_count, "ascension_legacy": ascension_legacy, "ascension_records": ascension_records, "divine_relics": divine_relics, "divine_trials_claimed": divine_trials_claimed, "mountain_trials_claimed": mountain_trials_claimed, "guardian_trials_claimed": guardian_trials_claimed, "guardian_trial_baselines": guardian_trial_baselines, "upgrade_purchase_mode": upgrade_purchase_mode, "pantheon_devotion": pantheon_devotion, "apotheosis_claimed": apotheosis_claimed, "lifetime_knowledge_generated": lifetime_knowledge_generated, "lifetime_active_push_seconds": lifetime_active_push_seconds, "lifetime_stamina_recovered": lifetime_stamina_recovered, "lifetime_high_momentum_seconds": lifetime_high_momentum_seconds, "tutorial_seen": tutorial_seen, "shadows_enabled": shadows_enabled, "fullscreen_enabled": fullscreen_enabled, "audio_volume_step": audio_volume_step, "quality_preset": quality_preset, "fps_cap": fps_cap, "heroic_burst_cooldown": heroic_burst_cooldown, "specialization": specialization, "specialization_mastery": specialization_mastery, "automation_doctrine": automation_doctrine, "distance_m": distance_m, "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "divine_favor_spent": divine_favor_spent, "divine_blessings": divine_blessings, "stone_fragments": stone_fragments, "stamina": stamina, "push_momentum": push_momentum, "upgrade_levels": upgrade_levels, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "milestones_claimed": milestone_claimed, "chronicle_entries": chronicle_entries, "saved_at": int(Time.get_unix_time_from_system())}
+	var data := {"divine_pact": divine_pact, "ascension_count": ascension_count, "ascension_legacy": ascension_legacy, "ascension_records": ascension_records, "divine_relics": divine_relics, "divine_trials_claimed": divine_trials_claimed, "mountain_trials_claimed": mountain_trials_claimed, "guardian_trials_claimed": guardian_trials_claimed, "guardian_trial_baselines": guardian_trial_baselines, "upgrade_purchase_mode": upgrade_purchase_mode, "pantheon_devotion": pantheon_devotion, "apotheosis_claimed": apotheosis_claimed, "lifetime_knowledge_generated": lifetime_knowledge_generated, "lifetime_active_push_seconds": lifetime_active_push_seconds, "lifetime_stamina_recovered": lifetime_stamina_recovered, "lifetime_high_momentum_seconds": lifetime_high_momentum_seconds, "tutorial_seen": tutorial_seen, "shadows_enabled": shadows_enabled, "fullscreen_enabled": fullscreen_enabled, "audio_volume_step": audio_volume_step, "quality_preset": quality_preset, "fps_cap": fps_cap, "heroic_burst_cooldown": heroic_burst_cooldown, "specialization": specialization, "specialization_mastery": specialization_mastery, "automation_doctrine": automation_doctrine, "distance_m": distance_m, "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "divine_favor_spent": divine_favor_spent, "divine_blessings": divine_blessings, "stone_fragments": stone_fragments, "stamina": stamina, "push_momentum": push_momentum, "upgrade_levels": upgrade_levels, "tools": tools, "amulet": amulet, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "milestones_claimed": milestone_claimed, "chronicle_entries": chronicle_entries, "saved_at": int(Time.get_unix_time_from_system())}
 	var temp_path := SAVE_PATH + ".tmp"
 	var temp_file := FileAccess.open(temp_path, FileAccess.WRITE)
 	if temp_file == null:
@@ -3683,6 +3810,12 @@ func _load_game() -> void:
 	for key in upgrade_levels.keys():
 		upgrade_levels[key] = clampi(int(saved_levels.get(key, 0)), 0, int(Progression.NODES[key].max))
 	stamina = clampf(stamina, 0.0, _max_stamina())
+	var saved_tools: Dictionary = parsed.get("tools", {})
+	for slot in tools.keys():
+		tools[slot] = clampi(int(saved_tools.get(slot, 0)), 0, Forge.MAX_TIER)
+	amulet = str(parsed.get("amulet", ""))
+	if not Forge.AMULETS.has(amulet):
+		amulet = ""
 	if parsed.has("push_power") and parsed.has("passive_power") and parsed.has("stamina_recovery"):
 		push_power = float(parsed.get("push_power", 2.4))
 		passive_power = float(parsed.get("passive_power", 0.18))
@@ -3708,7 +3841,7 @@ func _load_game() -> void:
 			distance_m += offline_gain
 			effort += offline_gain
 			knowledge += offline_knowledge
-			var offline_faith := offline_gain * Progression.faith_per_meter_multiplier(upgrade_levels, 0.0, false) - offline_gain + Progression.passive_faith_per_second(upgrade_levels, distance_m) * elapsed
+			var offline_faith := offline_gain * _faith_per_meter(0.0, false) - offline_gain + _passive_faith() * elapsed
 			effort += offline_faith
 			lifetime_knowledge_generated += offline_knowledge
 			stone_fragments += maxi(0, int(floor(distance_m / 100.0)) - int(floor(previous_distance / 100.0)))

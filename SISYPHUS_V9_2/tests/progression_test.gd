@@ -7,6 +7,7 @@ extends SceneTree
 const SAVE_PATH := "user://sisyphus_save.json"
 const SAVE_FILES := [SAVE_PATH, SAVE_PATH + ".bak", SAVE_PATH + ".tmp"]
 const Progression = preload("res://scripts/progression.gd")
+const Forge = preload("res://scripts/forge.gd")
 
 var failures: Array[String] = []
 var stashed := {}
@@ -74,7 +75,26 @@ func _check_scene() -> void:
 	var faith_before: float = game.effort
 	game._process(1.0)
 	_expect(game.effort > faith_before, "la Prière doit produire de la Foi passive")
+	# Forge (V15.7) : mains forgeables d'emblée, levier verrouillé sans Taille de pierre.
+	game.stone_fragments = 500
+	game._forge_tool("mains")
+	_expect(int(game.tools["mains"]) == 1, "forge des mains refusée")
+	_expect(game.sisyphus_left_arm.get_node_or_null("ForgeGauntlet") != null, "gantelet absent du bras")
+	game._forge_tool("levier")
+	_expect(int(game.tools["levier"]) == 0, "levier forgé sans Taille de pierre")
+	var drain_before := Forge.stamina_drain_multiplier(game.tools)
+	game._forge_tool("pieds")
+	game._forge_tool("pieds")
+	_expect(int(game.tools["pieds"]) == 2, "deux paliers de pieds attendus")
+	_expect(is_equal_approx(Forge.rollback_multiplier(game.tools), 0.7), "pieds palier 2 : recul ×0,7")
+	_expect(drain_before < 1.0, "les mains doivent réduire l'endurance dépensée")
+	game.upgrade_levels["priere"] = 3
+	game._choose_amulet("olivier")
+	_expect(game.amulet == "olivier", "amulette non portée")
+	_expect(is_equal_approx(game._passive_faith() / Progression.passive_faith_per_second(game.upgrade_levels, game.distance_m), 1.25), "Rameau d'olivier : +25 % de Foi")
 	# Sauvegarde / rechargement des nouveaux nœuds.
+	var expected_tools: Dictionary = game.tools.duplicate()
+	var expected_amulet: String = game.amulet
 	var expected: Dictionary = game.upgrade_levels.duplicate()
 	game._save_game()
 	root.remove_child(game)
@@ -83,13 +103,18 @@ func _check_scene() -> void:
 	root.add_child(second)
 	for key in expected.keys():
 		_expect(int(second.upgrade_levels[key]) == int(expected[key]), "rang de %s perdu au rechargement" % key)
+	for slot in expected_tools.keys():
+		_expect(int(second.tools[slot]) == int(expected_tools[slot]), "outil %s perdu au rechargement" % slot)
+	_expect(second.amulet == expected_amulet, "amulette perdue au rechargement")
 	# Mémoire du rocher : une part de Foi survit à l'Offrande.
 	second.distance_m = 2500.0
 	second.effort = 10000.0
 	second.upgrade_levels["memoire"] = 2
+	second.amulet = ""
 	second._perform_prestige()
 	_expect(is_equal_approx(second.effort, 1000.0), "Mémoire du rocher rang 2 : 10 %% de Foi gardée (%.1f)" % second.effort)
 	_expect(int(second.upgrade_levels["memoire"]) == 0, "l'arbre doit être réinitialisé à l'Offrande")
+	_expect(int(second.tools["mains"]) == 0 and second.amulet == "", "les outils doivent être réinitialisés à l'Offrande")
 	root.remove_child(second)
 	second.free()
 

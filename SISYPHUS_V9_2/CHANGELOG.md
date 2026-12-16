@@ -1,3 +1,15 @@
+# V15.7 — La Forge : les outils de Sisyphe (lot 2/4 de la refonte progression)
+- Nouveau module `scripts/forge.gd` : quatre emplacements forgés palier par palier (4 paliers chacun), payés en éclats + Foi. Chaque outil change le geste :
+  - **Mains** (Bandelettes de lin → Gants de cuir → Gantelets de bronze → Poings d'airain) : +12 % de force active et −5 % d'endurance dépensée par palier.
+  - **Pieds** (Sandales cloutées → Bottes lacées → Grèves de bronze → Talons de Talos) : −15 % de recul sur les raidillons et à l'épuisement, +10 % de récupération en calant.
+  - **Levier** (Bâton d'olivier → … → Pieu de Prométhée), après Taille de pierre 1 : Sursaut héroïque plus fort, recharge plus courte.
+  - **Harnais** (Corde de chanvre → … → Chaînes brisées), après Aides mécaniques 1 : +0,25 de force automatique, −6 % d'endurance dépensée par palier.
+- **Amulette** (après Prière muette 3, une seule portée) : Rameau d'olivier (+25 % de Foi), Obole de Charon (+10 % de Foi gardée à l'Offrande), Plume d'Icare (élan +25 % plus rapide).
+- Les outils se voient sur Sisyphe : gantelets, jambières, levier porté dans le dos (incandescent au palier 4), sangles du harnais, couleur et métal selon le palier.
+- Section « La Forge » dans le panneau de l'arbre (touche K). Chaque forge écrit une ligne de défi dans la Chronique.
+- Outils et amulette sont sauvegardés, puis remis à zéro à l'Offrande comme l'arbre.
+- `tests/progression_test.gd` couvre la Forge (verrous, effets, amulette, sauvegarde, remise à zéro).
+
 # V15.6 — La Foi et l'arbre de la Révolte (lot 1/4 de la refonte progression)
 - La **Foi** remplace l'effort comme monnaie centrale (même variable de sauvegarde : rien n'est perdu). Chaque mètre gagné en rapporte, ×1,5 en poussée active ; HUD « Foi : X (+Y/s) ».
 - Nouveau module `scripts/progression.gd` : arbre de 19 nœuds (contre 7), un tronc et trois branches. Les 7 anciennes améliorations y sont reprises sous leurs clés d'origine.
