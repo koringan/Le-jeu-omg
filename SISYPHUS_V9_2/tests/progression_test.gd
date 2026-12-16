@@ -101,7 +101,7 @@ func _check_scene() -> void:
 	var revolt_before: int = game.revolt
 	game._begin_fall()
 	_expect(game.revolt == revolt_before + Fates.revolt_for_height(summit), "la chute au sommet doit rapporter de la Révolte")
-	game.revolt += 100
+	game.revolt += 1000
 	game._break_fate("hades")
 	_expect(int(game.fate_ranks["hades"]) == 1, "Lassitude non fissurée")
 	_expect(game._max_stamina() > stamina_cap, "briser Hadès doit rendre de l'endurance max")
