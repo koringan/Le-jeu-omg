@@ -38,6 +38,7 @@ const Progression = preload("res://scripts/progression.gd")
 const Forge = preload("res://scripts/forge.gd")
 const Fates = preload("res://scripts/fates.gd")
 const Constructions = preload("res://scripts/constructions.gd")
+const HudReveal = preload("res://scripts/hud_reveal.gd")
 
 var zone
 var events
@@ -249,6 +250,7 @@ var chronicle_button: Button
 var chronicle_panel: PanelContainer
 var chronicle_text: Label
 var chronicle_entries: Array[String] = []
+var hud_reveal: Node
 const CLIMB_SLOPE := 0.1405408
 const WORLD_UNITS_PER_METER := 0.08
 const WORLD_Z_PER_METER := 0.0792208
@@ -1925,7 +1927,7 @@ func _build_ui() -> void:
 	hint_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui_root.add_child(hint_panel)
 	var hint := Label.new()
-	hint.text = "CLIC / ESPACE : POUSSER   ·   C : CALER   ·   MAJ : HÉROÏQUE   ·   K : COMPÉTENCES   ·   CLIC DROIT : ORBITE   ·   ZQSD : EXPLORER   ·   MOLETTE : ZOOM   ·   R : RECENTRER   ·   F3 : FPS   ·   ÉCHAP : PAUSE"
+	hint.text = "CLIC / ESPACE : POUSSER   ·   C : CALER   ·   MAJ : HÉROÏQUE   ·   K : COMPÉTENCES   ·   I : REGISTRE   ·   CLIC DROIT : ORBITE   ·   ZQSD : EXPLORER   ·   MOLETTE : ZOOM   ·   R : RECENTRER   ·   F3 : FPS   ·   ÉCHAP : PAUSE"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	hint.add_theme_font_size_override("font_size", 10)
@@ -2171,6 +2173,11 @@ func _build_ui() -> void:
 	close_chronicle.text = "Fermer les chroniques"
 	close_chronicle.pressed.connect(_toggle_chronicle)
 	chronicle_box.add_child(close_chronicle)
+	# Interface qui se dévoile, chiffres de Foi, Registre et Chronique (hud_reveal.gd).
+	hud_reveal = HudReveal.new()
+	hud_reveal.name = "HudReveal"
+	add_child(hud_reveal)
+	hud_reveal.setup(self, ui_root)
 
 func _specialization_name() -> String:
 	var names := {"": "Aucune — choix disponible à 500 m", "champion":"Champion", "engineer":"Ingénieur", "chronicler":"Chroniqueur", "oracle":"Élu des dieux"}
@@ -3665,7 +3672,7 @@ func _update_ui() -> void:
 				var mastery_mark := " · maîtrise" if bool(record.get("mastery", false)) else ""
 				history_lines.append("#%d · %.0f m · %s%s · %s · %d infra · %d gardiens" % [int(record.get("number", 0)), float(record.get("distance", 0.0)), spec_name, mastery_mark, doctrine_name, int(record.get("infrastructure", 0)), int(record.get("guardian_count", 0))])
 		ascension_history_label.text = "\n".join(history_lines)
-	ui_label.text = "SISYPHE\nDistance : %.1f m\nVitesse : %.2f m/s\nFoi : %s (+%.1f/s)\nSavoir : %.1f (+%.2f/s)\nÉclats : %d\nRévolte : %d (sommet : +%d)\n%s" % [distance_m, physical_speed, Progression.format_amount(effort) if effort >= 10000.0 else "%.1f" % effort, _passive_faith(), knowledge, passive_knowledge, stone_fragments, _available_revolt(), Fates.revolt_for_height(current_summit_m()), offline_summary]
+	ui_label.text = hud_reveal.stats_text()
 	stamina_bar.max_value = _max_stamina()
 	stamina_bar.value = stamina
 	if is_instance_valid(heroic_burst_button):

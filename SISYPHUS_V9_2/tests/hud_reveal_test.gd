@@ -1,0 +1,93 @@
+extends SceneTree
+
+# Test headless de l'interface qui se dévoile (hud_reveal.gd) : éléments cachés
+# au départ puis révélés, ligne d'objectif, Registre, Chronique et chiffres de Foi.
+# Lancement : godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/hud_reveal_test.gd
+
+const SAVE_PATH := "user://sisyphus_save.json"
+const SAVE_FILES := [SAVE_PATH, SAVE_PATH + ".bak", SAVE_PATH + ".tmp"]
+
+var failures: Array[String] = []
+var stashed := {}
+var game
+var frame := 0
+
+func _initialize() -> void:
+	_stash_player_saves()
+	game = load("res://scenes/main.tscn").instantiate()
+	root.add_child(game)
+	if is_instance_valid(game.tutorial_panel):
+		game.tutorial_panel.visible = false
+
+func _process(_delta: float) -> bool:
+	frame += 1
+	if frame == 3:
+		_check_fresh_start()
+		game.distance_m = 3020.0
+		game.effort = 50.0
+		game.stone_fragments = 2
+		game.upgrade_levels["obstination"] = 9
+	elif frame == 4:
+		game.upgrade_levels["obstination"] = 10
+	elif frame == 60:
+		_check_revealed()
+		_finish()
+		return true
+	return false
+
+func _check_fresh_start() -> void:
+	var hud = game.hud_reveal
+	_expect(is_instance_valid(hud), "le HUD qui se dévoile doit exister")
+	_expect(not hud.is_revealed("exchange"), "l'autel d'échange doit être caché au départ")
+	_expect(not hud.is_revealed("heroic"), "la poussée héroïque doit être cachée au départ")
+	_expect(not hud.is_revealed("registre"), "le Registre doit être caché avant le premier achat")
+	_expect(hud.objective_text().contains("Pousse"), "l'objectif de départ doit inviter à pousser")
+	_expect(not hud.stats_text().contains("Savoir"), "le savoir ne doit pas s'afficher au départ")
+
+func _check_revealed() -> void:
+	var hud = game.hud_reveal
+	_expect(hud.is_revealed("exchange"), "l'autel doit apparaître à 2 500 m")
+	_expect(game.conversion_status_label.visible, "le texte de l'autel doit être visible")
+	_expect(hud.is_revealed("registre"), "le Registre doit apparaître après le premier rang")
+	_expect(game.heroic_burst_button.visible, "la poussée héroïque doit être visible")
+	_expect(hud.stats_text().contains("Éclats"), "les éclats doivent s'afficher")
+	_expect(hud.objective_text().begins_with("OBJECTIF"), "une ligne d'objectif doit être affichée (%s)" % hud.objective_text())
+	_expect(hud.objective_text().contains("rang 25"), "l'objectif doit annoncer le prochain palier d'Obstination")
+	var registre: String = hud.registre_text()
+	_expect(registre.contains("Obstination") and registre.contains("FOI SANS POUSSER"), "le Registre doit détailler la Foi")
+	var joined := "\n".join(game.chronicle_entries)
+	_expect(joined.contains("Obstination rang 10"), "le palier ×2 doit être écrit dans la Chronique")
+	_expect(joined.contains("3000 mètres"), "le record d'altitude doit être écrit dans la Chronique")
+	_expect(hud._banner_label.visible, "le palier ×2 doit afficher une bannière")
+
+func _finish() -> void:
+	if is_instance_valid(game):
+		game.queue_free()
+	_restore_player_saves()
+	if failures.is_empty():
+		print("HUD_REVEAL_TEST_OK")
+		quit(0)
+	else:
+		for failure in failures:
+			printerr("HUD_REVEAL_TEST_FAIL: " + failure)
+		quit(1)
+
+func _expect(condition: bool, message: String) -> void:
+	if not condition:
+		failures.append(message)
+
+func _stash_player_saves() -> void:
+	for path in SAVE_FILES:
+		if FileAccess.file_exists(path):
+			stashed[path] = FileAccess.get_file_as_string(path)
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+func _restore_player_saves() -> void:
+	for path in SAVE_FILES:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	for path in stashed.keys():
+		var file := FileAccess.open(path, FileAccess.WRITE)
+		if file != null:
+			file.store_string(stashed[path])
+			file.close()
