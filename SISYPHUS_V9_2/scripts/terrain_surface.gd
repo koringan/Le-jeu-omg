@@ -21,7 +21,7 @@ const PHOTO_RECOLOR := [0.2, 0.8, 0.9, 0.75]
 const BIOME_SURFACES := [
 	{
 		# Référence : chemin de terre battue, herbes sèches dorées, calcaire gris-beige.
-		"soil": Color("675847"), "dust": Color("948270"), "rock": Color("948b7e"),
+		"soil": Color("675847"), "dust": Color("948270"), "rock": Color("a39885"),
 		"rock_dark": Color("4a4038"), "strata": Color("b3a895"), "vegetation": Color("6c6a42"),
 		"vegetation_amount": 0.55, "snow_amount": 0.0, "ember_strength": 0.0
 	},

@@ -1,3 +1,13 @@
+# V15.31 — Ruines mises en scène, caméra plongeante (DA « Une journée d'Hellade », lots 7 et 4)
+- Nouveau `scripts/stage_set.gd` : les pièces qui font l'image de référence sont posées près du rocher, à des emplacements fixes le long de la montagne (même décor à l'aller, pendant la chute et à la redescente). Bord gauche : colonne brisée et tambours tombés, muret de pierres sèches, blocs calcaires, stèle. Bord droit : gros blocs au premier plan, olivier, affleurement, brasero sur socle. Escalier taillé qui monte en biais vers deux colonnes, avec son brasero. Temple en contrebas dans la vallée, sur un soubassement, entouré de cyprès et d'oliviers.
+- Retirés : portique à sceau lumineux, stèles à relique, obélisques, piliers génériques, bordures continues du chemin.
+- Caméra plus haute, qui plonge sur le chemin (10,6 m, 23°), de trois quarts arrière droit : la vallée et le temple à gauche, la paroi à droite.
+- Le terrain recouvre le bord de la rampe : le sentier paraît large de 6,6 m au lieu de 9 (la physique ne change pas), et la bande claire qui longeait le chemin (le dessous du terrain vu par une fente) disparaît.
+- Paroi calcaire en deux ressauts, le premier à 12 m du chemin ; affleurements scannés plus grands à leur pied.
+- Soleil de 16 h plus à gauche, côté vallée, en lumière rasante : la scène n'est plus en contre-jour. Le soleil revient devant le joueur en montant vers le coucher.
+- Roches scannées éclaircies (elles étaient deux à trois fois trop sombres), calcaire et rocher de Sisyphe plus clairs, terre du chemin ocre au lieu de gravier gris, dalles rares et repoussées vers les bords.
+- Sauvegardes inchangées.
+
 # V15.30 — Kit de pierre taillée, plus aucune primitive nue (DA « Une journée d'Hellade », lot 3)
 - Nouveau `scripts/ruins_kit.gd` : blocs aux arêtes arrondies et usées, fûts de colonnes cannelés avec entasis (intacts ou brisés), tambours, piliers et obélisques à arêtes adoucies, stèles à sommet arrondi, vasques de brasero. Les maillages sont partagés par dimensions.
 - Tout le décor de la montagne passe par ce kit à chaque zone : murets, dalles, marches, bordures, portes monumentales, repères, colonnes, ruines dispersées, braseros. Chaque pièce garde ses dimensions : la mise en scène ne bouge pas, seules les formes changent.

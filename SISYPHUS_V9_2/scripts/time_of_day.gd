@@ -9,11 +9,11 @@ const ZONE_LENGTH := 500.0
 const BLEND_M := 50.0
 
 # Une entrée par zone. Angles en degrés : sun_elevation au-dessus de
-# l'horizon, sun_yaw = rotation Y du soleil (≈ -157 : devant le joueur, à
-# gauche, comme sur l'image de référence).
+# l'horizon, sun_yaw = rotation Y du soleil (-118 : à gauche, côté vallée, en
+# lumière rasante ; il passe devant le joueur en montant vers le coucher).
 const KEYS := [
 	{ # Sentier des Exilés — 16 h, soleil d'or encore haut.
-		"sun_elevation": 30.0, "sun_yaw": -150.0, "sun_color": Color("ffdcaa"), "sun_energy": 2.05,
+		"sun_elevation": 28.0, "sun_yaw": -118.0, "sun_color": Color("ffdcaa"), "sun_energy": 2.05,
 		"fill_color": Color("a9bdd6"), "fill_energy": 0.3,
 		"ambient_color": Color("d8c6a6"), "ambient_energy": 0.38, "sky_contribution": 0.45,
 		"fog_color": Color("dcc39c"), "fog_density": 0.0016, "fog_depth_end": 260.0, "fog_sun_scatter": 0.25,
@@ -23,7 +23,7 @@ const KEYS := [
 		"glow_size": 5.0, "glow_strength": 0.75, "cloud_amount": 0.32, "stars": 0.0, "sky_energy": 1.0,
 	},
 	{ # Bois de l'Oubli — 18 h, lumière rasante et chaude entre les cyprès.
-		"sun_elevation": 18.0, "sun_yaw": -155.0, "sun_color": Color("ffc88a"), "sun_energy": 1.95,
+		"sun_elevation": 18.0, "sun_yaw": -134.0, "sun_color": Color("ffc88a"), "sun_energy": 1.95,
 		"fill_color": Color("a2b2cc"), "fill_energy": 0.28,
 		"ambient_color": Color("d6bf9c"), "ambient_energy": 0.36, "sky_contribution": 0.45,
 		"fog_color": Color("dcbb8c"), "fog_density": 0.002, "fog_depth_end": 240.0, "fog_sun_scatter": 0.35,
@@ -33,7 +33,7 @@ const KEYS := [
 		"glow_size": 4.0, "glow_strength": 0.95, "cloud_amount": 0.36, "stars": 0.0, "sky_energy": 1.0,
 	},
 	{ # Marches de Cendre — coucher, ciel orange et violet, fumées.
-		"sun_elevation": 7.0, "sun_yaw": -160.0, "sun_color": Color("ff9a5c"), "sun_energy": 1.85,
+		"sun_elevation": 7.0, "sun_yaw": -152.0, "sun_color": Color("ff9a5c"), "sun_energy": 1.85,
 		"fill_color": Color("8d8fb8"), "fill_energy": 0.3,
 		"ambient_color": Color("c99c8c"), "ambient_energy": 0.36, "sky_contribution": 0.45,
 		"fog_color": Color("c98f72"), "fog_density": 0.0026, "fog_depth_end": 220.0, "fog_sun_scatter": 0.5,

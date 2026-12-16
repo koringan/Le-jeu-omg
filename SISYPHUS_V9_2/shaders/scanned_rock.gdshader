@@ -8,11 +8,15 @@ uniform vec4 tint : source_color = vec4(0.62, 0.58, 0.53, 1.0);
 // 0 = couleur scannée d'origine, 1 = luminance × teinte du biome.
 uniform float recolor = 0.7;
 uniform float brightness = 1.0;
+// V15.31 : luminance moyenne (linéaire) de la photo ; la roche recolorée a en
+// moyenne la couleur du biome (avant : divisée par 0,3, donc deux à trois fois
+// trop sombre, des blocs presque noirs au lieu du calcaire clair).
+uniform float lum_ref = 0.3;
 
 void fragment() {
 	vec3 photo = texture(albedo_tex, UV).rgb;
 	float luminance = dot(photo, vec3(0.2126, 0.7152, 0.0722));
-	ALBEDO = mix(photo, luminance / 0.3 * tint.rgb, recolor) * brightness;
+	ALBEDO = mix(photo, luminance / lum_ref * tint.rgb, recolor) * brightness;
 	vec3 arm = texture(arm_tex, UV).rgb;
 	AO = arm.r;
 	AO_LIGHT_AFFECT = 0.4;

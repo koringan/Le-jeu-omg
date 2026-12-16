@@ -82,7 +82,7 @@ void fragment() {
 
 	float plane_y = 0.6 + (1.0 - world_pos.z) * slope_tan;
 	float elevation = world_pos.y - plane_y;
-	float edge = clamp((abs(world_pos.x) - 4.5) / 31.5, 0.0, 1.0);
+	float edge = clamp((abs(world_pos.x) - 3.3) / 32.7, 0.0, 1.0);
 	float steep = 1.0 - clamp(n.y, 0.0, 1.0);
 
 	// Bord sol/roche irrégulier : la texture de fissures décale le seuil.

@@ -241,9 +241,10 @@ var camera_zoom := 1.0
 # Lot 1 visuel : caméra basse, juste derrière Sisyphe, comme l'image de référence.
 # V15.29 : cadrage de l'image de référence : de trois quarts arrière droit,
 # plus près, la vallée s'ouvre à gauche du chemin.
-const CAMERA_DEFAULT_YAW := 0.42
-const CAMERA_DEFAULT_PITCH := 0.22
-const CAMERA_DISTANCE := 8.6
+# V15.31 : caméra plus haute qui plonge sur le chemin (cadrage de l'image de référence).
+const CAMERA_DEFAULT_YAW := 0.25
+const CAMERA_DEFAULT_PITCH := 0.4
+const CAMERA_DISTANCE := 10.6
 const LEGACY_FOLLOWER_PROPS := false
 var camera_orbit_yaw := CAMERA_DEFAULT_YAW
 var camera_orbit_pitch := CAMERA_DEFAULT_PITCH
@@ -1104,7 +1105,8 @@ func _build_sisyphus() -> void:
 	# matériau standard opaque (la version shader paraissait translucide).
 	var boulder_material := StandardMaterial3D.new()
 	boulder_material.albedo_texture = TerrainSurface.ROCK_ALBEDO
-	boulder_material.albedo_color = Color(0.76, 0.68, 0.59)
+	# V15.31 : calcaire clair et chaud, comme le rocher de l'image de référence.
+	boulder_material.albedo_color = Color(0.95, 0.88, 0.78)
 	boulder_material.normal_enabled = true
 	boulder_material.normal_texture = TerrainSurface.ROCK_NORMAL
 	boulder_material.normal_scale = 1.0
@@ -1602,7 +1604,7 @@ func _animate_climb(delta: float, speed: float) -> void:
 		if is_instance_valid(atmosphere_particles):
 			atmosphere_particles.global_position = focus_position + Vector3(0.0, 4.0, 0.0)
 		# Visée au-dessus et en avant du rocher : le chemin monte dans le cadre.
-		var camera_target := focus_position + Vector3(-1.1, 1.5, -4.2)
+		var camera_target := focus_position + Vector3(-0.4, 0.7, -5.0)
 		var camera_direction := Vector3(sin(camera_orbit_yaw) * cos(camera_orbit_pitch), sin(camera_orbit_pitch), cos(camera_orbit_yaw) * cos(camera_orbit_pitch))
 		if chasing:
 			# Dégringolade : la caméra suit en amont du rocher et regarde la vallée où il file.

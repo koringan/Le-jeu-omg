@@ -17,6 +17,7 @@ const TerrainSurface = preload("res://scripts/terrain_surface.gd")
 const SCANNED_ROCK_SHADER := preload("res://shaders/scanned_rock.gdshader")
 const Vegetation = preload("res://scripts/vegetation.gd")
 const RuinsKit = preload("res://scripts/ruins_kit.gd")
+const StageSet = preload("res://scripts/stage_set.gd")
 const PATH_ALBEDO := preload("res://assets/textures/Ground081_1K-JPG_Color.jpg")
 const PATH_NORMAL := preload("res://assets/textures/Ground081_1K-JPG_NormalGL.jpg")
 const PATH_ROUGHNESS := preload("res://assets/textures/Ground081_1K-JPG_Roughness.jpg")
@@ -38,6 +39,7 @@ var slope_rock_root: Node3D
 var road_detail_root: Node3D
 var environment_dressing_root: Node3D
 var path_detail_root: Node3D
+var stage_root: Node3D
 var cliff_material: StandardMaterial3D
 var current_zone := 0
 var shared_materials: Dictionary = {}
@@ -105,6 +107,10 @@ func build(_parent: Node) -> void:
 	road_detail_root = Node3D.new()
 	road_detail_root.name = "AncientRoadDetails"
 	add_child(road_detail_root)
+	# V15.31 : ruines mises en scène près du rocher (DA, lot 7).
+	stage_root = StageSet.new()
+	stage_root.setup(self)
+	add_child(stage_root)
 	set_zone(0)
 	_build_guardians()
 
@@ -129,6 +135,8 @@ func recycle_landmarks(player_z: float) -> void:
 			var recycled_z := player_z - 48.0 - float(index) * 34.0
 			ridge.position.z = recycled_z
 			ridge.position.y = _ridge_base_y(ridge.position.x, recycled_z)
+	if is_instance_valid(stage_root):
+		stage_root.update(player_z)
 
 # V15.9 : après la chute du rocher, les repères repartent devant le pied de la montagne.
 func reset_landmarks(player_z: float) -> void:
@@ -142,6 +150,8 @@ func reset_landmarks(player_z: float) -> void:
 		var reset_z := player_z - 48.0 - float(index) * 34.0
 		ridge.position.z = reset_z
 		ridge.position.y = _ridge_base_y(ridge.position.x, reset_z)
+	if is_instance_valid(stage_root):
+		stage_root.update(player_z)
 
 # V15.30 — DA « Une journée d'Hellade », lot 3 : chaque boîte, cylindre ou cône
 # du décor devient une pièce taillée du kit (scripts/ruins_kit.gd) aux mêmes
@@ -211,7 +221,8 @@ func set_zone(index: int) -> void:
 	var z: Dictionary = ZONES[current_zone]
 	# V15.9 : chemin en terre caillouteuse photo (ambientCG, CC0), projeté en
 	# coordonnées monde ; la couleur du biome teinte la photo.
-	terrain_material.albedo_color = Color.WHITE.lerp(z.ground * 1.9, 0.0 if current_zone == 0 else 0.75)
+	# V15.31 : terre ocre chaude dans la zone 0 (DA), au lieu du gravier gris.
+	terrain_material.albedo_color = Color(0.93, 0.84, 0.75) if current_zone == 0 else Color.WHITE.lerp(z.ground * 1.9, 0.75)
 	terrain_material.albedo_texture = PATH_ALBEDO
 	terrain_material.normal_enabled = true
 	terrain_material.normal_texture = PATH_NORMAL
@@ -233,96 +244,22 @@ func set_zone(index: int) -> void:
 		child.queue_free()
 	for i in range(8):
 		_add_landmark(i)
-	_add_monumental_gate()
+	# V15.31 : le portique à sceau lumineux est retiré (absent de la DA).
 	_rebuild_distant_ridges()
 	_rebuild_cliff_faces()
 	_rebuild_cliff_skirts()
 	_rebuild_slope_rocks()
 	_rebuild_environment_dressing()
 	_rebuild_road_details()
+	if is_instance_valid(stage_root):
+		stage_root.rebuild()
 	# V15.30 : plus aucune primitive nue dans le décor (DA, lot 3).
-	for root in [landmark_root, distant_ridge_root, environment_dressing_root, road_detail_root, path_detail_root]:
+	for root in [landmark_root, distant_ridge_root, environment_dressing_root, road_detail_root, path_detail_root, stage_root]:
 		if is_instance_valid(root):
 			_carve_primitives(root)
 	print("Zone atteinte : ", z.name, " — ", z.detail)
 
 
-
-func _add_monumental_gate() -> void:
-	var gate := Node3D.new()
-	gate.name = "MonumentalAscentGate"
-	gate.position = Vector3(0.0, _surface_height(-105.0), -105.0)
-	landmark_root.add_child(gate)
-	var stone := _shared_material("stone")
-	var dark := _shared_material("dark")
-	var accent := _shared_material("flame")
-	# Two massive piers frame the path without narrowing the physics corridor.
-	for side in [-1.0, 1.0]:
-		var pier := MeshInstance3D.new()
-		var pier_mesh := CylinderMesh.new()
-		pier_mesh.top_radius = 0.34
-		pier_mesh.bottom_radius = 0.62
-		pier_mesh.height = 5.1
-		pier_mesh.radial_segments = 12
-		pier_mesh.rings = 2
-		pier.mesh = pier_mesh
-		var ground_delta := _terrain_height_at(side * 5.25, -105.0) - _surface_height(-105.0)
-		pier.position = Vector3(side * 5.25, 2.55 + ground_delta, 0.0)
-		pier.material_override = stone
-		gate.add_child(pier)
-		var base := MeshInstance3D.new()
-		var base_mesh := BoxMesh.new()
-		base_mesh.size = Vector3(1.35, 0.48, 1.25)
-		base.mesh = base_mesh
-		base.position = Vector3(side * 5.25, 0.25 + ground_delta, 0.0)
-		base.material_override = dark
-		gate.add_child(base)
-		var capital := MeshInstance3D.new()
-		var capital_mesh := BoxMesh.new()
-		capital_mesh.size = Vector3(1.2, 0.42, 1.15)
-		capital.mesh = capital_mesh
-		capital.position = Vector3(side * 5.25, 5.05 + ground_delta, 0.0)
-		capital.material_override = stone
-		gate.add_child(capital)
-		var sconce := MeshInstance3D.new()
-		var sconce_mesh := SphereMesh.new()
-		sconce_mesh.radius = 0.18
-		sconce_mesh.height = 0.36
-		sconce.mesh = sconce_mesh
-		sconce.position = Vector3(side * 5.25, 4.42 + ground_delta, -0.5)
-		sconce.material_override = accent
-		gate.add_child(sconce)
-	var lintel := MeshInstance3D.new()
-	var lintel_mesh := BoxMesh.new()
-	lintel_mesh.size = Vector3(11.5, 0.72, 1.05)
-	lintel.mesh = lintel_mesh
-	lintel.position.y = 5.35
-	lintel.material_override = stone
-	gate.add_child(lintel)
-	var upper_crown := MeshInstance3D.new()
-	var crown_mesh := BoxMesh.new()
-	crown_mesh.size = Vector3(8.8, 0.32, 0.82)
-	upper_crown.mesh = crown_mesh
-	upper_crown.position = Vector3(0.0, 5.88, 0.0)
-	upper_crown.material_override = dark
-	gate.add_child(upper_crown)
-	var sigil_ring := MeshInstance3D.new()
-	var ring_mesh := TorusMesh.new()
-	ring_mesh.inner_radius = 0.38
-	ring_mesh.outer_radius = 0.52
-	sigil_ring.mesh = ring_mesh
-	sigil_ring.position = Vector3(0.0, 5.95, -0.58)
-	sigil_ring.rotation.x = deg_to_rad(90.0)
-	sigil_ring.material_override = accent
-	gate.add_child(sigil_ring)
-	var sigil_core := MeshInstance3D.new()
-	var core_mesh := SphereMesh.new()
-	core_mesh.radius = 0.22
-	core_mesh.height = 0.44
-	sigil_core.mesh = core_mesh
-	sigil_core.position = Vector3(0.0, 5.95, -0.58)
-	sigil_core.material_override = accent
-	gate.add_child(sigil_core)
 
 func _rebuild_distant_ridges() -> void:
 	for child in distant_ridge_root.get_children():
@@ -529,7 +466,7 @@ func _build_guardians() -> void:
 		var world_z := -distance * WORLD_Z_PER_METER
 		var statue := Node3D.new()
 		statue.name = str(data.id)
-		statue.position = Vector3(float(data.side) * 5.2, _surface_height(world_z) + 0.65, world_z)
+		statue.position = Vector3(float(data.side) * 5.2, _terrain_height_at(float(data.side) * 5.2, world_z) + 0.65, world_z)
 		statue.rotation.y = deg_to_rad(90.0 if float(data.side) < 0.0 else -90.0)
 		guardian_root.add_child(statue)
 		guardian_nodes[str(data.id)] = statue
@@ -730,11 +667,13 @@ func _build_path_details(path: MeshInstance3D) -> void:
 	paving_multi.transform_format = MultiMesh.TRANSFORM_3D
 	paving_multi.use_colors = true
 	paving_multi.mesh = paving_mesh
-	paving_multi.instance_count = 1320
+	# V15.31 : dalles rares et repoussées vers les bords ; le milieu du chemin
+	# reste de la terre battue, comme sur l'image de référence.
+	paving_multi.instance_count = 520
 	for index in range(paving_multi.instance_count):
 		var local_z := rng.randf_range(-5990.0, 5990.0)
-		var scale := Vector3(rng.randf_range(0.35, 1.5), rng.randf_range(0.45, 0.9), rng.randf_range(0.45, 1.8))
-		var x := _path_center_x(local_z) + rng.randf_range(-3.1, 3.1)
+		var scale := Vector3(rng.randf_range(0.35, 1.2), rng.randf_range(0.45, 0.9), rng.randf_range(0.45, 1.4))
+		var x := _path_center_x(local_z) + (-1.0 if rng.randf() < 0.5 else 1.0) * rng.randf_range(1.5, 2.8)
 		var basis := Basis.IDENTITY.scaled(scale).rotated(Vector3.UP, rng.randf_range(-0.2, 0.2))
 		paving_multi.set_instance_transform(index, Transform3D(basis, Vector3(x, 0.625 + rng.randf_range(0.0, 0.018), local_z)))
 		var tone := rng.randf_range(0.72, 1.12)
@@ -756,7 +695,7 @@ func _build_path_details(path: MeshInstance3D) -> void:
 		var local_z := 5990.0 - float(index) * 19.95
 		for side_index in range(2):
 			var side := -1.0 if side_index == 0 else 1.0
-			var x := _path_center_x(local_z) + side * rng.randf_range(4.35, 4.62)
+			var x := _path_center_x(local_z) + side * rng.randf_range(PATH_EDGE - 0.05, PATH_EDGE + 0.25)
 			var scale := Vector3(rng.randf_range(0.72, 1.3), rng.randf_range(0.6, 1.4), rng.randf_range(0.6, 1.35))
 			var basis := Basis.IDENTITY.scaled(scale).rotated(Vector3.UP, rng.randf_range(-0.2, 0.2)).rotated(Vector3.FORWARD, rng.randf_range(-0.08, 0.08))
 			var instance_index := index * 2 + side_index
@@ -776,7 +715,7 @@ func _build_path_details(path: MeshInstance3D) -> void:
 	# V11.12: monumental worn stair flights interrupt the long ascent.
 	# They are visual overlays on the existing ramp; gameplay collision stays unchanged.
 	var stair_mesh := BoxMesh.new()
-	stair_mesh.size = Vector3(7.65, 0.19, 0.72)
+	stair_mesh.size = Vector3(PATH_EDGE * 2.0 - 0.2, 0.19, 0.72)
 	var stair_multi := MultiMesh.new()
 	stair_multi.transform_format = MultiMesh.TRANSFORM_3D
 	stair_multi.use_colors = true
@@ -821,34 +760,44 @@ func _surface_height(world_z: float) -> float:
 	return 0.6 + (1.0 - world_z) * tan(deg_to_rad(8.0))
 
 const VALLEY_WIDTH := 165.0
+# V15.31 : bord visible du chemin. La rampe physique garde 9 m de large, mais le
+# terrain la recouvre au-delà de 3,3 m : le sentier paraît deux fois et demie
+# plus large que le rocher, comme sur l'image de référence (avant : 3,5 fois).
+const PATH_EDGE := 3.3
 const VALLEY_DEPTH := 46.0
 
 func _terrain_vertex_height(x: float, world_z: float, side: float, noise: FastNoiseLite, detail_noise: FastNoiseLite) -> float:
 	if side < 0.0:
 		return _valley_vertex_height(x, world_z, noise, detail_noise)
-	var u := clampf((absf(x) - 4.5) / 31.5, 0.0, 1.0)
+	var u := clampf((absf(x) - PATH_EDGE) / 32.7, 0.0, 1.0)
 	var broad := noise.get_noise_2d(x, world_z)
 	var detail := detail_noise.get_noise_2d(x, world_z)
 	var blend := u * u * (3.0 - 2.0 * u)
 	# Exact contact with the ramp lip at u=0, then gradually increasing geology.
-	var ridge_profile := 0.60 - u * 5.2 + sin(u * PI) * 7.2
+	# V15.31 : le terrain rejoint le chemin à sa hauteur (avant : marche de
+	# 0,6 m sous laquelle on voyait la masse rocheuse, une bande claire).
+	var ridge_profile := 0.03 + 0.57 * smoothstep(0.0, 0.05, u) - u * 5.2 + sin(u * PI) * 7.2
 	var broken_ridge := sin(world_z * 0.0018 + side * 1.7) * (0.28 + u * 0.52) * blend
 	# V15.4 : ressaut rocheux au-delà des terrasses (x ≈ 22–27 m) pour former de
 	# vraies parois de falaise ; les terrasses proches du chemin restent intactes.
 	# V15.29 : paroi calcaire plus haute et plus franche côté montagne.
-	var cliff_t := clampf((u - 0.5 - broad * 0.05) / 0.09, 0.0, 1.0)
-	var cliff_step := cliff_t * cliff_t * (3.0 - 2.0 * cliff_t) * (11.0 + broad * 4.5 + detail * 1.2)
-	return _surface_height(world_z) + ridge_profile + broad * (0.85 + u * 1.35) * blend + detail * 0.20 * blend + broken_ridge + cliff_step
+	# V15.31 : deux ressauts, le premier près du chemin (x ≈ 13 m), comme les
+	# falaises calcaires qui dominent le sentier sur l'image de référence.
+	var cliff_t := clampf((u - 0.27 - broad * 0.06) / 0.08, 0.0, 1.0)
+	var cliff_step := cliff_t * cliff_t * (3.0 - 2.0 * cliff_t) * (12.0 + broad * 5.0 + detail * 1.4)
+	var upper_t := clampf((u - 0.6 + broad * 0.05) / 0.1, 0.0, 1.0)
+	var upper_step := upper_t * upper_t * (3.0 - 2.0 * upper_t) * (10.0 + broad * 4.0)
+	return _surface_height(world_z) + ridge_profile + broad * (0.85 + u * 1.35) * blend + detail * 0.20 * blend + broken_ridge + cliff_step + upper_step
 
 # V15.29 (DA « Une journée d'Hellade ») : côté gauche, le chemin longe le flanc
 # de la montagne et le terrain plonge vers une vallée d'oliviers, puis remonte
 # au loin. On voit enfin le paysage, comme sur l'image de référence.
 func _valley_vertex_height(x: float, world_z: float, noise: FastNoiseLite, detail_noise: FastNoiseLite) -> float:
-	var d := maxf(absf(x) - 4.5, 0.0)
+	var d := maxf(absf(x) - PATH_EDGE, 0.0)
 	var broad := noise.get_noise_2d(x * 0.6, world_z)
 	var detail := detail_noise.get_noise_2d(x, world_z)
 	# Petit talus au bord du chemin (contact exact avec la rampe à d = 0).
-	var lip := 0.6 + 0.55 * smoothstep(0.0, 1.5, d) * (1.0 - smoothstep(2.5, 6.0, d))
+	var lip := 0.03 + 0.57 * smoothstep(0.0, 1.6, d) + 0.55 * smoothstep(0.0, 1.5, d) * (1.0 - smoothstep(2.5, 6.0, d))
 	var drop_t := smoothstep(3.0, 78.0, d + broad * 7.0)
 	var drop := -VALLEY_DEPTH * drop_t
 	# Terrasses douces sur la pente, où poussent les oliviers.
@@ -864,9 +813,10 @@ func _terrain_height_at(x: float, world_z: float) -> float:
 	return _terrain_vertex_height(x, world_z, -1.0 if x < 0.0 else 1.0, terrain_shape_noise, terrain_detail_noise)
 
 func _terrain_column_x(side: float, u: float) -> float:
+	# La première colonne déborde sur la rampe : pas de fente au bord du chemin.
 	if side < 0.0:
-		return -(4.58 + VALLEY_WIDTH * pow(u, 1.65))
-	return 4.58 + u * 31.5
+		return -(PATH_EDGE - 0.08 + (VALLEY_WIDTH + 1.36) * pow(u, 1.65))
+	return PATH_EDGE - 0.08 + u * 32.86
 
 func _rebuild_cliff_faces() -> void:
 	for child in cliff_root.get_children():
@@ -1063,7 +1013,7 @@ func _rebuild_slope_rocks() -> void:
 			var side := -1.0 if index % 2 == 0 else 1.0
 			var world_z := chunk_start - rng.randf() * chunk_length
 			# Plus dense près du chemin, comme les éboulis de l'image de référence.
-			var x := side * (5.6 + pow(rng.randf(), 1.8) * 27.0)
+			var x := side * (PATH_EDGE + 1.1 + pow(rng.randf(), 1.8) * 27.0)
 			var scale := rng.randf_range(0.3, 1.1) * (1.5 if absf(x) > 14.0 else 1.0)
 			var ground_y := _terrain_vertex_height(x, world_z, side, terrain_shape_noise, terrain_detail_noise)
 			var basis := Basis.IDENTITY.rotated(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(scale, scale * rng.randf_range(0.75, 1.15), scale))
@@ -1077,15 +1027,17 @@ func _rebuild_slope_rocks() -> void:
 				# V15.29 : côté vallée, les parois flotteraient au-dessus de la pente.
 				if side < 0.0:
 					continue
-				# Affleurements sur le talus intérieur, visibles depuis le chemin.
-				var x: float = side * rng.randf_range(8.5, 15.0)
+				# Affleurements au pied du premier ressaut et sur le second (V15.31 :
+				# plus grands, ils forment la paroi calcaire au-dessus du chemin).
+				var upper := rng.randf() < 0.35
+				var x: float = side * (rng.randf_range(21.5, 24.5) if upper else rng.randf_range(10.5, 13.5))
 				var ground_y := _terrain_vertex_height(x, face_z, side, terrain_shape_noise, terrain_detail_noise) - 0.6
-				var scale := rng.randf_range(0.7, 1.4)
+				var scale := rng.randf_range(1.6, 2.8)
 				var yaw: float = (PI * 0.5 if side < 0.0 else -PI * 0.5) + rng.randf_range(-0.5, 0.5)
 				var basis := Basis.IDENTITY.rotated(Vector3.UP, yaw).scaled(Vector3(scale, scale * rng.randf_range(0.9, 1.5), scale))
 				var model := "rock_face_01" if rng.randf() < 0.5 else "rock_face_02"
 				transforms[model].append(Transform3D(basis, Vector3(x, ground_y - 0.4, face_z)))
-			face_z -= rng.randf_range(14.0, 26.0)
+			face_z -= rng.randf_range(9.0, 17.0)
 		for model in transforms.keys():
 			var list: Array = transforms[model]
 			if list.is_empty():
@@ -1105,6 +1057,8 @@ func _rebuild_slope_rocks() -> void:
 			slope_rock_root.add_child(rocks)
 
 static var _scanned_mesh_cache: Dictionary = {}
+# Luminance moyenne linéaire des photos scannées (mesurée sur *_diff_1k.jpg).
+const SCANNED_ROCK_LUMINANCE := {"namaqualand_boulder_02": 0.101, "namaqualand_boulder_04": 0.117, "rock_face_01": 0.134, "rock_face_02": 0.147}
 
 func _scanned_rock_mesh(model: String) -> Mesh:
 	if not _scanned_mesh_cache.has(model):
@@ -1125,6 +1079,7 @@ func _scanned_rock_material(model: String) -> ShaderMaterial:
 	var palette: Dictionary = TerrainSurface.BIOME_SURFACES[current_zone]
 	material.set_shader_parameter("tint", palette.rock)
 	material.set_shader_parameter("recolor", 0.8)
+	material.set_shader_parameter("lum_ref", SCANNED_ROCK_LUMINANCE.get(model, 0.3))
 	shared_materials[key] = material
 	return material
 
@@ -1171,7 +1126,7 @@ func _add_chunked_vegetation(rng: RandomNumberGenerator) -> void:
 		for index in range(30):
 			var side := -1.0 if index % 2 == 0 else 1.0
 			var world_z := chunk_start - rng.randf() * chunk_length
-			var x := side * (5.4 + pow(rng.randf(), 1.5) * 24.0)
+			var x := side * (PATH_EDGE + 0.9 + pow(rng.randf(), 1.5) * 24.0)
 			var basis := Basis.IDENTITY.rotated(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.6, 1.3))
 			shrubs.append(Transform3D(basis, Vector3(x, _terrain_height_at(x, world_z) - 0.05, world_z)))
 		_add_vegetation_multimesh(shrub_mesh, shrubs, "Shrubs_%02d" % chunk, 160.0, false)
@@ -1327,7 +1282,7 @@ func _rebuild_environment_dressing() -> void:
 	for fire_index in range(12):
 		var world_z := -180.0 - float(fire_index) * 930.0
 		var side := -1.0 if fire_index % 2 == 0 else 1.0
-		var x := side * 5.15
+		var x := side * (PATH_EDGE + 0.85)
 		var fire := Node3D.new()
 		fire.name = "RoadsideBrazier_%02d" % fire_index
 		fire.position = Vector3(x, _terrain_height_at(x, world_z), world_z)
@@ -1338,28 +1293,8 @@ func _rebuild_environment_dressing() -> void:
 func _rebuild_road_details() -> void:
 	for child in road_detail_root.get_children():
 		child.queue_free()
-	# Broken curb blocks add scale and a readable edge to the existing worn paving.
-	var curb_mesh := BoxMesh.new()
-	curb_mesh.size = Vector3(0.52, 0.24, 2.2)
-	var curb_multimesh := MultiMesh.new()
-	curb_multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	curb_multimesh.mesh = curb_mesh
-	curb_multimesh.instance_count = 2400
-	for index in range(1200):
-		var world_z := -5.0 - float(index) * 10.0
-		for side_index in range(2):
-			var side := -1.0 if side_index == 0 else 1.0
-			var x := side * 4.28
-			var y := _surface_height(world_z) + 0.12
-			var rotation := Basis(Vector3.RIGHT, deg_to_rad(8.0)).rotated(Vector3.UP, deg_to_rad(float((index * 17 + side_index * 11) % 9) - 4.0))
-			var scale := Vector3(1.0 + float(index % 3) * 0.08, 0.8 + float(index % 4) * 0.07, 0.9 + float(index % 5) * 0.06)
-			curb_multimesh.set_instance_transform(index * 2 + side_index, Transform3D(rotation.scaled(scale), Vector3(x, y, world_z)))
-	var curb := MultiMeshInstance3D.new()
-	curb.name = "WornRoadKerbs"
-	curb.multimesh = curb_multimesh
-	curb.material_override = _shared_material("curb")
-	curb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	road_detail_root.add_child(curb)
+	# V15.31 : les bordures continues sont retirées ; le talus d'herbe sèche, les
+	# murets et les ruines mises en scène dessinent le bord du sentier.
 
 func _palette(role: String) -> Color:
 	match current_zone:
@@ -1645,116 +1580,24 @@ func _add_dry_shrub(parent: Node3D, local_position: Vector3) -> void:
 func _add_landmark(index: int) -> void:
 	var root := Node3D.new()
 	var landmark_z := -index * 7.5 - 2.0
-	var landmark_x := -5.4 if index % 2 == 0 else 5.4
+	var landmark_x := -(PATH_EDGE + 0.9) if index % 2 == 0 else PATH_EDGE + 0.9
 	root.position = Vector3(landmark_x, _terrain_height_at(landmark_x, landmark_z), landmark_z)
 	landmark_root.add_child(root)
 	var stone_mat := _shared_material("stone")
-	var dark_mat := _shared_material("dark")
 	if index % 4 == 1:
 		var tree_side := -1.0 if landmark_x < 0.0 else 1.0
-		var tree_x := tree_side * 1.25
+		# V15.31 : l'olivier recule du bord pour ne pas boucher le premier plan.
+		var tree_x := tree_side * 3.6
 		var tree_y := _terrain_height_at(landmark_x + tree_x, landmark_z) - root.position.y
 		_add_olive_tree(root, Vector3(tree_x, tree_y, 0.0), 0.9 + float(index % 3) * 0.12)
 	if index % 4 == 2:
 		_add_dry_shrub(root, Vector3.ZERO)
-		_add_brazier(root, Vector3.ZERO)
-
-	if index % 8 == 6:
-		# Monumental broken gateway: a readable landmark at the edge of the road.
-		for side in [-1.0, 1.0]:
-			var footing := MeshInstance3D.new()
-			var footing_mesh := BoxMesh.new()
-			footing_mesh.size = Vector3(0.9, 0.34, 1.0)
-			footing.mesh = footing_mesh
-			footing.position = Vector3(side * 1.2, 0.17, 0.0)
-			footing.material_override = dark_mat
-			root.add_child(footing)
-			var column := MeshInstance3D.new()
-			var column_mesh := CylinderMesh.new()
-			column_mesh.top_radius = 0.25
-			column_mesh.bottom_radius = 0.36
-			column_mesh.height = 3.8
-			column.mesh = column_mesh
-			column.position = Vector3(side * 1.2, 2.15, 0.0)
-			column.material_override = stone_mat
-			root.add_child(column)
-			var capital := MeshInstance3D.new()
-			var capital_mesh := BoxMesh.new()
-			capital_mesh.size = Vector3(0.82, 0.22, 0.88)
-			capital.mesh = capital_mesh
-			capital.position = Vector3(side * 1.2, 4.12, 0.0)
-			capital.material_override = stone_mat
-			root.add_child(capital)
-		var lintel := MeshInstance3D.new()
-		var lintel_mesh := BoxMesh.new()
-		lintel_mesh.size = Vector3(3.2, 0.48, 0.82)
-		lintel.mesh = lintel_mesh
-		lintel.position = Vector3(0.0, 4.32, 0.0)
-		lintel.material_override = stone_mat
-		root.add_child(lintel)
-		var broken_beam := MeshInstance3D.new()
-		var broken_mesh := BoxMesh.new()
-		broken_mesh.size = Vector3(1.45, 0.28, 0.72)
-		broken_beam.mesh = broken_mesh
-		broken_beam.position = Vector3(0.88, 4.66, 0.0)
-		broken_beam.rotation.z = deg_to_rad(13.0)
-		broken_beam.material_override = dark_mat
-		root.add_child(broken_beam)
-		var sigil := MeshInstance3D.new()
-		var sigil_mesh := SphereMesh.new()
-		sigil_mesh.radius = 0.22
-		sigil_mesh.height = 0.38
-		sigil.mesh = sigil_mesh
-		sigil.position = Vector3(0.0, 4.9, 0.0)
-		sigil.material_override = _shared_material("flame")
-		root.add_child(sigil)
-		_add_omni_glow(root, Vector3(0.0, 4.85, 0.0), _palette("flame"), 0.72, 7.0)
-		return
-	if index % 8 == 7:
-		# A tall votive stele gives the approach a second landmark silhouette.
-		var plinth := MeshInstance3D.new()
-		var plinth_mesh := BoxMesh.new()
-		plinth_mesh.size = Vector3(1.5, 0.48, 1.35)
-		plinth.mesh = plinth_mesh
-		plinth.position.y = 0.24
-		plinth.material_override = dark_mat
-		root.add_child(plinth)
-		var stele := MeshInstance3D.new()
-		var stele_mesh := CylinderMesh.new()
-		stele_mesh.top_radius = 0.06
-		stele_mesh.bottom_radius = 0.58
-		stele_mesh.height = 4.7
-		stele.mesh = stele_mesh
-		stele.position.y = 2.7
-		stele.material_override = stone_mat
-		root.add_child(stele)
-		var crown := MeshInstance3D.new()
-		var crown_mesh := BoxMesh.new()
-		crown_mesh.size = Vector3(0.92, 0.24, 0.92)
-		crown.mesh = crown_mesh
-		crown.position.y = 5.05
-		crown.material_override = dark_mat
-		root.add_child(crown)
-		var relic := MeshInstance3D.new()
-		var relic_mesh := SphereMesh.new()
-		relic_mesh.radius = 0.2
-		relic_mesh.height = 0.4
-		relic.mesh = relic_mesh
-		relic.position = Vector3(0.0, 5.38, 0.0)
-		relic.material_override = _shared_material("flame")
-		root.add_child(relic)
-		_add_omni_glow(root, Vector3(0.0, 5.3, 0.0), _palette("flame"), 0.82, 8.0)
-		return
+	# V15.31 : les portiques, stèles à relique, obélisques et piliers génériques
+	# sont remplacés par les ruines mises en scène (scripts/stage_set.gd).
 	# Chaque biome possède des silhouettes propres, pas seulement une teinte.
 	if current_zone == 1 and index % 4 == 1:
 		# V15.25 : cyprès des Bois de l'Oubli (même maillage que la végétation).
 		_add_olive_tree(root, Vector3(-0.6, 0.0, 0.5), 1.25)
-		return
-
-	if current_zone == 0 and index % 4 == 0:
-		# V15.25 : obélisque taillé (fût carré effilé, pyramidion) sur socle à
-		# degrés, au lieu du cône sombre surmonté d'une sphère lumineuse.
-		_add_obelisk(root, stone_mat)
 		return
 
 	if current_zone == 2 and index % 4 != 3:
@@ -1816,73 +1659,6 @@ func _add_landmark(index: int) -> void:
 		capital.material_override = stone_mat
 		root.add_child(capital)
 		return
-
-	if index % 4 == 0:
-		var pillar := MeshInstance3D.new()
-		var pillar_mesh := BoxMesh.new()
-		pillar_mesh.size = Vector3(0.65, 2.8, 0.65)
-		pillar.mesh = pillar_mesh
-		pillar.position.y = 1.4
-		pillar.material_override = stone_mat
-		root.add_child(pillar)
-		var cap := MeshInstance3D.new()
-		var cap_mesh := BoxMesh.new()
-		cap_mesh.size = Vector3(1.0, 0.25, 1.0)
-		cap.mesh = cap_mesh
-		cap.position.y = 2.85
-		cap.material_override = stone_mat
-		root.add_child(cap)
-	elif index % 4 == 2:
-		# V15.25 : éboulis de roches scannées (avant : sphères aplaties).
-		for rock_index in range(3):
-			var model := "namaqualand_boulder_02" if rock_index % 2 == 0 else "namaqualand_boulder_04"
-			var boulder_prop := MeshInstance3D.new()
-			boulder_prop.mesh = _scanned_rock_mesh(model)
-			boulder_prop.material_override = _scanned_rock_material(model)
-			var rock_scale := 0.45 + float((rock_index + index) % 3) * 0.18
-			boulder_prop.scale = Vector3.ONE * rock_scale
-			boulder_prop.position = [Vector3(-1.15, -0.08, -0.2), Vector3(1.05, -0.08, 0.3), Vector3(-0.2, -0.08, 1.0)][rock_index]
-			boulder_prop.rotation.y = float(index + rock_index) * 2.1
-			root.add_child(boulder_prop)
-	elif index % 4 == 3:
-		# V15.25 : brasero de bronze sur pied (avant : cylindre et sphère lumineuse).
-		_add_brazier(root, Vector3.ZERO)
-	# index % 4 == 1 : l'olivier placé plus haut suffit (les croix de bois sont retirées).
-
-func _add_obelisk(root: Node3D, stone_mat: StandardMaterial3D) -> void:
-	for step in range(2):
-		var base := MeshInstance3D.new()
-		var base_mesh := BoxMesh.new()
-		var w := 1.25 - float(step) * 0.3
-		base_mesh.size = Vector3(w, 0.24, w)
-		base.mesh = base_mesh
-		base.position.y = 0.12 + float(step) * 0.24
-		base.material_override = stone_mat
-		root.add_child(base)
-	var shaft := MeshInstance3D.new()
-	var shaft_mesh := CylinderMesh.new()
-	shaft_mesh.radial_segments = 4
-	shaft_mesh.rings = 1
-	shaft_mesh.top_radius = 0.2
-	shaft_mesh.bottom_radius = 0.34
-	shaft_mesh.height = 3.2
-	shaft.mesh = shaft_mesh
-	shaft.position.y = 0.48 + 1.6
-	shaft.rotation.y = PI * 0.25
-	shaft.material_override = stone_mat
-	root.add_child(shaft)
-	var tip := MeshInstance3D.new()
-	var tip_mesh := CylinderMesh.new()
-	tip_mesh.radial_segments = 4
-	tip_mesh.rings = 1
-	tip_mesh.top_radius = 0.0
-	tip_mesh.bottom_radius = 0.2
-	tip_mesh.height = 0.34
-	tip.mesh = tip_mesh
-	tip.position.y = 0.48 + 3.2 + 0.17
-	tip.rotation.y = PI * 0.25
-	tip.material_override = stone_mat
-	root.add_child(tip)
 
 func _shared_material(role: String) -> StandardMaterial3D:
 	if shared_materials.has(role):
