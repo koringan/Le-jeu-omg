@@ -27,6 +27,7 @@ var guardian_animated_parts: Array[Dictionary] = []
 var cliff_root: Node3D
 var slope_rock_root: Node3D
 var road_detail_root: Node3D
+var environment_dressing_root: Node3D
 var path_detail_root: Node3D
 var cliff_material: StandardMaterial3D
 var current_zone := 0
@@ -824,12 +825,14 @@ func _rebuild_slope_rocks() -> void:
 func _rebuild_environment_dressing() -> void:
 	# La végétation et les vestiges sont instanciés : des centaines de silhouettes
 	# pour quelques appels de rendu, sans créer des milliers de Nodes.
-	for child in road_detail_root.get_children():
-		if child.name == "BiomeDressing":
-			child.queue_free()
-	var dressing := Node3D.new()
-	dressing.name = "BiomeDressing"
-	add_child(dressing)
+	if is_instance_valid(environment_dressing_root):
+		for light in decorative_lights.duplicate():
+			if is_instance_valid(light) and environment_dressing_root.is_ancestor_of(light):
+				decorative_lights.erase(light)
+		environment_dressing_root.queue_free()
+	environment_dressing_root = Node3D.new()
+	environment_dressing_root.name = "BiomeDressing"
+	add_child(environment_dressing_root)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 713000 + current_zone * 7919
 
@@ -952,7 +955,10 @@ func _rebuild_environment_dressing() -> void:
 		instance.multimesh = entry.multi
 		instance.material_override = entry.material
 		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if bool(entry.shadow) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		dressing.add_child(instance)
+		var dressing_material := (entry.material as StandardMaterial3D).duplicate() as StandardMaterial3D
+		dressing_material.vertex_color_use_as_albedo = true
+		instance.material_override = dressing_material
+		environment_dressing_root.add_child(instance)
 
 	# Des foyers espacés ponctuent la route sans multiplier les sources lumineuses.
 	for fire_index in range(12):
@@ -962,7 +968,7 @@ func _rebuild_environment_dressing() -> void:
 		var fire := Node3D.new()
 		fire.name = "RoadsideBrazier_%02d" % fire_index
 		fire.position = Vector3(x, _terrain_height_at(x, world_z), world_z)
-		dressing.add_child(fire)
+		environment_dressing_root.add_child(fire)
 		_add_brazier(fire, Vector3.ZERO)
 
 
