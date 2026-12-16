@@ -204,6 +204,20 @@ jobs:
             exit 1
           fi
           grep -q "FURROW_TEST_OK" /tmp/sisyphus-furrow.log
+      - name: Sound design (ambiance, musique, métronome)
+        shell: bash
+        run: |
+          set -o pipefail
+          docker run --rm \
+            -v "${GITHUB_WORKSPACE}:/project" \
+            -w /project \
+            barichello/godot-ci:4.4.1 \
+            godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/sound_design_test.gd 2>&1 | tee /tmp/sisyphus-sound.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-sound.log; then
+            echo "::error::Le test du sound design contient des erreurs."
+            exit 1
+          fi
+          grep -q "SOUND_DESIGN_TEST_OK" /tmp/sisyphus-sound.log
       - name: No bare primitives near the boulder (art direction)
         shell: bash
         run: |

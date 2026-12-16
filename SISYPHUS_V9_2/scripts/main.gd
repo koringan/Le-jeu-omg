@@ -348,6 +348,7 @@ func _ready() -> void:
 	push_feedback.name = "PushFeedback"
 	add_child(push_feedback)
 	push_feedback.setup(self)
+	add_child(preload("res://scripts/sound_design.gd").new()) # Sound design : ambiance, musique, métronome (lecture seule).
 	events = EventManager.new()
 	add_child(events)
 	events.event_requested.connect(_show_event)

@@ -1,3 +1,15 @@
+# V15.39 — Sound design : la journée d'Hellade s'entend
+Nouveau `scripts/sound_design.gd`, nœud enfant de main (une seule ligne ajoutée dans main.gd). Il lit l'état du jeu sans rien modifier, et écoute les signaux de la V15.36 et de la V15.37.
+- Bus audio créés au lancement : SFX (les sons de poussée et d'interface existants y passent, volume inchangé), Ambiance, Musique (réverbe, et passe-bas en pause).
+- Ambiance qui suit l'heure de la DA : cigales et oiseaux à 16 h, brise du soir, grillons au coucher, vent froid des cimes à l'heure bleue. La chute et la redescente sont la nuit (vent, grillons, chouette). Au pied, l'aube revient : oiseaux et motif de lyre qui monte.
+- Musique générative par zone (lyre pincée, bourdon d'aulos à deux tuyaux), un mode grec par heure : ré dorien, la éolien, mi phrygien, ré lydien. Phrases de 8 temps avec silences. Elle se tait pendant la chute et revient doucement à la redescente.
+- Métronome de la cadence : le tambour sur cadre frappe SUR le prochain temps parfait (planifié par `cadence_window_opened`), la lyre se cale dessus. À partir de ×5 le tambour double, à ×10 l'aulos chante.
+- Événements : éboulis heurté (choc de pierre et accord qui trébuche), offrandes (un geste par dieu : Zeus frappe, Athéna chante, Hermès file, Perséphone descend), sommet atteint (accord, tambour, aulos), rebonds de la chute (coups sourds de plus en plus forts).
+- Sillon (V15.37, signal `furrow_depth`) : dans l'ornière, le bourdon se pose et s'épaissit (jusqu'à +80 %), une quinte marque l'entrée, une note plus sombre la sortie.
+- Le réglage de volume existant (4 crans) règle aussi l'ambiance et la musique ; le cran 0 coupe tout.
+- 20 échantillons OGG (1,3 Mo) synthétisés par `tools/generate_sound_design.py` (graine fixe, aucun son tiers, donc CC0). Ambiances en boucles sans raccord.
+- Nouveau test `tests/sound_design_test.gd`, lancé en CI. Sans affichage (CI), aucun son n'est lancé, la logique reste testée.
+- Sauvegardes inchangées (aucune nouvelle clé).
 # V15.38 — Bois et bronze (DA « Une journée d'Hellade », lot 6)
 - Constructions refaites sans aucune primitive : cale en coin de chêne taillé, frettée de bronze, entre deux piquets à bagues de bronze reliés par une corde ; marches en dalles de calcaire tenues par des bordures de bois ; autel des Fidèles à degrés avec vasque de bronze et flamme qui grandit avec le remplissage ; treuil de réserve à cabestan (chevalets en A sur semelles, tambour de bois cerclé de bronze, corde enroulée qui descend vers un anneau scellé, manivelle de bronze) et tas d'éclats de pierre quand la réserve est pleine.
 - Matériaux partagés : chêne grisé (fil étiré le long des pièces), bronze métallique, chanvre, calcaire.
