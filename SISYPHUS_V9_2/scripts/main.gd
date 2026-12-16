@@ -486,10 +486,11 @@ func _build_world() -> void:
 	world_environment.sky = sky
 	world_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	world_environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	world_environment.tonemap_exposure = 1.08
+	# V15.4 : exposition et ambiance réduites, la scène était délavée (terrain crème).
+	world_environment.tonemap_exposure = 0.94
 
 	world_environment.ambient_light_color = Color("c9b99f")
-	world_environment.ambient_light_energy = 0.75
+	world_environment.ambient_light_energy = 0.45
 	world_environment.fog_enabled = true
 	world_environment.fog_light_color = Color("c5a17e")
 	world_environment.fog_density = 0.006
@@ -542,6 +543,7 @@ func _apply_zone_atmosphere(zone_index: int) -> void:
 	var sun_energy := 1.52
 	var fog_depth_end := 185.0
 	var fog_curve := 1.18
+	var ambient_energy := 0.45
 	match clampi(zone_index, 0, 3):
 		1:
 			top_color = Color("1c3440")
@@ -578,12 +580,14 @@ func _apply_zone_atmosphere(zone_index: int) -> void:
 			fog_amount = 0.005
 			fog_depth_end = 175.0
 			fog_curve = 1.2
-			sun_energy = 1.65
+			sun_energy = 1.3
+			ambient_energy = 0.36
 	sky_material.sky_top_color = top_color
 	sky_material.sky_horizon_color = horizon_color
 	sky_material.ground_bottom_color = ground_color
 	sky_material.ground_horizon_color = ground_horizon
 	world_environment.ambient_light_color = ambient_color
+	world_environment.ambient_light_energy = ambient_energy
 	world_environment.fog_light_color = fog_color
 	world_environment.fog_density = fog_amount
 	world_environment.fog_depth_end = fog_depth_end

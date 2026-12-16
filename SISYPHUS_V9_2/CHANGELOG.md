@@ -6,6 +6,14 @@
 - Hors ligne : la distance suit désormais la vitesse mesurée en jeu (≈ 0,69 m/s par unité de force passive au lieu de 1 m/s) et s'arrête au pied du premier raidillon que la force passive ne peut pas vaincre.
 - Test `tests/slope_test.gd` (recul, calage, poussée, hors ligne) ajouté à la CI. Le terrain visuel n'est pas encore modelé selon ce profil.
 
+# V15.4 — Textures du terrain et des falaises (publié après V15.5)
+- Nouveau shader `shaders/mountain_terrain.gdshader` (compatible renderer Compatibility) partagé par le terrain, les parois, la masse rocheuse et les blocs : projection triplanaire en coordonnées monde (plus d'étirement sur les pentes), mélange sol/roche selon la pente avec un bord irrégulier, strates calculées depuis l'élévation, normales de détail sans tangentes.
+- Nouveau module `scripts/terrain_surface.gd` : textures procédurales 256 px **raccordables** (fin des coutures de l'ancienne texture 128 px), mises en cache par biome, et palettes de surface par biome (terre battue et herbes sèches, humus et mousse, basalte et braises dans les fissures, marbre et neige légère).
+- Relief : ressaut rocheux au-delà des terrasses (x ≈ 22–27 m) qui forme de vraies parois de falaise ; les terrasses proches du chemin, les temples et repères restent posés sur le terrain.
+- Lumière : exposition 1,08 → 0,94 et lumière ambiante 0,75 → 0,45 (0,36 et soleil 1,3 au Seuil des Dieux), la scène était délavée.
+- Les blocs de pente reprennent la roche de leur biome ; les matériaux de pierre gardent leur texture grise, désormais raccordable.
+- Aucune donnée de sauvegarde ni mécanique modifiée.
+
 # V15.3 — Sensation de poussée
 - Nouveau module `scripts/push_feedback.gd` : retours sonores et visuels de la poussée, sans toucher à l'économie.
 - Son (synthétisé, provisoire) : roulement continu du rocher selon la vitesse, pas synchronisés avec la foulée, grognement au démarrage, souffle haletant au repos, glissade, Sursaut héroïque. Suit le réglage de volume.

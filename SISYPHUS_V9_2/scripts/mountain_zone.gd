@@ -1,5 +1,7 @@
 extends Node3D
 
+# V16.0: unified triplanar terrain/cliff/boulder shader with seamless per-biome textures.
+
 # V11.12: add monumental ancient stair flights along the worn ascent.\n\n# V11.3: add a monumental biome-specific gate to give the ascent a strong spatial landmark.
 
 # V11.1: add a continuous ancient stone road, inset paving and worn edge blocks.
@@ -11,6 +13,7 @@ extends Node3D
 # V10.29: reuse biome materials across landmark meshes.
 
 const WORLD_Z_PER_METER := 0.0792208
+const TerrainSurface = preload("res://scripts/terrain_surface.gd")
 
 const ZONES := [
 	{"name":"Le Sentier des Exilés", "ground":Color("67594e"), "detail":"Pins secs, poussière ocre et stèles brisées."},
@@ -36,6 +39,7 @@ var decorative_lights: Array[OmniLight3D] = []
 var biome_texture: Texture2D
 var biome_normal_texture: Texture2D
 var terrain_shape_noise: FastNoiseLite
+var mountain_mass: MeshInstance3D
 var terrain_detail_noise: FastNoiseLite
 
 func build(_parent: Node) -> void:
@@ -77,6 +81,7 @@ func build(_parent: Node) -> void:
 	mountain.rotation = path.rotation
 	mountain.material_override = terrain_material
 	add_child(mountain)
+	mountain_mass = mountain
 	landmark_root = Node3D.new()
 	add_child(landmark_root)
 	distant_ridge_root = Node3D.new()
@@ -136,8 +141,12 @@ func set_zone(index: int) -> void:
 	terrain_detail_noise.fractal_gain = 0.42
 	shared_materials.clear()
 	decorative_lights.clear()
-	biome_texture = _build_biome_texture(current_zone)
-	biome_normal_texture = _build_biome_normal_texture(current_zone)
+	var surface_textures := TerrainSurface.get_textures(current_zone)
+	biome_texture = surface_textures.albedo
+	biome_normal_texture = surface_textures.normal
+	# La masse rocheuse sous la montagne partage le matériau des falaises.
+	if is_instance_valid(mountain_mass):
+		mountain_mass.material_override = TerrainSurface.create_material(current_zone, 1.0, false)
 	var z: Dictionary = ZONES[current_zone]
 	terrain_material.albedo_color = z.ground
 	terrain_material.albedo_texture = biome_texture
@@ -751,7 +760,11 @@ func _terrain_vertex_height(x: float, world_z: float, side: float, noise: FastNo
 	# Exact contact with the ramp lip at u=0, then gradually increasing geology.
 	var ridge_profile := 0.60 - u * 5.2 + sin(u * PI) * 7.2
 	var broken_ridge := sin(world_z * 0.0018 + side * 1.7) * (0.28 + u * 0.52) * blend
-	return _surface_height(world_z) + ridge_profile + broad * (0.85 + u * 1.35) * blend + detail * 0.20 * blend + broken_ridge
+	# V15.4 : ressaut rocheux au-delà des terrasses (x ≈ 22–27 m) pour former de
+	# vraies parois de falaise ; les terrasses proches du chemin restent intactes.
+	var cliff_t := clampf((u - 0.55 - broad * 0.05) / 0.14, 0.0, 1.0)
+	var cliff_step := cliff_t * cliff_t * (3.0 - 2.0 * cliff_t) * (6.5 + broad * 3.2 + detail * 0.9)
+	return _surface_height(world_z) + ridge_profile + broad * (0.85 + u * 1.35) * blend + detail * 0.20 * blend + broken_ridge + cliff_step
 
 func _terrain_height_at(x: float, world_z: float) -> float:
 	if terrain_shape_noise == null or terrain_detail_noise == null:
@@ -763,9 +776,6 @@ func _rebuild_cliff_faces() -> void:
 		child.queue_free()
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var inner_tint := _palette("ridge_light")
-	var outer_tint := _palette("ridge")
-	var shadow_tint := _palette("dark")
 	var z_steps := 505
 	var x_steps := 24
 	var vertices_per_side := (z_steps + 1) * (x_steps + 1)
@@ -778,15 +788,10 @@ func _rebuild_cliff_faces() -> void:
 				var u := float(xi) / float(x_steps)
 				var x := side * (4.58 + u * 31.5)
 				var point := Vector3(x, _terrain_vertex_height(x, world_z, side, terrain_shape_noise, terrain_detail_noise), world_z)
-				var tint := inner_tint.lerp(outer_tint, u * 0.72)
-				if u > 0.72:
-					tint = tint.lerp(shadow_tint, (u - 0.72) * 0.8)
-				# Strates minérales fines, légèrement irrégulières, pour casser
-				# l'aspect uniforme des grandes nappes de terrain.
-				var elevation := point.y - _surface_height(world_z)
-				var strata_noise := terrain_detail_noise.get_noise_2d(x * 0.11, world_z * 0.08)
-				var strata := pow(maxf(0.0, sin(elevation * 2.2 + strata_noise * 0.45)), 8.0)
-				tint = tint.lerp(shadow_tint, strata * 0.16)
+				# La couleur vient désormais du shader de biome ; le sommet ne porte
+				# plus qu'une occlusion douce vers les crêtes extérieures.
+				var occlusion := 1.0 - maxf(0.0, u - 0.72) / 0.28 * 0.22
+				var tint := Color(occlusion, occlusion, occlusion, 1.0)
 				surface.set_uv(Vector2(x * 0.055, world_z * 0.012))
 				surface.set_color(tint)
 				surface.add_vertex(point)
@@ -811,13 +816,7 @@ func _rebuild_cliff_faces() -> void:
 					surface.add_index(i01)
 					surface.add_index(i11)
 	surface.generate_normals()
-	var terrain_surface_material := StandardMaterial3D.new()
-	terrain_surface_material.vertex_color_use_as_albedo = true
-	terrain_surface_material.roughness = 0.96
-	terrain_surface_material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	terrain_surface_material.normal_enabled = true
-	terrain_surface_material.normal_texture = biome_normal_texture
-	terrain_surface_material.normal_scale = 0.08
+	var terrain_surface_material := TerrainSurface.create_material(current_zone, 0.0, true)
 	var terrain_mesh := MeshInstance3D.new()
 	terrain_mesh.name = "ContinuousSmoothedMountainTerrain"
 	terrain_mesh.mesh = surface.commit()
@@ -834,8 +833,6 @@ func _rebuild_cliff_skirts() -> void:
 			child.queue_free()
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var light_tint := _palette("ridge_light")
-	var dark_tint := _palette("dark")
 	var z_steps := 505
 	var depth_steps := 6
 	var vertices_per_side := (z_steps + 1) * (depth_steps + 1)
@@ -851,7 +848,9 @@ func _rebuild_cliff_skirts() -> void:
 				var u := float(depth_index) / float(depth_steps)
 				var x := lerpf(edge_x, side * 42.0, u)
 				var y := lerpf(edge_y, base_y, u)
-				var tint := light_tint.lerp(dark_tint, u * 0.78)
+				# Occlusion croissante vers le pied de la falaise.
+				var shade := 1.0 - u * 0.5
+				var tint := Color(shade, shade, shade, 1.0)
 				surface.set_uv(Vector2(world_z * 0.012, u * 2.0))
 				surface.set_color(tint)
 				surface.add_vertex(Vector3(x, y, world_z))
@@ -876,15 +875,7 @@ func _rebuild_cliff_skirts() -> void:
 					surface.add_index(i01)
 					surface.add_index(i11)
 	surface.generate_normals()
-	var skirt_material := StandardMaterial3D.new()
-	skirt_material.vertex_color_use_as_albedo = true
-	skirt_material.albedo_texture = biome_texture
-	skirt_material.uv1_scale = Vector3.ONE
-	skirt_material.roughness = 0.98
-	skirt_material.normal_enabled = true
-	skirt_material.normal_texture = biome_normal_texture
-	skirt_material.normal_scale = 0.12
-	skirt_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var skirt_material := TerrainSurface.create_material(current_zone, 1.0, true)
 	var skirts := MeshInstance3D.new()
 	skirts.name = "RockyCliffSkirts"
 	skirts.mesh = surface.commit()
@@ -957,10 +948,8 @@ func _rebuild_slope_rocks() -> void:
 	for child in slope_rock_root.get_children():
 		child.queue_free()
 	var rock_mesh := _create_slope_rock_mesh()
-	var rock_material := StandardMaterial3D.new()
-	rock_material.albedo_color = Color.WHITE
-	rock_material.roughness = 1.0
-	rock_material.vertex_color_use_as_albedo = true
+	# Les blocs reprennent exactement la roche des falaises du biome.
+	var rock_material := TerrainSurface.create_material(current_zone, 1.0, true)
 	var multimesh := MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.use_colors = true
@@ -1200,44 +1189,6 @@ func _rebuild_environment_dressing() -> void:
 		fire.position = Vector3(x, _terrain_height_at(x, world_z), world_z)
 		environment_dressing_root.add_child(fire)
 		_add_brazier(fire, Vector3.ZERO)
-
-
-func _build_biome_texture(zone_index: int) -> Texture2D:
-	# Small deterministic grayscale texture; the material palette supplies each biome tint.
-	var noise := FastNoiseLite.new()
-	noise.seed = 110700 + zone_index * 7919
-	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
-	noise.frequency = 0.055
-	noise.fractal_octaves = 4
-	noise.fractal_gain = 0.52
-	noise.fractal_lacunarity = 2.0
-	var image := Image.create(128, 128, false, Image.FORMAT_RGBA8)
-	for y in range(128):
-		for x in range(128):
-			var sample := noise.get_noise_2d(float(x), float(y))
-			var grain := sin(float(x) * 0.47 + sin(float(y) * 0.23)) * 0.025
-			var value := clampf(0.68 + sample * 0.25 + grain, 0.28, 1.0)
-			image.set_pixel(x, y, Color(value, value * 0.985, value * 0.96, 1.0))
-	image.generate_mipmaps()
-	return ImageTexture.create_from_image(image)
-
-func _build_biome_normal_texture(zone_index: int) -> Texture2D:
-	var noise := FastNoiseLite.new()
-	noise.seed = 110700 + zone_index * 7919
-	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
-	noise.frequency = 0.055
-	noise.fractal_octaves = 4
-	noise.fractal_gain = 0.52
-	noise.fractal_lacunarity = 2.0
-	var image := Image.create(128, 128, false, Image.FORMAT_RGBA8)
-	for y in range(128):
-		for x in range(128):
-			var dx := noise.get_noise_2d(float(x + 1), float(y)) - noise.get_noise_2d(float(x - 1), float(y))
-			var dy := noise.get_noise_2d(float(x), float(y + 1)) - noise.get_noise_2d(float(x), float(y - 1))
-			var normal := Vector3(-dx * 3.0, -dy * 3.0, 1.0).normalized()
-			image.set_pixel(x, y, Color(normal.x * 0.5 + 0.5, normal.y * 0.5 + 0.5, normal.z * 0.5 + 0.5, 1.0))
-	image.generate_mipmaps(true)
-	return ImageTexture.create_from_image(image)
 
 
 func _rebuild_road_details() -> void:
