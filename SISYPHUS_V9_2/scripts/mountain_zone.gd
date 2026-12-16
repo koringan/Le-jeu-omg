@@ -1408,47 +1408,67 @@ func _add_brazier(parent: Node3D, local_position: Vector3) -> void:
 	_add_omni_glow(parent, local_position + Vector3(0.0, 0.95, 0.0), _palette("flame"), 0.48, 5.5)
 
 func _add_olive_tree(parent: Node3D, local_position: Vector3, tree_scale: float) -> void:
+	# Silhouette d'olivier méditerranéen : tronc noueux, charpentières ouvertes,
+	# rameaux fins et feuilles étroites plutôt que des sphères de feuillage.
 	var wood := _shared_material("wood")
 	var foliage := _shared_material("foliage")
 	var trunk := MeshInstance3D.new()
 	var trunk_mesh := CylinderMesh.new()
-	trunk_mesh.top_radius = 0.10
-	trunk_mesh.bottom_radius = 0.24
-	trunk_mesh.height = 2.65
-	trunk_mesh.radial_segments = 12
-	trunk_mesh.rings = 3
+	trunk_mesh.top_radius = 0.12
+	trunk_mesh.bottom_radius = 0.31
+	trunk_mesh.height = 2.85
+	trunk_mesh.radial_segments = 11
+	trunk_mesh.rings = 4
 	trunk.mesh = trunk_mesh
-	trunk.position = local_position + Vector3(0.0, 1.28 * tree_scale, 0.0)
-	trunk.rotation.z = deg_to_rad(8.0)
+	trunk.position = local_position + Vector3(0.0, 1.38 * tree_scale, 0.0)
+	trunk.rotation = Vector3(deg_to_rad(-5.0), 0.0, deg_to_rad(9.0))
 	trunk.scale = Vector3.ONE * tree_scale
 	trunk.material_override = wood
 	parent.add_child(trunk)
-	for branch_index in range(4):
+
+	var branch_mesh := CylinderMesh.new()
+	branch_mesh.top_radius = 0.035
+	branch_mesh.bottom_radius = 0.105
+	branch_mesh.height = 1.45
+	branch_mesh.radial_segments = 8
+	for branch_index in range(5):
+		var angle := TAU * float(branch_index) / 5.0 + 0.35
 		var branch := MeshInstance3D.new()
-		var branch_mesh := CylinderMesh.new()
-		branch_mesh.top_radius = 0.045
-		branch_mesh.bottom_radius = 0.095
-		branch_mesh.height = 1.05
-		branch_mesh.radial_segments = 10
 		branch.mesh = branch_mesh
-		branch.position = local_position + Vector3(-0.34 + float(branch_index % 2) * 0.68, (1.65 + float(branch_index / 2) * 0.48) * tree_scale, 0.0)
-		branch.rotation_degrees = Vector3(0.0, float(branch_index) * 83.0, -42.0 if branch_index % 2 == 0 else 42.0)
+		branch.position = local_position + Vector3(cos(angle) * 0.34, (1.72 + float(branch_index % 2) * 0.34) * tree_scale, sin(angle) * 0.28)
+		branch.rotation = Vector3(deg_to_rad(-28.0), -angle, deg_to_rad(-cos(angle) * 48.0))
 		branch.scale = Vector3.ONE * tree_scale
 		branch.material_override = wood
 		parent.add_child(branch)
-	var leaf_mesh := SphereMesh.new()
-	leaf_mesh.radial_segments = 14
-	leaf_mesh.rings = 8
-	leaf_mesh.radius = 0.72
-	leaf_mesh.height = 1.12
-	for leaf_index in range(7):
-		var leaf := MeshInstance3D.new()
-		leaf.mesh = leaf_mesh
-		var angle := TAU * float(leaf_index) / 7.0
-		leaf.position = local_position + Vector3(cos(angle) * 0.72, (2.35 + sin(float(leaf_index) * 1.7) * 0.18) * tree_scale, sin(angle) * 0.48)
-		leaf.scale = Vector3(1.0, 0.72, 0.86) * tree_scale
-		leaf.material_override = foliage
-		parent.add_child(leaf)
+
+	var twig_mesh := CylinderMesh.new()
+	twig_mesh.top_radius = 0.012
+	twig_mesh.bottom_radius = 0.035
+	twig_mesh.height = 0.72
+	twig_mesh.radial_segments = 6
+	var leaf_mesh := CapsuleMesh.new()
+	leaf_mesh.radius = 0.038
+	leaf_mesh.height = 0.31
+	for cluster_index in range(15):
+		var angle := float(cluster_index) * 2.399
+		var ring := 0.48 + float(cluster_index % 4) * 0.19
+		var cluster_center := local_position + Vector3(cos(angle) * ring, (2.35 + sin(float(cluster_index) * 1.31) * 0.42) * tree_scale, sin(angle) * ring * 0.72)
+		var twig := MeshInstance3D.new()
+		twig.mesh = twig_mesh
+		twig.position = cluster_center
+		twig.rotation = Vector3(deg_to_rad(-35.0), -angle, deg_to_rad(cos(angle) * 34.0))
+		twig.scale = Vector3.ONE * tree_scale
+		twig.material_override = wood
+		parent.add_child(twig)
+		for leaf_index in range(3):
+			var leaf := MeshInstance3D.new()
+			leaf.mesh = leaf_mesh
+			var leaf_angle := angle + float(leaf_index) * TAU / 3.0
+			leaf.position = cluster_center + Vector3(cos(leaf_angle) * 0.16, (float(leaf_index) - 1.0) * 0.09, sin(leaf_angle) * 0.12) * tree_scale
+			leaf.rotation = Vector3(deg_to_rad(-18.0 + float(leaf_index) * 17.0), -leaf_angle, deg_to_rad(cos(leaf_angle) * 52.0))
+			leaf.scale = Vector3(0.9, 0.78 + float((cluster_index + leaf_index) % 4) * 0.12, 0.78) * tree_scale
+			leaf.material_override = foliage
+			parent.add_child(leaf)
 
 func _add_dry_shrub(parent: Node3D, local_position: Vector3) -> void:
 	var foliage := _shared_material("foliage")
