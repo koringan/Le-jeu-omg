@@ -1,3 +1,17 @@
+# V15.6 — La Foi et l'arbre de la Révolte (lot 1/4 de la refonte progression)
+- La **Foi** remplace l'effort comme monnaie centrale (même variable de sauvegarde : rien n'est perdu). Chaque mètre gagné en rapporte, ×1,5 en poussée active ; HUD « Foi : X (+Y/s) ».
+- Nouveau module `scripts/progression.gd` : arbre de 19 nœuds (contre 7), un tronc et trois branches. Les 7 anciennes améliorations y sont reprises sous leurs clés d'origine.
+  - Tronc : *Obstination* (500 rangs, +6 % de Foi, ×2 aux rangs 10/25/50/100/200).
+  - Corps (pousser plus fort) : Épaules de titan, Second souffle, Souffle long (endurance max), Élan du damné, Appui ferme (moins de recul sur les raidillons de V15.5), Rage contre les dieux (Sursaut héroïque plus long).
+  - Volonté (générer la Foi) : Prière muette (Foi passive), Chroniqueur, Ferveur (Foi ×, élan > 60 %), Martyr (Foi quand le rocher te reprend du terrain), Témoins (Fidèles qui produisent de la Foi, plus en altitude), Mémoire du rocher (Foi gardée à l'Offrande).
+  - Ingéniosité (pousser plus loin) : Méthode, Taille de pierre, Aides mécaniques, Ruse de Sisyphe, Treuil, Contrepoids.
+- Coûts moins raides (×1,14 pour Obstination, ×1,35 à ×1,6 pour les nœuds limités, ×1,5 pour les anciens nœuds Foi au lieu de ×1,65–1,9). Le premier achat se fait en quelques secondes.
+- Arbre affiché en premier dans le panneau (touche K), avec nœuds reliés par paliers ; les nœuds dont aucun prérequis n'est entamé restent « scellés » en silhouette. Barre latérale : 6 achats rapides.
+- Chronique : chaque achat ajoute une ligne de défi (« Zeus a ri. »).
+- Hors ligne : la Foi suit le multiplicateur d'Obstination et la Foi passive.
+- Le Panthéon, les pactes, les reliques et les spécialisations restent en place pour l'instant : ils deviendront les Fatalités au lot V15.8.
+- Test `tests/progression_test.gd` (règles, achats en scène, sauvegarde, Mémoire du rocher) ajouté à la CI.
+
 # V15.5 — La pente se bat contre toi (lot 1 de la refonte « Ennui des dieux »)
 - Nouveau module `scripts/slope_profile.gd` : chaque zone de 500 m enchaîne replats, pentes et raidillons. Les raidillons durcissent de 15 % par zone (plafond ×3).
 - Recul réel : sur un raidillon, si la force (passive + poussée) ne suffit pas, le rocher redescend. La distance reste le record atteint : le terrain perdu doit être regagné avant de rapporter à nouveau de l'effort.

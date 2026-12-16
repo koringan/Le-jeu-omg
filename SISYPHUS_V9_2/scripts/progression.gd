@@ -1,0 +1,193 @@
+extends RefCounted
+
+# V15.6 — Arbre de la Révolte.
+# Données et règles pures de l'arbre de compétences : coûts, prérequis, effets.
+# main.gd ne fait que lire ces valeurs ; aucune logique de scène ici.
+#
+# Monnaies : "foi" (variable effort de main.gd, gardée pour la compatibilité
+# des sauvegardes), "eclats" (stone_fragments), "savoir" (knowledge, fondu
+# dans la Foi au lot V15.8).
+#
+# Les clés historiques (arms, method, rest, stonework, assistant, winch, scribe)
+# sont conservées telles quelles : les sauvegardes existantes restent valides.
+
+const BRANCHES := [
+	{"key":"trunk", "title":"LE CONDAMNÉ", "detail":"Le refus qui nourrit tout le reste."},
+	{"key":"body", "title":"I — LE CORPS", "detail":"Pousser plus fort."},
+	{"key":"will", "title":"II — LA VOLONTÉ", "detail":"Arracher la Foi aux dieux."},
+	{"key":"craft", "title":"III — L’INGÉNIOSITÉ", "detail":"Pousser plus loin, même sans toi."},
+]
+
+# tier : rangée dans la branche (1 = racine de la branche).
+# requires : {clé: rang minimum} — tous requis pour acheter un rang de plus.
+const NODES := {
+	"obstination": {"branch":"trunk", "tier":0, "name":"Obstination", "icon":"⚑", "max":500, "currency":"foi", "base":15.0, "growth":1.14,
+		"detail":"+6 % de Foi · ×2 aux rangs 10, 25, 50, 100, 200", "requires":{}},
+
+	"arms": {"branch":"body", "tier":1, "name":"Épaules de titan", "icon":"⚒", "max":200, "currency":"foi", "base":25.0, "growth":1.5,
+		"detail":"+0,75 force de poussée active", "requires":{}},
+	"rest": {"branch":"body", "tier":1, "name":"Second souffle", "icon":"♥", "max":200, "currency":"foi", "base":30.0, "growth":1.5,
+		"detail":"+2,5 endurance récupérée / s", "requires":{"arms":1}},
+	"souffle": {"branch":"body", "tier":2, "name":"Souffle long", "icon":"◯", "max":10, "currency":"foi", "base":90.0, "growth":1.45,
+		"detail":"+15 endurance maximale", "requires":{"rest":2}},
+	"elan": {"branch":"body", "tier":2, "name":"Élan du damné", "icon":"»", "max":10, "currency":"foi", "base":120.0, "growth":1.5,
+		"detail":"L’élan monte 15 % plus vite et retombe 10 % moins vite", "requires":{"arms":3}},
+	"appui": {"branch":"body", "tier":3, "name":"Appui ferme", "icon":"▼", "max":5, "currency":"foi", "base":400.0, "growth":1.6,
+		"detail":"−12 % de recul quand le rocher reprend du terrain", "requires":{"souffle":2, "elan":1}},
+	"rage": {"branch":"body", "tier":4, "name":"Rage contre les dieux", "icon":"ϟ", "max":5, "currency":"foi", "base":1500.0, "growth":1.6,
+		"detail":"Poussée héroïque +20 % plus longue, recharge −10 %", "requires":{"appui":2}},
+
+	"priere": {"branch":"will", "tier":1, "name":"Prière muette", "icon":"☉", "max":40, "currency":"foi", "base":40.0, "growth":1.35,
+		"detail":"+0,15 Foi par seconde, même sans pousser", "requires":{"obstination":1}},
+	"scribe": {"branch":"will", "tier":1, "name":"Chroniqueur de la révolte", "icon":"✎", "max":100, "currency":"foi", "base":70.0, "growth":1.6,
+		"detail":"Scribe visible · +0,12 savoir / s", "requires":{}},
+	"ferveur": {"branch":"will", "tier":2, "name":"Ferveur", "icon":"✺", "max":10, "currency":"foi", "base":150.0, "growth":1.5,
+		"detail":"+25 % de Foi par mètre quand l’élan dépasse 60 %", "requires":{"priere":2}},
+	"martyr": {"branch":"will", "tier":3, "name":"Martyr", "icon":"✝", "max":8, "currency":"foi", "base":300.0, "growth":1.5,
+		"detail":"Quand le rocher te reprend du terrain, gagne de la Foi", "requires":{"ferveur":1}},
+	"temoins": {"branch":"will", "tier":3, "name":"Témoins", "icon":"☗", "max":25, "currency":"foi", "base":500.0, "growth":1.35,
+		"detail":"+1 Fidèle : 0,4 Foi / s, plus en altitude", "requires":{"ferveur":2}},
+	"memoire": {"branch":"will", "tier":4, "name":"Mémoire du rocher", "icon":"∞", "max":6, "currency":"foi", "base":2500.0, "growth":1.6,
+		"detail":"Garde 5 % de ta Foi à chaque Offrande", "requires":{"temoins":3, "martyr":1}},
+
+	"method": {"branch":"craft", "tier":1, "name":"Méthode de poussée", "icon":"↗", "max":200, "currency":"foi", "base":35.0, "growth":1.5,
+		"detail":"+0,12 force automatique", "requires":{"obstination":1}},
+	"stonework": {"branch":"craft", "tier":1, "name":"Taille de pierre", "icon":"▦", "max":100, "currency":"eclats", "base":3.0, "growth":1.8,
+		"detail":"Atelier visible · +0,18 force automatique", "requires":{}},
+	"assistant": {"branch":"craft", "tier":2, "name":"Aides mécaniques", "icon":"⚙", "max":100, "currency":"savoir", "base":10.0, "growth":1.7,
+		"detail":"Assistant visible · +0,22 force automatique", "requires":{"stonework":1}},
+	"ruse": {"branch":"craft", "tier":2, "name":"Ruse de Sisyphe", "icon":"◈", "max":10, "currency":"foi", "base":200.0, "growth":1.5,
+		"detail":"+8 % de force automatique", "requires":{"method":3}},
+	"winch": {"branch":"craft", "tier":3, "name":"Treuil de fortune", "icon":"⛓", "max":100, "currency":"eclats", "base":12.0, "growth":1.75,
+		"detail":"Treuil visible · +0,42 force automatique", "requires":{"stonework":2, "assistant":1}},
+	"contrepoids": {"branch":"craft", "tier":4, "name":"Contrepoids", "icon":"⚖", "max":15, "currency":"eclats", "base":25.0, "growth":1.45,
+		"detail":"+0,5 force automatique", "requires":{"winch":2, "ruse":1}},
+}
+
+const CURRENCY_LABELS := {"foi":"Foi", "eclats":"éclats", "savoir":"savoir"}
+
+static func empty_levels() -> Dictionary:
+	var levels := {}
+	for key in NODES.keys():
+		levels[key] = 0
+	return levels
+
+static func node_keys_for(branch: String) -> Array:
+	var keys: Array = []
+	for key in NODES.keys():
+		if str(NODES[key].branch) == branch:
+			keys.append(key)
+	keys.sort_custom(func(a, b): return int(NODES[a].tier) < int(NODES[b].tier))
+	return keys
+
+static func level_of(levels: Dictionary, key: String) -> int:
+	return int(levels.get(key, 0))
+
+static func cost(key: String, level: int) -> float:
+	var node: Dictionary = NODES[key]
+	var raw := float(node.base) * pow(float(node.growth), level)
+	return ceil(raw) if str(node.currency) != "foi" else raw
+
+static func cost_label(key: String, level: int) -> String:
+	var currency := str(NODES[key].currency)
+	return "%s %s" % [format_amount(cost(key, level)), CURRENCY_LABELS[currency]]
+
+static func is_maxed(levels: Dictionary, key: String) -> bool:
+	return level_of(levels, key) >= int(NODES[key].max)
+
+static func lock_reason(levels: Dictionary, key: String) -> String:
+	var requires: Dictionary = NODES[key].requires
+	var missing: Array[String] = []
+	for required_key in requires.keys():
+		if level_of(levels, required_key) < int(requires[required_key]):
+			missing.append("%s rang %d" % [NODES[required_key].name, int(requires[required_key])])
+	if missing.is_empty():
+		return ""
+	return "Prérequis : " + ", ".join(missing)
+
+static func format_amount(value: float) -> String:
+	if value >= 1.0e9: return "%.2f G" % (value / 1.0e9)
+	if value >= 1.0e6: return "%.2f M" % (value / 1.0e6)
+	if value >= 1.0e4: return "%.1f k" % (value / 1.0e3)
+	return "%.0f" % value
+
+# --- Effets -------------------------------------------------------------
+
+# Multiplicateur de Foi gagnée par mètre.
+const OBSTINATION_MILESTONES := [10, 25, 50, 100, 200]
+
+# Multiplicateur global de Foi d'Obstination : +6 %/rang, ×2 à chaque palier.
+static func obstination_multiplier(levels: Dictionary) -> float:
+	var rank := level_of(levels, "obstination")
+	var result := 1.0 + 0.06 * rank
+	for milestone in OBSTINATION_MILESTONES:
+		if rank >= milestone:
+			result *= 2.0
+	return result
+
+static func next_obstination_milestone(levels: Dictionary) -> int:
+	var rank := level_of(levels, "obstination")
+	for milestone in OBSTINATION_MILESTONES:
+		if rank < milestone:
+			return milestone
+	return -1
+
+# Nœud encore « en silhouette » : aucun de ses prérequis n'est entamé.
+static func is_hidden(levels: Dictionary, key: String) -> bool:
+	var requires: Dictionary = NODES[key].requires
+	if requires.is_empty() or level_of(levels, key) > 0:
+		return false
+	for required_key in requires.keys():
+		if level_of(levels, required_key) > 0:
+			return false
+	return true
+
+static func faith_per_meter_multiplier(levels: Dictionary, momentum: float, pushing: bool) -> float:
+	var result := obstination_multiplier(levels)
+	if pushing:
+		result *= 1.5
+	if momentum >= 60.0:
+		result *= 1.0 + 0.25 * level_of(levels, "ferveur")
+	return result
+
+# Foi passive par seconde (Prière muette + Fidèles).
+static func passive_faith_per_second(levels: Dictionary, distance_m: float) -> float:
+	var base := 0.15 * level_of(levels, "priere")
+	base += 0.4 * level_of(levels, "temoins") * (1.0 + distance_m / 2000.0)
+	return base * obstination_multiplier(levels)
+
+static func max_stamina(levels: Dictionary) -> float:
+	return 100.0 + 15.0 * level_of(levels, "souffle")
+
+static func momentum_gain_multiplier(levels: Dictionary) -> float:
+	return 1.0 + 0.15 * level_of(levels, "elan")
+
+static func momentum_decay_multiplier(levels: Dictionary) -> float:
+	return maxf(0.3, 1.0 - 0.10 * level_of(levels, "elan"))
+
+# Part du recul qui s'applique encore (1 = recul complet).
+static func rollback_multiplier(levels: Dictionary) -> float:
+	return maxf(0.2, 1.0 - 0.12 * level_of(levels, "appui"))
+
+static func heroic_duration_multiplier(levels: Dictionary) -> float:
+	return 1.0 + 0.20 * level_of(levels, "rage")
+
+static func heroic_cooldown_multiplier(levels: Dictionary) -> float:
+	return maxf(0.4, 1.0 - 0.10 * level_of(levels, "rage"))
+
+# Foi accordée par Martyr quand le rocher reprend du terrain.
+static func martyr_faith(levels: Dictionary, distance_m: float) -> float:
+	var rank := level_of(levels, "martyr")
+	if rank <= 0:
+		return 0.0
+	return (20.0 + distance_m * 0.03) * rank
+
+static func passive_force_multiplier(levels: Dictionary) -> float:
+	return 1.0 + 0.08 * level_of(levels, "ruse")
+
+static func passive_force_bonus(levels: Dictionary) -> float:
+	return 0.5 * level_of(levels, "contrepoids")
+
+# Part de la Foi conservée à l'Offrande (prestige).
+static func faith_kept_on_prestige(levels: Dictionary) -> float:
+	return minf(0.30, 0.05 * level_of(levels, "memoire"))
