@@ -15,6 +15,7 @@ extends Node3D
 const WORLD_Z_PER_METER := 0.0792208
 const TerrainSurface = preload("res://scripts/terrain_surface.gd")
 const SCANNED_ROCK_SHADER := preload("res://shaders/scanned_rock.gdshader")
+const Vegetation = preload("res://scripts/vegetation.gd")
 const PATH_ALBEDO := preload("res://assets/textures/Ground081_1K-JPG_Color.jpg")
 const PATH_NORMAL := preload("res://assets/textures/Ground081_1K-JPG_NormalGL.jpg")
 const PATH_ROUGHNESS := preload("res://assets/textures/Ground081_1K-JPG_Roughness.jpg")
@@ -1050,6 +1051,75 @@ func _scanned_rock_material(model: String) -> ShaderMaterial:
 	shared_materials[key] = material
 	return material
 
+func _add_chunked_vegetation(rng: RandomNumberGenerator) -> void:
+	# V15.22 : oliviers (ou cyprès, arbres brûlés selon le biome), arbustes et
+	# herbes sèches en cartes de feuillage. Tronçons courts pour que seuls les
+	# abords de la caméra soient dessinés (herbes : 80 m, arbres : 400 m).
+	var tree_meshes: Array[Mesh] = [Vegetation.build_tree(current_zone, 4101 + current_zone * 31), Vegetation.build_tree(current_zone, 7703 + current_zone * 31), Vegetation.build_tree(current_zone, 9907 + current_zone * 31)]
+	var bark := Vegetation.bark_material(current_zone)
+	var leaf := Vegetation.leaf_material(current_zone)
+	for mesh in tree_meshes:
+		mesh.surface_set_material(0, bark)
+		if mesh.get_surface_count() > 1:
+			mesh.surface_set_material(1, leaf)
+	var shrub_mesh := Vegetation.build_shrub(5150 + current_zone)
+	shrub_mesh.surface_set_material(0, leaf)
+	var grass_mesh := Vegetation.build_grass_tuft()
+	grass_mesh.surface_set_material(0, Vegetation.grass_material(current_zone))
+	var palette := Vegetation.palette(current_zone)
+	var chunk_length := 400.0
+	for chunk in range(31):
+		var chunk_start := 80.0 - float(chunk) * chunk_length
+		var per_mesh: Array = [[], [], []]
+		for index in range(12):
+			var side := -1.0 if index % 2 == 0 else 1.0
+			var world_z := chunk_start - rng.randf() * chunk_length
+			var x := side * rng.randf_range(7.0, 30.0)
+			var scale := rng.randf_range(0.85, 1.3)
+			var basis := Basis.IDENTITY.rotated(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * scale)
+			per_mesh[index % 3].append(Transform3D(basis, Vector3(x, _terrain_height_at(x, world_z) - 0.1, world_z)))
+		for m in range(3):
+			_add_vegetation_multimesh(tree_meshes[m], per_mesh[m], "Trees_%02d_%d" % [chunk, m], 260.0, true)
+		var shrubs: Array = []
+		for index in range(30):
+			var side := -1.0 if index % 2 == 0 else 1.0
+			var world_z := chunk_start - rng.randf() * chunk_length
+			var x := side * (5.4 + pow(rng.randf(), 1.5) * 24.0)
+			var basis := Basis.IDENTITY.rotated(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.6, 1.3))
+			shrubs.append(Transform3D(basis, Vector3(x, _terrain_height_at(x, world_z) - 0.05, world_z)))
+		_add_vegetation_multimesh(shrub_mesh, shrubs, "Shrubs_%02d" % chunk, 160.0, false)
+	var grass_chunk := 80.0
+	var grass_per_chunk := int(320.0 * float(palette.grass_density))
+	for chunk in range(int(12000.0 / grass_chunk)):
+		var chunk_start := 80.0 - float(chunk) * grass_chunk
+		var tufts: Array = []
+		for index in range(grass_per_chunk):
+			var side := -1.0 if index % 2 == 0 else 1.0
+			var world_z := chunk_start - rng.randf() * grass_chunk
+			var x := side * (4.7 + pow(rng.randf(), 1.6) * 20.0)
+			var s := rng.randf_range(0.6, 1.35)
+			var basis := Basis.IDENTITY.rotated(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(s, s * rng.randf_range(0.8, 1.3), s))
+			tufts.append(Transform3D(basis, Vector3(x, _terrain_height_at(x, world_z) - 0.04, world_z)))
+		_add_vegetation_multimesh(grass_mesh, tufts, "Grass_%03d" % chunk, 110.0, false)
+
+func _add_vegetation_multimesh(mesh: Mesh, transforms: Array, node_name: String, visible_range: float, shadows: bool) -> void:
+	if transforms.is_empty():
+		return
+	var multimesh := MultiMesh.new()
+	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.mesh = mesh
+	multimesh.instance_count = transforms.size()
+	for i in range(transforms.size()):
+		multimesh.set_instance_transform(i, transforms[i])
+	var instance := MultiMeshInstance3D.new()
+	instance.name = node_name
+	instance.multimesh = multimesh
+	instance.visibility_range_end = visible_range
+	instance.visibility_range_end_margin = 12.0
+	instance.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	environment_dressing_root.add_child(instance)
+
 func _build_olive_canopy_mesh() -> Mesh:
 	# Couronne d'olivier composée de bouquets asymétriques, instanciable en MultiMesh.
 	var surface := SurfaceTool.new()
@@ -1097,31 +1167,6 @@ func _rebuild_environment_dressing() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 713000 + current_zone * 7919
 
-	var trunk_mesh := CylinderMesh.new()
-	trunk_mesh.top_radius = 0.12
-	trunk_mesh.bottom_radius = 0.25
-	trunk_mesh.height = 1.0
-	trunk_mesh.radial_segments = 10
-	var canopy_mesh: Mesh
-	if current_zone == 1:
-		# Cyprès élancés dans les Bois de l'Oubli.
-		var cypress_mesh := CylinderMesh.new()
-		cypress_mesh.top_radius = 0.025
-		cypress_mesh.bottom_radius = 1.0
-		cypress_mesh.height = 2.4
-		cypress_mesh.radial_segments = 9
-		canopy_mesh = cypress_mesh
-	elif current_zone == 2:
-		# Couronnes maigres et brûlées dans les Marches de Cendre.
-		var ash_mesh := CylinderMesh.new()
-		ash_mesh.top_radius = 0.015
-		ash_mesh.bottom_radius = 0.58
-		ash_mesh.height = 1.45
-		ash_mesh.radial_segments = 7
-		canopy_mesh = ash_mesh
-	else:
-		canopy_mesh = _build_olive_canopy_mesh()
-	var shrub_mesh := _build_dry_shrub_mesh()
 	var ruin_mesh := CylinderMesh.new()
 	ruin_mesh.top_radius = 0.12
 	ruin_mesh.bottom_radius = 0.42
@@ -1130,21 +1175,6 @@ func _rebuild_environment_dressing() -> void:
 	var fallen_mesh := BoxMesh.new()
 	fallen_mesh.size = Vector3(1.0, 0.42, 0.72)
 
-	var trunks := MultiMesh.new()
-	trunks.transform_format = MultiMesh.TRANSFORM_3D
-	trunks.use_colors = true
-	trunks.mesh = trunk_mesh
-	trunks.instance_count = 112
-	var canopies := MultiMesh.new()
-	canopies.transform_format = MultiMesh.TRANSFORM_3D
-	canopies.use_colors = true
-	canopies.mesh = canopy_mesh
-	canopies.instance_count = 336
-	var shrubs := MultiMesh.new()
-	shrubs.transform_format = MultiMesh.TRANSFORM_3D
-	shrubs.use_colors = true
-	shrubs.mesh = shrub_mesh
-	shrubs.instance_count = 460
 	var ruins := MultiMesh.new()
 	ruins.transform_format = MultiMesh.TRANSFORM_3D
 	ruins.use_colors = true
@@ -1156,52 +1186,7 @@ func _rebuild_environment_dressing() -> void:
 	fallen.mesh = fallen_mesh
 	fallen.instance_count = 128
 
-	var wood_tint := _palette("wood")
-	var leaf_tint := _palette("foliage")
 	var stone_tint := _palette("ridge_light")
-	for tree_index in range(112):
-		var side := -1.0 if tree_index % 2 == 0 else 1.0
-		var world_z := rng.randf_range(-11850.0, 50.0)
-		var x := side * rng.randf_range(10.0, 29.5)
-		var ground_y := _terrain_height_at(x, world_z)
-		var tree_scale := rng.randf_range(0.98, 1.55) if current_zone == 1 else rng.randf_range(0.78, 1.48)
-		var yaw := rng.randf_range(0.0, TAU)
-		var trunk_basis := Basis.IDENTITY.scaled(Vector3(tree_scale, 2.45 * tree_scale, tree_scale)).rotated(Vector3.UP, yaw)
-		trunks.set_instance_transform(tree_index, Transform3D(trunk_basis, Vector3(x, ground_y + 1.22 * tree_scale, world_z)))
-		var bark_tone := rng.randf_range(0.78, 1.12)
-		trunks.set_instance_color(tree_index, Color(wood_tint.r * bark_tone, wood_tint.g * bark_tone, wood_tint.b * bark_tone, 1.0))
-		for canopy_index in range(3):
-			var instance_index := tree_index * 3 + canopy_index
-			var angle := float(canopy_index) * TAU / 3.0 + yaw
-			var canopy_size := rng.randf_range(0.78, 1.16)
-			var canopy_height := rng.randf_range(2.15, 2.85)
-			if current_zone == 1:
-				canopy_size = 0.82 + float(canopy_index) * 0.12
-				canopy_height = 1.9 + float(canopy_index) * 0.62
-			elif current_zone == 2:
-				canopy_size = rng.randf_range(0.38, 0.58)
-				canopy_height = 2.35 + float(canopy_index) * 0.52
-			elif current_zone == 3:
-				canopy_size = rng.randf_range(0.72, 1.0)
-				canopy_height = 2.35 + float(canopy_index) * 0.18
-			var canopy_scale := canopy_size * tree_scale
-			var offset := Vector3(cos(angle) * 0.48, canopy_height * tree_scale, sin(angle) * 0.42)
-			var canopy_basis := Basis.IDENTITY.scaled(Vector3(1.0, 0.82, 0.92) * canopy_scale).rotated(Vector3.UP, yaw)
-			canopies.set_instance_transform(instance_index, Transform3D(canopy_basis, Vector3(x, ground_y, world_z) + offset))
-			var leaf_tone := rng.randf_range(0.72, 1.18)
-			canopies.set_instance_color(instance_index, Color(leaf_tint.r * leaf_tone, leaf_tint.g * leaf_tone, leaf_tint.b * leaf_tone, 1.0))
-
-	for index in range(shrubs.instance_count):
-		var side := -1.0 if index % 2 == 0 else 1.0
-		var world_z := rng.randf_range(-11900.0, 80.0)
-		var x := side * rng.randf_range(7.8, 33.5)
-		var ground_y := _terrain_height_at(x, world_z)
-		var scale := Vector3(rng.randf_range(0.42, 1.05), rng.randf_range(0.38, 0.78), rng.randf_range(0.42, 1.0))
-		var basis := Basis.IDENTITY.scaled(scale).rotated(Vector3.UP, rng.randf_range(0.0, TAU))
-		shrubs.set_instance_transform(index, Transform3D(basis, Vector3(x, ground_y + 0.28 * scale.y, world_z)))
-		var tone := rng.randf_range(0.68, 1.2)
-		shrubs.set_instance_color(index, Color(leaf_tint.r * tone, leaf_tint.g * tone, leaf_tint.b * tone, 1.0))
-
 	for index in range(ruins.instance_count):
 		var side := -1.0 if index % 2 == 0 else 1.0
 		var world_z := rng.randf_range(-11800.0, 0.0)
@@ -1226,9 +1211,6 @@ func _rebuild_environment_dressing() -> void:
 		fallen.set_instance_color(index, Color(stone_tint.r * tone, stone_tint.g * tone, stone_tint.b * tone, 1.0))
 
 	for entry in [
-		{"multi":trunks, "name":"AncientTreeTrunks", "material":_shared_material("wood"), "shadow":true},
-		{"multi":canopies, "name":"OliveCanopies", "material":_shared_material("foliage"), "shadow":false},
-		{"multi":shrubs, "name":"DrySlopeShrubs", "material":_shared_material("foliage"), "shadow":false},
 		{"multi":ruins, "name":"BrokenHilltopSteles", "material":_shared_material("stone"), "shadow":true},
 		{"multi":fallen, "name":"ScatteredRuinBlocks", "material":_shared_material("ridge_light"), "shadow":false}
 	]:
@@ -1241,6 +1223,8 @@ func _rebuild_environment_dressing() -> void:
 		dressing_material.vertex_color_use_as_albedo = true
 		instance.material_override = dressing_material
 		environment_dressing_root.add_child(instance)
+
+	_add_chunked_vegetation(rng)
 
 	# Temples en ruine : de vrais points focaux architecturaux, pas seulement des stèles.
 	for temple_index in range(6):
@@ -1552,94 +1536,31 @@ func _add_brazier(parent: Node3D, local_position: Vector3) -> void:
 	_add_omni_glow(parent, local_position + Vector3(0.0, 0.95, 0.0), _palette("flame"), 0.48, 5.5)
 
 func _add_olive_tree(parent: Node3D, local_position: Vector3, tree_scale: float) -> void:
-	# Silhouette d'olivier méditerranéen : tronc noueux, charpentières ouvertes,
-	# rameaux fins et feuilles étroites plutôt que des sphères de feuillage.
-	var wood := _shared_material("wood")
-	var foliage := _shared_material("foliage")
-	var trunk := MeshInstance3D.new()
-	var trunk_mesh := CylinderMesh.new()
-	trunk_mesh.top_radius = 0.12
-	trunk_mesh.bottom_radius = 0.31
-	trunk_mesh.height = 2.85
-	trunk_mesh.radial_segments = 11
-	trunk_mesh.rings = 4
-	trunk.mesh = trunk_mesh
-	trunk.position = local_position + Vector3(0.0, 1.38 * tree_scale, 0.0)
-	trunk.rotation = Vector3(deg_to_rad(-5.0), 0.0, deg_to_rad(9.0))
-	trunk.scale = Vector3.ONE * tree_scale
-	trunk.material_override = wood
-	parent.add_child(trunk)
-
-	var branch_mesh := CylinderMesh.new()
-	branch_mesh.top_radius = 0.035
-	branch_mesh.bottom_radius = 0.105
-	branch_mesh.height = 1.45
-	branch_mesh.radial_segments = 8
-	for branch_index in range(5):
-		var angle := TAU * float(branch_index) / 5.0 + 0.35
-		var branch := MeshInstance3D.new()
-		branch.mesh = branch_mesh
-		branch.position = local_position + Vector3(cos(angle) * 0.34, (1.72 + float(branch_index % 2) * 0.34) * tree_scale, sin(angle) * 0.28)
-		branch.rotation = Vector3(deg_to_rad(-28.0), -angle, deg_to_rad(-cos(angle) * 48.0))
-		branch.scale = Vector3.ONE * tree_scale
-		branch.material_override = wood
-		parent.add_child(branch)
-
-	var twig_mesh := CylinderMesh.new()
-	twig_mesh.top_radius = 0.012
-	twig_mesh.bottom_radius = 0.035
-	twig_mesh.height = 0.72
-	twig_mesh.radial_segments = 6
-	var leaf_mesh := CapsuleMesh.new()
-	leaf_mesh.radius = 0.038
-	leaf_mesh.height = 0.31
-	for cluster_index in range(15):
-		var angle := float(cluster_index) * 2.399
-		var ring := 0.48 + float(cluster_index % 4) * 0.19
-		var cluster_center := local_position + Vector3(cos(angle) * ring, (2.35 + sin(float(cluster_index) * 1.31) * 0.42) * tree_scale, sin(angle) * ring * 0.72)
-		var twig := MeshInstance3D.new()
-		twig.mesh = twig_mesh
-		twig.position = cluster_center
-		twig.rotation = Vector3(deg_to_rad(-35.0), -angle, deg_to_rad(cos(angle) * 34.0))
-		twig.scale = Vector3.ONE * tree_scale
-		twig.material_override = wood
-		parent.add_child(twig)
-		for leaf_index in range(3):
-			var leaf := MeshInstance3D.new()
-			leaf.mesh = leaf_mesh
-			var leaf_angle := angle + float(leaf_index) * TAU / 3.0
-			leaf.position = cluster_center + Vector3(cos(leaf_angle) * 0.16, (float(leaf_index) - 1.0) * 0.09, sin(leaf_angle) * 0.12) * tree_scale
-			leaf.rotation = Vector3(deg_to_rad(-18.0 + float(leaf_index) * 17.0), -leaf_angle, deg_to_rad(cos(leaf_angle) * 52.0))
-			leaf.scale = Vector3(0.9, 0.78 + float((cluster_index + leaf_index) % 4) * 0.12, 0.78) * tree_scale
-			leaf.material_override = foliage
-			parent.add_child(leaf)
+	# V15.22 : même olivier noueux à feuillage découpé que la végétation instanciée.
+	var key := "landmark_tree"
+	if not shared_materials.has(key):
+		var mesh := Vegetation.build_tree(current_zone, 1201 + current_zone * 31)
+		mesh.surface_set_material(0, Vegetation.bark_material(current_zone))
+		if mesh.get_surface_count() > 1:
+			mesh.surface_set_material(1, Vegetation.leaf_material(current_zone))
+		shared_materials[key] = mesh
+	var tree := MeshInstance3D.new()
+	tree.mesh = shared_materials[key]
+	tree.position = local_position
+	tree.rotation.y = local_position.x * 1.7
+	tree.scale = Vector3.ONE * tree_scale * 1.15
+	parent.add_child(tree)
 
 func _add_dry_shrub(parent: Node3D, local_position: Vector3) -> void:
-	var foliage := _shared_material("foliage")
-	var wood := _shared_material("wood")
-	for branch_index in range(5):
-		var branch := MeshInstance3D.new()
-		var branch_mesh := CylinderMesh.new()
-		branch_mesh.top_radius = 0.015
-		branch_mesh.bottom_radius = 0.055
-		branch_mesh.height = 0.72 + float(branch_index % 3) * 0.12
-		branch_mesh.radial_segments = 8
-		branch.mesh = branch_mesh
-		branch.position = local_position + Vector3(cos(float(branch_index) * TAU / 5.0) * 0.22, 0.28, sin(float(branch_index) * TAU / 5.0) * 0.22)
-		branch.rotation.z = deg_to_rad(-22.0 + float(branch_index) * 9.0)
-		branch.material_override = wood
-		parent.add_child(branch)
-		var leaf := MeshInstance3D.new()
-		var leaf_mesh := SphereMesh.new()
-		leaf_mesh.radial_segments = 10
-		leaf_mesh.rings = 6
-		leaf_mesh.radius = 0.25
-		leaf_mesh.height = 0.46
-		leaf.mesh = leaf_mesh
-		leaf.position = branch.position + Vector3(0.0, 0.42, 0.0)
-		leaf.scale = Vector3(1.0, 0.65, 0.85)
-		leaf.material_override = foliage
-		parent.add_child(leaf)
+	var key := "landmark_shrub"
+	if not shared_materials.has(key):
+		var mesh := Vegetation.build_shrub(611 + current_zone)
+		mesh.surface_set_material(0, Vegetation.leaf_material(current_zone))
+		shared_materials[key] = mesh
+	var shrub := MeshInstance3D.new()
+	shrub.mesh = shared_materials[key]
+	shrub.position = local_position
+	parent.add_child(shrub)
 
 func _add_landmark(index: int) -> void:
 	var root := Node3D.new()

@@ -1,3 +1,10 @@
+# V15.22 — Végétation : oliviers, cyprès, arbustes et herbes sèches (lot visuel 4)
+- Nouveau module `scripts/vegetation.gd` : oliviers noueux (tronc penché, 3–4 charpentières, bouquets de feuilles en cartes découpées), cyprès en colonne aux Bois de l'Oubli, arbres brûlés sans feuilles aux Marches de Cendre, oliviers clairsemés et argentés au Seuil des Dieux. Écorce photo ambientCG Bark015 (CC0).
+- Nouveau `shaders/foliage.gdshader` : alpha découpé (compatible Compatibility), balancement au vent, translucidité en contre-jour, teinte par biome.
+- Herbes sèches en touffes (3 cartes croisées) : 320 par tronçon de 80 m au Sentier, moins denses en altitude et dans les cendres ; dessinées jusqu'à 110 m.
+- Arbres (12 par tronçon de 400 m, 3 variantes) et arbustes (30) remplacent les sphères de feuillage et les cylindres ; les oliviers des repères utilisent le même maillage.
+- Textures de feuilles et d'herbes générées par `tools/generate_foliage_textures.py` (reproductibles).
+
 # V15.21 — Tutoriel lisible en entier
 - Vérification à l'image après V15.19 : le rocher de Sisyphe est bien opaque. Le joueur simulé fait 10 sommets et bat les 4 gardiens en 22 minutes, sans blocage.
 - Le panneau « Premiers pas » débordait sous l'écran en 1600×900 : le bouton « Compris » était invisible. Le panneau est maintenant centré selon sa hauteur réelle, plus large, et son texte est resserré.
