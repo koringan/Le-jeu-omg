@@ -1,3 +1,10 @@
+# V15.30 — Kit de pierre taillée, plus aucune primitive nue (DA « Une journée d'Hellade », lot 3)
+- Nouveau `scripts/ruins_kit.gd` : blocs aux arêtes arrondies et usées, fûts de colonnes cannelés avec entasis (intacts ou brisés), tambours, piliers et obélisques à arêtes adoucies, stèles à sommet arrondi, vasques de brasero. Les maillages sont partagés par dimensions.
+- Tout le décor de la montagne passe par ce kit à chaque zone : murets, dalles, marches, bordures, portes monumentales, repères, colonnes, ruines dispersées, braseros. Chaque pièce garde ses dimensions : la mise en scène ne bouge pas, seules les formes changent.
+- Les fûts coniques des « stèles de colline » deviennent des colonnes brisées. Les sphères lumineuses posées comme flammes ou reliques sont retirées ; la coulée de lave devient une nappe basse.
+- Nouveau test `tests/primitive_audit_test.gd`, lancé en CI : il échoue si une boîte, un cylindre, une sphère ou une capsule Godot nue est visible à moins de 50 m du rocher.
+- Sauvegardes inchangées.
+
 # V15.29 — La vallée s'ouvre, le rocher domine (DA « Une journée d'Hellade », lots 2 et 4)
 - Côté gauche, le chemin longe désormais le flanc de la montagne : après un petit talus, le terrain plonge de 46 m vers une vallée d'oliviers en terrasses, puis remonte au loin. Les chaînes peintes dans le ciel apparaissent derrière, comme sur l'image de référence. Côté droit, la paroi calcaire est plus haute (≈ 11 m) et plus franche.
 - Terrain deux fois plus fin le long du chemin (un rang de sommets tous les 12 m au lieu de 24) : fini les grands pans lisses.

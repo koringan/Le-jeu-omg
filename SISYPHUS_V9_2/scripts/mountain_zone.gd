@@ -16,6 +16,7 @@ const WORLD_Z_PER_METER := 0.0792208
 const TerrainSurface = preload("res://scripts/terrain_surface.gd")
 const SCANNED_ROCK_SHADER := preload("res://shaders/scanned_rock.gdshader")
 const Vegetation = preload("res://scripts/vegetation.gd")
+const RuinsKit = preload("res://scripts/ruins_kit.gd")
 const PATH_ALBEDO := preload("res://assets/textures/Ground081_1K-JPG_Color.jpg")
 const PATH_NORMAL := preload("res://assets/textures/Ground081_1K-JPG_NormalGL.jpg")
 const PATH_ROUGHNESS := preload("res://assets/textures/Ground081_1K-JPG_Roughness.jpg")
@@ -76,6 +77,7 @@ func build(_parent: Node) -> void:
 	ramp_body.add_child(ramp_collision)
 	add_child(ramp_body)
 	_build_path_details(path)
+	_carve_primitives(path_detail_root)
 	var mountain := MeshInstance3D.new()
 	var mountain_mesh := BoxMesh.new()
 	# Masse rocheuse profonde : son plateau supérieur reste sous la surface
@@ -141,6 +143,40 @@ func reset_landmarks(player_z: float) -> void:
 		ridge.position.z = reset_z
 		ridge.position.y = _ridge_base_y(ridge.position.x, reset_z)
 
+# V15.30 — DA « Une journée d'Hellade », lot 3 : chaque boîte, cylindre ou cône
+# du décor devient une pièce taillée du kit (scripts/ruins_kit.gd) aux mêmes
+# dimensions : arêtes usées, fûts cannelés, stèles. Les sphères lumineuses
+# posées comme « flammes » ou « reliques » sont retirées ; une sphère aplatie
+# (coulée de lave) devient une nappe basse.
+func _carve_primitives(node: Node) -> void:
+	for child in node.get_children():
+		_carve_primitives(child)
+	if node is MeshInstance3D and (node as MeshInstance3D).mesh is PrimitiveMesh:
+		var instance := node as MeshInstance3D
+		var primitive := instance.mesh as PrimitiveMesh
+		if instance.material_override == null and primitive.material != null:
+			instance.material_override = primitive.material
+		if primitive is SphereMesh:
+			var sphere := primitive as SphereMesh
+			if sphere.height < sphere.radius * 0.8:
+				instance.mesh = RuinsKit.drum(sphere.height, sphere.radius, sphere.radius * 0.85, false)
+			else:
+				instance.visible = false
+			return
+		var carved := RuinsKit.replace_primitive(primitive, instance.get_index())
+		if carved != null:
+			instance.mesh = carved
+	elif node is MultiMeshInstance3D and (node as MultiMeshInstance3D).multimesh != null:
+		var multi := node as MultiMeshInstance3D
+		var primitive := multi.multimesh.mesh as PrimitiveMesh
+		if primitive == null:
+			return
+		if multi.material_override == null and primitive.material != null:
+			multi.material_override = primitive.material
+		var carved := RuinsKit.replace_primitive(primitive, 1)
+		if carved != null:
+			multi.multimesh.mesh = carved
+
 func _ridge_base_y(x: float, world_z: float) -> float:
 	if x < 0.0:
 		return _terrain_height_at(x, world_z) - 4.0
@@ -204,6 +240,10 @@ func set_zone(index: int) -> void:
 	_rebuild_slope_rocks()
 	_rebuild_environment_dressing()
 	_rebuild_road_details()
+	# V15.30 : plus aucune primitive nue dans le décor (DA, lot 3).
+	for root in [landmark_root, distant_ridge_root, environment_dressing_root, road_detail_root, path_detail_root]:
+		if is_instance_valid(root):
+			_carve_primitives(root)
 	print("Zone atteinte : ", z.name, " — ", z.detail)
 
 
@@ -1214,11 +1254,8 @@ func _rebuild_environment_dressing() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 713000 + current_zone * 7919
 
-	var ruin_mesh := CylinderMesh.new()
-	ruin_mesh.top_radius = 0.12
-	ruin_mesh.bottom_radius = 0.42
-	ruin_mesh.height = 1.0
-	ruin_mesh.radial_segments = 8
+	# V15.30 : fûts de colonnes brisés (kit de pierre) au lieu de cônes.
+	var ruin_mesh := RuinsKit.column(1.0, 0.42, 0.37, 0.9, 3)
 	var fallen_mesh := BoxMesh.new()
 	fallen_mesh.size = Vector3(1.0, 0.42, 0.72)
 
@@ -1548,12 +1585,7 @@ func _add_brazier(parent: Node3D, local_position: Vector3) -> void:
 	pedestal.material_override = dark_stone
 	parent.add_child(pedestal)
 	var bowl := MeshInstance3D.new()
-	var bowl_mesh := CylinderMesh.new()
-	bowl_mesh.top_radius = 0.34
-	bowl_mesh.bottom_radius = 0.19
-	bowl_mesh.height = 0.24
-	bowl_mesh.radial_segments = 12
-	bowl.mesh = bowl_mesh
+	bowl.mesh = RuinsKit.bowl(0.36, 0.19, 0.26)
 	bowl.position = local_position + Vector3(0.0, 0.72, 0.0)
 	bowl.material_override = bronze
 	parent.add_child(bowl)
