@@ -1,3 +1,10 @@
+# V15.17 — Vérification de la progression : forge du joueur simulé, nœuds plus profonds, cales replantées, panneau déplacé
+- Joueur simulé (`tests/playtest_bot.gd`) : il n'utilisait jamais la Forge (noms d'emplacements erronés). Il forge maintenant, porte une amulette, bâtit l'autel et le treuil de réserve, et pose des cales sur les raidillons. Journal des sommets enrichi (Révolte disponible/totale, Fatalités, outils, cales).
+- Arbre : les nœuds limités plafonnaient tous vers 10 min de jeu parfait, et la Foi n'avait plus d'usage. Rangs maximaux relevés : Souffle long 25, Élan du damné 20, Appui ferme 7, Rage 6, Prière muette 100, Ferveur 25, Martyr 20, Témoins 60, Ruse de Sisyphe 30, Contrepoids 40.
+- Cales : une fois les 12 posées, en poser une nouvelle plus haut arrache la plus basse (auparavant, plus aucune cale utile après le 7e sommet).
+- Interface : le panneau Progression passe dans la colonne de droite, sous les serments. Le panneau de statistiques, qui grandit avec le HUD de V15.15, le recouvrait.
+- Joueur simulé, 40 min de jeu parfait : 14 sommets, 317 Révolte gagnée, aucun blocage.
+
 # V15.16 — Ciel HDRI et textures photo (lot visuel 2)
 - Ciel réel : HDRI Poly Haven « Kiara 7 Late-Afternoon » (CC0) via `shaders/hdri_sky.gdshader`. Le panorama tourne pour que son soleil reste aligné sur la lumière du jeu, puis il est teinté et désaturé par biome. L'éclairage ambiant et les reflets viennent désormais du ciel (60 %), mêlés à la couleur du biome.
 - Soleil bas devant le joueur (20°) : contre-jour doré et ombres longues, comme sur l'image de référence.

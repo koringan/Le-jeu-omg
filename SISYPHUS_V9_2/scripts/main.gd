@@ -2007,11 +2007,17 @@ func _build_ui() -> void:
 	pause_button.pressed.connect(_toggle_pause)
 	ui_root.add_child(pause_button)
 	var upgrades := PanelContainer.new()
-	upgrades.position = Vector2(18, 420)
+	# Colonne de droite, sous le panneau des serments : le panneau de gauche
+	# (statistiques) grandit avec le HUD qui se dévoile et ne doit plus être recouvert.
+	upgrades.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	upgrades.offset_left = -342.0
+	upgrades.offset_right = -18.0
+	upgrades.offset_top = 250.0
+	upgrades.offset_bottom = 840.0
 	upgrades.custom_minimum_size = Vector2(310, 350)
 	ui_root.add_child(upgrades)
 	var upgrade_scroll := ScrollContainer.new()
-	upgrade_scroll.custom_minimum_size = Vector2(300, 340)
+	upgrade_scroll.custom_minimum_size = Vector2(300, 560)
 	upgrade_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	upgrades.add_child(upgrade_scroll)
 	upgrade_panel = VBoxContainer.new()
@@ -3080,11 +3086,19 @@ func _construction_spot_reason() -> String:
 	return ""
 
 func _place_cale() -> void:
-	if game_paused or _construction_spot_reason() != "" or construction_state.cales.size() >= Constructions.MAX_CALES:
+	if game_paused or _construction_spot_reason() != "":
 		return
 	var here := climb_position_m()
-	if Constructions.has_cale_near(construction_state, here) or not _pay(Constructions.CALE_COST):
+	if Constructions.has_cale_near(construction_state, here):
 		return
+	var full: bool = construction_state.cales.size() >= Constructions.MAX_CALES
+	var lowest := Constructions.lowest_cale_index(construction_state)
+	if full and (lowest < 0 or float(construction_state.cales[lowest]) >= here):
+		return
+	if not _pay(Constructions.CALE_COST):
+		return
+	if full:
+		construction_state.cales.remove_at(lowest)
 	construction_state.cales.append(here)
 	construction_state.cales.sort()
 	chronicle_entries.append("%.0f m — Une cale plantée dans la pente. Le rocher ne redescendra plus sous ce point." % here)
@@ -3150,7 +3164,9 @@ func _refresh_constructions_ui() -> void:
 		match key:
 			"cale", "quick_cale":
 				button.text = texts["cale"] + ("" if spot == "" else "\n" + spot)
-				button.disabled = spot != "" or not affordable_cale or construction_state.cales.size() >= Constructions.MAX_CALES
+				if construction_state.cales.size() >= Constructions.MAX_CALES and spot == "":
+					button.text += "\nToutes posées : la plus basse sera replantée ici"
+				button.disabled = spot != "" or not affordable_cale
 			"marches":
 				button.text = texts["marches"] + ("" if spot == "" else "\n" + spot)
 				button.disabled = spot != "" or not affordable_marche or construction_state.marches.size() >= Constructions.MAX_MARCHES

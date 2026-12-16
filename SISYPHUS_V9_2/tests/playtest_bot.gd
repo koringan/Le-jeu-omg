@@ -79,8 +79,15 @@ func _process(delta: float) -> bool:
 					best_cost = c; best_key = key
 			if best_key == "": break
 			game._buy_upgrade(best_key)
-		for slot in ["hands", "feet", "lever", "harness"]:
+		for slot in ["mains", "pieds", "levier", "harnais"]:
 			game._forge_tool(slot)
+		if game.amulet == "":
+			game._choose_amulet("olivier")
+		# Montagne aménagée : autel et réserve, puis une cale sur chaque raidillon.
+		for work in ["altar", "reserve"]:
+			game._construction_action(work)
+		if game.ascent_phase == "climb" and game.current_slope_kind == "raidillon":
+			game._place_cale()
 		for god in ["zeus", "hera", "hades", "hermes", "thanatos"]:
 			game._break_fate(god)
 	if game.guardian_trials_claimed.size() != last_claimed:
@@ -88,7 +95,7 @@ func _process(delta: float) -> bool:
 		print("GUARDIAN DEFEATED %s at t=%d" % [str(game.guardian_trials_claimed), t])
 	if game.summit_count != last_summits:
 		last_summits = game.summit_count
-		print("SUMMIT %d at t=%d (record %.0f, revolt %d)" % [last_summits, t, game.distance_m, game.revolt])
+		print("SUMMIT %d at t=%d (record %.0f, revolt %d/%d, fates %s, tools %s, cales %d)" % [last_summits, t, game.distance_m, game.revolt - game.revolt_spent, game.revolt, str(game.fate_ranks), str(game.tools), game.construction_state.cales.size()])
 	print_t += delta
 	if print_t >= 300.0:
 		print_t = 0.0

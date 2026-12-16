@@ -48,6 +48,16 @@ static func cale_below(state: Dictionary, position_m: float) -> float:
 			best = float(cale)
 	return best
 
+# Toutes les cales posées : la plus basse est arrachée pour être replantée plus haut.
+static func lowest_cale_index(state: Dictionary) -> int:
+	var index := -1
+	var lowest := INF
+	for i in range(state.cales.size()):
+		if float(state.cales[i]) < lowest:
+			lowest = float(state.cales[i])
+			index = i
+	return index
+
 static func has_cale_near(state: Dictionary, position_m: float) -> bool:
 	for cale in state.cales:
 		if absf(float(cale) - position_m) < 5.0:
