@@ -81,6 +81,11 @@ func _build_head_pivot() -> void:
 	var sisyphus: Node3D = host.sisyphus
 	if not is_instance_valid(sisyphus):
 		return
+	# V15.24 : le modèle articulé fournit son pivot de cou (suit le buste).
+	var anchor := sisyphus.find_child("HeadAnchor", true, false) as Node3D
+	if anchor:
+		head_pivot = anchor
+		return
 	head_pivot = Node3D.new()
 	head_pivot.name = "HeadPivot"
 	head_pivot.position = Vector3(0.0, 1.68, -0.02)

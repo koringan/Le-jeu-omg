@@ -142,28 +142,43 @@ static func apply_visuals(root: Node3D, arms: Array, legs: Array, tools: Diction
 			var gauntlet := MeshInstance3D.new()
 			gauntlet.name = "ForgeGauntlet"
 			var mesh := CylinderMesh.new()
-			mesh.top_radius = 0.145
-			mesh.bottom_radius = 0.15 + 0.01 * mains
-			mesh.height = 0.22 + 0.04 * mains
+			# V15.24 : le bras part de l'épaule vers l'avant (-Z) ; brassard sur le biceps.
+			mesh.top_radius = 0.066
+			mesh.bottom_radius = 0.07 + 0.005 * mains
+			mesh.height = 0.12 + 0.025 * mains
 			gauntlet.mesh = mesh
-			gauntlet.position = Vector3(0.0, -0.3, 0.0)
+			gauntlet.position = Vector3(0.0, 0.0, -0.2)
+			gauntlet.rotation_degrees.x = 90.0
 			gauntlet.material_override = _mat(SLOTS.mains.colors[mains], metal_tiers[mains])
 			arm.add_child(gauntlet)
 	var pieds := tier_of(tools, "pieds")
 	for leg in legs:
 		_clear(leg, "ForgeGreave")
+		if is_instance_valid(leg):
+			_clear(leg.get_node_or_null("Knee"), "ForgeGreave")
 		if pieds > 0 and is_instance_valid(leg):
 			var greave := MeshInstance3D.new()
 			greave.name = "ForgeGreave"
 			var mesh := CylinderMesh.new()
-			mesh.top_radius = 0.17
-			mesh.bottom_radius = 0.18
-			mesh.height = 0.16 + 0.07 * pieds
+			mesh.top_radius = 0.075
+			mesh.bottom_radius = 0.06
+			mesh.height = 0.1 + 0.05 * pieds
 			greave.mesh = mesh
-			greave.position = Vector3(0.0, -0.22, 0.0)
+			greave.position = Vector3(0.0, -0.2, 0.0)
 			greave.material_override = _mat(SLOTS.pieds.colors[pieds], metal_tiers[pieds])
-			leg.add_child(greave)
+			# Jambière sur le tibia (sous le genou) quand le modèle en a un.
+			var knee: Node = leg.get_node_or_null("Knee")
+			if knee:
+				knee.add_child(greave)
+			else:
+				leg.add_child(greave)
+	# Levier et harnais suivent le buste (pivot BodyCompensation) quand il existe.
+	var torso: Node3D = root.find_child("BodyCompensation", true, false) as Node3D
+	var on_torso := torso != null
+	if torso == null:
+		torso = root
 	_clear(root, "ForgeLever")
+	_clear(torso, "ForgeLever")
 	var levier := tier_of(tools, "levier")
 	if levier > 0:
 		var lever := MeshInstance3D.new()
@@ -174,7 +189,7 @@ static func apply_visuals(root: Node3D, arms: Array, legs: Array, tools: Diction
 		mesh.height = 1.3 + 0.15 * levier
 		lever.mesh = mesh
 		# Porté en travers du dos.
-		lever.position = Vector3(0.0, 1.35, 0.32)
+		lever.position = Vector3(0.0, 0.36, 0.17) if on_torso else Vector3(0.0, 1.35, 0.32)
 		lever.rotation_degrees = Vector3(0.0, 0.0, 58.0)
 		var lever_mat := _mat(SLOTS.levier.colors[levier], metal_tiers[levier])
 		if levier == MAX_TIER:
@@ -182,8 +197,9 @@ static func apply_visuals(root: Node3D, arms: Array, legs: Array, tools: Diction
 			lever_mat.emission = Color("ff9a3c")
 			lever_mat.emission_energy_multiplier = 0.8
 		lever.material_override = lever_mat
-		root.add_child(lever)
+		torso.add_child(lever)
 	_clear(root, "ForgeHarness")
+	_clear(torso, "ForgeHarness")
 	var harnais := tier_of(tools, "harnais")
 	if harnais > 0:
 		var harness := Node3D.new()
@@ -192,10 +208,10 @@ static func apply_visuals(root: Node3D, arms: Array, legs: Array, tools: Diction
 		for side in [-1.0, 1.0]:
 			var strap := MeshInstance3D.new()
 			var mesh := BoxMesh.new()
-			mesh.size = Vector3(0.09 + 0.015 * harnais, 0.95, 0.7)
+			mesh.size = Vector3(0.045 + 0.01 * harnais, 0.6, 0.3) if on_torso else Vector3(0.09 + 0.015 * harnais, 0.95, 0.7)
 			strap.mesh = mesh
-			strap.position = Vector3(side * 0.2, 1.3, -0.05)
+			strap.position = Vector3(side * 0.12, 0.32, 0.0) if on_torso else Vector3(side * 0.2, 1.3, -0.05)
 			strap.rotation_degrees = Vector3(0.0, 0.0, side * 14.0)
 			strap.material_override = strap_mat
 			harness.add_child(strap)
-		root.add_child(harness)
+		torso.add_child(harness)

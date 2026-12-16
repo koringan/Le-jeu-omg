@@ -30,6 +30,7 @@ extends Node3D
 
 const SAVE_PATH := "user://sisyphus_save.json"
 const MountainZone = preload("res://scripts/mountain_zone.gd")
+const SisyphusModel = preload("res://scripts/sisyphus_model.gd")
 const TerrainSurface = preload("res://scripts/terrain_surface.gd")
 const EventManager = preload("res://scripts/event_manager.gd")
 const PushFeedback = preload("res://scripts/push_feedback.gd")
@@ -1007,310 +1008,9 @@ func _play_sfx(stream: AudioStreamWAV) -> void:
 	sfx_player.play()
 
 func _build_sisyphus() -> void:
-	sisyphus = Node3D.new()
+	# V15.24 : corps articulé en volumes lissés (scripts/sisyphus_model.gd).
+	SisyphusModel.build(self)
 	sisyphus.position = Vector3(-1.25, 0.6, 1.0)
-	add_child(sisyphus)
-	var body_mat := _material(Color("9a6948"))
-	var cloth_mat := _material(Color("b7a17b"))
-	var skin_mat := _material(Color("c99a72"))
-	sisyphus_body = MeshInstance3D.new()
-	var body_mesh := CylinderMesh.new()
-	body_mesh.top_radius = 0.34
-	body_mesh.bottom_radius = 0.47
-	body_mesh.height = 1.48
-	body_mesh.radial_segments = 9
-	body_mesh.rings = 2
-	sisyphus_body.scale = Vector3(0.9, 1.0, 0.82)
-	sisyphus_body.mesh = body_mesh
-	sisyphus_body.position.y = 0.98
-	sisyphus_body.material_override = cloth_mat
-	sisyphus.add_child(sisyphus_body)
-	# A separate flared lower tunic gives the body a readable ancient Greek silhouette.
-	var skirt := MeshInstance3D.new()
-	var skirt_mesh := CylinderMesh.new()
-	skirt_mesh.top_radius = 0.34
-	skirt_mesh.bottom_radius = 0.51
-	skirt_mesh.height = 0.54
-	skirt_mesh.radial_segments = 9
-	skirt_mesh.rings = 1
-	skirt.mesh = skirt_mesh
-	skirt.position.y = 0.43
-	skirt.scale = Vector3(0.9, 1.0, 0.82)
-	skirt.material_override = _material(Color("a88e68"))
-	sisyphus.add_child(skirt)
-	var pleat_mat := _material(Color("80684f"))
-	for pleat_index in range(5):
-		var pleat := MeshInstance3D.new()
-		var pleat_mesh := BoxMesh.new()
-		pleat_mesh.size = Vector3(0.035, 0.37, 0.025)
-		pleat.mesh = pleat_mesh
-		var pleat_x := -0.25 + float(pleat_index) * 0.125
-		pleat.position = Vector3(pleat_x, 0.43, -0.414 + absf(pleat_x) * 0.12)
-		pleat.rotation.z = deg_to_rad(pleat_x * 24.0)
-		pleat.material_override = pleat_mat
-		sisyphus.add_child(pleat)
-	var head := MeshInstance3D.new()
-	var head_mesh := SphereMesh.new()
-	head_mesh.radius = 0.29
-	head_mesh.height = 0.58
-	head.mesh = head_mesh
-	head.position = Vector3(0.0, 1.95, -0.02)
-	head.material_override = skin_mat
-	sisyphus.add_child(head)
-	var hair := MeshInstance3D.new()
-	var hair_mesh := SphereMesh.new()
-	hair_mesh.radius = 0.3
-	hair_mesh.height = 0.28
-	hair.mesh = hair_mesh
-	hair.position = Vector3(0.0, 2.13, 0.0)
-	hair.material_override = body_mat
-	sisyphus.add_child(hair)
-	# Barbe courte et couronne de laurier pour une silhouette mythologique lisible.
-	var beard := MeshInstance3D.new()
-	var beard_mesh := SphereMesh.new()
-	beard_mesh.radius = 0.17
-	beard_mesh.height = 0.38
-	beard.mesh = beard_mesh
-	beard.scale = Vector3(0.82, 1.05, 0.72)
-	beard.position = Vector3(0.0, 1.72, -0.245)
-	beard.material_override = body_mat
-	sisyphus.add_child(beard)
-	var laurel_mat := _material(Color("9aab70"))
-	for leaf_index in range(5):
-		var leaf := MeshInstance3D.new()
-		var leaf_mesh := SphereMesh.new()
-		leaf_mesh.radius = 0.075
-		leaf_mesh.height = 0.16
-		leaf.mesh = leaf_mesh
-		leaf.scale = Vector3(0.72, 1.0, 0.48)
-		leaf.position = Vector3(-0.2 + float(leaf_index) * 0.1, 2.16 + (0.035 if leaf_index == 2 else 0.0), -0.205)
-		leaf.rotation.z = deg_to_rad(-28.0 + float(leaf_index) * 14.0)
-		leaf.material_override = laurel_mat
-		sisyphus.add_child(leaf)
-	# Ceinture, boucle et bordure de tunique donnent du relief au vêtement.
-	var belt := MeshInstance3D.new()
-	var belt_mesh := CylinderMesh.new()
-	belt_mesh.top_radius = 0.39
-	belt_mesh.bottom_radius = 0.4
-	belt_mesh.height = 0.12
-	belt.mesh = belt_mesh
-	belt.position.y = 0.82
-	belt.material_override = _material(Color("65452f"))
-	sisyphus.add_child(belt)
-	var buckle := MeshInstance3D.new()
-	var buckle_mesh := BoxMesh.new()
-	buckle_mesh.size = Vector3(0.16, 0.13, 0.045)
-	buckle.mesh = buckle_mesh
-	buckle.position = Vector3(0.0, 0.82, -0.405)
-	buckle.material_override = _material(Color("c29a58"))
-	sisyphus.add_child(buckle)
-	# Écharpe diagonale et broche.
-	sisyphus_sash = MeshInstance3D.new()
-	var sash_mesh := CapsuleMesh.new()
-	sash_mesh.radius = 0.095
-	sash_mesh.height = 1.12
-	sisyphus_sash.mesh = sash_mesh
-	sisyphus_sash.position = Vector3(0.0, 1.18, -0.365)
-	sisyphus_sash.rotation.z = deg_to_rad(-31.0)
-	sisyphus_sash.material_override = _material(Color("8c4939"))
-	sisyphus.add_child(sisyphus_sash)
-	# Pan de tissu libre derrière l’épaule : silhouette plus vivante sans squelette ni shader.
-	sisyphus_sash_tail = MeshInstance3D.new()
-	var sash_tail_mesh := CapsuleMesh.new()
-	sash_tail_mesh.radius = 0.075
-	sash_tail_mesh.height = 0.72
-	sisyphus_sash_tail.mesh = sash_tail_mesh
-	sisyphus_sash_tail.position = Vector3(-0.2, 1.18, 0.28)
-	sisyphus_sash_tail.rotation = Vector3(deg_to_rad(-18.0), 0.0, deg_to_rad(24.0))
-	sisyphus_sash_tail.material_override = _material(Color("8c4939"))
-	sisyphus.add_child(sisyphus_sash_tail)
-	var sash_pin := MeshInstance3D.new()
-	var pin_mesh := SphereMesh.new()
-	pin_mesh.radius = 0.105
-	pin_mesh.height = 0.12
-	sash_pin.mesh = pin_mesh
-	sash_pin.position = Vector3(0.0, 1.48, -0.43)
-	sash_pin.material_override = _material(Color("d4b16f"))
-	sisyphus.add_child(sash_pin)
-	# Visage orienté vers le rocher.
-	var eye_mat := _material(Color("302a27"))
-	var brow_mat := _material(Color("604333"))
-	var eye_mesh := SphereMesh.new()
-	eye_mesh.radius = 0.035
-	eye_mesh.height = 0.045
-	for side in [-1.0, 1.0]:
-		var eye := MeshInstance3D.new()
-		eye.mesh = eye_mesh
-		eye.position = Vector3(side * 0.105, 1.99, -0.269)
-		eye.material_override = eye_mat
-		sisyphus.add_child(eye)
-		var brow := MeshInstance3D.new()
-		var brow_mesh := BoxMesh.new()
-		brow_mesh.size = Vector3(0.11, 0.035, 0.035)
-		brow.mesh = brow_mesh
-		brow.position = Vector3(side * 0.105, 2.055, -0.27)
-		brow.rotation.z = deg_to_rad(-side * 9.0)
-		brow.material_override = brow_mat
-		sisyphus.add_child(brow)
-		var ear := MeshInstance3D.new()
-		var ear_mesh := SphereMesh.new()
-		ear_mesh.radius = 0.075
-		ear_mesh.height = 0.12
-		ear.mesh = ear_mesh
-		ear.position = Vector3(side * 0.275, 1.93, -0.015)
-		ear.material_override = skin_mat
-		sisyphus.add_child(ear)
-	var nose := MeshInstance3D.new()
-	var nose_mesh := SphereMesh.new()
-	nose_mesh.radius = 0.055
-	nose_mesh.height = 0.12
-	nose.mesh = nose_mesh
-	nose.position = Vector3(0.0, 1.94, -0.29)
-	nose.material_override = skin_mat
-	sisyphus.add_child(nose)
-	# Protections en cuir patiné et rivets de bronze.
-	var leather_mat := _material(Color("59402f"))
-	var bronze_mat := _material(Color("ad8955"))
-	for side in [-1.0, 1.0]:
-		var shoulder := MeshInstance3D.new()
-		var shoulder_mesh := SphereMesh.new()
-		shoulder_mesh.radius = 0.19
-		shoulder_mesh.height = 0.22
-		shoulder.mesh = shoulder_mesh
-		shoulder.position = Vector3(side * 0.39, 1.55, -0.28)
-		shoulder.material_override = leather_mat
-		sisyphus.add_child(shoulder)
-		var bracer := MeshInstance3D.new()
-		var bracer_mesh := CylinderMesh.new()
-		bracer_mesh.top_radius = 0.12
-		bracer_mesh.bottom_radius = 0.145
-		bracer_mesh.height = 0.24
-		bracer.mesh = bracer_mesh
-		bracer.position = Vector3(side * 0.68, 1.12, -0.79)
-		bracer.rotation.z = deg_to_rad(side * 28.0)
-		bracer.material_override = bronze_mat
-		sisyphus.add_child(bracer)
-		var knee_guard := MeshInstance3D.new()
-		var knee_mesh := SphereMesh.new()
-		knee_mesh.radius = 0.18
-		knee_mesh.height = 0.13
-		knee_guard.mesh = knee_mesh
-		knee_guard.position = Vector3(side * 0.22, 0.48, -0.005)
-		knee_guard.material_override = leather_mat
-		sisyphus.add_child(knee_guard)
-		var knee_rivet := MeshInstance3D.new()
-		var rivet_mesh := SphereMesh.new()
-		rivet_mesh.radius = 0.035
-		rivet_mesh.height = 0.04
-		knee_rivet.mesh = rivet_mesh
-		knee_rivet.position = Vector3(side * 0.22, 0.49, -0.15)
-		knee_rivet.material_override = bronze_mat
-		sisyphus.add_child(knee_rivet)
-	var hem := MeshInstance3D.new()
-	var hem_mesh := TorusMesh.new()
-	hem_mesh.inner_radius = 0.405
-	hem_mesh.outer_radius = 0.455
-	hem.mesh = hem_mesh
-	hem.position.y = 0.25
-	hem.material_override = _material(Color("8e7656"))
-	sisyphus.add_child(hem)
-	var arm_mesh := CapsuleMesh.new()
-	arm_mesh.radius = 0.13
-	arm_mesh.height = 0.9
-	sisyphus_left_arm = MeshInstance3D.new()
-	sisyphus_left_arm.mesh = arm_mesh
-	sisyphus_left_arm.position = Vector3(-0.43, 1.45, -0.48)
-	sisyphus_left_arm.rotation_degrees = Vector3(-48, 0, 35)
-	sisyphus_left_arm.material_override = skin_mat
-	sisyphus.add_child(sisyphus_left_arm)
-	sisyphus_right_arm = MeshInstance3D.new()
-	sisyphus_right_arm.mesh = arm_mesh
-	sisyphus_right_arm.position = Vector3(0.43, 1.45, -0.48)
-	sisyphus_right_arm.rotation_degrees = Vector3(-48, 0, -35)
-	sisyphus_right_arm.material_override = skin_mat
-	sisyphus.add_child(sisyphus_right_arm)
-	var leg_mesh := CapsuleMesh.new()
-	leg_mesh.radius = 0.16
-	leg_mesh.height = 0.9
-	sisyphus_left_leg = MeshInstance3D.new()
-	sisyphus_left_leg.mesh = leg_mesh
-	sisyphus_left_leg.position = Vector3(-0.22, 0.35, 0.12)
-	sisyphus_left_leg.material_override = body_mat
-	sisyphus.add_child(sisyphus_left_leg)
-	sisyphus_right_leg = MeshInstance3D.new()
-	sisyphus_right_leg.mesh = leg_mesh
-	sisyphus_right_leg.position = Vector3(0.22, 0.35, 0.12)
-	sisyphus_right_leg.material_override = body_mat
-	sisyphus.add_child(sisyphus_right_leg)
-	for side in [-1.0, 1.0]:
-		var sandal := MeshInstance3D.new()
-		var sandal_mesh := BoxMesh.new()
-		sandal_mesh.size = Vector3(0.32, 0.1, 0.48)
-		sandal.mesh = sandal_mesh
-		sandal.position = Vector3(side * 0.22, 0.04, -0.04)
-		sandal.material_override = _material(Color("493629"))
-		sisyphus.add_child(sandal)
-	# Anatomie et équipement : avant-bras, mains, mollets et lanières rendent
-	# la pose de poussée lisible à distance, sans squelette ni coût de skinning.
-	var forearm_mesh := CapsuleMesh.new()
-	forearm_mesh.radius = 0.105
-	forearm_mesh.height = 0.56
-	var hand_mesh := SphereMesh.new()
-	hand_mesh.radius = 0.115
-	hand_mesh.height = 0.19
-	var calf_mesh := CapsuleMesh.new()
-	calf_mesh.radius = 0.125
-	calf_mesh.height = 0.55
-	var strap_mat := _material(Color("76513a"))
-	var linen_mat := _material(Color("d0b98e"))
-	for side in [-1.0, 1.0]:
-		var forearm := MeshInstance3D.new()
-		forearm.mesh = forearm_mesh
-		forearm.position = Vector3(side * 0.68, 1.12, -0.82)
-		forearm.rotation_degrees = Vector3(-48.0, 0.0, side * -28.0)
-		forearm.material_override = skin_mat
-		sisyphus.add_child(forearm)
-		var hand := MeshInstance3D.new()
-		hand.mesh = hand_mesh
-		hand.position = Vector3(side * 0.76, 1.04, -1.02)
-		hand.rotation_degrees.x = -20.0
-		hand.material_override = skin_mat
-		sisyphus.add_child(hand)
-		var calf := MeshInstance3D.new()
-		calf.mesh = calf_mesh
-		calf.position = Vector3(side * 0.22, 0.23, 0.13)
-		calf.rotation_degrees.x = -8.0
-		calf.material_override = skin_mat
-		sisyphus.add_child(calf)
-		# Lanières croisées des sandales et brassards en cuir.
-		for strap_index in range(2):
-			var strap := MeshInstance3D.new()
-			var strap_mesh := CapsuleMesh.new()
-			strap_mesh.radius = 0.026
-			strap_mesh.height = 0.34
-			strap.mesh = strap_mesh
-			strap.position = Vector3(side * 0.22, 0.10 + float(strap_index) * 0.10, -0.10 + float(strap_index) * 0.08)
-			strap.rotation.z = deg_to_rad(side * (35.0 if strap_index == 0 else -35.0))
-			strap.material_override = strap_mat
-			sisyphus.add_child(strap)
-	# Bordure tissée du col et bande de tissu sur l'épaule.
-	var collar := MeshInstance3D.new()
-	var collar_mesh := TorusMesh.new()
-	collar_mesh.inner_radius = 0.29
-	collar_mesh.outer_radius = 0.34
-	collar.mesh = collar_mesh
-	collar.position.y = 1.62
-	collar.rotation.x = deg_to_rad(90.0)
-	collar.material_override = linen_mat
-	sisyphus.add_child(collar)
-	var shoulder_cloth := MeshInstance3D.new()
-	var shoulder_cloth_mesh := BoxMesh.new()
-	shoulder_cloth_mesh.size = Vector3(0.22, 0.64, 0.055)
-	shoulder_cloth.mesh = shoulder_cloth_mesh
-	shoulder_cloth.position = Vector3(-0.31, 1.24, -0.31)
-	shoulder_cloth.rotation.z = deg_to_rad(-22.0)
-	shoulder_cloth.material_override = linen_mat
-	sisyphus.add_child(shoulder_cloth)
 	boulder = RigidBody3D.new()
 	boulder.name = "PhysicalBoulder"
 	boulder.mass = 1.0
@@ -1366,10 +1066,29 @@ func _build_sisyphus() -> void:
 	dust_particles.initial_velocity_max = 1.05
 	dust_particles.scale_amount_min = 0.3
 	dust_particles.scale_amount_max = 0.85
-	dust_particles.color = Color("b69a7c")
-	var dust_mesh := SphereMesh.new()
-	dust_mesh.radius = 0.07
-	dust_mesh.height = 0.12
+	# V15.24 : poussière douce (billboards translucides qui s'estompent) au lieu
+	# de sphères sans matériau, qui sortaient bleutées à l'image.
+	var dust_ramp := Gradient.new()
+	dust_ramp.set_color(0, Color(0.71, 0.6, 0.47, 0.55))
+	dust_ramp.set_color(1, Color(0.71, 0.6, 0.47, 0.0))
+	dust_particles.color_ramp = dust_ramp
+	var puff := GradientTexture2D.new()
+	puff.fill = GradientTexture2D.FILL_RADIAL
+	puff.fill_from = Vector2(0.5, 0.5)
+	puff.fill_to = Vector2(0.5, 0.0)
+	var puff_gradient := Gradient.new()
+	puff_gradient.set_color(0, Color(1, 1, 1, 1))
+	puff_gradient.set_color(1, Color(1, 1, 1, 0))
+	puff.gradient = puff_gradient
+	var dust_material := StandardMaterial3D.new()
+	dust_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dust_material.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	dust_material.vertex_color_use_as_albedo = true
+	dust_material.albedo_texture = puff
+	dust_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var dust_mesh := QuadMesh.new()
+	dust_mesh.size = Vector2(0.42, 0.42)
+	dust_mesh.material = dust_material
 	dust_particles.mesh = dust_mesh
 	boulder.add_child(dust_particles)
 
@@ -1738,31 +1457,46 @@ func _animate_climb(delta: float, speed: float) -> void:
 		lean_angle += 3.5
 	if is_instance_valid(sisyphus):
 		if ascent_phase == "climb":
-			sisyphus.global_position = rock_position + Vector3(-1.4, SISYPHUS_GROUND_OFFSET + bob, 2.2)
-			sisyphus.rotation.y = 0.0
+			# V15.24 : mains posées sur le rocher, légèrement de trois quarts.
+			sisyphus.global_position = rock_position + Vector3(-0.75, SISYPHUS_GROUND_OFFSET + bob, 1.85)
+			sisyphus.rotation.y = -0.38
 		else:
 			# Pendant la chute, Sisyphe reste au sommet ; à la redescente, il fait demi-tour.
 			sisyphus.global_position = focus_position + Vector3(0.0, SISYPHUS_GROUND_OFFSET + bob, 0.0)
 			sisyphus.rotation.y = PI if walking else 0.0
 		sisyphus.rotation.x = deg_to_rad(lean_angle)
 		sisyphus.rotation.z = deg_to_rad(gait * 2.8 * effort)
+		# V15.24 : rig du modèle articulé. Bras le long de -Z à 0° ; hanches et
+		# genoux pivotent en X (angle négatif = pied vers l'arrière).
+		var stride := gait * lerpf(0.0, 24.0, effort)
 		if is_instance_valid(sisyphus_body):
-			sisyphus_body.rotation.x = deg_to_rad(lean_angle * 0.72)
-			sisyphus_body.rotation.z = deg_to_rad(gait * 1.5 * effort)
-		if is_instance_valid(sisyphus_sash):
-			sisyphus_sash.rotation.z = deg_to_rad(-31.0 + gait * 2.8 * effort + sin(Time.get_ticks_msec() * 0.002) * 0.6)
+			sisyphus_body.rotation.x = deg_to_rad(lerpf(-4.0, -24.0, effort if not walking else 0.2) + lean_angle * 0.35)
+			sisyphus_body.rotation.z = deg_to_rad(gait * 2.0 * effort)
+			sisyphus_body.rotation.y = deg_to_rad(gait * 3.0 * effort)
 		if is_instance_valid(sisyphus_sash_tail):
 			var cloth_wind := sin(float(Time.get_ticks_msec()) * 0.0032)
-			sisyphus_sash_tail.rotation.z = deg_to_rad(24.0 + cloth_wind * lerpf(3.0, 9.0, effort) + gait * 5.5 * effort)
-			sisyphus_sash_tail.rotation.x = deg_to_rad(-18.0 + cloth_wind * 5.0 + (7.0 if heroic_burst_timer > 0.0 else 0.0))
-		if is_instance_valid(sisyphus_left_arm):
-			sisyphus_left_arm.rotation_degrees = Vector3(-38.0 - 13.0 * effort + gait * 6.5 * effort, 0.0, 35.0 + gait * 5.0 * effort)
-		if is_instance_valid(sisyphus_right_arm):
-			sisyphus_right_arm.rotation_degrees = Vector3(-38.0 - 13.0 * effort - gait * 6.5 * effort, 0.0, -35.0 - gait * 5.0 * effort)
-		if is_instance_valid(sisyphus_left_leg):
-			sisyphus_left_leg.rotation.x = deg_to_rad(gait * 11.0 * effort)
-		if is_instance_valid(sisyphus_right_leg):
-			sisyphus_right_leg.rotation.x = deg_to_rad(-gait * 11.0 * effort)
+			sisyphus_sash_tail.rotation.z = deg_to_rad(cloth_wind * lerpf(3.0, 9.0, effort) + gait * 5.5 * effort)
+			sisyphus_sash_tail.rotation.x = deg_to_rad(-16.0 - cloth_wind * 5.0 - (7.0 if heroic_burst_timer > 0.0 else 0.0))
+		var arm_pitch := -78.0
+		if pushing or ascent_phase == "climb":
+			arm_pitch = lerpf(-78.0, 18.0, clampf(effort * 1.4, 0.0, 1.0))
+		for arm_index in range(2):
+			var arm: MeshInstance3D = sisyphus_left_arm if arm_index == 0 else sisyphus_right_arm
+			if not is_instance_valid(arm):
+				continue
+			var side := -1.0 if arm_index == 0 else 1.0
+			var swing := gait * side * (5.0 * effort if not walking else 18.0)
+			arm.rotation_degrees = Vector3(arm_pitch + swing, side * lerpf(-10.0, 12.0, effort), side * -6.0)
+		for leg_index in range(2):
+			var leg: MeshInstance3D = sisyphus_left_leg if leg_index == 0 else sisyphus_right_leg
+			if not is_instance_valid(leg):
+				continue
+			var phase := gait if leg_index == 0 else -gait
+			# Jambes : en poussée, appui arrière tendu, genou fléchi en avant.
+			leg.rotation.x = deg_to_rad(lerpf(0.0, 6.0, effort) + phase * (stride if not walking else 20.0))
+			var knee: Node3D = leg.get_node_or_null("Knee")
+			if knee:
+				knee.rotation.x = deg_to_rad(-(6.0 + maxf(0.0, phase) * 34.0) * maxf(effort, 0.25 if walking else 0.0) - 3.0)
 	var automation_phase := float(Time.get_ticks_msec()) * 0.009
 	for i in range(assistants.size()):
 		if is_instance_valid(assistants[i]):

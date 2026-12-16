@@ -1,3 +1,9 @@
+# V15.24 — Nouvelle silhouette de Sisyphe (lot visuel 6)
+- Nouveau module `scripts/sisyphus_model.gd` : corps articulé en volumes lissés (lofts) au lieu des capsules et cylindres empilés. Exomis à épaule droite nue, jupe plissée, ceinture et écharpe au vent, bras et jambes galbés, genoux, pieds, sandales, tête avec cheveux courts, barbe et couronne de laurier.
+- Vraie pose de poussée : buste penché vers le rocher, mains posées dessus, jambe d'appui tendue en arrière et genou fléchi ; Sisyphe se place de trois quarts contre la pierre. Pendant la redescente, bras ballants et pas de marche.
+- Les pièces de la Forge (brassards, jambières, levier, harnais) suivent les membres et le buste du nouveau modèle.
+- La poussière soulevée par le rocher est faite de bouffées translucides qui s'estompent (avant : sphères sans matériau, bleutées à l'image).
+
 # V15.23 — Pierre photo pour le chemin et l'architecture (lot visuel 5)
 - Dalles, murets, bordures et marches monumentales : calcaire photo (ambientCG Rock051) projeté en coordonnées monde, avec les variations de teinte de chaque bloc. Murets plus irréguliers et qui projettent leur ombre.
 - Temples, stèles, colonnes et repères (matériaux partagés « stone », « curb », « ridge », « dark », « paving ») : même calcaire photo teinté par biome ; le bois prend l'écorce photo.
