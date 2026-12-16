@@ -1,3 +1,8 @@
+# V15.38 — Bois et bronze (DA « Une journée d'Hellade », lot 6)
+- Constructions refaites sans aucune primitive : cale en coin de chêne taillé, frettée de bronze, entre deux piquets à bagues de bronze reliés par une corde ; marches en dalles de calcaire tenues par des bordures de bois ; autel des Fidèles à degrés avec vasque de bronze et flamme qui grandit avec le remplissage ; treuil de réserve à cabestan (chevalets en A sur semelles, tambour de bois cerclé de bronze, corde enroulée qui descend vers un anneau scellé, manivelle de bronze) et tas d'éclats de pierre quand la réserve est pleine.
+- Matériaux partagés : chêne grisé (fil étiré le long des pièces), bronze métallique, chanvre, calcaire.
+- Effets de jeu et sauvegardes inchangés.
+
 # V15.37 — Le Sillon : la mémoire du chemin devient une trace à suivre
 - Nouveau `scripts/furrow.gd`. Chaque montée creuse une ornière, par tranches de 10 m. Sous le record, la remontée accélère seulement dans le sillon : multiplicateur = 1 + 2 × profondeur × proximité. La proximité vaut 1 jusqu'à 0,75 m d'écart latéral, puis tombe à 0 à 1,5 m. Hors du sillon, ×1. Dans le sillon, un recentrage doux guide le rocher. Si tu diriges, tu en sors : vers le bord du ravin ou vers une offrande.
 - Creusement : sous le record, chaque passage approfondit la tranche de 0,2 (jusqu'à 1) et la rapproche de la trajectoire du rocher. Au-delà du record, le rocher trace une ornière neuve (profondeur 0,8).
