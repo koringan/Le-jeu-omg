@@ -11,7 +11,10 @@ extends Node
 # - caméra : légère poussée vers l'avant, vibration liée à l'élan, à-coups.
 # Les sons sont générés procéduralement : à remplacer par de vrais échantillons.
 
-const BOULDER_RADIUS := 0.95
+# V15.29 : rocher visuel ×1,35 (rayon 1,28) sur la sphère physique de 0,95 ;
+# le pivot visuel est relevé pour que la pierre touche le sol et roule sur son centre.
+const BOULDER_RADIUS := 1.28
+const BOULDER_VISUAL_LIFT := 0.33
 const SAMPLE_RATE := 22050
 
 var host: Node3D
@@ -308,7 +311,7 @@ func _update_boulder(_delta: float, pushing: bool, _speed: float) -> void:
 		wobble.x += sin(t * 23.0) * 0.004
 	if heave_timer > 0.0:
 		wobble.z -= sin(heave_timer / 0.3 * PI) * 0.06 * heave_power
-	boulder_visual.position = wobble
+	boulder_visual.position = Vector3(0.0, BOULDER_VISUAL_LIFT, 0.0) + wobble
 
 func _update_body(_delta: float, pushing: bool, fatigue: float, momentum: float, burst_active: bool) -> void:
 	var sisyphus: Node3D = host.sisyphus

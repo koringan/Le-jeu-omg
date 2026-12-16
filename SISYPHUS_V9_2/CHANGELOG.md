@@ -1,3 +1,13 @@
+# V15.29 — La vallée s'ouvre, le rocher domine (DA « Une journée d'Hellade », lots 2 et 4)
+- Côté gauche, le chemin longe désormais le flanc de la montagne : après un petit talus, le terrain plonge de 46 m vers une vallée d'oliviers en terrasses, puis remonte au loin. Les chaînes peintes dans le ciel apparaissent derrière, comme sur l'image de référence. Côté droit, la paroi calcaire est plus haute (≈ 11 m) et plus franche.
+- Terrain deux fois plus fin le long du chemin (un rang de sommets tous les 12 m au lieu de 24) : fini les grands pans lisses.
+- Oliveraies : 36 arbres de plus par tronçon de 400 m sur les terrasses et au fond de la vallée. Le sanctuaire en ruine du côté gauche se dresse en contrebas, dans la vallée.
+- Les pitons rocheux qui flottaient au-dessus de la vallée et les parois scannées posées sur la pente sont retirés.
+- Rocher de Sisyphe 1,35 fois plus grand à l'écran (rayon visuel 1,28 m), teinte pierre chaude plus sombre ; la sphère physique et donc la progression ne changent pas. Sisyphe recule d'un pas pour garder les mains sur la pierre.
+- Caméra par défaut de trois quarts arrière droit, plus proche (8,6 m), visée décalée vers la vallée : le cadrage de l'image de référence.
+- Test `push_camera_test` : le seuil de distance suit la nouvelle distance nominale (80 %).
+- Sauvegardes inchangées.
+
 # V15.28 — Lumière et heure par zone (DA « Une journée d'Hellade », lot 1)
 - Direction artistique retenue : style A, « Une journée d'Hellade ». L'heure avance avec l'altitude : 16 h au Sentier des Exilés, 18 h au Bois de l'Oubli, coucher aux Marches de Cendre, heure bleue au Seuil des Dieux. Le document de DA fixe la palette, la lumière, les matériaux et l'échelle pour toute la suite.
 - Nouveau `scripts/time_of_day.gd` : une seule table pilote le soleil (hauteur, direction, couleur, intensité), le contre-jour, l'ambiance, la brume et l'exposition. Sur les 50 derniers mètres d'une zone, la lumière glisse vers celle de la zone suivante au lieu de sauter.

@@ -39,7 +39,8 @@ func _process(delta: float) -> bool:
 		cleared = true
 		_expect(game.stamina >= game._max_stamina() * 0.34, "l'épuisement ne devrait cesser qu'après récupération (%.1f)" % game.stamina)
 	if t > 22.0:
-		_expect(min_cam_distance > 8.5, "la caméra s'est trop rapprochée du rocher en poussant (%.2f m)" % min_cam_distance)
+		# Seuil relatif à la distance nominale (8,6 m depuis V15.29) : le bogue corrigé en V15.26 la faisait glisser jusqu'à 5 m.
+		_expect(min_cam_distance > game.CAMERA_DISTANCE * 0.8, "la caméra s'est trop rapprochée du rocher en poussant (%.2f m)" % min_cam_distance)
 		_expect(exhausted_at > 0.0, "l'endurance aurait dû s'épuiser en poussant sans relâche")
 		_expect(cleared, "l'épuisement aurait dû se terminer en reprenant son souffle")
 		_finish()

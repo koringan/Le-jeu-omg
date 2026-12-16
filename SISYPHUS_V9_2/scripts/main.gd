@@ -239,9 +239,11 @@ var event_sfx: AudioStreamWAV
 var prestige_sfx: AudioStreamWAV
 var camera_zoom := 1.0
 # Lot 1 visuel : caméra basse, juste derrière Sisyphe, comme l'image de référence.
-const CAMERA_DEFAULT_YAW := 0.3
-const CAMERA_DEFAULT_PITCH := 0.24
-const CAMERA_DISTANCE := 10.5
+# V15.29 : cadrage de l'image de référence : de trois quarts arrière droit,
+# plus près, la vallée s'ouvre à gauche du chemin.
+const CAMERA_DEFAULT_YAW := 0.42
+const CAMERA_DEFAULT_PITCH := 0.22
+const CAMERA_DISTANCE := 8.6
 const LEGACY_FOLLOWER_PROPS := false
 var camera_orbit_yaw := CAMERA_DEFAULT_YAW
 var camera_orbit_pitch := CAMERA_DEFAULT_PITCH
@@ -1096,13 +1098,13 @@ func _build_sisyphus() -> void:
 	rock_physics.bounce = 0.0
 	boulder.physics_material_override = rock_physics
 	var rock := MeshInstance3D.new()
-	rock.mesh = _create_faceted_boulder_mesh(0.95)
+	rock.mesh = _create_faceted_boulder_mesh(1.28)
 	rock.scale = Vector3(1.0, 0.94, 1.08)
 	# Rocher de Sisyphe : calcaire photo (ambientCG Rock051) en triplanaire objet,
 	# matériau standard opaque (la version shader paraissait translucide).
 	var boulder_material := StandardMaterial3D.new()
 	boulder_material.albedo_texture = TerrainSurface.ROCK_ALBEDO
-	boulder_material.albedo_color = Color(0.96, 0.92, 0.86)
+	boulder_material.albedo_color = Color(0.76, 0.68, 0.59)
 	boulder_material.normal_enabled = true
 	boulder_material.normal_texture = TerrainSurface.ROCK_NORMAL
 	boulder_material.normal_scale = 1.0
@@ -1519,7 +1521,8 @@ func _animate_climb(delta: float, speed: float) -> void:
 	if is_instance_valid(sisyphus):
 		if ascent_phase == "climb":
 			# V15.24 : mains posées sur le rocher, légèrement de trois quarts.
-			sisyphus.global_position = rock_position + Vector3(-0.75, SISYPHUS_GROUND_OFFSET + bob, 1.85)
+			# V15.29 : un pas en arrière, le rocher agrandi (rayon visuel 1,28).
+			sisyphus.global_position = rock_position + Vector3(-0.92, SISYPHUS_GROUND_OFFSET + bob, 2.2)
 			sisyphus.rotation.y = -0.38
 		else:
 			# Pendant la chute, Sisyphe reste au sommet ; à la redescente, il fait demi-tour.
@@ -1599,7 +1602,7 @@ func _animate_climb(delta: float, speed: float) -> void:
 		if is_instance_valid(atmosphere_particles):
 			atmosphere_particles.global_position = focus_position + Vector3(0.0, 4.0, 0.0)
 		# Visée au-dessus et en avant du rocher : le chemin monte dans le cadre.
-		var camera_target := focus_position + Vector3(0.0, 1.35, -3.2)
+		var camera_target := focus_position + Vector3(-1.1, 1.5, -4.2)
 		var camera_direction := Vector3(sin(camera_orbit_yaw) * cos(camera_orbit_pitch), sin(camera_orbit_pitch), cos(camera_orbit_yaw) * cos(camera_orbit_pitch))
 		if chasing:
 			# Dégringolade : la caméra suit en amont du rocher et regarde la vallée où il file.

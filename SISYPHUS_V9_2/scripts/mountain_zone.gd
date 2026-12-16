@@ -80,9 +80,11 @@ func build(_parent: Node) -> void:
 	var mountain_mesh := BoxMesh.new()
 	# Masse rocheuse profonde : son plateau supérieur reste sous la surface
 	# sculptée et ferme le dessous des falaises sans traverser la route.
-	mountain_mesh.size = Vector3(84, 60, 12000)
+	# V15.29 : décalée côté montagne ; à gauche, la vallée descend plus bas
+	# que son plateau et ne doit pas le voir affleurer.
+	mountain_mesh.size = Vector3(54, 60, 12000)
 	mountain.mesh = mountain_mesh
-	mountain.position = path.position - Vector3(0, 37.7, 0)
+	mountain.position = path.position - Vector3(-15.0, 37.7, 0)
 	mountain.rotation = path.rotation
 	mountain.material_override = terrain_material
 	add_child(mountain)
@@ -124,7 +126,7 @@ func recycle_landmarks(player_z: float) -> void:
 		if ridge.global_position.z > player_z + 18.0:
 			var recycled_z := player_z - 48.0 - float(index) * 34.0
 			ridge.position.z = recycled_z
-			ridge.position.y = 0.6 + (1.0 - recycled_z) * tan(deg_to_rad(8.0))
+			ridge.position.y = _ridge_base_y(ridge.position.x, recycled_z)
 
 # V15.9 : après la chute du rocher, les repères repartent devant le pied de la montagne.
 func reset_landmarks(player_z: float) -> void:
@@ -137,7 +139,12 @@ func reset_landmarks(player_z: float) -> void:
 		var ridge := distant_ridge_root.get_child(index) as Node3D
 		var reset_z := player_z - 48.0 - float(index) * 34.0
 		ridge.position.z = reset_z
-		ridge.position.y = 0.6 + (1.0 - reset_z) * tan(deg_to_rad(8.0))
+		ridge.position.y = _ridge_base_y(ridge.position.x, reset_z)
+
+func _ridge_base_y(x: float, world_z: float) -> float:
+	if x < 0.0:
+		return _terrain_height_at(x, world_z) - 4.0
+	return 0.6 + (1.0 - world_z) * tan(deg_to_rad(8.0))
 
 func set_zone(index: int) -> void:
 	var next_zone := clampi(index, 0, ZONES.size() - 1)
@@ -291,8 +298,16 @@ func _rebuild_distant_ridges() -> void:
 		var group := Node3D.new()
 		group.name = "Ridge_%02d" % index
 		var side := -1.0 if index % 2 == 0 else 1.0
+		# V15.29 : côté vallée, les chaînes lointaines sont peintes dans le ciel ;
+		# les pitons en polygones y flottaient comme de grands blocs pâles.
+		if side < 0.0:
+			continue
 		var ridge_z := -48.0 - float(index) * 34.0
-		group.position = Vector3(side * (24.5 + float(index % 3) * 2.0), 0.6 + (1.0 - ridge_z) * tan(deg_to_rad(8.0)), ridge_z)
+		# V15.29 : côté gauche, les pitons se dressent sur l'autre versant de la vallée.
+		var ridge_x := side * (24.5 + float(index % 3) * 2.0) if side > 0.0 else -(VALLEY_WIDTH - 10.0 + float(index % 3) * 6.0)
+		group.position = Vector3(ridge_x, _ridge_base_y(ridge_x, ridge_z), ridge_z)
+		if side < 0.0:
+			group.scale = Vector3.ONE * 2.2
 		distant_ridge_root.add_child(group)
 		for peak_index in range(3):
 			# V15.9 : pitons rocheux irréguliers (même roche triplanaire que les
@@ -765,7 +780,12 @@ func _ancient_stone_material(tint: Color) -> StandardMaterial3D:
 func _surface_height(world_z: float) -> float:
 	return 0.6 + (1.0 - world_z) * tan(deg_to_rad(8.0))
 
+const VALLEY_WIDTH := 165.0
+const VALLEY_DEPTH := 46.0
+
 func _terrain_vertex_height(x: float, world_z: float, side: float, noise: FastNoiseLite, detail_noise: FastNoiseLite) -> float:
+	if side < 0.0:
+		return _valley_vertex_height(x, world_z, noise, detail_noise)
 	var u := clampf((absf(x) - 4.5) / 31.5, 0.0, 1.0)
 	var broad := noise.get_noise_2d(x, world_z)
 	var detail := detail_noise.get_noise_2d(x, world_z)
@@ -775,35 +795,60 @@ func _terrain_vertex_height(x: float, world_z: float, side: float, noise: FastNo
 	var broken_ridge := sin(world_z * 0.0018 + side * 1.7) * (0.28 + u * 0.52) * blend
 	# V15.4 : ressaut rocheux au-delà des terrasses (x ≈ 22–27 m) pour former de
 	# vraies parois de falaise ; les terrasses proches du chemin restent intactes.
-	var cliff_t := clampf((u - 0.55 - broad * 0.05) / 0.14, 0.0, 1.0)
-	var cliff_step := cliff_t * cliff_t * (3.0 - 2.0 * cliff_t) * (6.5 + broad * 3.2 + detail * 0.9)
+	# V15.29 : paroi calcaire plus haute et plus franche côté montagne.
+	var cliff_t := clampf((u - 0.5 - broad * 0.05) / 0.09, 0.0, 1.0)
+	var cliff_step := cliff_t * cliff_t * (3.0 - 2.0 * cliff_t) * (11.0 + broad * 4.5 + detail * 1.2)
 	return _surface_height(world_z) + ridge_profile + broad * (0.85 + u * 1.35) * blend + detail * 0.20 * blend + broken_ridge + cliff_step
+
+# V15.29 (DA « Une journée d'Hellade ») : côté gauche, le chemin longe le flanc
+# de la montagne et le terrain plonge vers une vallée d'oliviers, puis remonte
+# au loin. On voit enfin le paysage, comme sur l'image de référence.
+func _valley_vertex_height(x: float, world_z: float, noise: FastNoiseLite, detail_noise: FastNoiseLite) -> float:
+	var d := maxf(absf(x) - 4.5, 0.0)
+	var broad := noise.get_noise_2d(x * 0.6, world_z)
+	var detail := detail_noise.get_noise_2d(x, world_z)
+	# Petit talus au bord du chemin (contact exact avec la rampe à d = 0).
+	var lip := 0.6 + 0.55 * smoothstep(0.0, 1.5, d) * (1.0 - smoothstep(2.5, 6.0, d))
+	var drop_t := smoothstep(3.0, 78.0, d + broad * 7.0)
+	var drop := -VALLEY_DEPTH * drop_t
+	# Terrasses douces sur la pente, où poussent les oliviers.
+	var terraces := sin(d * 0.32 + broad * 2.0) * 1.3 * drop_t * (1.0 - drop_t) * 4.0
+	# Fond de vallée ondulé, puis l'autre versant qui remonte au loin.
+	var far_side := 34.0 * smoothstep(110.0, VALLEY_WIDTH, d) + broad * 6.0 * smoothstep(80.0, 140.0, d)
+	var rough := broad * (0.7 + d * 0.05) * smoothstep(0.0, 6.0, d) + detail * 0.35 * smoothstep(0.0, 4.0, d)
+	return _surface_height(world_z) + lip + drop + terraces + far_side + rough
 
 func _terrain_height_at(x: float, world_z: float) -> float:
 	if terrain_shape_noise == null or terrain_detail_noise == null:
 		return _surface_height(world_z)
 	return _terrain_vertex_height(x, world_z, -1.0 if x < 0.0 else 1.0, terrain_shape_noise, terrain_detail_noise)
 
+func _terrain_column_x(side: float, u: float) -> float:
+	if side < 0.0:
+		return -(4.58 + VALLEY_WIDTH * pow(u, 1.65))
+	return 4.58 + u * 31.5
+
 func _rebuild_cliff_faces() -> void:
 	for child in cliff_root.get_children():
 		child.queue_free()
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var z_steps := 505
-	var x_steps := 24
-	var vertices_per_side := (z_steps + 1) * (x_steps + 1)
+	# V15.29 : maillage deux fois plus fin le long du chemin (12 unités) ;
+	# le côté vallée a plus de colonnes, resserrées près du chemin.
+	var z_steps := 1010
+	var vertex_base := 0
 	for side_index in range(2):
 		var side := -1.0 if side_index == 0 else 1.0
-		var vertex_base := side_index * vertices_per_side
+		var x_steps := 44 if side < 0.0 else 24
 		for zi in range(z_steps + 1):
-			var world_z := 120.0 - float(zi) * 24.0
+			var world_z := 120.0 - float(zi) * 12.0
 			for xi in range(x_steps + 1):
 				var u := float(xi) / float(x_steps)
-				var x := side * (4.58 + u * 31.5)
+				var x := _terrain_column_x(side, u)
 				var point := Vector3(x, _terrain_vertex_height(x, world_z, side, terrain_shape_noise, terrain_detail_noise), world_z)
-				# La couleur vient désormais du shader de biome ; le sommet ne porte
-				# plus qu'une occlusion douce vers les crêtes extérieures.
-				var occlusion := 1.0 - maxf(0.0, u - 0.72) / 0.28 * 0.22
+				# La couleur vient du shader de biome ; le sommet ne porte qu'une
+				# occlusion douce vers les crêtes extérieures.
+				var occlusion := 1.0 - (maxf(0.0, u - 0.72) / 0.28 * 0.22 if side > 0.0 else 0.0)
 				var tint := Color(occlusion, occlusion, occlusion, 1.0)
 				surface.set_uv(Vector2(x * 0.055, world_z * 0.012))
 				surface.set_color(tint)
@@ -828,6 +873,7 @@ func _rebuild_cliff_faces() -> void:
 					surface.add_index(i00)
 					surface.add_index(i01)
 					surface.add_index(i11)
+		vertex_base += (z_steps + 1) * (x_steps + 1)
 	surface.generate_normals()
 	var terrain_surface_material := TerrainSurface.create_material(current_zone, 0.0, true)
 	var terrain_mesh := MeshInstance3D.new()
@@ -846,20 +892,20 @@ func _rebuild_cliff_skirts() -> void:
 			child.queue_free()
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var z_steps := 505
+	var z_steps := 1010
 	var depth_steps := 6
 	var vertices_per_side := (z_steps + 1) * (depth_steps + 1)
 	for side_index in range(2):
 		var side := -1.0 if side_index == 0 else 1.0
 		var vertex_base := side_index * vertices_per_side
 		for zi in range(z_steps + 1):
-			var world_z := 120.0 - float(zi) * 24.0
-			var edge_x := side * 36.08
+			var world_z := 120.0 - float(zi) * 12.0
+			var edge_x := _terrain_column_x(side, 1.0)
 			var edge_y := _terrain_vertex_height(edge_x, world_z, side, terrain_shape_noise, terrain_detail_noise)
-			var base_y := _surface_height(world_z) - 8.0
+			var base_y := minf(edge_y, _surface_height(world_z)) - 25.0
 			for depth_index in range(depth_steps + 1):
 				var u := float(depth_index) / float(depth_steps)
-				var x := lerpf(edge_x, side * 42.0, u)
+				var x := lerpf(edge_x, edge_x + side * 6.0, u)
 				var y := lerpf(edge_y, base_y, u)
 				# Occlusion croissante vers le pied de la falaise.
 				var shade := 1.0 - u * 0.5
@@ -988,6 +1034,9 @@ func _rebuild_slope_rocks() -> void:
 			for side in [-1.0, 1.0]:
 				if rng.randf() < 0.35:
 					continue
+				# V15.29 : côté vallée, les parois flotteraient au-dessus de la pente.
+				if side < 0.0:
+					continue
 				# Affleurements sur le talus intérieur, visibles depuis le chemin.
 				var x: float = side * rng.randf_range(8.5, 15.0)
 				var ground_y := _terrain_vertex_height(x, face_z, side, terrain_shape_noise, terrain_detail_noise) - 0.6
@@ -1068,6 +1117,16 @@ func _add_chunked_vegetation(rng: RandomNumberGenerator) -> void:
 			per_mesh[index % 3].append(Transform3D(basis, Vector3(x, _terrain_height_at(x, world_z) - 0.1, world_z)))
 		for m in range(3):
 			_add_vegetation_multimesh(tree_meshes[m], per_mesh[m], "Trees_%02d_%d" % [chunk, m], 260.0, true)
+		# V15.29 : oliveraies sur les terrasses et au fond de la vallée.
+		var grove: Array = [[], [], []]
+		for index in range(36):
+			var world_z := chunk_start - rng.randf() * chunk_length
+			var x := -rng.randf_range(14.0, 125.0)
+			var scale := rng.randf_range(0.9, 1.4)
+			var basis := Basis.IDENTITY.rotated(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * scale)
+			grove[index % 3].append(Transform3D(basis, Vector3(x, _terrain_height_at(x, world_z) - 0.1, world_z)))
+		for m in range(3):
+			_add_vegetation_multimesh(tree_meshes[m], grove[m], "ValleyGrove_%02d_%d" % [chunk, m], 320.0, false)
 		var shrubs: Array = []
 		for index in range(30):
 			var side := -1.0 if index % 2 == 0 else 1.0
@@ -1218,7 +1277,8 @@ func _rebuild_environment_dressing() -> void:
 	for temple_index in range(6):
 		var temple_z := -260.0 - float(temple_index) * 1880.0
 		var temple_side := -1.0 if temple_index % 2 == 0 else 1.0
-		var temple_x := temple_side * rng.randf_range(13.5, 19.0)
+		# V15.29 : à gauche, le sanctuaire se dresse en contrebas, dans la vallée.
+		var temple_x := temple_side * rng.randf_range(13.5, 19.0) if temple_side > 0.0 else -rng.randf_range(38.0, 52.0)
 		var temple := Node3D.new()
 		temple.name = "RuinedSanctuary_%02d" % temple_index
 		temple.position = Vector3(temple_x, _terrain_height_at(temple_x, temple_z), temple_z)

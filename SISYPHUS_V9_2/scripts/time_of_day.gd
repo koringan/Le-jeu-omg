@@ -13,23 +13,23 @@ const BLEND_M := 50.0
 # gauche, comme sur l'image de référence).
 const KEYS := [
 	{ # Sentier des Exilés — 16 h, soleil d'or encore haut.
-		"sun_elevation": 30.0, "sun_yaw": -150.0, "sun_color": Color("ffdcaa"), "sun_energy": 2.35,
+		"sun_elevation": 30.0, "sun_yaw": -150.0, "sun_color": Color("ffdcaa"), "sun_energy": 2.05,
 		"fill_color": Color("a9bdd6"), "fill_energy": 0.3,
 		"ambient_color": Color("d8c6a6"), "ambient_energy": 0.38, "sky_contribution": 0.45,
 		"fog_color": Color("dcc39c"), "fog_density": 0.0016, "fog_depth_end": 260.0, "fog_sun_scatter": 0.25,
 		"volumetric_density": 0.0012, "exposure": 0.92,
-		"zenith": Color("6d9cc7"), "horizon": Color("eedcbc"), "glow": Color("ffd59a"), "haze": Color("e3cfae"),
-		"range": Color("8b8580"), "cloud": Color("fff4e2"), "ground": Color("8a6a4a"),
+		"zenith": Color("5f93c4"), "horizon": Color("e0c7a0"), "glow": Color("ffd08c"), "haze": Color("d5bd97"),
+		"range": Color("6f665e"), "cloud": Color("fff4e2"), "ground": Color("8a6a4a"),
 		"glow_size": 5.0, "glow_strength": 0.75, "cloud_amount": 0.32, "stars": 0.0, "sky_energy": 1.0,
 	},
 	{ # Bois de l'Oubli — 18 h, lumière rasante et chaude entre les cyprès.
-		"sun_elevation": 18.0, "sun_yaw": -155.0, "sun_color": Color("ffc88a"), "sun_energy": 2.2,
+		"sun_elevation": 18.0, "sun_yaw": -155.0, "sun_color": Color("ffc88a"), "sun_energy": 1.95,
 		"fill_color": Color("a2b2cc"), "fill_energy": 0.28,
 		"ambient_color": Color("d6bf9c"), "ambient_energy": 0.36, "sky_contribution": 0.45,
 		"fog_color": Color("dcbb8c"), "fog_density": 0.002, "fog_depth_end": 240.0, "fog_sun_scatter": 0.35,
 		"volumetric_density": 0.0016, "exposure": 0.95,
-		"zenith": Color("5f8cba"), "horizon": Color("f2d2a0"), "glow": Color("ffc47e"), "haze": Color("e6c89c"),
-		"range": Color("80776f"), "cloud": Color("ffe6c4"), "ground": Color("7a5e44"),
+		"zenith": Color("5687b8"), "horizon": Color("e8c590"), "glow": Color("ffc47e"), "haze": Color("d9b98c"),
+		"range": Color("6a5f56"), "cloud": Color("ffe6c4"), "ground": Color("7a5e44"),
 		"glow_size": 4.0, "glow_strength": 0.95, "cloud_amount": 0.36, "stars": 0.0, "sky_energy": 1.0,
 	},
 	{ # Marches de Cendre — coucher, ciel orange et violet, fumées.
