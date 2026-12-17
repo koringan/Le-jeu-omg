@@ -1,3 +1,11 @@
+# V15.43 — Interface à figures noires (DA « Une journée d'Hellade », lot 8)
+Nouveau `scripts/hellade_ui.gd` : tout le thème du HUD, comme un vase attique. `main.gd` n'appelle plus que `HelladeUI.build_theme()`, `HelladeUI.button_style()` et `HelladeUI.skin()`.
+- Panneaux en encre chaude translucide (#1E1712 à 80 %), liseré bronze de 1 px, angles presque vifs. Plus d'ombre portée ni de fond bleuté. Les grandes fenêtres (tutoriel, arbre, Registre, Chroniques, événements) passent en encre dense, pour qu'on ne lise plus le HUD au travers.
+- Polices OFL : Cinzel pour les titres, Source Sans 3 pour le texte (`assets/fonts/`, licences jointes et créditées). Texte couleur lin, accents terre cuite et or divin.
+- Titres de panneau en Cinzel doré, posés sur une frise de méandres générée (clé grecque de 11 × 10 px, répétée sur la largeur). Séparateur `HSeparator` à la même frise. Le panneau de gauche reçoit son titre « SISYPHE » ; `stats_text()` commence donc à la ligne Distance.
+- Messages des dieux sur un bandeau : bandeau du HUD (`show_banner`), bandeau des gardiens et « CHUTE PARFAITE » en Cinzel or, sur une bande d'encre bordée d'or. Objectif sur une plaque d'encre. La jauge de cadence repose sur une plaque (fond encre, aiguille lin). Plus de texte nu sur la 3D, sauf les chiffres de Foi.
+- Chiffres de Foi : plus petits (15/18 px), or #F2C14E avec un liseré d'encre, partis en 0,9 s au lieu de 1,2 s.
+- Les nœuds ajoutés plus tard (arbre, achats reconstruits, événements) sont habillés à leur arrivée. Aucune donnée de sauvegarde touchée.
 # V15.42 — Le Cri de Révolte : la chute devient un moment joué
 Nouveau `scripts/revolt_cry.gd`, nœud enfant de main. Pendant la dégringolade, chaque rebond est un temps : ESPACE (ou clic) à l'impact, fenêtre ±0,12 s.
 - Rebonds espacés en distance (z ∝ r²) : les temps se resserrent en bas de pente ; au plus 8 temps, jamais moins de 0,35 s entre deux. Le dernier temps est l'impact au pied. La chute garde exactement sa durée.

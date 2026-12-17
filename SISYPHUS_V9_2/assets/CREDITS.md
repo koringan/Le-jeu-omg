@@ -12,3 +12,12 @@ Tous les assets ci-dessous sont sous licence **CC0 1.0** (domaine public) : util
 | `models/rock_face_01`, `models/rock_face_02` | Poly Haven — Rock Face 01 / 02, allégés à 6 000 triangles | Poly Haven |
 | `textures/foliage_*.png` | Générées pour le projet par `tools/generate_foliage_textures.py` | — |
 | `audio/*.ogg` (ambiances, lyre, aulos, tambour, chocs) | Synthétisés pour le projet par `tools/generate_sound_design.py` (aucun échantillon tiers) | — |
+
+## Polices (SIL Open Font License 1.1)
+
+Les polices ci-dessous sont sous licence **SIL OFL 1.1** : utilisation, intégration et redistribution libres avec le jeu ; le texte de la licence est joint dans `fonts/`.
+
+| Fichier | Source | Auteur | Licence |
+|---|---|---|---|
+| `fonts/Cinzel-Variable.ttf` | Google Fonts — Cinzel (github.com/NDISCOVER/Cinzel) | The Cinzel Project Authors | `fonts/OFL-Cinzel.txt` |
+| `fonts/SourceSans3-Variable.ttf` | Google Fonts — Source Sans 3 (github.com/adobe-fonts/source-sans) | Adobe | `fonts/OFL-SourceSans3.txt` |

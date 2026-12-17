@@ -63,6 +63,7 @@ const PathHazards = preload("res://scripts/path_hazards.gd")
 const Furrow = preload("res://scripts/furrow.gd")
 const SaveMigration = preload("res://scripts/save_migration.gd")
 const RevoltCry = preload("res://scripts/revolt_cry.gd")
+const HelladeUI = preload("res://scripts/hellade_ui.gd")
 
 var zone
 var events
@@ -1805,53 +1806,12 @@ func _animate_climb(delta: float, speed: float) -> void:
 	if is_instance_valid(zone):
 		zone.recycle_landmarks(focus_position.z)
 
+# Styles et thème « figures noires » : scripts/hellade_ui.gd (DA, lot 8).
 func _ui_button_style(fill: Color, outline: Color) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = fill
-	style.border_color = outline
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(7)
-	style.content_margin_left = 12.0
-	style.content_margin_right = 12.0
-	style.content_margin_top = 8.0
-	style.content_margin_bottom = 8.0
-	return style
+	return HelladeUI.button_style(fill, outline)
 
 func _build_ui_theme() -> Theme:
-	var ui_theme := Theme.new()
-	var panel_style := StyleBoxFlat.new()
-	panel_style.bg_color = Color(0.035, 0.045, 0.058, 0.84)
-	panel_style.border_color = Color(0.63, 0.49, 0.30, 0.82)
-	panel_style.set_border_width_all(1)
-	panel_style.set_corner_radius_all(10)
-	panel_style.content_margin_left = 14.0
-	panel_style.content_margin_right = 14.0
-	panel_style.content_margin_top = 12.0
-	panel_style.content_margin_bottom = 12.0
-	panel_style.shadow_color = Color(0.0, 0.0, 0.0, 0.38)
-	panel_style.shadow_size = 9
-	panel_style.shadow_offset = Vector2(0.0, 3.0)
-	ui_theme.set_stylebox("panel", "PanelContainer", panel_style)
-	ui_theme.set_stylebox("panel", "Panel", panel_style)
-	ui_theme.set_stylebox("normal", "Button", _ui_button_style(Color("34302b"), Color("a98a5b")))
-	ui_theme.set_stylebox("hover", "Button", _ui_button_style(Color("514333"), Color("e2b96e")))
-	ui_theme.set_stylebox("pressed", "Button", _ui_button_style(Color("252c32"), Color("f0cb82")))
-	ui_theme.set_stylebox("disabled", "Button", _ui_button_style(Color("292b2d"), Color("686056")))
-	ui_theme.set_color("font_color", "Label", Color("eee4d2"))
-	ui_theme.set_color("font_shadow_color", "Label", Color(0.0, 0.0, 0.0, 0.5))
-	ui_theme.set_color("font_color", "Button", Color("fff3dc"))
-	ui_theme.set_color("font_hover_color", "Button", Color("fff2d6"))
-	ui_theme.set_color("font_pressed_color", "Button", Color("e5c27e"))
-	ui_theme.set_color("font_disabled_color", "Button", Color("c4b9a5"))
-	var bar_background := StyleBoxFlat.new()
-	bar_background.bg_color = Color("171b20")
-	bar_background.set_corner_radius_all(5)
-	var bar_fill := StyleBoxFlat.new()
-	bar_fill.bg_color = Color("b68b50")
-	bar_fill.set_corner_radius_all(5)
-	ui_theme.set_stylebox("background", "ProgressBar", bar_background)
-	ui_theme.set_stylebox("fill", "ProgressBar", bar_fill)
-	return ui_theme
+	return HelladeUI.build_theme()
 
 func _build_ui() -> void:
 	var layer := CanvasLayer.new()
@@ -2276,6 +2236,8 @@ func _build_ui() -> void:
 	cry.name = "RevoltCry"
 	add_child(cry)
 	cry.setup(self)
+	# Titres en Cinzel sur frise, bandeaux des dieux, plaques sous le texte posé sur la 3D.
+	HelladeUI.skin(ui_root, self)
 
 func _specialization_name() -> String:
 	var names := {"": "Aucune — choix disponible à 500 m", "champion":"Champion", "engineer":"Ingénieur", "chronicler":"Chroniqueur", "oracle":"Élu des dieux"}

@@ -16,7 +16,7 @@ const Progression = preload("res://scripts/progression.gd")
 const Fates = preload("res://scripts/fates.gd")
 
 const FLOAT_INTERVAL := 0.3
-const FLOAT_LIFETIME := 1.2
+const FLOAT_LIFETIME := 0.9 # DA : petits, en or, partis en moins d'une seconde
 const FLOAT_MAX := 14
 const RATE_WINDOW := 10.0
 
@@ -295,7 +295,7 @@ func _apply_reveal() -> void:
 
 # Texte du panneau principal (remplace l'ancien bloc fixe de main.gd).
 func stats_text() -> String:
-	var lines: Array[String] = ["SISYPHE", ("Position : %.0f m · record %.0f m" % [game.rock_position_m(), game.distance_m] if int(game.summit_count) > 0 or str(game.ascent_phase) != "climb" else "Distance : %.1f m" % game.distance_m), "Vitesse : %.2f m/s" % game.physical_speed]
+	var lines: Array[String] = [("Position : %.0f m · record %.0f m" % [game.rock_position_m(), game.distance_m] if int(game.summit_count) > 0 or str(game.ascent_phase) != "climb" else "Distance : %.1f m" % game.distance_m), "Vitesse : %.2f m/s" % game.physical_speed]
 	if is_revealed("faith"):
 		var shown: float = _displayed_faith if _baseline_ready else float(game.effort)
 		var faith_text := Progression.format_amount(shown) if shown >= 10000.0 else "%.1f" % shown
@@ -382,11 +382,10 @@ func _spawn_float(amount: float) -> void:
 			oldest.label.queue_free()
 	var label := Label.new()
 	label.text = "+%s Foi" % (Progression.format_amount(amount) if amount >= 10.0 else "%.1f" % amount)
-	label.add_theme_font_size_override("font_size", 17 if amount < 10.0 else 21)
-	label.add_theme_color_override("font_color", Color("ffe2a0"))
-	label.add_theme_color_override("font_shadow_color", Color(0.1, 0.05, 0.0, 0.85))
-	label.add_theme_constant_override("shadow_offset_x", 1)
-	label.add_theme_constant_override("shadow_offset_y", 1)
+	label.add_theme_font_size_override("font_size", 15 if amount < 10.0 else 18)
+	label.add_theme_color_override("font_color", Color("f2c14e"))
+	label.add_theme_color_override("font_outline_color", Color(0.08, 0.06, 0.05, 0.85))
+	label.add_theme_constant_override("outline_size", 3)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.position = screen_pos + Vector2(randf_range(-40.0, 30.0), randf_range(-10.0, 10.0))
 	_float_root.add_child(label)
@@ -400,7 +399,7 @@ func _update_floats(delta: float) -> void:
 			_floats.remove_at(i)
 			continue
 		entry.age = float(entry.age) + delta
-		label.position.y -= 46.0 * delta
+		label.position.y -= 56.0 * delta
 		label.modulate.a = clampf(1.0 - float(entry.age) / FLOAT_LIFETIME, 0.0, 1.0)
 		if float(entry.age) >= FLOAT_LIFETIME:
 			label.queue_free()
