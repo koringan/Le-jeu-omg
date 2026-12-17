@@ -1,3 +1,9 @@
+# V15.58 — Rocher arrondi, bord du chemin irrégulier, pierres et feux des zones hautes (finitions DA)
+- Le rocher de Sisyphe n'est plus un icosaèdre de 320 facettes (boule à facettes, texture étirée sur les grands pans) : nouveau `scripts/boulder_mesh.gd`, sphère géodésique de 5 120 triangles bosselée par un bruit à trois échelles (masses, bosses, fissures) et taillée par quelques pans usés, normales lissées. Photo en triplanaire objet à grain plus fin (×0,5). Collision inchangée.
+- Bord du chemin : pierres à demi enterrées à cheval sur le bord, tous les 2,5 à 6 m, et touffes d'herbe qui débordent un peu sur la terre battue. Dans `shaders/path_ground.gdshader`, la terre se fond dans la poussière du talus selon un bruit le long du chemin (`edge_color` = poussière de la zone) : plus de ligne droite nette. Le rocher dirigé (|x| ≤ 2,5 m) ne touche pas ces pierres.
+- Pierres et feux des zones hautes : murets, temples et blocs n'ont plus de teintes verte, violette ou bleue, mais un calcaire brun, cendré ou marbre selon la zone. Les flammes des braseros restent chaudes partout (elles étaient vertes dans les Bois de l'Oubli et bleues au Seuil des Dieux).
+- La poussière des pas est éclairée comme le chemin : non éclairée, elle faisait une boule blanche au pied de Sisyphe.
+
 # V15.57 — Premiers pas : le tutoriel des trois verbes
 - Le tutoriel ne liste plus tous les systèmes d'un coup : il présente trois verbes. POUSSER : ESPACE en rythme, le tempo suit la pente (Souffle de la pente), série et poussée héroïque. DIRIGER : Q/D, éboulis, offrandes, ornière qui porte le rocher. RÉPONDRE : Cri de Révolte à chaque rebond, stèles des vœux en redescendant, le centre valant aucun vœu.
 - Le reste (caler, Foi, arbre et Forge, Révolte, Registre) est présenté comme « se dévoile en jouant », avec des rappels en contexte : objectif de la chute et de la redescente (V15.53), bandeau des stèles, aide du Cri au premier sommet.

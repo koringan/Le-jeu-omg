@@ -25,7 +25,26 @@ uniform float rut_start_z = -1.15;
 uniform float rut_z_per_m = 0.0792208;
 uniform float rut_half_width = 0.78;
 
+// V15.58 : bord du chemin irrégulier. Près du bord, la terre battue se fond
+// dans la poussière du talus (edge_color) selon un bruit le long du chemin :
+// plus de ligne droite entre le chemin et le terrain.
+uniform vec3 edge_color : source_color = vec3(0.58, 0.51, 0.44);
+uniform float edge_start = 3.0;
+uniform float edge_end = 3.95;
+uniform float edge_strength = 0.85;
+
 varying vec3 world_pos;
+
+float edge_hash(float n) {
+	return fract(sin(n * 127.1) * 43758.5453);
+}
+
+float edge_noise(float x) {
+	float i = floor(x);
+	float f = fract(x);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(edge_hash(i), edge_hash(i + 1.0), f);
+}
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -51,6 +70,13 @@ void fragment() {
 	albedo *= 1.0 - 0.34 * core - 0.12 * wall;
 	rough = mix(rough, 0.55, core * 0.8);
 
+	// Bord irrégulier : avancées de poussière et de gravier vers le milieu.
+	float side_seed = world_pos.x > 0.0 ? 17.0 : 53.0;
+	float wobble = (edge_noise(world_pos.z * 0.3 + side_seed) - 0.5) * 1.5
+		+ (edge_noise(world_pos.z * 1.4 + side_seed * 2.0) - 0.5) * 0.5;
+	float lum = dot(texture(albedo_tex, uv * 0.37 + vec2(0.31, 0.17)).rgb, vec3(0.2126, 0.7152, 0.0722));
+	float edge_mask = smoothstep(edge_start + wobble, edge_end, abs(world_pos.x)) * edge_strength;
+	albedo = mix(albedo, edge_color * (0.65 + 1.1 * lum), edge_mask);
 	ALBEDO = albedo;
 	ROUGHNESS = rough;
 	SPECULAR = specular_amount + 0.12 * core;

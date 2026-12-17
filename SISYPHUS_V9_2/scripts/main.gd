@@ -66,6 +66,7 @@ const SaveMigration = preload("res://scripts/save_migration.gd")
 const RevoltCry = preload("res://scripts/revolt_cry.gd")
 const VowSteles = preload("res://scripts/vow_steles.gd")
 const HelladeUI = preload("res://scripts/hellade_ui.gd")
+const BoulderMesh = preload("res://scripts/boulder_mesh.gd")
 const DivineLight = preload("res://scripts/divine_light.gd")
 var divine_light
 
@@ -1346,7 +1347,8 @@ func _build_sisyphus() -> void:
 	rock_physics.bounce = 0.0
 	boulder.physics_material_override = rock_physics
 	var rock := MeshInstance3D.new()
-	rock.mesh = _create_faceted_boulder_mesh(1.28)
+	# V15.58 : rocher arrondi et bosselé (scripts/boulder_mesh.gd) au lieu de l'icosaèdre à facettes.
+	rock.mesh = BoulderMesh.build(1.3)
 	rock.scale = Vector3(1.0, 0.94, 1.08)
 	# Rocher de Sisyphe : calcaire photo (ambientCG Rock051) en triplanaire objet,
 	# matériau standard opaque (la version shader paraissait translucide).
@@ -1360,9 +1362,10 @@ func _build_sisyphus() -> void:
 	boulder_material.roughness = 0.92
 	boulder_material.uv1_triplanar = true
 	boulder_material.uv1_triplanar_sharpness = 4.0
-	boulder_material.uv1_scale = Vector3(0.3, 0.3, 0.3)
+	# V15.58 : grain plus fin, la photo ne paraît plus étirée sur la face vue.
+	boulder_material.uv1_scale = Vector3(0.5, 0.5, 0.5)
 	# V15.47 : maintenant que la face tournée vers la caméra est la bonne (voir
-	# _create_faceted_boulder_mesh), elle est à contre-jour. Un peu de lumière
+	# scripts/boulder_mesh.gd), elle est à contre-jour. Un peu de lumière
 	# propre, prise sur la texture, tient lieu du rebond du chemin ensoleillé et
 	# garde le calcaire clair de la référence. divine_light.gd la baisse la nuit.
 	boulder_material.emission_enabled = true
@@ -1419,84 +1422,6 @@ func _build_atmosphere_particles() -> void:
 	atmosphere_particles.mesh = mote_mesh
 	atmosphere_particles.position = Vector3(0.0, 4.0, 0.0)
 	add_child(atmosphere_particles)
-
-func _create_faceted_boulder_mesh(radius: float) -> ArrayMesh:
-	# Icosaèdre subdivisé : grandes facettes rocheuses, nuances minérales par face.
-	var phi := (1.0 + sqrt(5.0)) * 0.5
-	var points: Array[Vector3] = [
-		Vector3(-1, phi, 0).normalized(), Vector3(1, phi, 0).normalized(),
-		Vector3(-1, -phi, 0).normalized(), Vector3(1, -phi, 0).normalized(),
-		Vector3(0, -1, phi).normalized(), Vector3(0, 1, phi).normalized(),
-		Vector3(0, -1, -phi).normalized(), Vector3(0, 1, -phi).normalized(),
-		Vector3(phi, 0, -1).normalized(), Vector3(phi, 0, 1).normalized(),
-		Vector3(-phi, 0, -1).normalized(), Vector3(-phi, 0, 1).normalized()
-	]
-	var faces: Array[Vector3i] = [
-		Vector3i(0, 11, 5), Vector3i(0, 5, 1), Vector3i(0, 1, 7), Vector3i(0, 7, 10), Vector3i(0, 10, 11),
-		Vector3i(1, 5, 9), Vector3i(5, 11, 4), Vector3i(11, 10, 2), Vector3i(10, 7, 6), Vector3i(7, 1, 8),
-		Vector3i(3, 9, 4), Vector3i(3, 4, 2), Vector3i(3, 2, 6), Vector3i(3, 6, 8), Vector3i(3, 8, 9),
-		Vector3i(4, 9, 5), Vector3i(2, 4, 11), Vector3i(6, 2, 10), Vector3i(8, 6, 7), Vector3i(9, 8, 1)
-	]
-	for _level in range(2):
-		var refined: Array[Vector3i] = []
-		for face in faces:
-			var ab := (points[face.x] + points[face.y]).normalized()
-			var bc := (points[face.y] + points[face.z]).normalized()
-			var ca := (points[face.z] + points[face.x]).normalized()
-			var ab_index := points.size()
-			points.append(ab)
-			var bc_index := points.size()
-			points.append(bc)
-			var ca_index := points.size()
-			points.append(ca)
-			refined.append(Vector3i(face.x, ab_index, ca_index))
-			refined.append(Vector3i(face.y, bc_index, ab_index))
-			refined.append(Vector3i(face.z, ca_index, bc_index))
-			refined.append(Vector3i(ab_index, bc_index, ca_index))
-		faces = refined
-	var surface := SurfaceTool.new()
-	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for face_index in range(faces.size()):
-		var face := faces[face_index]
-		var a := points[face.x]
-		var b := points[face.y]
-		var c := points[face.z]
-		# V15.47 : Godot tient pour faces avant celles qui tournent dans le sens des
-		# aiguilles d'une montre vu de l'extérieur. L'ancien test gardait l'ordre
-		# inverse : on voyait l'intérieur de la moitié arrière du rocher, éclairée
-		# à contre-jour (rocher sombre sous une lumière venue de la caméra).
-		if (b - a).cross(c - a).dot(a + b + c) > 0.0:
-			var swap := b
-			b = c
-			c = swap
-		var va := _distort_rock_vertex(a, radius)
-		var vb := _distort_rock_vertex(b, radius)
-		var vc := _distort_rock_vertex(c, radius)
-		var normal := (vb - va).cross(vc - va).normalized()
-		var mineral_wave := sin(float(face_index) * 12.9898 + normal.x * 17.1 + normal.z * 9.2) * 0.5 + 0.5
-		var sun_facing := clampf(normal.dot(Vector3(0.35, 0.82, -0.44)) * 0.5 + 0.5, 0.0, 1.0)
-		var shade := 0.72 + mineral_wave * 0.18 + sun_facing * 0.13
-		var warm := Color("9b8977").lerp(Color("b5aa98"), mineral_wave * 0.42)
-		var cool := Color("55575a").lerp(Color("817c73"), mineral_wave * 0.5)
-		var face_color := cool.lerp(warm, clampf(0.28 + sun_facing * 0.34 + mineral_wave * 0.12, 0.0, 0.78)) * shade
-		# V15.26 : normales adoucies (moitié facette, moitié sphère). Avec des
-		# normales plates, les facettes à l'ombre ressortaient en pans noirs
-		# déchiquetés ; la silhouette reste celle d'un rocher taillé.
-		var directions := [a, b, c]
-		var vertices := [va, vb, vc]
-		for k in range(3):
-			var soft_normal: Vector3 = (normal + (directions[k] as Vector3).normalized() * 1.6).normalized()
-			surface.set_normal(soft_normal)
-			surface.set_color(face_color)
-			surface.add_vertex(vertices[k])
-	return surface.commit()
-
-func _distort_rock_vertex(direction: Vector3, radius: float) -> Vector3:
-	var wave := sin(direction.x * 17.0 + direction.y * 11.0 + direction.z * 19.0) * 0.072
-	var secondary := cos(direction.x * 9.0 - direction.y * 15.0 + direction.z * 7.0) * 0.038
-	var fracture := sin(direction.x * 31.0 - direction.y * 7.0 + direction.z * 23.0) * 0.014
-	var vertical_mass := direction.y * -0.025
-	return direction.normalized() * radius * (1.0 + wave + secondary + fracture + vertical_mass)
 
 func _material(color: Color) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()

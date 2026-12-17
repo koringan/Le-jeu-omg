@@ -241,6 +241,8 @@ func set_zone(index: int) -> void:
 	# V15.52 : la terre du chemin reste dans la palette à toutes les heures (DA #8A6A4A) :
 	# terre ocre, terre brune des bois, cendre sur la terre, poussière de marbre.
 	terrain_material.set_shader_parameter("tint", PATH_TINTS[clampi(current_zone, 0, PATH_TINTS.size() - 1)])
+	# V15.58 : le bord du chemin se fond dans la poussière du talus de la zone.
+	terrain_material.set_shader_parameter("edge_color", (TerrainSurface.BIOME_SURFACES[clampi(current_zone, 0, TerrainSurface.BIOME_SURFACES.size() - 1)].dust as Color) * 1.05)
 	terrain_material.set_shader_parameter("albedo_tex", PATH_ALBEDO)
 	terrain_material.set_shader_parameter("normal_tex", PATH_NORMAL)
 	terrain_material.set_shader_parameter("roughness_tex", PATH_ROUGHNESS)
@@ -1046,6 +1048,20 @@ func _rebuild_slope_rocks() -> void:
 				var crag_model := "rock_face_02" if rng.randf() < 0.6 else "namaqualand_boulder_04"
 				transforms[crag_model].append(Transform3D(crag_basis, Vector3(crag_x, crag_y - 0.5 * crag_scale, crag_z)))
 			crag_z -= rng.randf_range(7.0, 15.0)
+		# V15.58 : pierres à demi enterrées à cheval sur le bord du chemin, des deux
+		# côtés, par petits groupes : le bord n'est plus une ligne droite. Elles
+		# restent au-delà de x = 3,7 m (rocher dirigé : centre à |x| ≤ 2,5 m).
+		var edge_z := chunk_start - rng.randf_range(0.0, 4.0)
+		while edge_z > chunk_start - chunk_length:
+			var edge_side := -1.0 if rng.randf() < 0.5 else 1.0
+			for member in range(rng.randi_range(1, 3)):
+				var ex := edge_side * (PATH_EDGE + rng.randf_range(-0.1, 0.7))
+				var ez := edge_z + rng.randf_range(-1.2, 1.2)
+				var e_scale := rng.randf_range(0.26, 0.55)
+				var e_y := _terrain_vertex_height(ex, ez, edge_side, terrain_shape_noise, terrain_detail_noise)
+				var e_basis := Basis.IDENTITY.rotated(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(e_scale, e_scale * rng.randf_range(0.55, 0.9), e_scale))
+				transforms[boulder_models[member % 2]].append(Transform3D(e_basis, Vector3(ex, e_y - 0.3 * e_scale, ez)))
+			edge_z -= rng.randf_range(2.5, 6.0)
 		for model in transforms.keys():
 			var list: Array = transforms[model]
 			if list.is_empty():
@@ -1231,6 +1247,25 @@ func _add_chunked_vegetation(rng: RandomNumberGenerator) -> void:
 				var basis := Basis.IDENTITY.rotated(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(s, s * rng.randf_range(0.85, 1.35), s))
 				tufts.append(Transform3D(basis, Vector3(tx, _terrain_height_at(tx, tz) - 0.04, tz)))
 				tints.append(cluster_tint)
+		# V15.58 : touffes à cheval sur le bord du chemin, qui débordent un peu sur
+		# la terre battue : le bord se lit comme un sentier, pas comme une ligne.
+		for edge_index in range(int(14.0 * float(palette.grass_density))):
+			var edge_side := -1.0 if edge_index % 2 == 0 else 1.0
+			var edge_z := chunk_start - rng.randf() * grass_chunk
+			var edge_x := edge_side * (PATH_EDGE + rng.randf_range(-0.3, 0.5))
+			var edge_radius := rng.randf_range(0.35, 0.85)
+			var edge_tint := Color(1.0, rng.randf_range(0.92, 1.0), rng.randf_range(0.85, 1.0))
+			for member in range(rng.randi_range(3, 6)):
+				var angle := rng.randf_range(0.0, TAU)
+				var r := sqrt(rng.randf()) * edge_radius
+				var tx := edge_x + cos(angle) * r
+				var tz := edge_z + sin(angle) * r
+				if absf(tx) < PATH_EDGE - 0.45:
+					continue
+				var s := rng.randf_range(0.6, 1.2)
+				var basis := Basis.IDENTITY.rotated(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(s, s * rng.randf_range(0.85, 1.3), s))
+				tufts.append(Transform3D(basis, Vector3(tx, maxf(_terrain_height_at(tx, tz), _surface_height(tz)) - 0.04, tz)))
+				tints.append(edge_tint)
 		_add_vegetation_multimesh(grass_mesh, tufts, "Grass_%03d" % chunk, 110.0, false, tints)
 
 func _add_vegetation_multimesh(mesh: Mesh, transforms: Array, node_name: String, visible_range: float, shadows: bool, colors: Array = []) -> void:
@@ -1389,43 +1424,46 @@ func _rebuild_road_details() -> void:
 	# murets et les ruines mises en scène dessinent le bord du sentier.
 
 func _palette(role: String) -> Color:
+	# V15.58 (DA) : pierre calcaire et feux chauds à toutes les altitudes ; la
+	# zone se lit à la teinte de la pierre (brune, cendrée, marbre), plus en vert,
+	# violet ou bleu. Seul le feu dépasse 45 % de saturation.
 	match current_zone:
 		1:
 			match role:
-				"paving_a": return Color("526354")
-				"paving_b": return Color("3e4c40")
-				"curb": return Color("59664f")
-				"ridge": return Color("34463e")
-				"ridge_light": return Color("60745f")
-				"stone": return Color("78836c")
-				"dark": return Color("414b3c")
-				"wood": return Color("454d3b")
-				"flame": return Color("b8d28a")
-				"foliage": return Color("66734b")
+				"paving_a": return Color("7d6f60")
+				"paving_b": return Color("66594c")
+				"curb": return Color("857565")
+				"ridge": return Color("4d443b")
+				"ridge_light": return Color("74675a")
+				"stone": return Color("857565")
+				"dark": return Color("463e36")
+				"wood": return Color("4a3c30")
+				"flame": return Color("ffa95a")
+				"foliage": return Color("626c48")
 		2:
 			match role:
-				"paving_a": return Color("50434a")
-				"paving_b": return Color("3d333c")
-				"curb": return Color("65505a")
-				"ridge": return Color("352b38")
-				"ridge_light": return Color("65404a")
-				"stone": return Color("625a62")
-				"dark": return Color("302a34")
-				"wood": return Color("493538")
-				"flame": return Color("ff542e")
-				"foliage": return Color("67513d")
+				"paving_a": return Color("6e625c")
+				"paving_b": return Color("5a4f4a")
+				"curb": return Color("77695f")
+				"ridge": return Color("453b38")
+				"ridge_light": return Color("6c5d56")
+				"stone": return Color("756a63")
+				"dark": return Color("3a3230")
+				"wood": return Color("3e3230")
+				"flame": return Color("ff8a45")
+				"foliage": return Color("5e5040")
 		3:
 			match role:
-				"paving_a": return Color("a6adbb")
-				"paving_b": return Color("8994a6")
-				"curb": return Color("aeb8c9")
-				"ridge": return Color("46546b")
-				"ridge_light": return Color("8295b0")
-				"stone": return Color("c2c6ce")
-				"dark": return Color("747d8d")
-				"wood": return Color("9296a0")
-				"flame": return Color("b9e8ff")
-				"foliage": return Color("8c9a9f")
+				"paving_a": return Color("b9b3a8")
+				"paving_b": return Color("a39d92")
+				"curb": return Color("c4bdb1")
+				"ridge": return Color("6a6860")
+				"ridge_light": return Color("aaa49a")
+				"stone": return Color("cdc7bc")
+				"dark": return Color("7a756d")
+				"wood": return Color("8a8278")
+				"flame": return Color("ffc27a")
+				"foliage": return Color("7e8670")
 	if role == "paving_a": return Color("827365")
 	if role == "paving_b": return Color("6c6055")
 	if role == "curb": return Color("8b7b6a")

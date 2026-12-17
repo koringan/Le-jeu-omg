@@ -109,7 +109,7 @@ func _build_head_pivot() -> void:
 # V15.26 : poussière et gouttes en billboards doux, sans ombre portée.
 # Les sphères éclairées sortaient en perles blanches, et les quads de poussière
 # projetaient des ombres (disques et facettes sombres sur le rocher).
-static func soft_puff_mesh(size: float, tint: Color) -> QuadMesh:
+static func soft_puff_mesh(size: float, tint: Color, lit: bool = false) -> QuadMesh:
 	var puff := GradientTexture2D.new()
 	puff.width = 64
 	puff.height = 64
@@ -127,7 +127,9 @@ static func soft_puff_mesh(size: float, tint: Color) -> QuadMesh:
 	material.vertex_color_is_srgb = true
 	material.albedo_texture = puff
 	material.albedo_color = tint
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	# V15.58 (DA) : la poussière des pas est éclairée comme le chemin ; non
+	# éclairée, elle ressortait en boule blanche au pied de Sisyphe.
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL if lit else BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.disable_receive_shadows = true
 	material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	var mesh := QuadMesh.new()
@@ -162,7 +164,7 @@ func _build_particles() -> void:
 	sweat_particles.position = Vector3(0.0, 0.3, 0.0)
 	if is_instance_valid(head_pivot):
 		head_pivot.add_child(sweat_particles)
-	var puff_mesh := soft_puff_mesh(0.22, Color("c2a888"))
+	var puff_mesh := soft_puff_mesh(0.22, Color("b89c7c"), true)
 	step_dust = CPUParticles3D.new()
 	step_dust.name = "FootstepDust"
 	step_dust.amount = 7
@@ -172,7 +174,7 @@ func _build_particles() -> void:
 	step_dust.emitting = false
 	step_dust.local_coords = false
 	step_dust.mesh = puff_mesh
-	step_dust.color_ramp = fade_ramp(Color.WHITE, 0.45)
+	step_dust.color_ramp = fade_ramp(Color.WHITE, 0.32)
 	step_dust.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	step_dust.direction = Vector3(0.0, 0.6, 1.0)
 	step_dust.spread = 70.0
