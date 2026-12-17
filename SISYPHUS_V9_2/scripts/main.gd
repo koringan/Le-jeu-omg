@@ -215,6 +215,11 @@ var pause_button: Button
 var event_panel: PanelContainer
 var upgrade_panel: VBoxContainer
 var upgrade_button_refs: Dictionary = {}
+# V15.64 : la colonne PROGRESSION est repliée par défaut (Tab ou l'onglet pour l'ouvrir) ; l'aide des touches s'efface.
+var progression_collapsed := true
+var progression_tab: Button
+var controls_hint_panel: Control
+var controls_hint_timer := 0.0
 var divine_button_refs: Dictionary = {}
 var divine_blessings := {"zeus": 0, "athena": 0, "hephaestus": 0}
 var divine_pact := ""
@@ -1129,6 +1134,7 @@ func _physics_ascent_phase(delta: float) -> void:
 				_end_descent()
 
 func _process(delta: float) -> void:
+	_refresh_hud_presence(delta)
 	if not absence_report.is_empty() and is_instance_valid(absence) and is_instance_valid(boulder):
 		absence_report["below_record"] = ascent_phase == "climb" and climb_position_m() < distance_m - 1.0
 		absence_report["memory"] = furrow.memory_multiplier(climb_position_m(), boulder.global_position.x)
@@ -1235,6 +1241,28 @@ func _process(delta: float) -> void:
 		ui_refresh_timer = 0.0
 		_update_ui()
 
+func _toggle_progression_panel() -> void:
+	progression_collapsed = not progression_collapsed
+	_update_ui()
+	if is_instance_valid(hud_reveal):
+		hud_reveal._apply_reveal()
+
+func _any_quick_purchase_ready() -> bool:
+	for key_variant in quick_button_refs.keys():
+		var b := quick_button_refs[key_variant] as Button
+		if is_instance_valid(b) and not b.disabled:
+			return true
+	return false
+
+func _refresh_hud_presence(delta: float) -> void:
+	# L'aide des touches reste 90 s de jeu, puis s'efface (elle est rappelée dans le tutoriel et la pause).
+	if is_instance_valid(controls_hint_panel) and controls_hint_panel.visible and not game_paused:
+		controls_hint_timer += delta
+		if controls_hint_timer > 90.0:
+			controls_hint_panel.modulate.a = maxf(0.0, controls_hint_panel.modulate.a - delta * 0.5)
+			if controls_hint_panel.modulate.a <= 0.0:
+				controls_hint_panel.visible = false
+
 func _strip_button_focus(node: Node) -> void:
 	if node is BaseButton:
 		(node as BaseButton).focus_mode = Control.FOCUS_NONE
@@ -1284,6 +1312,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		if event.keycode == KEY_K and not game_paused:
 			_toggle_skill_tree()
+			return
+		if event.keycode == KEY_TAB and not game_paused:
+			_toggle_progression_panel()
 			return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if is_instance_valid(tutorial_panel) and tutorial_panel.visible:
@@ -2114,8 +2145,9 @@ func _build_ui() -> void:
 	hint_panel.offset_bottom = -10.0
 	hint_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui_root.add_child(hint_panel)
+	controls_hint_panel = hint_panel
 	var hint := Label.new()
-	hint.text = "Z (TENIR) : POUSSER   ·   S : RETENIR   ·   Q/D : DIRIGER   ·   K : COMPÉTENCES   ·   I : REGISTRE   ·   CLIC DROIT : ORBITE   ·   MOLETTE : ZOOM   ·   R : RECENTRER   ·   F3 : FPS   ·   ÉCHAP : PAUSE"
+	hint.text = "Z (TENIR) : POUSSER   ·   S : RETENIR   ·   Q/D : DIRIGER   ·   K : COMPÉTENCES   ·   TAB : PROGRESSION   ·   I : REGISTRE   ·   CLIC DROIT : ORBITE   ·   MOLETTE : ZOOM   ·   R : RECENTRER   ·   F3 : FPS   ·   ÉCHAP : PAUSE"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	hint.add_theme_font_size_override("font_size", 10)
@@ -2144,6 +2176,15 @@ func _build_ui() -> void:
 	upgrades.offset_bottom = 840.0
 	upgrades.custom_minimum_size = Vector2(310, 350)
 	ui_root.add_child(upgrades)
+	progression_tab = Button.new()
+	progression_tab.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	progression_tab.offset_left = -190.0
+	progression_tab.offset_right = -18.0
+	progression_tab.offset_top = 210.0
+	progression_tab.offset_bottom = 242.0
+	progression_tab.add_theme_font_size_override("font_size", 11)
+	progression_tab.pressed.connect(_toggle_progression_panel)
+	ui_root.add_child(progression_tab)
 	var upgrade_scroll := ScrollContainer.new()
 	upgrade_scroll.custom_minimum_size = Vector2(300, 560)
 	upgrade_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -4101,6 +4142,9 @@ func _update_ui() -> void:
 		_refresh_tree_button(upgrade_button_refs[key_variant] as Button, str(key_variant), false)
 	for key_variant in quick_button_refs.keys():
 		_refresh_tree_button(quick_button_refs[key_variant] as Button, str(key_variant), true)
+	if is_instance_valid(progression_tab):
+		var ready_mark := "  ●" if progression_collapsed and _any_quick_purchase_ready() else ""
+		progression_tab.text = ("◂ PROGRESSION · Tab" if progression_collapsed else "▸ REPLIER · Tab") + ready_mark
 	_refresh_forge_ui()
 	_refresh_fates_ui()
 	_refresh_constructions_ui()

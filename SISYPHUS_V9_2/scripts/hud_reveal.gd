@@ -305,7 +305,9 @@ func _apply_reveal() -> void:
 	if is_instance_valid(game.milestone_label):
 		_set_visible(game.milestone_label.get_parent().get_parent(), is_revealed("milestones"))
 	if is_instance_valid(game.upgrade_panel):
-		_set_visible(game.upgrade_panel.get_parent().get_parent(), is_revealed("progression"))
+		_set_visible(game.upgrade_panel.get_parent().get_parent(), is_revealed("progression") and not bool(game.get("progression_collapsed")))
+	if is_instance_valid(game.get("progression_tab")):
+		_set_visible(game.progression_tab, is_revealed("progression"))
 	if is_instance_valid(game.conversion_status_label):
 		var exchange := is_revealed("exchange")
 		var index: int = game.conversion_status_label.get_index()

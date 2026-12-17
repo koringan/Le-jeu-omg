@@ -112,6 +112,15 @@ jobs:
             exit 1
           fi
           grep -q "SPACE_FOCUS_TEST_OK" /tmp/sisyphus-space-focus.log
+      - name: HUD presence (collapsed progression column, fading key help)
+        run: |
+          set -o pipefail
+          godot --headless --path SISYPHUS_V9_2 -s res://tests/hud_presence_test.gd 2>&1 | tee /tmp/sisyphus-hud-presence.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-hud-presence.log; then
+            echo "::error::Le test de présence du HUD contient des erreurs."
+            exit 1
+          fi
+          grep -q "HUD_PRESENCE_TEST_OK" /tmp/sisyphus-hud-presence.log
       - name: Ascent cycle (summit, fall, descent, memory)
         shell: bash
         run: |

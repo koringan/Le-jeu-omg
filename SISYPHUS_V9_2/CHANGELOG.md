@@ -1,3 +1,8 @@
+# V15.64 — HUD plus discret : la colonne PROGRESSION se replie, l'aide des touches s'efface
+- Retour de mARIUS en partie réelle (17/12) : les panneaux sont « trop génériques et trop présents ». La grande colonne PROGRESSION de droite est repliée par défaut : un petit onglet « ◂ PROGRESSION · Tab » la remplace, marqué d'un ● quand un achat rapide est possible. Tab (ou l'onglet) l'ouvre et la replie ; l'arbre reste sur K.
+- La barre d'aide des touches en bas de l'écran s'efface après 90 s de jeu (les touches restent dans le tutoriel).
+- Aucun changement de règle ni de sauvegarde (l'état replié n'est pas sauvegardé). Test `tests/hud_presence_test.gd` en CI.
+
 # V15.63 — Contrôle direct en ZQSD, caméra stable
 - Retours de la partie réelle du 17/12 : la barre de cadence était « pas fun, trop répétitive », la caméra partait avec ZQSD, et l'humain s'épuisait trop vite au début.
 - **Z tenu pousse** (touche physique : Z en AZERTY, W en QWERTY, ou ↑, Espace, clic). Les pas d'épaule partent seuls à chaque temps tant que Z est tenu ; la série monte et la poussée héroïque part toujours à ×10. **S (ou ↓) retient** le rocher (comme C). **Q/D (ou ←/→)** dirigent, eux aussi lus par position physique.
