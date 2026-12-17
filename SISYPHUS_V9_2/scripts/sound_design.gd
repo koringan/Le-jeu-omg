@@ -476,7 +476,8 @@ func _update_cadence_beat(delta: float, mood: Dictionary) -> bool:
 		return false
 	var since := float(cadence.get("since"))
 	var streak := int(cadence.get("streak"))
-	var center := (PushCadence.WINDOW_START + PushCadence.WINDOW_END) * 0.5
+	var center_value = cadence.get("center")
+	var center := float(center_value) if center_value != null else (PushCadence.WINDOW_START + PushCadence.WINDOW_END) * 0.5
 	if tek_delay >= 0.0:
 		tek_delay -= delta
 		if tek_delay < 0.0:

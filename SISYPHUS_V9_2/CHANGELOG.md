@@ -1,3 +1,13 @@
+# V15.56 — Le Souffle de la pente : la cadence suit le terrain
+Idée du fil « Une idée », validée par le superviseur design (le « tempo selon la pente » prévu en V15.35 n'avait jamais été livré). Jusqu'ici, la fenêtre du coup parfait restait la même (0,5 à 0,95 s) sur toute la montagne ; replats, pentes et raidillons ne se sentaient que par une force invisible.
+- Le centre du temps parfait suit le tronçon du rocher : **replat** = pas vifs (fenêtre 0,35 à 0,75 s), **pente** = le rythme d'origine (0,5 à 0,95 s), **raidillon** = coups lents et lourds (0,8 à 1,3 s). La fenêtre dorée ne descend jamais sous 0,4 s de large ; Justesse du pas l'élargit toujours de chaque côté.
+- Le coup d'épaule s'étire avec le pas (0,32 s sur un replat, 0,61 s sur un raidillon) : la force moyenne et la dépense d'endurance par seconde restent celles d'aujourd'hui sur chaque tronçon (écart < 1 %, vérifié par le test).
+- En rythme, le tempo glisse vers celui du nouveau tronçon en deux coups, sans casser la série ; le premier coup après le changement compte aussi s'il tombe dans l'ancienne fenêtre. Sans série, il s'applique tout de suite.
+- Repère sur la jauge au changement de tronçon : « ▲ RAIDILLON — coups lents et lourds », « ▬ REPLAT — pas vifs », « ◢ PENTE ». La jauge élargit ou resserre sa fenêtre dorée, et le tambour du sound design, calé sur `cadence_window_opened`, change de tempo avec elle.
+- Caler (C) sur un raidillon reste possible entre deux coups lents.
+- Joueur simulé (rythme parfait, partie neuve, Godot 4.8) : Ennui des dieux à 2 734 s contre 2 684 s avant (+2 %), 5e sommet à 422 s contre 392 s, 20e à 2 219 s contre 2 166 s ; Révolte finale 2 102 contre 2 119. Le début est un peu plus lent (les raidillons laissent plus de temps entre deux coups).
+- Nouveau test `tests/slope_tempo_test.gd`, lancé en CI. Sauvegardes inchangées (aucune clé ajoutée).
+
 # V15.55 — Chants de Corinthe (lore)
 - Demande de mARIUS : un agent lore, en accord avec les superviseurs. Bible : https://claude.ai/artifact/EtigFBSSBrjM7KvpD6YNbr
 - Nouveau `scripts/lore.gd` : 17 Chants courts qui racontent le mythe (la dénonciation de Zeus, Thanatos enchaîné, Mérope, Hadès dupé, le retour par Hermès), débloqués par des mesures existantes (record, sommets, rangs de Fatalité brisés, gardiens, Cris, vœux tenus). Aucun bonus, aucune ressource.

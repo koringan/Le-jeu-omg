@@ -143,6 +143,16 @@ jobs:
             exit 1
           fi
           grep -q "CADENCE_TEST_OK" /tmp/sisyphus-cadence.log
+      - name: Slope tempo (souffle de la pente)
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/slope_tempo_test.gd 2>&1 | tee /tmp/sisyphus-slope-tempo.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-slope-tempo.log; then
+            echo "::error::Le test du souffle de la pente contient des erreurs."
+            exit 1
+          fi
+          grep -q "SLOPE_TEMPO_TEST_OK" /tmp/sisyphus-slope-tempo.log
       - name: Ascent rites (omens, vows, feats)
         shell: bash
         run: |

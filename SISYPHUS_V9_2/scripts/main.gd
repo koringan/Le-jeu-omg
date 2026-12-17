@@ -543,7 +543,7 @@ func _push_is_effective() -> bool:
 
 # Dans le rythme : un coup vient d'être donné, ou le suivant est encore attendu.
 func _in_cadence() -> bool:
-	return cadence.pulsing() or (cadence.streak > 0 and cadence.since <= PushCadence.window(_cadence_window_bonus()).y)
+	return cadence.pulsing() or (cadence.streak > 0 and cadence.since <= cadence.current_window(_cadence_window_bonus()).y)
 
 func _cadence_window_bonus() -> float:
 	return minf(0.2, Progression.cadence_window_bonus(upgrade_levels))
@@ -623,7 +623,7 @@ func _update_cadence_gauge() -> void:
 	cadence_gauge.visible = ascent_phase == "climb" and not game_paused
 	if not cadence_gauge.visible:
 		return
-	var w := PushCadence.window(_cadence_window_bonus())
+	var w: Vector2 = cadence.current_window(_cadence_window_bonus())
 	var scale_x := cadence_gauge_width / PushCadence.LATE_LIMIT
 	cadence_window_rect.position.x = w.x * scale_x
 	cadence_window_rect.size.x = (w.y - w.x) * scale_x
@@ -633,9 +633,15 @@ func _update_cadence_gauge() -> void:
 	var text: String = cadence.grade_text() if cadence.grade_timer > 0.0 else ""
 	if text == "":
 		text = "CADENCE ×%d — frappe ESPACE quand l'aiguille est dans l'or" % cadence.streak if cadence.streak > 0 else "ESPACE / CLIC en rythme : un coup d'épaule par pas"
+	# V15.52 — Souffle de la pente : le changement de tronçon s'annonce sur la jauge.
+	var slope_notice: bool = cadence.slope_notice > 0.0
+	if slope_notice:
+		text = cadence.slope_text()
 	cadence_label.text = text
 	var color := Color("f3d28b")
-	if cadence.last_grade == "early" and cadence.grade_timer > 0.0:
+	if slope_notice:
+		color = Color("f6dfaa")
+	elif cadence.last_grade == "early" and cadence.grade_timer > 0.0:
 		color = Color("e0705c")
 	elif cadence.streak >= 7:
 		color = Color("fff0b0")
@@ -1018,14 +1024,16 @@ func _process(delta: float) -> void:
 		return
 	var effective_push := _push_is_effective()
 	heroic_burst_timer = maxf(0.0, heroic_burst_timer - delta)
+	if ascent_phase == "climb":
+		cadence.set_slope(current_slope_kind)
 	cadence.update(delta)
 	# Annonce du prochain temps parfait, pour un tambour qui joue en avance.
 	if not cadence_window_announced and ascent_phase == "climb":
-		var beat_window := PushCadence.window(_cadence_window_bonus())
+		var beat_window: Vector2 = cadence.current_window(_cadence_window_bonus())
 		if cadence.since >= beat_window.x - 0.25:
 			cadence_window_announced = true
 			cadence_window_opened.emit(maxf(0.0, (beat_window.x + beat_window.y) * 0.5 - cadence.since))
-	if cadence_autoplay and active_push and cadence.since >= 0.72:
+	if cadence_autoplay and active_push and cadence.since >= cadence.center - 0.005:
 		_heave()
 	heroic_burst_cooldown = maxf(0.0, heroic_burst_cooldown - delta)
 	Progression.summits_reached = summit_count
