@@ -241,6 +241,16 @@ jobs:
             exit 1
           fi
           grep -q "VOW_STELES_TEST_OK" /tmp/sisyphus-steles.log
+      - name: Nouveau Sisyphe (corps animé, habillé, pivots recalés)
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/sisyphus_rig_test.gd 2>&1 | tee /tmp/sisyphus-rig.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-rig.log; then
+            echo "::error::Le test du nouveau Sisyphe contient des erreurs."
+            exit 1
+          fi
+          grep -q "SISYPHUS_RIG_TEST_OK" /tmp/sisyphus-rig.log
       - name: Langage des dieux (nuit, aube, éclair, rayon d'or)
         shell: bash
         run: |

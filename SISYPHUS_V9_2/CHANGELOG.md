@@ -1,3 +1,10 @@
+# V15.65 — Un nouveau Sisyphe : vrai corps animé, habillé en exomis (DA)
+- Retour de mARIUS en partie réelle (17/12) : « le personnage est moche ». Refonte complète, pas des retouches : Sisyphe est désormais le mannequin CC0 de l'Universal Animation Library de Quaternius (assets/characters/ual, 4 Mo, 46 animations, crédits dans CREDITS.md), proportions humaines réelles et squelette de 53 os.
+- Il est habillé à l'exécution à partir de ses propres sommets (scripts/sisyphus_rig.gd) : peau hâlée et poussiéreuse aux mollets, exomis de lin qui laisse l'épaule droite nue, jupe plissée ajustée au bassin et portée par les cuisses, ceinture et brassards de cuir, sandales à lanières, cheveux bouclés, barbe, nez et arcades. Aucune primitive.
+- Animations choisies d'après la phase, sans toucher à main.gd : poussée (cadence calée sur la foulée), pose de poussée presque figée quand il retient le rocher, marche, course puis sprint à la redescente selon sa vitesse, attente au sommet.
+- Les anciens pivots (bras, jambes, bassin, tête) restent invisibles et sont recalés sur les os : gantelets et jambières de la Forge et écharpe suivent le corps ; le mouvement de tête de push_feedback.gd passe sur l'os du cou ; le pan de l'écharpe pend sous son poids.
+- Aucun changement de règle ni de sauvegarde. Test `tests/sisyphus_rig_test.gd` en CI (pièces du corps sans primitive, poussée en montée, marche à 1,2 m/s et course à 6 m/s, pivots sur les os, pieds au sol).
+
 # V15.64 — HUD plus discret : la colonne PROGRESSION se replie, l'aide des touches s'efface
 - Retour de mARIUS en partie réelle (17/12) : les panneaux sont « trop génériques et trop présents ». La grande colonne PROGRESSION de droite est repliée par défaut : un petit onglet « ◂ PROGRESSION · Tab » la remplace, marqué d'un ● quand un achat rapide est possible. Tab (ou l'onglet) l'ouvre et la replie ; l'arbre reste sur K.
 - La barre d'aide des touches en bas de l'écran s'efface après 90 s de jeu (les touches restent dans le tutoriel).
