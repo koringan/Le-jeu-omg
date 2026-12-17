@@ -1,3 +1,12 @@
+# V15.55 — Chants de Corinthe (lore)
+- Demande de mARIUS : un agent lore, en accord avec les superviseurs. Bible : https://claude.ai/artifact/EtigFBSSBrjM7KvpD6YNbr
+- Nouveau `scripts/lore.gd` : 17 Chants courts qui racontent le mythe (la dénonciation de Zeus, Thanatos enchaîné, Mérope, Hadès dupé, le retour par Hermès), débloqués par des mesures existantes (record, sommets, rangs de Fatalité brisés, gardiens, Cris, vœux tenus). Aucun bonus, aucune ressource.
+- Affichage aux moments calmes (superviseur design) : après la dernière paire de stèles de la redescente s'il reste ≥ 3 s, sinon à l'aube avant le premier coup ; un Chant par cycle ; jamais pendant la chute ni la poussée. Avant le premier sommet : pendant une pause de poussée ou l'épuisement, hors tutoriel et événement. Cartouche dédié dans `hud_reveal.gd` (`show_chant`), `show_banner` inchangé.
+- Registre : section « CHANTS DE CORINTHE » avec tous les Chants gravés.
+- Sauvegarde : clés optionnelles `chants` et `chants_pending` dans `rites` ; une partie ancienne reçoit en silence les Chants déjà mérités (une ligne de Chronique).
+- Lignes de zone de la Chronique et descriptions des zones alignées sur les vraies zones (Sentier des Exilés, Bois de l'Oubli, Marches de Cendre, Seuil des Dieux).
+- Test `tests/lore_test.gd` en CI.
+
 # V15.54 — L'heure suit la montée en cours (DA « Une journée d'Hellade »)
 - La DA dit : « après-midi doré en bas, crépuscule au sommet, nuit pendant la chute, aube au recommencement ». Jusqu'ici l'heure suivait le record (500 m par heure) : dès le premier sommet (600 m), chaque nouvelle montée partait déjà à 18 h, et après le troisième (1 600 m) tout le reste de la partie se jouait à l'heure bleue.
 - Désormais chaque montée traverse la journée : 16 h au pied, 18 h, coucher, heure bleue sur le dernier quart avant le sommet (`TimeOfDay.position_for_climb`, fondu sur 8 % de la montée entre deux heures). Pendant la chute et la redescente l'heure reste figée sous la nuit puis l'aube, et la reprise repart de 16 h.

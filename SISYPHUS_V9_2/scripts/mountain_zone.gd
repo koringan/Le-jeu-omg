@@ -25,10 +25,10 @@ const PATH_NORMAL := preload("res://assets/textures/Ground081_1K-JPG_NormalGL.jp
 const PATH_ROUGHNESS := preload("res://assets/textures/Ground081_1K-JPG_Roughness.jpg")
 
 const ZONES := [
-	{"name":"Le Sentier des Exilés", "ground":Color("67594e"), "detail":"Pins secs, poussière ocre et stèles brisées."},
-	{"name":"Les Bois de l'Oubli", "ground":Color("4c5949"), "detail":"Cyprès sombres, racines et sanctuaires envahis."},
-	{"name":"Les Marches de Cendre", "ground":Color("393941"), "detail":"Basalte, cendres et lumière volcanique."},
-	{"name":"Le Seuil des Dieux", "ground":Color("777b83"), "detail":"Marbre pâle, colonnes et air raréfié."}
+	{"name":"Le Sentier des Exilés", "ground":Color("67594e"), "detail":"Pins secs, poussière ocre : ici, Corinthe a brisé le nom de son roi."},
+	{"name":"Les Bois de l'Oubli", "ground":Color("4c5949"), "detail":"Cyprès sombres et sanctuaires envahis : ce qu'on y pose, Hermès l'efface."},
+	{"name":"Les Marches de Cendre", "ground":Color("393941"), "detail":"Basalte et cendres : la pente respire avec le monde d'en bas."},
+	{"name":"Le Seuil des Dieux", "ground":Color("777b83"), "detail":"Marbre pâle, air raréfié : chaque pas se fait sous un regard."}
 ]
 var terrain_material: ShaderMaterial
 var landmark_root: Node3D

@@ -13,6 +13,8 @@ const Vows = preload("res://scripts/vows.gd")
 const Feats = preload("res://scripts/feats.gd")
 const Fates = preload("res://scripts/fates.gd")
 const Progression = preload("res://scripts/progression.gd")
+const Lore = preload("res://scripts/lore.gd")
+const AscentCycle = preload("res://scripts/ascent_cycle.gd")
 
 const REGAIN_MIN_M := 300.0
 const OFFER_TITLE := "AU PIED DE LA MONTAGNE — PRONONCE UN VŒU"
@@ -42,6 +44,16 @@ var regain_target := 0.0
 var feat_timer := 0.0
 var ui_timer := 0.0
 var loaded := false
+
+# Chants de Corinthe (lore.gd, V15.52) : gagnés, puis révélés à un moment calme.
+var chants_done: Array[String] = []
+var chants_pending: Array[String] = []
+var _chant_phase := ""
+var _chant_climb_time := 0.0
+var _chant_idle_time := 0.0
+var _chant_dawn_window := false
+var _chant_shown_this_cycle := false
+var _chant_descent_checked := false
 
 var _panel: PanelContainer
 var _omen_label: Label
@@ -190,7 +202,9 @@ func _process(delta: float) -> void:
 	if feat_timer >= 1.0:
 		feat_timer = 0.0
 		check_feats(loaded)
+		check_chants(loaded)
 		loaded = true
+	_update_chant_reveal(delta, event_open)
 	ui_timer += delta
 	if ui_timer >= 0.1:
 		ui_timer = 0.0
@@ -325,6 +339,97 @@ func check_feats(announce: bool) -> void:
 	else:
 		_chronicle("Exploits déjà accomplis reconnus : %d (Foi ×%.2f)." % [fresh.size(), feats_multiplier()])
 
+# --- Chants de Corinthe ----------------------------------------------------------
+
+# announce = false au premier passage après un chargement : une partie ancienne
+# reçoit en silence les Chants déjà mérités (lisibles dans le Registre).
+func check_chants(announce: bool) -> void:
+	var fresh := Lore.newly_earned(chants_done, stats())
+	if fresh.is_empty():
+		return
+	for key in fresh:
+		chants_done.append(key)
+		if announce:
+			chants_pending.append(key)
+	if not announce:
+		_chronicle("Chants de Corinthe déjà gravés : %d/%d (Registre, I)." % [chants_done.size(), Lore.CHANTS.size()])
+
+# Moments calmes (accord du superviseur design, 17/12) : jamais pendant la chute
+# ni pendant la poussée. Après un sommet : une fois la dernière paire de stèles
+# dépassée (≈ 76 % de la redescente) s'il reste au moins 3 s de marche, sinon à
+# l'aube, avant le premier coup. Un Chant par cycle. Avant le premier sommet :
+# pendant une pause de poussée (≥ 1,5 s) ou l'épuisement, hors tutoriel et événement.
+func _update_chant_reveal(delta: float, event_open: bool) -> void:
+	var phase := str(game.ascent_phase)
+	if phase != _chant_phase:
+		if phase == "fall":
+			_chant_shown_this_cycle = false
+			_chant_descent_checked = false
+		if phase == "climb" and _chant_phase == "descent":
+			_chant_climb_time = 0.0
+			_chant_dawn_window = true
+		_chant_phase = phase
+	if phase == "climb":
+		_chant_climb_time += delta
+		if game._push_is_effective():
+			_chant_idle_time = 0.0
+			_chant_dawn_window = false
+		else:
+			_chant_idle_time += delta
+	if chants_pending.is_empty() or _chant_shown_this_cycle:
+		return
+	if is_instance_valid(game.hud_reveal) and game.hud_reveal.has_method("chant_visible") and game.hud_reveal.chant_visible():
+		return
+	var tutorial_open: bool = game.tutorial_panel != null and is_instance_valid(game.tutorial_panel) and game.tutorial_panel.visible
+	var calm: bool = not event_open and game.encounter == null and not tutorial_open
+	match phase:
+		"descent":
+			if _chant_descent_checked:
+				return
+			var span: float = float(game.descent_to_z) - float(game.descent_from_z)
+			if absf(span) < 0.01:
+				return
+			var frac: float = (float(game.descent_z) - float(game.descent_from_z)) / span
+			if frac < 0.76:
+				return
+			_chant_descent_checked = true
+			var remaining_s: float = absf(float(game.descent_to_z) - float(game.descent_z)) / AscentCycle.DESCENT_SPEED
+			if remaining_s >= 3.0 and calm:
+				_reveal_chant()
+		"climb":
+			if int(game.summit_count) >= 1:
+				if _chant_dawn_window and calm and _chant_climb_time <= 12.0:
+					_reveal_chant()
+			elif calm and (_chant_idle_time >= 1.5 or bool(game.exhausted)):
+				_reveal_chant()
+
+func _reveal_chant() -> void:
+	if chants_pending.is_empty():
+		return
+	var key: String = chants_pending.pop_front()
+	var chant := Lore.info(key)
+	if chant.is_empty():
+		return
+	if int(game.summit_count) >= 1:
+		_chant_shown_this_cycle = true
+	_chant_dawn_window = false
+	if is_instance_valid(game.hud_reveal) and game.hud_reveal.has_method("show_chant"):
+		game.hud_reveal.show_chant(Lore.banner_text(key), Lore.BANNER_SECONDS)
+	_chronicle("Chant de Corinthe — %s" % chant.title)
+
+func chant_registre_lines() -> Array[String]:
+	var lines: Array[String] = []
+	lines.append("CHANTS DE CORINTHE — %d/%d gravés" % [chants_done.size(), Lore.CHANTS.size()])
+	if chants_done.is_empty():
+		lines.append("   Aucun encore. Les Fidèles gravent ce qu'ils voient.")
+	for key in chants_done:
+		var chant := Lore.info(key)
+		if chant.is_empty():
+			continue
+		lines.append("   %s" % chant.title)
+		lines.append("      %s" % chant.text)
+	return lines
+
 # --- Interface ---------------------------------------------------------------
 
 func _refresh_ui() -> void:
@@ -357,6 +462,8 @@ func registre_lines() -> Array[String]:
 	lines.append("   Série ×10 la plus longue : %.0f s" % best_streak_hold)
 	if is_instance_valid(game.cry) and game.cry.cries > 0:
 		lines.append("   Cris de Révolte : %d · chutes parfaites : %d · meilleur cri : +%d Révolte" % [game.cry.cries, game.cry.perfect_falls, game.cry.best_bonus])
+	lines.append("")
+	lines.append_array(chant_registre_lines())
 	return lines
 
 # --- Sauvegarde ----------------------------------------------------------------
@@ -364,7 +471,8 @@ func registre_lines() -> Array[String]:
 func to_save() -> Dictionary:
 	return {"vow": vow, "feats": feats_done.duplicate(), "omens_caught": omens.caught, "vows_kept": vows_kept,
 		"best_streak_hold": best_streak_hold, "tireless_summits": tireless_summits, "regain_fast60": regain_fast60,
-		"regain_fast20": regain_fast20, "best_regain_pace": best_regain_pace}
+		"regain_fast20": regain_fast20, "best_regain_pace": best_regain_pace,
+		"chants": chants_done.duplicate(), "chants_pending": chants_pending.duplicate()}
 
 func load_from(data) -> void:
 	if typeof(data) != TYPE_DICTIONARY:
@@ -383,6 +491,12 @@ func load_from(data) -> void:
 	regain_fast60 = clampi(int(data.get("regain_fast60", 0)), 0, 1)
 	regain_fast20 = clampi(int(data.get("regain_fast20", 0)), 0, 1)
 	best_regain_pace = maxf(0.0, float(data.get("best_regain_pace", 0.0)))
+	# Chants (V15.52) : clés optionnelles ; absentes ou d'un autre type = vides.
+	chants_done = Lore.sanitize(data.get("chants", []))
+	chants_pending.clear()
+	for key in Lore.sanitize(data.get("chants_pending", [])):
+		if chants_done.has(key):
+			chants_pending.append(key)
 
 # --- Outils ------------------------------------------------------------------
 

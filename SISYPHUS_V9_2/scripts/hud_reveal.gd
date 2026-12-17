@@ -35,11 +35,12 @@ const GOD_LINES := [
 	"Les dieux regardent ailleurs. Tu continues.",
 ]
 
+# Une ligne par zone de la montagne (mountain_zone.gd ZONES), lore V15.52.
 const BIOME_LINES := [
-	"Le pied de la montagne. Le chemin est le même qu'hier.",
-	"Les oliviers cèdent la place aux éboulis. La pente ne se soucie pas de toi.",
-	"Le vent des crêtes. Plus personne ne monte jusqu'ici, sauf toi.",
-	"Au-dessus des nuages, l'air a le goût du bronze. Le sommet recule d'un pas.",
+	"Le Sentier des Exilés. Le chemin est le même qu'hier.",
+	"Les Bois de l'Oubli. Ce qu'on pose ici, Hermès l'efface. Le rocher, non.",
+	"Les Marches de Cendre. La pente respire avec le monde d'en bas.",
+	"Le Seuil des Dieux. Le marbre est froid, et quelqu'un regarde.",
 ]
 
 var game: Node
@@ -48,6 +49,8 @@ var _float_root: Control
 var _objective_label: Label
 var _banner_label: Label
 var _banner_timer := 0.0
+var _chant_label: Label
+var _chant_timer := 0.0
 var _registre_panel: PanelContainer
 var _registre_text: Label
 var _registre_button: Button
@@ -121,6 +124,25 @@ func setup(main_node: Node, ui_root: Control) -> void:
 	_banner_label.visible = false
 	_banner_label.z_index = 40
 	ui_root.add_child(_banner_label)
+
+	# Chants de Corinthe (lore.gd) : texte plus long que les bandeaux, donc son
+	# propre cartouche, plus petit, avec retour à la ligne, au-dessus du centre.
+	_chant_label = Label.new()
+	_chant_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_chant_label.position = Vector2(-380, 96)
+	_chant_label.size = Vector2(760, 0)
+	_chant_label.custom_minimum_size = Vector2(760, 0)
+	_chant_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_chant_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_chant_label.add_theme_font_size_override("font_size", 21)
+	_chant_label.add_theme_color_override("font_color", Color("f3e3c0"))
+	_chant_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+	_chant_label.add_theme_constant_override("shadow_offset_x", 2)
+	_chant_label.add_theme_constant_override("shadow_offset_y", 2)
+	_chant_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_chant_label.visible = false
+	_chant_label.z_index = 39
+	ui_root.add_child(_chant_label)
 
 	_registre_button = Button.new()
 	_registre_button.text = "REGISTRE"
@@ -210,6 +232,10 @@ func _process(delta: float) -> void:
 		_banner_timer -= delta
 		_banner_label.modulate.a = clampf(_banner_timer / 0.8, 0.0, 1.0)
 		_banner_label.visible = _banner_timer > 0.0
+	if _chant_timer > 0.0:
+		_chant_timer -= delta
+		_chant_label.modulate.a = clampf(_chant_timer / 1.2, 0.0, 1.0)
+		_chant_label.visible = _chant_timer > 0.0
 	_refresh_timer += delta
 	if _refresh_timer >= 0.25:
 		_refresh_timer = 0.0
@@ -410,6 +436,18 @@ func _update_floats(delta: float) -> void:
 		if float(entry.age) >= FLOAT_LIFETIME:
 			label.queue_free()
 			_floats.remove_at(i)
+
+# Un Chant de Corinthe : titre et texte, affichés plus longtemps qu'un bandeau.
+func show_chant(text: String, duration: float = 7.0) -> void:
+	if not is_instance_valid(_chant_label):
+		return
+	_chant_label.text = text
+	_chant_label.visible = true
+	_chant_label.modulate.a = 1.0
+	_chant_timer = duration
+
+func chant_visible() -> bool:
+	return is_instance_valid(_chant_label) and _chant_label.visible
 
 func show_banner(text: String) -> void:
 	_banner_label.text = text

@@ -243,3 +243,13 @@ jobs:
             exit 1
           fi
           grep -q "PRIMITIVE_AUDIT_TEST_OK" /tmp/sisyphus-primitives.log
+      - name: Chants de Corinthe (lore)
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/lore_test.gd 2>&1 | tee /tmp/sisyphus-lore.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-lore.log; then
+            echo "::error::Le test des Chants de Corinthe contient des erreurs."
+            exit 1
+          fi
+          grep -q "LORE_TEST_OK" /tmp/sisyphus-lore.log
