@@ -9,7 +9,7 @@ extends SceneTree
 
 const SAVE_PATH := "user://sisyphus_save.json"
 const SAVE_FILES := [SAVE_PATH, SAVE_PATH + ".bak", SAVE_PATH + ".tmp"]
-const FIXTURES := ["save_v15_25", "save_v15_32", "save_v15_42"]
+const FIXTURES := ["save_v15_25", "save_v15_32", "save_v15_42", "save_v15_42_bored"]
 const Progression = preload("res://scripts/progression.gd")
 
 var failures: Array[String] = []
@@ -35,9 +35,14 @@ func _process(_delta: float) -> bool:
 		frames = 0
 		return false
 	frames += 1
-	game.active_push = true
+	var bored: bool = FIXTURES[index].ends_with("_bored")
+	game.active_push = not bored
 	if game.event_panel.visible:
 		game.event_panel.visible = false
+	# V15.59 : partie déjà terminée (gods_bored) sans la clé own_fall → la scène attend au sommet suivant.
+	if bored and frames == 90:
+		game.boulder.global_position.z = game.BOULDER_START_Z - (game.current_summit_m() + 0.3) * game.WORLD_Z_PER_METER
+		game.boulder.linear_velocity = Vector3.ZERO
 	if frames == 180:
 		_check(FIXTURES[index])
 		game.queue_free()
@@ -48,18 +53,29 @@ func _load_fixture(name: String) -> void:
 	for path in SAVE_FILES:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
-	var text := FileAccess.get_file_as_string("res://tests/fixtures/%s.json" % name)
+	var text := FileAccess.get_file_as_string("res://tests/fixtures/%s.json" % name.trim_suffix("_bored"))
 	old = JSON.parse_string(text)
+	if name.ends_with("_bored"):
+		var ranks := {}
+		for god in ["zeus", "hera", "hades", "hermes", "thanatos"]:
+			ranks[god] = 5
+		old["fate_ranks"] = ranks
+		old["gods_bored"] = true
+		old.erase("own_fall")
+		text = JSON.stringify(old)
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	file.store_string(text)
 	file.close()
 	game = load("res://scenes/main.tscn").instantiate()
 	root.add_child(game)
 	game.tutorial_panel.visible = false
-	game.cadence_autoplay = true
+	game.cadence_autoplay = not name.ends_with("_bored")
 
 func _check(name: String) -> void:
 	var tag := name + " : "
+	if name.ends_with("_bored"):
+		_expect(game.gods_bored and not game.own_fall, tag + "partie terminée sans own_fall : la scène reste à voir")
+		_expect(game.ascent_phase == "summit_wait", tag + "au sommet suivant, le rocher attend Sisyphe (%s)" % game.ascent_phase)
 	_expect(absf(game.distance_m - float(old.distance_m)) < 0.5, tag + "record perdu (%.0f / %.0f)" % [game.distance_m, float(old.distance_m)])
 	_expect(int(game.summit_count) >= int(old.get("summit_count", 0)), tag + "sommets perdus")
 	var faith_floor := float(old.effort) + float(old.get("knowledge", 0.0)) * float(game.KNOWLEDGE_TO_FAITH) - 1.0

@@ -157,7 +157,8 @@ func announce_text() -> String:
 	var names: Array[String] = []
 	for stele in steles:
 		names.append(("◀ " if float(stele.x) < 0.0 else "") + Vows.title(str(stele.key)) + (" ▶" if float(stele.x) > 0.0 else ""))
-	return "LES DIEUX PROPOSENT : " + " · ".join(names) + " — le centre : aucun vœu"
+	var lead := "TU TE PROMETS : " if is_instance_valid(game) and bool(game.get("gods_bored")) else "LES DIEUX PROPOSENT : "
+	return lead + " · ".join(names) + " — le centre : aucun vœu"
 
 # Signe et nom du dieu, dorés, sur la face de la stèle tournée vers la montée
 # (le joueur redescend vers +z : il voit la face -z).

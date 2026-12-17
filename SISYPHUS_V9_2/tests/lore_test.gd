@@ -45,7 +45,7 @@ func _process(_delta: float) -> bool:
 func _check_rules() -> void:
 	_expect(Lore.CHANTS.size() == 17, "17 Chants attendus (%d)" % Lore.CHANTS.size())
 	var keys := {}
-	var stats_known := ["record", "summits", "fates", "guardians", "cries", "vows_kept"]
+	var stats_known := ["record", "summits", "fates", "guardians", "cries", "vows_kept", "own_fall"]
 	for chant in Lore.CHANTS:
 		_expect(not keys.has(str(chant.key)), "clé de Chant en double : %s" % chant.key)
 		keys[str(chant.key)] = true
@@ -54,8 +54,10 @@ func _check_rules() -> void:
 	var fresh := Lore.newly_earned([], {"record": 1200.0, "summits": 1.0})
 	_expect(_same(fresh, ["exil", "source", "sommet", "chaines"]), "Chants d'un record de 1 200 m et d'un sommet (obtenu %s)" % str(fresh))
 	_expect(Lore.newly_earned(["exil", "source"], {"record": 600.0}).is_empty(), "rien de neuf quand les Chants sont déjà gravés")
-	var end := Lore.newly_earned([], {"fates": 25.0})
-	_expect(end.has("a_lui") and end.has("permission"), "la fin (25 rangs brisés) grave le dernier Chant")
+	var bored := Lore.newly_earned([], {"fates": 25.0})
+	_expect(bored.has("permission") and not bored.has("a_lui"), "25 rangs brisés ne suffisent plus : le dernier Chant attend la dernière chute (V15.59)")
+	var end := Lore.newly_earned([], {"fates": 25.0, "own_fall": 1.0})
+	_expect(end.has("a_lui"), "la chute poussée par Sisyphe lui-même grave le dernier Chant")
 	_expect(Lore.sanitize(null).is_empty() and Lore.sanitize({"a": 1}).is_empty() and Lore.sanitize("exil").is_empty(), "types inattendus = aucun Chant")
 	_expect(_same(Lore.sanitize(["source", "inconnu", "exil", "exil"]), ["exil", "source"]), "clés inconnues et doublons ignorés, ordre des Chants")
 	_expect(Lore.banner_text("exil").begins_with("CHANT DE CORINTHE"), "texte du cartouche")

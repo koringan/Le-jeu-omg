@@ -313,6 +313,7 @@ func stats() -> Dictionary:
 		"tireless_summits": float(tireless_summits),
 		"guardians": float(game.guardian_trials_claimed.size()),
 		"fates": float(fates_total),
+		"own_fall": 1.0 if bool(game.get("own_fall")) else 0.0,
 		"tool_tiers": float(tool_total),
 		"obstination": float(game.upgrade_levels.get("obstination", 0)),
 		"dodges": float(game.hazards.dodges) if is_instance_valid(game.hazards) else 0.0,

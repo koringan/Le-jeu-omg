@@ -22,6 +22,8 @@ var stashed := {}
 var seen_unlocks := {}
 var cry_rate := 0.8
 var bored_logged := false
+var own_fall_logged := false
+var bored_summits := 0
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.size() > 0: max_t = float(args[0])
@@ -121,8 +123,14 @@ func _process(delta: float) -> bool:
 	if game.gods_bored and not bored_logged:
 		bored_logged = true
 		print("GODS_BORED t=%d summits=%d record=%.0f revolt=%d" % [t, game.summit_count, game.distance_m, game.revolt])
-		max_t = minf(max_t, t + 1.0)
+		bored_summits = game.summit_count
+		# V15.59 : la partie continue jusqu'à la chute poussée par Sisyphe, puis 5 min de partie libre.
+	if game.own_fall and not own_fall_logged:
+		own_fall_logged = true
+		print("OWN_FALL t=%d summits=%d (sommets après l'ennui : %d)" % [t, game.summit_count, game.summit_count - bored_summits])
+		max_t = minf(max_t, t + 300.0)
 	if t > max_t:
+		print("END t=%d summits=%d own_fall=%s phase=%s" % [t, game.summit_count, str(game.own_fall), game.ascent_phase])
 		if game.hazards != null:
 			print("PATH dodges=%d offerings=%d smashed=%d clean_summits=%d" % [game.hazards.dodges, game.hazards.offerings, game.hazards.smashed, game.hazards.clean_summits])
 		if game.rites != null:

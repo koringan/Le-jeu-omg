@@ -153,6 +153,16 @@ jobs:
             exit 1
           fi
           grep -q "SLOPE_TEMPO_TEST_OK" /tmp/sisyphus-slope-tempo.log
+      - name: Own fall (la dernière chute est la sienne)
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/own_fall_test.gd 2>&1 | tee /tmp/sisyphus-own-fall.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-own-fall.log; then
+            echo "::error::Le test de la dernière chute contient des erreurs."
+            exit 1
+          fi
+          grep -q "OWN_FALL_TEST_OK" /tmp/sisyphus-own-fall.log
       - name: Ascent rites (omens, vows, feats)
         shell: bash
         run: |

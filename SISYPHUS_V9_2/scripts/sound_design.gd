@@ -308,6 +308,10 @@ func _play_oneshot(stream_name: String, gain: float, pitch: float) -> void:
 
 # --- Musique ---------------------------------------------------------------
 
+# V15.59 — La dernière chute est la sienne : le chœur monte quand Sisyphe pousse lui-même le rocher.
+func play_chorus() -> void:
+	_event("chorus_swell", 1.0, 1.0, false, event_player_3)
+
 func _on_phase_changed(previous: String, phase: String) -> void:
 	if previous == "fall":
 		# Chute parfaite : tous les cris ont porté.

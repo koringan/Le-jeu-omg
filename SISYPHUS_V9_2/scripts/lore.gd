@@ -39,7 +39,7 @@ const CHANTS := [
 		"text": "Il connaît chaque pierre et l'endroit où le rocher hésite. Ce qui était une peine est devenu un savoir."},
 	{"key": "silence", "title": "XVI. Le silence", "stat": "fates", "goal": 20.0,
 		"text": "Sur l'Olympe, on ne parie plus. On regarde ailleurs, puis on revient voir. Il est toujours là."},
-	{"key": "a_lui", "title": "XVII. Le rocher est à lui", "stat": "fates", "goal": 25.0,
+	{"key": "a_lui", "title": "XVII. Le rocher est à lui", "stat": "own_fall", "goal": 1.0,
 		"text": "Personne ne regarde plus. Il pose l'épaule contre la pierre, comme chaque matin. Pour la première fois, c'est pour lui."},
 ]
 

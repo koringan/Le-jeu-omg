@@ -100,6 +100,13 @@ var fate_ranks: Dictionary = Fates.empty_ranks()
 var revolt := 0
 var revolt_spent := 0
 var gods_bored := false
+# V15.59 — La dernière chute est la sienne : une fois les dieux partis, le rocher
+# attend au sommet que Sisyphe le pousse lui-même (own_fall = la scène a été jouée).
+var own_fall := false
+var player_fall := false
+var summit_wait_reminded := false
+const SUMMIT_WAIT_REMINDER := 20.0
+var sound_node: Node
 var lightning_timer := 0.0
 var fate_button_refs: Dictionary = {}
 var fates_status_label: Label
@@ -363,7 +370,8 @@ func _ready() -> void:
 	push_feedback.name = "PushFeedback"
 	add_child(push_feedback)
 	push_feedback.setup(self)
-	add_child(preload("res://scripts/sound_design.gd").new()) # Sound design : ambiance, musique, métronome (lecture seule).
+	sound_node = preload("res://scripts/sound_design.gd").new()
+	add_child(sound_node) # Sound design : ambiance, musique, métronome (lecture seule).
 	events = EventManager.new()
 	add_child(events)
 	events.event_requested.connect(_show_event)
@@ -537,7 +545,10 @@ func _physics_process(delta: float) -> void:
 	# Un gardien invaincu posté au sommet (ou avant) doit d'abord être vaincu.
 	var gate_blocks_summit := not gate_info.is_empty() and float(gate_info.gate) <= current_summit_m() + 0.5
 	if position_m >= current_summit_m() and encounter == null and not gate_blocks_summit:
-		_begin_fall()
+		if gods_bored:
+			_begin_summit_wait()
+		else:
+			_begin_fall()
 
 func _push_is_effective() -> bool:
 	return ascent_phase == "climb" and (active_push or _in_cadence() or heroic_burst_timer > 0.0) and stamina > 0.0 and not exhausted and (not is_instance_valid(event_panel) or not event_panel.visible)
@@ -601,6 +612,10 @@ func _tune_cadence() -> void:
 
 # Un coup d'épaule : Espace ou clic gauche, à chaque appui.
 func _heave() -> void:
+	if ascent_phase == "summit_wait":
+		if not game_paused:
+			_push_own_fall()
+		return
 	if ascent_phase != "climb" or game_paused or stamina <= 0.0 or exhausted:
 		return
 	if is_instance_valid(event_panel) and event_panel.visible:
@@ -621,8 +636,17 @@ func _heave() -> void:
 func _update_cadence_gauge() -> void:
 	if not is_instance_valid(cadence_gauge):
 		return
-	cadence_gauge.visible = ascent_phase == "climb" and not game_paused
+	cadence_gauge.visible = (ascent_phase == "climb" or ascent_phase == "summit_wait") and not game_paused
 	if not cadence_gauge.visible:
+		return
+	if ascent_phase == "summit_wait":
+		# Une seule fenêtre dorée : le coup qui reste, celui de Sisyphe.
+		cadence_window_rect.position.x = 0.0
+		cadence_window_rect.size.x = cadence_gauge_width
+		cadence_window_rect.color = Color(0.95, 0.76, 0.36, 0.55 + 0.3 * absf(sin(phase_timer * 2.0)))
+		cadence_needle.position.x = cadence_gauge_width * 0.5 - 2.0
+		cadence_label.text = "ESPACE — pousse-le toi-même" if not own_fall else "ESPACE — laisse rouler le rocher"
+		cadence_label.add_theme_color_override("font_color", Color("fff0b0"))
 		return
 	var w: Vector2 = cadence.current_window(_cadence_window_bonus())
 	var scale_x := cadence_gauge_width / PushCadence.LATE_LIMIT
@@ -753,10 +777,15 @@ func _begin_fall() -> void:
 		cry.window_bonus = Progression.cry_window_bonus(upgrade_levels)
 		cry.extra_share = Progression.cry_bonus_share(upgrade_levels)
 		cry.begin(revolt_gained, AscentCycle.FALL_TEETER, fall_roll_time, AscentCycle.fall_bounces(fall_length_m))
-	chronicle_entries.append("%.0f m — Le rocher retombe. Sisyphe redescend, plus révolté : +%d Révolte." % [reached, revolt_gained])
-	chronicle_entries.append("%.0f m — Sommet n°%d atteint. Les dieux poussent le rocher dans le vide. +%s Foi. Tu redescends le chercher." % [reached, summit_count, Progression.format_amount(summit_faith) if summit_faith >= 10000.0 else "%.0f" % summit_faith])
+	var faith_text: String = Progression.format_amount(summit_faith) if summit_faith >= 10000.0 else "%.0f" % summit_faith
+	if player_fall:
+		# Après l'Ennui des dieux, la Révolte n'est plus qu'un compteur du Registre.
+		chronicle_entries.append("%.0f m — Sommet n°%d. Sisyphe pousse lui-même le rocher dans la pente. +%s Foi." % [reached, summit_count, faith_text])
+	else:
+		chronicle_entries.append("%.0f m — Le rocher retombe. Sisyphe redescend, plus révolté : +%d Révolte." % [reached, revolt_gained])
+		chronicle_entries.append("%.0f m — Sommet n°%d atteint. Les dieux poussent le rocher dans le vide. +%s Foi. Tu redescends le chercher." % [reached, summit_count, faith_text])
 	if is_instance_valid(guardian_banner_label):
-		guardian_banner_label.text = "SOMMET N°%d — LES DIEUX FONT CHOIR LE ROCHER" % summit_count
+		guardian_banner_label.text = ("SOMMET N°%d — SISYPHE LAISSE ROULER LE ROCHER" if player_fall else "SOMMET N°%d — LES DIEUX FONT CHOIR LE ROCHER") % summit_count
 		guardian_banner_timer = AscentCycle.FALL_TEETER + fall_roll_time
 		guardian_banner_label.modulate = Color("f6dfaa")
 		guardian_banner_label.visible = true
@@ -765,6 +794,43 @@ func _begin_fall() -> void:
 		push_feedback.on_boulder_slip()
 	_play_sfx(prestige_sfx)
 	_save_game()
+
+# Les dieux partis (V15.59) : au sommet, le rocher vacille et reste. Personne ne le pousse.
+func _begin_summit_wait() -> void:
+	ascent_phase = "summit_wait"
+	phase_timer = 0.0
+	summit_wait_reminded = false
+	encounter = null
+	cadence.reset()
+	active_push = false
+	bracing = false
+	push_momentum = 0.0
+	physical_speed = 0.0
+	boulder.linear_velocity = Vector3.ZERO
+	boulder.angular_velocity = Vector3.ZERO
+	boulder.freeze = true
+	if is_instance_valid(hazards):
+		hazards.on_summit()
+	if is_instance_valid(guardian_banner_label):
+		guardian_banner_label.text = "PERSONNE NE POUSSE PLUS LE ROCHER — IL EST À TOI" if not own_fall else "SOMMET N°%d — LE ROCHER ATTEND" % (summit_count + 1)
+		guardian_banner_label.modulate = Color("fff0b0")
+		guardian_banner_label.visible = true
+		guardian_banner_timer = 6.0
+
+# Le coup qui reste : Sisyphe pousse lui-même le rocher dans la pente.
+func _push_own_fall() -> void:
+	var first := not own_fall
+	player_fall = true
+	_begin_fall()
+	cadence_beat.emit("perfect", 0)
+	if first:
+		own_fall = true
+		chronicle_entries.append("%.0f m — Personne ne regardait. Sisyphe a posé l'épaule contre la pierre et l'a poussée lui-même. Le rocher est à lui." % distance_m)
+		if is_instance_valid(guardian_banner_label):
+			guardian_banner_label.text = "LE ROCHER EST À LUI"
+		if is_instance_valid(sound_node) and sound_node.has_method("play_chorus"):
+			sound_node.play_chorus()
+		_save_game()
 
 # Où le rocher s'arrête après la chute : le pied, ou plus haut avec Thanatos brisé.
 func _fall_floor_z() -> float:
@@ -903,6 +969,7 @@ func _clear_descent_shards() -> void:
 	descent_shards.clear()
 
 func _end_descent() -> void:
+	player_fall = false
 	_clear_descent_shards()
 	ascent_phase = "climb"
 	phase_timer = 0.0
@@ -941,6 +1008,9 @@ func _physics_ascent_phase(delta: float) -> void:
 	rollback_speed = 0.0
 	phase_timer += delta
 	match ascent_phase:
+		"summit_wait":
+			# Personne ne pousse : le rocher reste au sommet, rien ne s'use, rien ne tombe.
+			pass
 		"fall":
 			var visual: Node3D = push_feedback.boulder_visual if is_instance_valid(push_feedback) else null
 			var teeter := AscentCycle.FALL_TEETER
@@ -1034,6 +1104,11 @@ func _process(delta: float) -> void:
 		if cadence.since >= beat_window.x - 0.25:
 			cadence_window_announced = true
 			cadence_window_opened.emit(maxf(0.0, (beat_window.x + beat_window.y) * 0.5 - cadence.since))
+	if cadence_autoplay and ascent_phase == "summit_wait" and phase_timer >= 1.0:
+		_heave()
+	if ascent_phase == "summit_wait" and phase_timer >= SUMMIT_WAIT_REMINDER and not summit_wait_reminded:
+		summit_wait_reminded = true
+		_show_banner("ESPACE — le rocher attend. Personne d'autre ne le poussera.", 5.0)
 	if cadence_autoplay and active_push and cadence.since >= cadence.center - 0.005:
 		_heave()
 	heroic_burst_cooldown = maxf(0.0, heroic_burst_cooldown - delta)
@@ -3396,7 +3471,7 @@ func _break_fate(god: String) -> void:
 	if Fates.all_broken(fate_ranks) and not gods_bored:
 		gods_bored = true
 		chronicle_entries.append("%.0f m — Les dieux se sont lassés. Le rocher n’appartient plus qu’à Sisyphe." % distance_m)
-		_show_banner("L’ENNUI DES DIEUX — ils ne regardent plus. Le rocher est à toi.", 8.0)
+		_show_banner("L’ENNUI DES DIEUX — ils se détournent. Personne ne fera plus choir le rocher. Monte.", 8.0)
 	_play_sfx(prestige_sfx)
 	_update_ui()
 	_save_game()
@@ -3420,6 +3495,9 @@ func _refresh_fates_ui() -> void:
 	if is_instance_valid(fates_status_label):
 		var next_gain := Fates.revolt_for_height(current_summit_m())
 		var ending := "\nL’ENNUI DES DIEUX — ils ne regardent plus." if gods_bored else ""
+		if gods_bored:
+			fates_status_label.text = "Les cinq Fatalités sont brisées. Le rocher est à Sisyphe.    ·    Révolte gardée en mémoire : %d" % revolt
+			return
 		fates_status_label.text = "Révolte disponible : %d    ·    Rangs brisés : %d / %d    ·    Quand les dieux feront choir le rocher au prochain sommet : +%d Révolte%s" % [_available_revolt(), Fates.total_broken_ranks(fate_ranks), Fates.MAX_RANK * Fates.GODS.size(), next_gain, ending]
 
 # Le savoir reçu d'un coup (événements, serments) devient aussitôt de la Foi.
@@ -4470,7 +4548,7 @@ func _choose_event(event_id: int, choice_index: int) -> void:
 	_save_game()
 
 func _save_game() -> void:
-	var data := {"divine_pact": divine_pact, "ascension_count": ascension_count, "ascension_legacy": ascension_legacy, "ascension_records": ascension_records, "divine_relics": divine_relics, "divine_trials_claimed": divine_trials_claimed, "mountain_trials_claimed": mountain_trials_claimed, "guardian_trials_claimed": guardian_trials_claimed, "guardian_trial_baselines": guardian_trial_baselines, "upgrade_purchase_mode": upgrade_purchase_mode, "pantheon_devotion": pantheon_devotion, "apotheosis_claimed": apotheosis_claimed, "lifetime_knowledge_generated": lifetime_knowledge_generated, "lifetime_active_push_seconds": lifetime_active_push_seconds, "lifetime_stamina_recovered": lifetime_stamina_recovered, "lifetime_high_momentum_seconds": lifetime_high_momentum_seconds, "tutorial_seen": tutorial_seen, "shadows_enabled": shadows_enabled, "fullscreen_enabled": fullscreen_enabled, "audio_volume_step": audio_volume_step, "quality_preset": quality_preset, "fps_cap": fps_cap, "heroic_burst_cooldown": heroic_burst_cooldown, "specialization": specialization, "specialization_mastery": specialization_mastery, "automation_doctrine": automation_doctrine, "distance_m": distance_m, "summit_count": summit_count, "climb_position_m": climb_position_m(), "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "divine_favor_spent": divine_favor_spent, "divine_blessings": divine_blessings, "stone_fragments": stone_fragments, "stamina": stamina, "push_momentum": push_momentum, "upgrade_levels": upgrade_levels, "tools": tools, "tool_variants": tool_variants, "amulet": amulet, "fate_ranks": fate_ranks, "constructions": construction_state, "revolt": revolt, "revolt_spent": revolt_spent, "gods_bored": gods_bored, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "milestones_claimed": milestone_claimed, "chronicle_entries": chronicle_entries, "saved_at": int(Time.get_unix_time_from_system())}
+	var data := {"divine_pact": divine_pact, "ascension_count": ascension_count, "ascension_legacy": ascension_legacy, "ascension_records": ascension_records, "divine_relics": divine_relics, "divine_trials_claimed": divine_trials_claimed, "mountain_trials_claimed": mountain_trials_claimed, "guardian_trials_claimed": guardian_trials_claimed, "guardian_trial_baselines": guardian_trial_baselines, "upgrade_purchase_mode": upgrade_purchase_mode, "pantheon_devotion": pantheon_devotion, "apotheosis_claimed": apotheosis_claimed, "lifetime_knowledge_generated": lifetime_knowledge_generated, "lifetime_active_push_seconds": lifetime_active_push_seconds, "lifetime_stamina_recovered": lifetime_stamina_recovered, "lifetime_high_momentum_seconds": lifetime_high_momentum_seconds, "tutorial_seen": tutorial_seen, "shadows_enabled": shadows_enabled, "fullscreen_enabled": fullscreen_enabled, "audio_volume_step": audio_volume_step, "quality_preset": quality_preset, "fps_cap": fps_cap, "heroic_burst_cooldown": heroic_burst_cooldown, "specialization": specialization, "specialization_mastery": specialization_mastery, "automation_doctrine": automation_doctrine, "distance_m": distance_m, "summit_count": summit_count, "climb_position_m": climb_position_m(), "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "divine_favor_spent": divine_favor_spent, "divine_blessings": divine_blessings, "stone_fragments": stone_fragments, "stamina": stamina, "push_momentum": push_momentum, "upgrade_levels": upgrade_levels, "tools": tools, "tool_variants": tool_variants, "amulet": amulet, "fate_ranks": fate_ranks, "constructions": construction_state, "revolt": revolt, "revolt_spent": revolt_spent, "gods_bored": gods_bored, "own_fall": own_fall, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "milestones_claimed": milestone_claimed, "chronicle_entries": chronicle_entries, "saved_at": int(Time.get_unix_time_from_system())}
 	if is_instance_valid(rites):
 		data["rites"] = rites.to_save()
 	if is_instance_valid(hazards):
@@ -4642,6 +4720,8 @@ func _load_game() -> void:
 	for god in fate_ranks.keys():
 		fate_ranks[god] = clampi(int(saved_fates.get(god, 0)), 0, Fates.MAX_RANK)
 	gods_bored = bool(parsed.get("gods_bored", false))
+	# Clé optionnelle (V15.59) : une partie déjà terminée sans elle verra la scène au sommet suivant.
+	own_fall = bool(parsed.get("own_fall", false)) and gods_bored
 	construction_state = Constructions.sanitize(parsed.get("constructions", {}))
 	var construction_saved_at := int(parsed.get("saved_at", 0))
 	if construction_saved_at > 0:

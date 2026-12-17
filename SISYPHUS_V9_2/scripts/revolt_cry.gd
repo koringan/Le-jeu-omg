@@ -156,9 +156,17 @@ func finish() -> void:
 	var n := beat_times.size()
 	if n > 0 and successes >= n:
 		perfect_falls += 1
+		# Après l'Ennui des dieux (V15.59), la Révolte n'est plus une monnaie : on ne l'annonce plus.
+		if bool(game.get("gods_bored")):
+			game.chronicle_entries.append("%.0f m — Chute parfaite : %d cris sur %d." % [game.distance_m, successes, n])
+			if is_instance_valid(game.guardian_banner_label):
+				game.guardian_banner_label.text = "CHUTE PARFAITE"
+			return
 		game.chronicle_entries.append("%.0f m — Chute parfaite : %d cris sur %d. +%d Révolte." % [game.distance_m, successes, n, bonus_granted])
 		if is_instance_valid(game.guardian_banner_label):
 			game.guardian_banner_label.text = "CHUTE PARFAITE — +%d RÉVOLTE" % bonus_granted
+	elif successes > 0 and bool(game.get("gods_bored")):
+		game.chronicle_entries.append("%.0f m — Cris : %d rebond(s) sur %d." % [game.distance_m, successes, n])
 	elif successes > 0:
 		game.chronicle_entries.append("%.0f m — Cri de Révolte : %d rebond(s) sur %d. +%d Révolte." % [game.distance_m, successes, n, bonus_granted])
 
