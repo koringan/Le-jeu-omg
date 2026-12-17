@@ -1,3 +1,8 @@
+# V15.57 — Premiers pas : le tutoriel des trois verbes
+- Le tutoriel ne liste plus tous les systèmes d'un coup : il présente trois verbes. POUSSER : ESPACE en rythme, le tempo suit la pente (Souffle de la pente), série et poussée héroïque. DIRIGER : Q/D, éboulis, offrandes, ornière qui porte le rocher. RÉPONDRE : Cri de Révolte à chaque rebond, stèles des vœux en redescendant, le centre valant aucun vœu.
+- Le reste (caler, Foi, arbre et Forge, Révolte, Registre) est présenté comme « se dévoile en jouant », avec des rappels en contexte : objectif de la chute et de la redescente (V15.53), bandeau des stèles, aide du Cri au premier sommet.
+- L'ancien texte parlait encore de prononcer un vœu « au pied » : ce n'est plus le cas depuis les stèles.
+
 # V15.56 — Le Souffle de la pente : la cadence suit le terrain
 Idée du fil « Une idée », validée par le superviseur design (le « tempo selon la pente » prévu en V15.35 n'avait jamais été livré). Jusqu'ici, la fenêtre du coup parfait restait la même (0,5 à 0,95 s) sur toute la montagne ; replats, pentes et raidillons ne se sentaient que par une force invisible.
 - Le centre du temps parfait suit le tronçon du rocher : **replat** = pas vifs (fenêtre 0,35 à 0,75 s), **pente** = le rythme d'origine (0,5 à 0,95 s), **raidillon** = coups lents et lourds (0,8 à 1,3 s). La fenêtre dorée ne descend jamais sous 0,4 s de large ; Justesse du pas l'élargit toujours de chaque côté.
