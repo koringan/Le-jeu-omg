@@ -1,3 +1,12 @@
+# V15.62 — Pendant ton absence
+Nouveau `scripts/absence_panel.gd`. Au retour (au moins une minute hors ligne), un panneau lisible en 5 s raconte ce qui s'est passé, sans nouvelle monnaie :
+- la durée (« Tu es parti 2 h 03 », avec la mention du plafond de 8 h si besoin) ;
+- les mètres poussés par la force automatique et la part au-delà du record, ou « le rocher n'a pas bougé » si la force manque ; s'il s'est arrêté sous un sommet ou un gardien, il t'y attend ;
+- la Foi et les éclats gagnés ;
+- le sillon : sous ton record, il n'a pas bougé et te porte encore (×N), ou le rocher est hors de l'ornière ;
+- l'autel et le treuil de réserve pleins, à recueillir.
+ESPACE, un clic ou une touche le referment sans donner de coup d'épaule ; il se ferme seul au bout de 15 s et attend que le tutoriel soit fermé. Le calcul du hors-ligne ne change pas.
+- Nouveau test `tests/absence_test.gd`, lancé en CI.
 # V15.61 — Le Registre raconte les rancunes des dieux et les gardiens (lore)
 - Fil lore, feuille de route n°1 : le Registre (I) explique enfin pourquoi chaque dieu s'acharne. Section « LES DIEUX ET LEURS RANCUNES » : les cinq Fatalités avec leur rang et la faute de Sisyphe qui les a provoquées (dénonciation, Mérope, mensonge à Hadès, retour forcé par Hermès, Thanatos enchaîné).
 - Section « LES GARDIENS DU CHEMIN » : Atlas, Cerbère, la Sentinelle d'Athéna et le Gardien du Tartare, vaincus ou à quelle altitude ils attendent, avec une ligne chacun.
