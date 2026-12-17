@@ -1,3 +1,9 @@
+# V15.60 — La chute de Sisyphe se joue de jour, ciel moins laiteux (finitions DA)
+- Demande du fil « Une idée » (après V15.59) : quand les dieux sont partis, la chute que Sisyphe pousse lui-même ne tombe plus dans la nuit. Le rocher qui attend au sommet (`summit_wait`), cette chute et sa redescente baignent dans l'or de 18 h (`divine_light.day_w`, fondu en 2 s), sans nuit ni aube ; la montée suivante repart de 16 h. La nuit et l'aube restent celles des chutes voulues par les dieux.
+- Ciel moins laiteux à 16 h et 18 h : la brume ne recouvre plus le ciel qu'à 20 % (`fog_sky_affect`, au lieu de 35 %), le ciel est un peu moins lumineux (énergie 0,8 et 0,86) et le halo du soleil plus serré, la brume plus légère ; le bleu monte plus bas dans le dégradé et les chaînes lointaines s'étagent plus franchement. À contre-jour, la vallée et ses chaînes ne disparaissent plus dans un aplat crème.
+- Essai écarté : mettre le soleil à droite comme sur la référence plongeait le chemin dans l'ombre du flanc ; le soleil reste à gauche.
+- Test : `tests/divine_light_test.gd` vérifie la chute de jour, l'or du sommet et le remplacement de l'heure bleue.
+
 # V15.59 — La dernière chute est la sienne : la fin se joue
 Idée du fil « Une idée », validée par le superviseur design. Jusqu'ici, la fin du jeu n'était qu'un bandeau au moment où l'on brisait le dernier rang dans le menu ; ensuite, rien ne changeait, et le sommet suivant disait encore « LES DIEUX FONT CHOIR LE ROCHER ».
 - Briser la dernière Fatalité ne termine plus rien d'un coup : « Les dieux se détournent. Personne ne fera plus choir le rocher. Monte. »

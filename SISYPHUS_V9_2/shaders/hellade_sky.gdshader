@@ -87,7 +87,9 @@ void sky() {
 
 	// Dégradé : horizon chaud et épais, zénith plus profond.
 	float h = clamp(dir.y, 0.0, 1.0);
-	vec3 col = mix(horizon_color, zenith_color, pow(h, 0.55));
+	// V15.60 : le bleu monte plus bas (exposant 0,42 au lieu de 0,55) : le ciel
+	// n'est plus un aplat crème jusqu'à mi-hauteur.
+	vec3 col = mix(horizon_color, zenith_color, pow(h, 0.42));
 	// Halo autour du soleil, plus large près de l'horizon.
 	float halo = pow(sun_dot, glow_size) * glow_strength + pow(sun_dot, glow_size * 12.0) * 0.6;
 	col += glow_color * halo * (1.0 - h * 0.5);
@@ -119,7 +121,8 @@ void sky() {
 			if (elevation < height) {
 				// Plus la chaîne est proche, plus elle est dense et sombre.
 				float depth = (fi + 1.0) / 3.0;
-				vec3 range_col = mix(haze_color, range_color, depth * 0.55);
+				// V15.60 : étagement plus franc (perspective aérienne de la référence).
+				vec3 range_col = mix(haze_color, range_color, depth * 0.85);
 				// Liseré éclairé côté soleil, ombre portée en bas de pente.
 				float rim = smoothstep(height - 0.006, height, elevation);
 				// La nuit (étoiles), le liseré de lune reste discret : sinon un trait clair

@@ -109,6 +109,21 @@ func _process(delta: float) -> bool:
 			dl._on_summit(2, 600.0)
 			_expect(dl._bolts.size() == count, "les dieux lassés ne frappent plus au sommet")
 			game.gods_bored = false
+			# V15.60 : la chute que Sisyphe pousse lui-même se joue de jour.
+			var saved_phase: String = game.ascent_phase
+			game.player_fall = true
+			game.ascent_phase = "fall"
+			_expect(dl._phase_targets() == Vector2.ZERO, "la chute poussée par Sisyphe ne tombe pas dans la nuit")
+			_expect(dl._day_target() == 1.0, "la chute poussée par Sisyphe baigne dans l'or de 18 h")
+			game.ascent_phase = "summit_wait"
+			_expect(dl._day_target() == 1.0, "le rocher qui attend au sommet baigne dans l'or de 18 h")
+			game.ascent_phase = saved_phase
+			game.player_fall = false
+			dl._own_cycle = false
+			dl.day_w = 1.0
+			var golden: Dictionary = dl.shape(TimeOfDay.sample(3.0))
+			_expect(absf(float(golden.sun_elevation) - 18.0) < 0.5, "l'or du jour remplace l'heure bleue (%.1f°)" % float(golden.sun_elevation))
+			dl.day_w = 0.0
 			game.event_panel.visible = true
 			timer = 0.0
 			step = 6

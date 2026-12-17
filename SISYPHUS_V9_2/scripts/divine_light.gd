@@ -36,6 +36,10 @@ var dawn_w := 0.0
 var cloud_w := 0.0
 var flash := 0.0
 var ray_glow := 0.0
+# V15.60 : la chute que Sisyphe pousse lui-même (après le départ des dieux) se joue
+# de jour, dans l'or de 18 h ; même lumière quand le rocher attend au sommet.
+var day_w := 0.0
+var _own_cycle := false
 # Pour les captures et les tests : fige les poids de phase.
 var hold_weights := false
 
@@ -128,6 +132,12 @@ func _phase_targets() -> Vector2:
 	var phase := str(game.get("ascent_phase"))
 	var night := 0.0
 	var dawn := 0.0
+	# V15.60 : plus de dieux, plus de nuit. La chute poussée par Sisyphe, sa
+	# redescente et la reprise qui suit restent de jour (ni nuit, ni aube).
+	if phase == "fall" or phase == "descent":
+		_own_cycle = bool(game.get("player_fall"))
+	if _own_cycle and phase != "summit_wait":
+		return Vector2.ZERO
 	match phase:
 		"fall":
 			var roll := float(game.get("fall_roll_time"))
@@ -166,6 +176,7 @@ func _process(delta: float) -> void:
 		if is_instance_valid(event_panel) and event_panel.visible:
 			watched = true
 		cloud_w = move_toward(cloud_w, 1.0 if watched else 0.0, delta * 0.7)
+		day_w = move_toward(day_w, _day_target(), delta * 0.5)
 	_calm = move_toward(_calm, _ennui(), delta * 0.2)
 	flash = maxf(0.0, flash - delta * 4.5)
 	ray_glow = maxf(0.0, ray_glow - delta * 0.9)
@@ -174,10 +185,20 @@ func _process(delta: float) -> void:
 	_update_lights()
 	_update_rock_glow()
 	_update_night_marks()
-	var active := night_w > 0.001 or dawn_w > 0.001 or cloud_w > 0.001 or flash > 0.001 or ray_glow > 0.001
+	var active := night_w > 0.001 or dawn_w > 0.001 or cloud_w > 0.001 or flash > 0.001 or ray_glow > 0.001 or day_w > 0.001
 	if active or _was_active or absf(_calm - _ennui()) > 0.0005:
 		_reapply()
 	_was_active = active
+
+# Or de 18 h : quand le rocher attend au sommet, et pendant la chute que
+# Sisyphe pousse lui-même et sa redescente.
+func _day_target() -> float:
+	var phase := str(game.get("ascent_phase"))
+	if phase == "summit_wait":
+		return 1.0
+	if bool(game.get("player_fall")) and (phase == "fall" or phase == "descent"):
+		return 1.0
+	return 0.0
 
 func _reapply() -> void:
 	if game.has_method("_apply_time_of_day"):
@@ -186,6 +207,8 @@ func _reapply() -> void:
 # Appelé par main._apply_time_of_day : l'heure de la zone, retouchée par les dieux.
 func shape(state: Dictionary) -> Dictionary:
 	var s := state
+	if day_w > 0.001:
+		s = TimeOfDay.blend(s, TimeOfDay.sample(1.0), day_w)
 	if night_w > 0.001:
 		s = TimeOfDay.blend(s, TimeOfDay.NIGHT, night_w)
 	if dawn_w > 0.001:

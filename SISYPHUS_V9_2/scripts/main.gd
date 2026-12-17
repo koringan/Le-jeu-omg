@@ -1288,7 +1288,8 @@ func _build_world() -> void:
 	world_environment.fog_depth_curve = 1.35
 	world_environment.fog_aerial_perspective = 0.18
 	# Les chaînes lointaines peintes dans le ciel gardent leur dessin.
-	world_environment.fog_sky_affect = 0.35
+	# V15.60 : 0,2 (au lieu de 0,35) : le ciel gardait la couleur crème de la brume.
+	world_environment.fog_sky_affect = 0.2
 	# Effets Forward+ (ignorés en repli Compatibility) ; activés selon le preset
 	# dans _apply_display_settings().
 	world_environment.ssao_radius = 1.6
