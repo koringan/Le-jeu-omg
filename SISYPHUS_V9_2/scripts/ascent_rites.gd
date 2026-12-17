@@ -14,6 +14,7 @@ const Feats = preload("res://scripts/feats.gd")
 const Fates = preload("res://scripts/fates.gd")
 const Progression = preload("res://scripts/progression.gd")
 const Lore = preload("res://scripts/lore.gd")
+const Guardians = preload("res://scripts/guardians.gd")
 const AscentCycle = preload("res://scripts/ascent_cycle.gd")
 
 const REGAIN_MIN_M := 300.0
@@ -418,6 +419,25 @@ func _reveal_chant() -> void:
 		game.hud_reveal.show_chant(Lore.banner_text(key), Lore.BANNER_SECONDS)
 	_chronicle("Chant de Corinthe — %s" % chant.title)
 
+# Registre (V15.61) : les cinq Fatalités et les quatre gardiens, chacun avec sa raison.
+func grudge_registre_lines() -> Array[String]:
+	var lines: Array[String] = []
+	lines.append("LES DIEUX ET LEURS RANCUNES")
+	for god in Fates.GODS.keys():
+		var data: Dictionary = Fates.GODS[god]
+		var rank := Fates.rank_of(game.fate_ranks, god)
+		var state := "brisée, %s se détourne" % data.god if rank >= Fates.MAX_RANK else "rang %d/%d" % [rank, Fates.MAX_RANK]
+		lines.append("   %s %s · %s (%s)" % [data.icon, data.god, data.name, state])
+		lines.append("      %s" % Lore.grudge(god))
+	lines.append("")
+	lines.append("LES GARDIENS DU CHEMIN")
+	for key in Guardians.ORDER:
+		var spec: Dictionary = Guardians.SPECS[key]
+		var beaten: bool = game.guardian_trials_claimed.has(key)
+		lines.append("   %s (%s)" % [spec.name, "vaincu" if beaten else "attend à %s m" % _num(float(spec.gate))])
+		lines.append("      %s" % Lore.guardian_line(key))
+	return lines
+
 func chant_registre_lines() -> Array[String]:
 	var lines: Array[String] = []
 	lines.append("CHANTS DE CORINTHE — %d/%d gravés" % [chants_done.size(), Lore.CHANTS.size()])
@@ -463,6 +483,8 @@ func registre_lines() -> Array[String]:
 	lines.append("   Série ×10 la plus longue : %.0f s" % best_streak_hold)
 	if is_instance_valid(game.cry) and game.cry.cries > 0:
 		lines.append("   Cris de Révolte : %d · chutes parfaites : %d · meilleur cri : +%d Révolte" % [game.cry.cries, game.cry.perfect_falls, game.cry.best_bonus])
+	lines.append("")
+	lines.append_array(grudge_registre_lines())
 	lines.append("")
 	lines.append_array(chant_registre_lines())
 	return lines

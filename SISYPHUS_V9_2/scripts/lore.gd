@@ -43,6 +43,27 @@ const CHANTS := [
 		"text": "Personne ne regarde plus. Il pose l'épaule contre la pierre, comme chaque matin. Pour la première fois, c'est pour lui."},
 ]
 
+# Registre (V15.61) : la rancune de chaque dieu, une ligne, et les gardiens.
+const FATE_GRUDGES := {
+	"zeus": "Sisyphe l'a dénoncé à Asopos. La foudre rappelle qu'on ne parle pas des dieux.",
+	"hera": "Mérope fut complice d'une impiété. La gardienne des serments alourdit chaque pas.",
+	"hades": "Sisyphe lui a menti pour remonter. Hadès garde une part de son souffle.",
+	"hermes": "Il a dû venir le reprendre de force. Le guide des morts efface les chemins.",
+	"thanatos": "Sisyphe l'a enchaîné à ses propres fers. La Mort reprend tout, jusqu'en bas.",
+}
+const GUARDIAN_LINES := {
+	"atlas": "Le frère de peine. Il porte le ciel et ne cède le col qu'à plus têtu que lui.",
+	"cerberus": "Le chien d'Hadès, venu reprendre ce qui s'est échappé des Enfers.",
+	"athena": "Elle n'a pas de rancune, seulement des questions. Sa lance éprouve la patience.",
+	"hades": "Les ombres du Tartare réclament celui qui leur a faussé compagnie.",
+}
+
+static func grudge(god: String) -> String:
+	return str(FATE_GRUDGES.get(god, ""))
+
+static func guardian_line(key: String) -> String:
+	return str(GUARDIAN_LINES.get(key, ""))
+
 # Durée du bandeau d'un Chant et délai après le début de la redescente
 # (le bandeau des stèles, 4,5 s, passe d'abord).
 const BANNER_SECONDS := 7.0

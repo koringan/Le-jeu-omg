@@ -8,6 +8,8 @@ const SAVE_PATH := "user://sisyphus_save.json"
 const SAVE_FILES := [SAVE_PATH, SAVE_PATH + ".bak", SAVE_PATH + ".tmp"]
 const Lore = preload("res://scripts/lore.gd")
 const Feats = preload("res://scripts/feats.gd")
+const Fates = preload("res://scripts/fates.gd")
+const Guardians = preload("res://scripts/guardians.gd")
 
 var failures: Array[String] = []
 var stashed := {}
@@ -28,6 +30,9 @@ func _process(_delta: float) -> bool:
 		_check_old_save()
 		_check_reveal_moments()
 		_check_save()
+		var registre := "\n".join(game.rites.registre_lines())
+		_expect(registre.contains("LES DIEUX ET LEURS RANCUNES") and registre.contains("LES GARDIENS DU CHEMIN"), "rancunes et gardiens dans le Registre")
+		_expect(registre.contains(Lore.grudge("thanatos")), "la rancune de Thanatos est lisible")
 		stage = 1
 		return false
 	if stage == 1:
@@ -62,6 +67,10 @@ func _check_rules() -> void:
 	_expect(_same(Lore.sanitize(["source", "inconnu", "exil", "exil"]), ["exil", "source"]), "clés inconnues et doublons ignorés, ordre des Chants")
 	_expect(Lore.banner_text("exil").begins_with("CHANT DE CORINTHE"), "texte du cartouche")
 	_expect(Lore.banner_text("inconnu") == "", "Chant inconnu : rien à afficher")
+	for god in Fates.GODS.keys():
+		_expect(Lore.grudge(god) != "", "rancune manquante pour %s" % god)
+	for key in Guardians.ORDER:
+		_expect(Lore.guardian_line(key) != "", "ligne manquante pour le gardien %s" % key)
 
 # Partie ancienne (sans clé "chants") : les Chants mérités sont reconnus sans cartouche.
 func _check_old_save() -> void:

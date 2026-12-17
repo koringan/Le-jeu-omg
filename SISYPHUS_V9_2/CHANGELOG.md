@@ -1,3 +1,8 @@
+# V15.61 — Le Registre raconte les rancunes des dieux et les gardiens (lore)
+- Fil lore, feuille de route n°1 : le Registre (I) explique enfin pourquoi chaque dieu s'acharne. Section « LES DIEUX ET LEURS RANCUNES » : les cinq Fatalités avec leur rang et la faute de Sisyphe qui les a provoquées (dénonciation, Mérope, mensonge à Hadès, retour forcé par Hermès, Thanatos enchaîné).
+- Section « LES GARDIENS DU CHEMIN » : Atlas, Cerbère, la Sentinelle d'Athéna et le Gardien du Tartare, vaincus ou à quelle altitude ils attendent, avec une ligne chacun.
+- Textes dans `scripts/lore.gd` (FATE_GRUDGES, GUARDIAN_LINES) ; aucun changement de règle ni de sauvegarde. `tests/lore_test.gd` vérifie qu'aucun dieu ni gardien n'est sans ligne.
+
 # V15.60 — La chute de Sisyphe se joue de jour, ciel moins laiteux (finitions DA)
 - Demande du fil « Une idée » (après V15.59) : quand les dieux sont partis, la chute que Sisyphe pousse lui-même ne tombe plus dans la nuit. Le rocher qui attend au sommet (`summit_wait`), cette chute et sa redescente baignent dans l'or de 18 h (`divine_light.day_w`, fondu en 2 s), sans nuit ni aube ; la montée suivante repart de 16 h. La nuit et l'aube restent celles des chutes voulues par les dieux.
 - Ciel moins laiteux à 16 h et 18 h : la brume ne recouvre plus le ciel qu'à 20 % (`fog_sky_affect`, au lieu de 35 %), le ciel est un peu moins lumineux (énergie 0,8 et 0,86) et le halo du soleil plus serré, la brume plus légère ; le bleu monte plus bas dans le dégradé et les chaînes lointaines s'étagent plus franchement. À contre-jour, la vallée et ses chaînes ne disparaissent plus dans un aplat crème.
