@@ -1,3 +1,8 @@
+# V15.53 — Robustesse des anciennes sauvegardes, objectifs des trois verbes
+- Nouveau test `tests/legacy_saves_test.gd` (lancé en CI) : trois vraies sauvegardes écrites par V15.25, V15.32 et V15.42 (`tests/fixtures/`) se chargent sur la version actuelle, passent toutes les migrations (savoir fondu en Foi, nœuds fusionnés remboursés et rachetés, mains → Coup juste, variantes d'outils, clés optionnelles absentes), jouent 3 s, puis se resauvegardent et se rechargent à l'identique (aucune seconde conversion).
+- Ligne d'objectif : « Pousse le rocher : ESPACE en rythme… » au départ, « ESPACE à chaque rebond (Cri de Révolte) » pendant la chute, « touche une stèle (Q/D) pour un vœu, le centre pour aucun » pendant la redescente.
+- Parole donnée : texte mis à jour (deuxième paire de stèles).
+- Joueur simulé (80 % de cris) sur V15.51 : aucun mur de progression (sommets toutes les 50 à 200 s, gardiens tous battus avant 11 min), plafond de 120 km au 22e sommet (40 min), Ennui des dieux à 45 min.
 # V15.52 — Les zones hautes dans la palette (finitions DA « Une journée d'Hellade »)
 - Captures des quatre zones : au-delà de 500 m le chemin devenait vert-gris (teinte tirée de l'ancienne couleur de biome), l'écran du coucher était noyé d'orange et l'heure bleue sous un voile laiteux. Les règles de la DA (terre du chemin #8A6A4A, saturation sous 45 %, aucune dominante plein écran) valent maintenant à toutes les altitudes.
 - Chemin : une teinte par zone (`MountainZone.PATH_TINTS`) : terre ocre, terre brune des bois, cendre sur la terre, poussière de marbre.

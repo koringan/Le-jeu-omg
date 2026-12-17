@@ -213,6 +213,16 @@ jobs:
             exit 1
           fi
           grep -q "DIVINE_LIGHT_TEST_OK" /tmp/sisyphus-divine.log
+      - name: Legacy saves (V15.25, V15.32, V15.42)
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/legacy_saves_test.gd 2>&1 | tee /tmp/sisyphus-legacy.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-legacy.log; then
+            echo "::error::Le test des anciennes sauvegardes contient des erreurs."
+            exit 1
+          fi
+          grep -q "LEGACY_SAVES_TEST_OK" /tmp/sisyphus-legacy.log
       - name: Sound design (ambiance, musique, métronome)
         shell: bash
         run: |

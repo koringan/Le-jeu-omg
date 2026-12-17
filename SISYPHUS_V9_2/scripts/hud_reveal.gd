@@ -318,10 +318,16 @@ func objective_text() -> String:
 	var parts: Array[String] = []
 	var distance: float = game.distance_m
 	if distance < 3.0:
-		return "Pousse le rocher : clic gauche ou ESPACE."
+		return "Pousse le rocher : ESPACE (ou clic) en rythme, quand l'aiguille est dans l'or."
 	var phase = game.get("ascent_phase")
-	if phase != null and str(phase) != "climb":
-		parts.append("Redescends chercher le rocher" if str(phase) != "fall" else "Le rocher tombe")
+	if phase != null and str(phase) == "fall":
+		parts.append("Le rocher tombe : ESPACE à chaque rebond (Cri de Révolte)")
+	elif phase != null and str(phase) != "climb":
+		var steles = game.get("steles")
+		if steles != null and is_instance_valid(steles) and bool(steles.active) and str(steles.chosen) == "":
+			parts.append("Redescends : touche une stèle (Q/D) pour un vœu, le centre pour aucun")
+		else:
+			parts.append("Redescends chercher le rocher")
 	elif phase != null and game.has_method("current_summit_m") and game.has_method("climb_position_m"):
 		parts.append("Sommet dans %.0f m" % maxf(0.0, float(game.current_summit_m()) - float(game.climb_position_m())))
 	# Le prochain serment est déjà affiché en haut à droite.

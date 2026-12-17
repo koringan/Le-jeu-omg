@@ -63,7 +63,7 @@ const NODES := {
 	"colere": {"branch":"will", "tier":4, "name":"Colère des damnés", "icon":"✊", "max":3, "currency":"foi", "base":6000.0, "growth":2.2,
 		"detail":"Cri de Révolte : la série parfaite rapporte +5 % de Révolte du sommet en plus (×1,3 → ×1,45)", "requires":{"clameur":2}, "summits":2},
 	"parole": {"branch":"will", "tier":3, "name":"Parole donnée", "icon":"✋", "max":1, "currency":"foi", "base":2500.0, "growth":2.0,
-		"detail":"Au pied, les dieux proposent un quatrième vœu", "requires":{"ferveur":1}, "summits":1},
+		"detail":"Une deuxième paire de stèles : quatre vœux proposés", "requires":{"ferveur":1}, "summits":1},
 	"memoire": {"branch":"will", "tier":4, "name":"Mémoire du rocher", "icon":"∞", "max":6, "currency":"foi", "base":2500.0, "growth":1.6,
 		"detail":"+5 % de Foi pour chaque mètre regagné sous ton record", "requires":{"temoins":3, "martyr":1}},
 

@@ -1,0 +1,108 @@
+extends SceneTree
+
+# V15.52 — Robustesse : de vraies sauvegardes écrites par V15.25, V15.32 et V15.42
+# (tests/fixtures/, produites par ces versions) se chargent sur la version actuelle,
+# passent toutes les migrations (savoir fondu en Foi, nœuds fusionnés, variantes
+# d'outils, clés optionnelles absentes), jouent quelques secondes sans erreur, puis
+# se resauvegardent et se rechargent à l'identique.
+# Lancement : godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/legacy_saves_test.gd
+
+const SAVE_PATH := "user://sisyphus_save.json"
+const SAVE_FILES := [SAVE_PATH, SAVE_PATH + ".bak", SAVE_PATH + ".tmp"]
+const FIXTURES := ["save_v15_25", "save_v15_32", "save_v15_42"]
+const Progression = preload("res://scripts/progression.gd")
+
+var failures: Array[String] = []
+var stashed := {}
+var game
+var index := -1
+var frames := 0
+var old: Dictionary = {}
+
+func _initialize() -> void:
+	for path in SAVE_FILES:
+		if FileAccess.file_exists(path):
+			stashed[path] = FileAccess.get_file_as_bytes(path)
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+func _process(_delta: float) -> bool:
+	if game == null:
+		index += 1
+		if index >= FIXTURES.size():
+			_finish()
+			return true
+		_load_fixture(FIXTURES[index])
+		frames = 0
+		return false
+	frames += 1
+	game.active_push = true
+	if game.event_panel.visible:
+		game.event_panel.visible = false
+	if frames == 180:
+		_check(FIXTURES[index])
+		game.queue_free()
+		game = null
+	return false
+
+func _load_fixture(name: String) -> void:
+	for path in SAVE_FILES:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	var text := FileAccess.get_file_as_string("res://tests/fixtures/%s.json" % name)
+	old = JSON.parse_string(text)
+	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	file.store_string(text)
+	file.close()
+	game = load("res://scenes/main.tscn").instantiate()
+	root.add_child(game)
+	game.tutorial_panel.visible = false
+	game.cadence_autoplay = true
+
+func _check(name: String) -> void:
+	var tag := name + " : "
+	_expect(absf(game.distance_m - float(old.distance_m)) < 0.5, tag + "record perdu (%.0f / %.0f)" % [game.distance_m, float(old.distance_m)])
+	_expect(int(game.summit_count) >= int(old.get("summit_count", 0)), tag + "sommets perdus")
+	var faith_floor := float(old.effort) + float(old.get("knowledge", 0.0)) * float(game.KNOWLEDGE_TO_FAITH) - 1.0
+	_expect(game.effort >= faith_floor, tag + "Foi perdue (%.0f < %.0f)" % [game.effort, faith_floor])
+	_expect(is_zero_approx(game.knowledge), tag + "le savoir doit être fondu en Foi")
+	_expect(game.stone_fragments >= int(old.stone_fragments), tag + "éclats perdus")
+	_expect(game.revolt >= int(old.get("revolt", 0)), tag + "Révolte perdue")
+	for key in Progression.LEGACY_NODES.keys():
+		_expect(int(game.upgrade_levels[key]) == 0, tag + "%s doit être converti" % key)
+	_expect(int(game.upgrade_levels.atelier) > 0 and int(game.upgrade_levels.machinerie) > 0, tag + "nœuds fusionnés rachetés")
+	for key in ["obstination", "arms", "priere"]:
+		_expect(int(game.upgrade_levels[key]) == int(old.upgrade_levels.get(key, 0)), tag + "rang de %s changé" % key)
+	for slot in old.tools.keys():
+		_expect(int(game.tools[slot]) == int(old.tools[slot]), tag + "palier de %s perdu" % slot)
+	_expect(int(game.upgrade_levels.frappe) == 2 * int(old.tools.get("mains", 0)), tag + "mains anciennes → Coup juste gratuit")
+	_expect(game.passive_power >= 0.18, tag + "force automatique invalide")
+	# Resauvegarde puis rechargement : aucune seconde migration.
+	game._save_game()
+	var snapshot := {"effort": game.effort, "atelier": int(game.upgrade_levels.atelier), "frappe": int(game.upgrade_levels.frappe), "passive": game.passive_power, "fragments": game.stone_fragments}
+	game.queue_free()
+	game = load("res://scenes/main.tscn").instantiate()
+	root.add_child(game)
+	_expect(absf(game.effort - float(snapshot.effort)) <= maxf(1.0, float(snapshot.effort) * 0.001), tag + "Foi instable au rechargement")
+	_expect(int(game.upgrade_levels.atelier) == int(snapshot.atelier) and int(game.upgrade_levels.frappe) == int(snapshot.frappe), tag + "seconde conversion au rechargement")
+	_expect(absf(game.passive_power - float(snapshot.passive)) < 0.001 and game.stone_fragments >= int(snapshot.fragments), tag + "force ou éclats instables au rechargement")
+	print("LEGACY %s OK · Foi %.0f · atelier %d · machinerie %d · frappe %d · force auto %.2f" % [name, game.effort, game.upgrade_levels.atelier, game.upgrade_levels.machinerie, game.upgrade_levels.frappe, game.passive_power])
+
+func _finish() -> void:
+	for path in SAVE_FILES:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	for path in stashed.keys():
+		var file := FileAccess.open(path, FileAccess.WRITE)
+		if file:
+			file.store_buffer(stashed[path])
+	if failures.is_empty():
+		print("LEGACY_SAVES_TEST_OK")
+		quit(0)
+	else:
+		for f in failures:
+			printerr("LEGACY_SAVES_TEST_FAIL: " + f)
+		quit(1)
+
+func _expect(condition: bool, message: String) -> void:
+	if not condition:
+		failures.append(message)
