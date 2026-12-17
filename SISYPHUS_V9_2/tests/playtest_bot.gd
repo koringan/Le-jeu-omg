@@ -21,6 +21,7 @@ const SAVE_FILES := ["user://sisyphus_save.json", "user://sisyphus_save.json.bak
 var stashed := {}
 var seen_unlocks := {}
 var cry_rate := 0.8
+var bored_logged := false
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.size() > 0: max_t = float(args[0])
@@ -117,6 +118,10 @@ func _process(delta: float) -> bool:
 	if print_t >= 300.0:
 		print_t = 0.0
 		print("t=%d phase=%s pos=%.0f rec=%.0f foi=%.0f eclats=%d passive=%.2f push=%.2f speed=%.2f lvl=%s" % [t, game.ascent_phase, game.climb_position_m(), game.distance_m, game.effort, game.stone_fragments, game.passive_power, game.push_power, game.physical_speed, str(game.upgrade_levels)])
+	if game.gods_bored and not bored_logged:
+		bored_logged = true
+		print("GODS_BORED t=%d summits=%d record=%.0f revolt=%d" % [t, game.summit_count, game.distance_m, game.revolt])
+		max_t = minf(max_t, t + 1.0)
 	if t > max_t:
 		if game.hazards != null:
 			print("PATH dodges=%d offerings=%d smashed=%d clean_summits=%d" % [game.hazards.dodges, game.hazards.offerings, game.hazards.smashed, game.hazards.clean_summits])

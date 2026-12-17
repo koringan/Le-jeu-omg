@@ -1,3 +1,10 @@
+# V15.46 — Les Stèles des vœux, et rien de perdu pour les anciennes parties
+- Stèles des vœux (`scripts/vow_steles.gd`) : à la redescente, les vœux offerts se dressent au bord du chemin, par paires (la première vers 50 % de la redescente, la seconde vers 70 % avec Parole donnée). Toucher une stèle (Q/D, zone d'environ 0,8 m) prononce son vœu ; le centre reste libre et vaut « aucun vœu » (c'est là que tombent les éclats du Cri). Bandeau d'annonce au début de la redescente, stèle choisie qui s'illumine. Le panneau au pied reste en repli si la redescente est trop courte ou si la partie est chargée en pleine redescente.
+- Poussée active des sauvegardes d'avant V15.45 : mesurée sur une fin de partie simulée V15.42 (20 s de poussée parfaite au pied), elle perdait 21 % avec la Forge par verbes (+12 %/palier des mains, levier plus fort). Les mains forgées deviennent deux rangs gratuits de Coup juste par palier, et le Pieu de Prométhée rend sa force à la poussée héroïque (+0,25 par palier, recharge −8 %). Même mesure après correction : 7 812 m contre 7 650 m en V15.42.
+- Colère des damnés ramenée à +5 % par rang (×1,3 → ×1,45).
+- Joueur simulé (`playtest_bot.gd`) : journalise l'Ennui des dieux (`GODS_BORED`) et touche la première stèle à chaque redescente.
+- Nouveau test `tests/vow_steles_test.gd`, lancé en CI.
+
 # V15.45 — Trois verbes : l'arbre et la Forge changent des gestes
 L'arbre se lit désormais par verbe, et la Forge ne donne plus de pourcentages : chaque outil se forge dans l'une de deux variantes qui changent un geste.
 - I — Le Corps = la cadence. Nouveaux nœuds : Justesse du pas (fenêtre du coup parfait +0,03 s par rang), Coup juste (+6 % de poussée par coup parfait et par rang), Souffle du rythme (série jusqu'à ×11 puis ×12).

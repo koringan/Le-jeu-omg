@@ -54,6 +54,7 @@ func _process(_delta: float) -> bool:
 		_expect(int(game.tools["harnais"]) == 2 and game.tool_variants["harnais"] == "b", "harnais : Corde de halage, palier gardé")
 		_expect(game.tool_variants["mains"] == "b" and game.tool_variants["pieds"] == "a" and game.tool_variants["levier"] == "a", "variantes par défaut des outils anciens")
 		_expect(game.tree_migration_note.begins_with("L'ARBRE A CHANGÉ"), "bandeau de conversion attendu")
+		_expect(int(game.upgrade_levels["frappe"]) == 2, "mains palier 1 d'avant V15.45 : deux rangs gratuits de Coup juste")
 		# Rechargement : aucune seconde conversion.
 		game._save_game()
 		var effort_saved: float = game.effort
@@ -63,6 +64,7 @@ func _process(_delta: float) -> bool:
 		root.add_child(game)
 		_expect(game.tree_migration_note == "", "pas de second remboursement au rechargement")
 		_expect(int(game.upgrade_levels.atelier) == atelier and absf(game.effort - effort_saved) < 1.0, "rechargement stable")
+		_expect(int(game.upgrade_levels["frappe"]) == 2, "pas de second cadeau de Coup juste au rechargement")
 	elif frames == 3:
 		if is_instance_valid(game):
 			game.queue_free()

@@ -37,7 +37,7 @@ const SLOTS := {
 		"title":"LEVIER", "icon":"╱",
 		"tiers":["Aucun levier", "Bâton d’olivier", "Levier de chêne", "Levier cerclé de fer", "Pieu de Prométhée"],
 		"variants":{
-			"a":{"name":"Pieu de Prométhée", "effect":"La poussée héroïque dure 1 s de plus par palier"},
+			"a":{"name":"Pieu de Prométhée", "effect":"La poussée héroïque dure 1 s de plus, frappe plus fort et revient plus vite, à chaque palier"},
 			"b":{"name":"Levier de chêne", "effect":"La poussée héroïque part plus tôt : dès ×9 (paliers 1-2), dès ×8 (paliers 3-4)"},
 		},
 		"requires":{"machinerie":1}, "lock":"Treuil et contrepoids rang 1",
@@ -135,6 +135,13 @@ static func pick_radius_bonus(tools: Dictionary, variants: Dictionary) -> float:
 # Levier — Pieu : secondes de poussée héroïque en plus.
 static func heroic_extra_seconds(tools: Dictionary, variants: Dictionary) -> float:
 	return 1.0 * tier_as(tools, variants, "levier", "a")
+
+# Levier — Pieu : force de la poussée héroïque en plus (multiplicateur 1,8 + bonus) et recharge.
+static func heroic_force_bonus(tools: Dictionary, variants: Dictionary) -> float:
+	return 0.25 * tier_as(tools, variants, "levier", "a")
+
+static func heroic_cooldown_multiplier(tools: Dictionary, variants: Dictionary) -> float:
+	return 1.0 - 0.08 * tier_as(tools, variants, "levier", "a")
 
 # Levier — Levier de chêne : série qui déclenche la poussée héroïque.
 static func heroic_streak(tools: Dictionary, variants: Dictionary, base: int) -> int:

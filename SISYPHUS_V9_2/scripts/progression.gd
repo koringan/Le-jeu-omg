@@ -61,7 +61,7 @@ const NODES := {
 	"clameur": {"branch":"will", "tier":2, "name":"Clameur", "icon":"!", "max":4, "currency":"foi", "base":800.0, "growth":1.8,
 		"detail":"Cri de Révolte : la fenêtre de chaque rebond s’élargit de 0,02 s", "requires":{"priere":1}, "summits":1},
 	"colere": {"branch":"will", "tier":4, "name":"Colère des damnés", "icon":"✊", "max":3, "currency":"foi", "base":6000.0, "growth":2.2,
-		"detail":"Cri de Révolte : la série parfaite rapporte +10 % de Révolte du sommet en plus (×1,3 → ×1,6)", "requires":{"clameur":2}, "summits":2},
+		"detail":"Cri de Révolte : la série parfaite rapporte +5 % de Révolte du sommet en plus (×1,3 → ×1,45)", "requires":{"clameur":2}, "summits":2},
 	"parole": {"branch":"will", "tier":3, "name":"Parole donnée", "icon":"✋", "max":1, "currency":"foi", "base":2500.0, "growth":2.0,
 		"detail":"Au pied, les dieux proposent un quatrième vœu", "requires":{"ferveur":1}, "summits":1},
 	"memoire": {"branch":"will", "tier":4, "name":"Mémoire du rocher", "icon":"∞", "max":6, "currency":"foi", "base":2500.0, "growth":1.6,
@@ -293,7 +293,7 @@ static func cry_window_bonus(levels: Dictionary) -> float:
 	return 0.02 * level_of(levels, "clameur")
 
 static func cry_bonus_share(levels: Dictionary) -> float:
-	return 0.10 * level_of(levels, "colere")
+	return 0.05 * level_of(levels, "colere")
 
 static func vow_choices(levels: Dictionary) -> int:
 	return 3 + level_of(levels, "parole")

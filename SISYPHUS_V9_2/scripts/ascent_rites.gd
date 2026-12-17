@@ -137,7 +137,7 @@ func on_summit(reached_m: float) -> Dictionary:
 	regain_active = false
 	return result
 
-func on_descent_end() -> void:
+func on_descent_end(stele_used: bool = false, stele_vow: String = "") -> void:
 	exhausted_this_climb = false
 	streak_hold = 0.0
 	var start_m: float = float(game.rock_position_m()) if game.has_method("rock_position_m") else 0.0
@@ -146,8 +146,13 @@ func on_descent_end() -> void:
 	regain_time = 0.0
 	regain_active = regain_target - regain_from >= REGAIN_MIN_M
 	if int(game.summit_count) >= 1:
-		offer_pending = true
 		offer_keys = Vows.offer(int(game.summit_count), Progression.vow_choices(game.upgrade_levels))
+		# V15.46 : le vœu a été choisi aux stèles de la redescente (ou le centre : aucun) ;
+		# sinon, repli sur le panneau au pied.
+		offer_pending = not stele_used
+		if stele_used and Vows.is_valid(stele_vow):
+			vow = stele_vow
+			_chronicle("Au pied — Sisyphe a touché la stèle : %s." % Vows.title(vow))
 
 # --- Boucle ----------------------------------------------------------------
 

@@ -63,6 +63,7 @@ const PathHazards = preload("res://scripts/path_hazards.gd")
 const Furrow = preload("res://scripts/furrow.gd")
 const SaveMigration = preload("res://scripts/save_migration.gd")
 const RevoltCry = preload("res://scripts/revolt_cry.gd")
+const VowSteles = preload("res://scripts/vow_steles.gd")
 const HelladeUI = preload("res://scripts/hellade_ui.gd")
 
 var zone
@@ -314,6 +315,7 @@ var hud_reveal: Node
 var rites: Node
 var hazards: Node
 var cry: Node
+var steles: Node
 # Bandeau unique après la conversion de l'arbre (V15.43), montré à la première image.
 var tree_migration_note := ""
 var furrow = Furrow.new(PathHazards.LANE_MAX)
@@ -414,7 +416,7 @@ func _physics_process(delta: float) -> void:
 			if target_color != last_dust_color:
 				last_dust_color = target_color
 				dust_particles.color = target_color
-	var burst_multiplier := 1.8 if heroic_burst_timer > 0.0 else 1.0
+	var burst_multiplier := 1.8 + Forge.heroic_force_bonus(tools, tool_variants) if heroic_burst_timer > 0.0 else 1.0
 	var active_force := push_power * _active_force_multiplier() * (1.0 + push_momentum * 0.0035) * burst_multiplier if can_push else 0.0
 	active_force *= Progression.stride_force_multiplier(upgrade_levels, push_momentum)
 	# Cadence : la force vient des coups d'épaule ; maintenir ne fait qu'appuyer.
@@ -868,6 +870,13 @@ func _begin_descent() -> void:
 			shard.scale = Vector3.ONE * 1.35
 			shard.set_meta("cry", true)
 		descent_shards.append(shard)
+	# Stèles des vœux (V15.46) : les vœux se dressent au bord du chemin redescendu.
+	if is_instance_valid(steles) and summit_count >= 1:
+		var keys: Array = AscentRites.Vows.offer(summit_count, Progression.vow_choices(upgrade_levels))
+		if steles.begin(keys, descent_from_z, descent_to_z, AscentCycle.DESCENT_LANE_MIN, AscentCycle.DESCENT_LANE_MAX):
+			# Départ au centre : ne rien toucher veut dire « aucun vœu ».
+			descent_x = 0.15
+			_show_banner(steles.announce_text(), 4.5)
 
 func _clear_descent_shards() -> void:
 	for shard in descent_shards:
@@ -897,8 +906,13 @@ func _end_descent() -> void:
 	if is_instance_valid(hazards):
 		hazards.on_climb_start()
 	_erode_furrow()
+	var stele_used := false
+	var stele_vow := ""
+	if is_instance_valid(steles) and steles.active:
+		stele_vow = steles.finish()
+		stele_used = true
 	if is_instance_valid(rites):
-		rites.on_descent_end()
+		rites.on_descent_end(stele_used, stele_vow)
 	if chronicle_entries.size() > 40:
 		chronicle_entries.pop_front()
 	_save_game()
@@ -963,8 +977,13 @@ func _physics_ascent_phase(delta: float) -> void:
 			speed = maxf(speed, span / 25.0)
 			if phase_timer < AscentCycle.DESCENT_MIN_SECONDS:
 				speed = minf(speed, span / AscentCycle.DESCENT_MIN_SECONDS * 1.4)
+			if cadence_autoplay and is_instance_valid(steles):
+				# Joueur simulé : va toucher la première stèle, comme il choisissait le premier vœu.
+				descent_x = move_toward(descent_x, steles.autopilot_x(descent_z, descent_x, 0), AscentCycle.DESCENT_STRAFE_SPEED * delta)
 			var previous_z := descent_z
 			descent_z = minf(descent_to_z, descent_z + speed * delta)
+			if is_instance_valid(steles):
+				steles.update(descent_z, descent_x)
 			for shard in descent_shards:
 				if not is_instance_valid(shard) or not shard.visible:
 					continue
@@ -2295,6 +2314,11 @@ func _build_ui() -> void:
 	cry.name = "RevoltCry"
 	add_child(cry)
 	cry.setup(self)
+	# Stèles des vœux sur la redescente (vow_steles.gd, V15.46).
+	steles = VowSteles.new()
+	steles.name = "VowSteles"
+	add_child(steles)
+	steles.setup(self)
 	# Titres en Cinzel sur frise, bandeaux des dieux, plaques sous le texte posé sur la 3D.
 	HelladeUI.skin(ui_root, self)
 
@@ -3834,7 +3858,7 @@ func _activate_heroic_burst(from_streak: bool = false) -> void:
 		_show_banner("SÉRIE ×10 — POUSSÉE HÉROÏQUE : le rocher traverse les éboulis", 1.8)
 	heroic_burst_timer = 5.0 * Progression.heroic_duration_multiplier(upgrade_levels)
 	heroic_burst_timer += Forge.heroic_extra_seconds(tools, tool_variants)
-	heroic_burst_cooldown = 35.0 * Progression.heroic_cooldown_multiplier(upgrade_levels)
+	heroic_burst_cooldown = 35.0 * Progression.heroic_cooldown_multiplier(upgrade_levels) * Forge.heroic_cooldown_multiplier(tools, tool_variants)
 	if is_instance_valid(push_feedback):
 		push_feedback.on_heroic_burst()
 	else:
@@ -4204,6 +4228,8 @@ func _perform_prestige() -> void:
 	_clear_descent_shards()
 	if is_instance_valid(cry):
 		cry.cancel()
+	if is_instance_valid(steles):
+		steles.clear()
 	ascent_phase = "climb"
 	encounter = null
 	summit_count = 0
@@ -4634,11 +4660,18 @@ func _load_game() -> void:
 	var saved_tools: Dictionary = parsed.get("tools", {})
 	for slot in tools.keys():
 		tools[slot] = clampi(int(saved_tools.get(slot, 0)), 0, Forge.MAX_TIER)
-	var saved_variants = parsed.get("tool_variants", {})
+	var saved_variants = parsed.get("tool_variants", null)
 	tool_variants = Forge.empty_variants()
 	if typeof(saved_variants) == TYPE_DICTIONARY:
 		for slot in tool_variants.keys():
 			tool_variants[slot] = Forge.variant_of(saved_variants, slot)
+	elif Forge.tier_of(tools, "mains") > 0:
+		# V15.46 — Sauvegarde d'avant la Forge par verbes : les mains donnaient +12 % de
+		# poussée par palier. Pour ne rien perdre, le même gain revient en rangs gratuits de
+		# Coup juste (+6 % par coup parfait et par rang : deux rangs par palier).
+		var free_ranks := 2 * Forge.tier_of(tools, "mains")
+		upgrade_levels["frappe"] = mini(int(Progression.NODES.frappe.max), int(upgrade_levels.get("frappe", 0)) + free_ranks)
+		chronicle_entries.append("La Forge a changé : tes mains forgées deviennent %d rang(s) gratuits de Coup juste." % free_ranks)
 	amulet = str(parsed.get("amulet", ""))
 	var saved_fates: Dictionary = parsed.get("fate_ranks", {})
 	for god in fate_ranks.keys():

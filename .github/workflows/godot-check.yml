@@ -193,6 +193,16 @@ jobs:
             exit 1
           fi
           grep -q "TREE_VERBS_TEST_OK" /tmp/sisyphus-tree.log
+      - name: Vow steles on the way down
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/vow_steles_test.gd 2>&1 | tee /tmp/sisyphus-steles.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-steles.log; then
+            echo "::error::Le test des stèles des vœux contient des erreurs."
+            exit 1
+          fi
+          grep -q "VOW_STELES_TEST_OK" /tmp/sisyphus-steles.log
       - name: Sound design (ambiance, musique, métronome)
         shell: bash
         run: |
