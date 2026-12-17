@@ -20,7 +20,7 @@ const VOWS := {
 		"meter_faith": 0.85, "summit_shards": true},
 	"hate": {"title": "Vœu de hâte", "text": "La mémoire du chemin porte ×1,5 plus vite.\nFoi du sommet ×0,5.",
 		"memory": 1.5, "summit_faith": 0.5},
-	"orgueil": {"title": "Orgueil", "text": "Force de poussée ×1,25.\nChaque coup trop tôt coûte 15 d'endurance.",
+	"orgueil": {"title": "Vœu d'orgueil", "text": "Force de poussée ×1,25.\nChaque coup trop tôt coûte 15 d'endurance.",
 		"force": 1.25, "early_cost": 15.0},
 }
 const ORDER := ["fardeau", "silence", "sueur", "augure", "pierre", "hate", "orgueil"]

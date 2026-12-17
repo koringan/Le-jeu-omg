@@ -10,6 +10,7 @@ const Lore = preload("res://scripts/lore.gd")
 const Feats = preload("res://scripts/feats.gd")
 const Fates = preload("res://scripts/fates.gd")
 const Guardians = preload("res://scripts/guardians.gd")
+const Omens = preload("res://scripts/omens.gd")
 
 var failures: Array[String] = []
 var stashed := {}
@@ -69,6 +70,8 @@ func _check_rules() -> void:
 	_expect(Lore.banner_text("inconnu") == "", "Chant inconnu : rien à afficher")
 	for god in Fates.GODS.keys():
 		_expect(Lore.grudge(god) != "", "rancune manquante pour %s" % god)
+	for omen in Omens.ORDER:
+		_expect(Lore.offering_line(str(Omens.OMENS[omen].god)) != "", "offrande sans voix : %s" % omen)
 	for key in Guardians.ORDER:
 		_expect(Lore.guardian_line(key) != "", "ligne manquante pour le gardien %s" % key)
 

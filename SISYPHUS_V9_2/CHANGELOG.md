@@ -1,3 +1,8 @@
+# V15.62 — Les dieux parlent quand ils donnent (offrandes), relecture des vœux (lore)
+- Fil lore, feuille de route n°2 (partie sans main.gd) : chaque offrande laisse dans la Chronique une ligne du dieu qui donne (Zeus, Athéna, Hermès, Perséphone), dans le ton de la bible : ils donnent, mais de haut. Textes dans `scripts/lore.gd` (OFFERING_LINES), bandeaux inchangés.
+- Relecture : le dernier vœu s'appelle « Vœu d'orgueil » comme les autres ; sa ligne de stèle devient « Plus de force, faux pas coûteux ».
+- `tests/lore_test.gd` vérifie que chaque dieu des offrandes a sa ligne.
+
 # V15.61 — Le Registre raconte les rancunes des dieux et les gardiens (lore)
 - Fil lore, feuille de route n°1 : le Registre (I) explique enfin pourquoi chaque dieu s'acharne. Section « LES DIEUX ET LEURS RANCUNES » : les cinq Fatalités avec leur rang et la faute de Sisyphe qui les a provoquées (dénonciation, Mérope, mensonge à Hadès, retour forcé par Hermès, Thanatos enchaîné).
 - Section « LES GARDIENS DU CHEMIN » : Atlas, Cerbère, la Sentinelle d'Athéna et le Gardien du Tartare, vaincus ou à quelle altitude ils attendent, avec une ligne chacun.

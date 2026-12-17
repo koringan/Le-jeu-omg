@@ -231,11 +231,11 @@ func _grant_omen(key: String) -> void:
 			var amount := Omens.shard_reward(int(game.summit_count))
 			game.stone_fragments += amount
 			_banner("%s — +%d éclats" % [data.boon, amount])
-			_chronicle("%.0f m — %s accorde %d éclats." % [game.distance_m, data.god, amount])
+			_chronicle(("%.0f m — %s accorde %d éclats. " % [game.distance_m, data.god, amount]) + Lore.offering_line(str(data.god)))
 			game._play_sfx(game.purchase_sfx)
 			return
 	_banner("OFFRANDE À %s — %s : %s" % [str(data.god).to_upper(), data.boon, data.reward_text])
-	_chronicle("%.0f m — Offrande reçue par %s : %s." % [game.distance_m, data.god, data.reward_text])
+	_chronicle(("%.0f m — Offrande reçue par %s : %s. " % [game.distance_m, data.god, data.reward_text]) + Lore.offering_line(str(data.god)))
 	game._play_sfx(game.purchase_sfx)
 
 func _finish_regain() -> void:
