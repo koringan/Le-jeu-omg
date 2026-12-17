@@ -3,7 +3,8 @@ extends SceneTree
 # Test headless du langage des dieux (V15.47, divine_light.gd) : nuit pendant la
 # chute, aube à la reprise qui s'efface en montant, éclair froid au sommet et quand
 # une Fatalité se brise, rayon d'or pour une offrande, nuage sur le soleil pendant
-# un événement, plus d'éclair quand les dieux se sont lassés.
+# un événement, plus d'éclair quand les dieux se sont lassés. V15.54 : l'heure suit
+# la montée en cours (16 h au pied, heure bleue près du sommet).
 # Lancement : godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/divine_light_test.gd
 
 const SAVE_PATH := "user://sisyphus_save.json"
@@ -41,6 +42,9 @@ func _process(delta: float) -> bool:
 			if game.event_panel.visible:
 				game.event_panel.visible = false
 			game.active_push = true
+			if timer > 0.3 and timer < 0.4:
+				# V15.54 : près du sommet, c'est l'heure bleue (et non l'heure du record).
+				_expect(float(game.time_of_day_from_distance) > 2.9, "près du sommet, l'heure doit être l'heure bleue (%.2f)" % float(game.time_of_day_from_distance))
 			if game.ascent_phase == "fall":
 				bolts_at_summit = dl._bolts.size()
 				_expect(bolts_at_summit >= 1, "le sommet doit faire tomber un éclair froid sur le rocher")
@@ -76,6 +80,9 @@ func _process(delta: float) -> bool:
 				failures.append("la redescente ne s'est pas terminée")
 				step = 9
 		4:
+			# V15.54 : la nouvelle montée repart de 16 h, même avec un record à 600 m.
+			if timer == 0.0:
+				_expect(float(game.time_of_day_from_distance) < 0.05, "la reprise doit repartir de 16 h (%.2f)" % float(game.time_of_day_from_distance))
 			# Laisser l'aube se poser, puis monter de 150 m : l'heure de la zone revient.
 			timer += delta
 			if timer > 1.5 and timer < 1.6:
@@ -143,6 +150,16 @@ func _check_shape_rules() -> void:
 	_expect(absf(float(dawn.sun_elevation) - 5.0) < 0.01, "l'aube a un soleil à 5°")
 	var half := TimeOfDay.blend(TimeOfDay.sample(0.0), TimeOfDay.NIGHT, 0.5)
 	_expect(float(half.stars) > 0.4 and float(half.stars) < 0.6, "le mélange est progressif")
+	# V15.54 : chaque montée traverse la journée, du pied (16 h) au sommet (heure bleue).
+	_expect(TimeOfDay.position_for_climb(0.0, 600.0) == 0.0, "au pied de la montée, il est 16 h")
+	_expect(absf(TimeOfDay.position_for_climb(225.0, 600.0) - 1.0) < 0.001, "au deuxième quart, il est 18 h")
+	_expect(TimeOfDay.position_for_climb(590.0, 600.0) == 3.0, "près du sommet, c'est l'heure bleue")
+	_expect(absf(TimeOfDay.position_for_climb(6000.0, 24000.0) - TimeOfDay.position_for_climb(150.0, 600.0)) < 0.001, "l'heure dépend de la part de la montée, pas des mètres")
+	var previous := -1.0
+	for i in range(0, 101):
+		var position := TimeOfDay.position_for_climb(float(i) * 6.0, 600.0)
+		_expect(position >= previous, "l'heure n'avance qu'en montant")
+		previous = position
 
 func _place(distance: float) -> void:
 	game.distance_m = distance

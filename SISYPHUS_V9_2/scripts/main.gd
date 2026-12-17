@@ -696,6 +696,14 @@ func _offline_cap_m(from_m: float) -> float:
 		cap = minf(cap, float(gate_info.gate) - 0.5)
 	return cap
 
+# V15.54 (DA) : heure de la montée en cours (16 h au pied, heure bleue au
+# sommet). Pendant la chute et la redescente, l'heure reste figée : la nuit puis
+# l'aube de divine_light.gd la recouvrent, et la reprise repart de 16 h.
+func _climb_time_position() -> float:
+	if ascent_phase == "climb":
+		return TimeOfDay.position_for_climb(climb_position_m(), current_summit_m())
+	return maxf(time_of_day_from_distance, 0.0)
+
 func current_summit_m() -> float:
 	return AscentCycle.summit_height(summit_count)
 
@@ -1077,7 +1085,7 @@ func _process(delta: float) -> void:
 	_update_cadence_gauge()
 	if is_instance_valid(push_feedback):
 		push_feedback.update(delta, effective_push and stamina > 0.0, stamina, push_momentum, physical_speed, heroic_burst_timer > 0.0, climb_cycle)
-	var time_position := TimeOfDay.position_for_distance(distance_m)
+	var time_position := _climb_time_position()
 	if absf(time_position - time_of_day_from_distance) > 0.004:
 		time_of_day_from_distance = time_position
 		_apply_time_of_day(time_position)
@@ -1253,7 +1261,8 @@ func _apply_zone_atmosphere(zone_index: int) -> void:
 	if not is_instance_valid(world_environment) or not is_instance_valid(sun_light) or not is_instance_valid(fill_light):
 		return
 	# V15.28 : soleil, ciel et brume viennent de la table des heures (DA style A).
-	_apply_time_of_day(float(clampi(zone_index, 0, TimeOfDay.KEYS.size() - 1)))
+	# V15.54 : l'heure est celle de la montée en cours, plus celle de la zone.
+	_apply_time_of_day(_climb_time_position())
 	if is_instance_valid(atmosphere_particles):
 		match clampi(zone_index, 0, 3):
 			1:
@@ -3053,7 +3062,7 @@ func _apply_display_settings() -> void:
 	if is_instance_valid(atmosphere_particles):
 		atmosphere_particles.amount = atmosphere_amounts[quality_preset]
 	if is_instance_valid(world_environment):
-		_apply_time_of_day(maxf(time_of_day_from_distance, 0.0) if time_of_day_from_distance >= 0.0 else float(clampi(last_zone, 0, 3)))
+		_apply_time_of_day(_climb_time_position())
 		# Faible : aucun effet coûteux.
 		# Équilibrée : occlusion, halo et brume volumétrique. Élevée : ombres plus lointaines.
 		var forward_plus := RenderingServer.get_current_rendering_method() == "forward_plus"

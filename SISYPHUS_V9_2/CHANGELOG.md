@@ -1,8 +1,15 @@
+# V15.54 — L'heure suit la montée en cours (DA « Une journée d'Hellade »)
+- La DA dit : « après-midi doré en bas, crépuscule au sommet, nuit pendant la chute, aube au recommencement ». Jusqu'ici l'heure suivait le record (500 m par heure) : dès le premier sommet (600 m), chaque nouvelle montée partait déjà à 18 h, et après le troisième (1 600 m) tout le reste de la partie se jouait à l'heure bleue.
+- Désormais chaque montée traverse la journée : 16 h au pied, 18 h, coucher, heure bleue sur le dernier quart avant le sommet (`TimeOfDay.position_for_climb`, fondu sur 8 % de la montée entre deux heures). Pendant la chute et la redescente l'heure reste figée sous la nuit puis l'aube, et la reprise repart de 16 h.
+- Exception notée à la table de la DA : le décor (biome, palette, végétation) suit toujours le record, et son coût de reconstruction ne tombe donc pas trois fois par montée. On monte dans le Bois de l'Oubli à 16 h, puis au coucher, au fil des montées. Les effets de biome et les événements de zone ne changent pas.
+- L'ambiance sonore, qui lit la même heure, suit la montée elle aussi. Test : `tests/divine_light_test.gd` vérifie l'heure bleue près du sommet, le retour à 16 h à la reprise malgré le record, et la courbe de l'heure.
+
 # V15.53 — Robustesse des anciennes sauvegardes, objectifs des trois verbes
 - Nouveau test `tests/legacy_saves_test.gd` (lancé en CI) : trois vraies sauvegardes écrites par V15.25, V15.32 et V15.42 (`tests/fixtures/`) se chargent sur la version actuelle, passent toutes les migrations (savoir fondu en Foi, nœuds fusionnés remboursés et rachetés, mains → Coup juste, variantes d'outils, clés optionnelles absentes), jouent 3 s, puis se resauvegardent et se rechargent à l'identique (aucune seconde conversion).
 - Ligne d'objectif : « Pousse le rocher : ESPACE en rythme… » au départ, « ESPACE à chaque rebond (Cri de Révolte) » pendant la chute, « touche une stèle (Q/D) pour un vœu, le centre pour aucun » pendant la redescente.
 - Parole donnée : texte mis à jour (deuxième paire de stèles).
 - Joueur simulé (80 % de cris) sur V15.51 : aucun mur de progression (sommets toutes les 50 à 200 s, gardiens tous battus avant 11 min), plafond de 120 km au 22e sommet (40 min), Ennui des dieux à 45 min.
+
 # V15.52 — Les zones hautes dans la palette (finitions DA « Une journée d'Hellade »)
 - Captures des quatre zones : au-delà de 500 m le chemin devenait vert-gris (teinte tirée de l'ancienne couleur de biome), l'écran du coucher était noyé d'orange et l'heure bleue sous un voile laiteux. Les règles de la DA (terre du chemin #8A6A4A, saturation sous 45 %, aucune dominante plein écran) valent maintenant à toutes les altitudes.
 - Chemin : une teinte par zone (`MountainZone.PATH_TINTS`) : terre ocre, terre brune des bois, cendre sur la terre, poussière de marbre.

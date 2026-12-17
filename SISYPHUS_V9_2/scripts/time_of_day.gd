@@ -111,6 +111,23 @@ static func position_for_distance(distance_m: float) -> float:
 	var blend := smoothstep(ZONE_LENGTH - BLEND_M, ZONE_LENGTH, into)
 	return zone + blend
 
+# V15.54 — L'heure de la montée en cours (DA : « après-midi doré en bas,
+# crépuscule au sommet »). Chaque montée traverse la journée : 16 h au pied,
+# 18 h, coucher, puis l'heure bleue en approchant du sommet. Les quatre heures
+# occupent chacune un quart de la montée et se fondent sur les derniers
+# CLIMB_BLEND de chaque quart. Le décor (biome) suit toujours le record.
+const CLIMB_BLEND := 0.08
+
+static func position_for_climb(climb_m: float, summit_m: float) -> float:
+	if summit_m <= 0.0:
+		return 0.0
+	var hours := float(KEYS.size())
+	var f := clampf(climb_m / summit_m, 0.0, 1.0) * hours
+	var hour := floorf(f)
+	if hour >= hours - 1.0:
+		return hours - 1.0
+	return hour + smoothstep(1.0 - CLIMB_BLEND * hours, 1.0, f - hour)
+
 static func sample(position: float) -> Dictionary:
 	var p := clampf(position, 0.0, float(KEYS.size() - 1))
 	var i := int(floorf(p))
