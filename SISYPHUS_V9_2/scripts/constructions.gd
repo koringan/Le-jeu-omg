@@ -250,11 +250,10 @@ static func build_altar() -> Node3D:
 	flame.name = "Flame"
 	flame.position = Vector3(0.0, 1.24, 0.0)
 	root.add_child(flame)
-	# Flamme en goutte, plus haute que large.
-	var rings := [[0.0, 0.18, 0.18], [0.12, 0.24, 0.24], [0.3, 0.2, 0.2], [0.5, 0.11, 0.11], [0.66, 0.03, 0.03]]
-	var section := func(_a: float) -> float:
-		return 1.0
-	_part(flame, RuinsKit._loft(rings, 14, section, true, true), "flame", Vector3.ZERO)
+	# Flamme vivante : carte additive qui ondule (plus de goutte pleine).
+	var card := RuinsKit.flame(0.62, 0.95, 0.4, 1.6)
+	card.position = Vector3(0.0, -0.06, 0.0)
+	flame.add_child(card)
 	var glow := OmniLight3D.new()
 	glow.light_color = Color("ff9a3c")
 	glow.light_energy = 0.9

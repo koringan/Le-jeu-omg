@@ -271,3 +271,31 @@ static func replace_primitive(mesh: Mesh, seed: int = 0) -> Mesh:
 		var k := mesh as CapsuleMesh
 		return drum(k.height, k.radius, k.radius, false)
 	return null
+
+# Flamme vivante : une carte additive tournée vers la caméra (shaders/flame.gdshader).
+# Base au point d'origine, la flamme monte de `height`.
+static func flame(width: float, height: float, seed: float = 0.0, intensity: float = 1.5) -> MeshInstance3D:
+	var key := "flame:%.3f:%.3f" % [width, height]
+	if not _cache.has(key):
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var h := width * 0.5
+		var corners := [[Vector3(-h, 0.0, 0.0), Vector2(0.0, 1.0)], [Vector3(h, 0.0, 0.0), Vector2(1.0, 1.0)],
+			[Vector3(h, height, 0.0), Vector2(1.0, 0.0)], [Vector3(-h, height, 0.0), Vector2(0.0, 0.0)]]
+		for index in [0, 2, 1, 0, 3, 2]:
+			st.set_normal(Vector3.BACK)
+			st.set_uv(corners[index][1])
+			st.add_vertex(corners[index][0])
+		var mesh := st.commit()
+		mesh.custom_aabb = AABB(Vector3(-height, 0.0, -height), Vector3(height * 2.0, height, height * 2.0))
+		_cache[key] = mesh
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://shaders/flame.gdshader")
+	material.set_shader_parameter("seed", seed)
+	material.set_shader_parameter("intensity", intensity)
+	var card := MeshInstance3D.new()
+	card.name = "FlameCard"
+	card.mesh = _cache[key]
+	card.material_override = material
+	card.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return card

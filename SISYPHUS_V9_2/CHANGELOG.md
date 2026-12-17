@@ -1,3 +1,7 @@
+# V15.48 — Flammes vivantes (finitions DA « Une journée d'Hellade »)
+- Nouveau `shaders/flame.gdshader` et `RuinsKit.flame()` : carte additive tournée vers la caméra autour de l'axe vertical, découpée en goutte par un bruit qui monte. Cœur or pâle, bord orangé, la flamme ondule et ne se répète pas d'un feu à l'autre.
+- L'autel des fidèles perd sa goutte pleine (un cône jaune opaque) pour une vraie flamme ; `main.gd` en règle toujours la taille par le nœud « Flame ».
+- Les braseros du chemin reçoivent la même flamme ; leurs particules deviennent de fines étincelles.
 # V15.47 — Langage des dieux, nuit de la chute, aube de la reprise (DA « Une journée d'Hellade », lot 9)
 Nouveau `scripts/divine_light.gd`, nœud enfant de main. Les dieux parlent par la lumière ; chaque intervention se reconnaît sans lire de texte.
 - La chute tombe dans la nuit : plus de soleil, une lune froide et basse, des étoiles. Le rocher reçoit seul un rai de lune (projecteur froid qui le suit). La redescente avance vers l'aube ; la reprise part d'une aube rose et or (soleil à 5°, #FFB98A, brume basse) qui rend la main à l'heure de la zone entre 6 et 110 m. Nouvelles clés `TimeOfDay.NIGHT`, `TimeOfDay.DAWN` et `TimeOfDay.blend()`.

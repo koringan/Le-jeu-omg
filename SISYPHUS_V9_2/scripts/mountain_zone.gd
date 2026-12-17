@@ -1611,14 +1611,21 @@ func _add_brazier(parent: Node3D, local_position: Vector3) -> void:
 	particle_material.initial_velocity_min = 0.35
 	particle_material.initial_velocity_max = 1.0
 	particle_material.gravity = Vector3(0.0, 0.18, 0.0)
-	particle_material.scale_min = 0.055
-	particle_material.scale_max = 0.13
+	particle_material.scale_min = 0.2
+	particle_material.scale_max = 0.45
 	particle_material.color = _palette("flame")
 	ember.process_material = particle_material
+	# Finitions DA : des étincelles fines au lieu de sphères lumineuses ; la flamme
+	# elle-même est une carte vivante (RuinsKit.flame).
 	var ember_mesh := SphereMesh.new()
-	ember_mesh.radius = 0.12
-	ember_mesh.height = 0.24
+	ember_mesh.radius = 0.03
+	ember_mesh.height = 0.06
+	ember_mesh.radial_segments = 6
+	ember_mesh.rings = 3
 	ember.draw_pass_1 = ember_mesh
+	var fire_card := RuinsKit.flame(0.5, 0.72, local_position.x * 0.37 + local_position.z * 0.11, 1.4)
+	fire_card.position = local_position + Vector3(0.0, 0.76, 0.0)
+	parent.add_child(fire_card)
 	ember.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(ember)
 	_add_omni_glow(parent, local_position + Vector3(0.0, 0.95, 0.0), _palette("flame"), 0.48, 5.5)
