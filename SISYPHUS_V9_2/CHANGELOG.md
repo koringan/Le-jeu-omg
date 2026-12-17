@@ -1,3 +1,7 @@
+# V15.62 — Espace n'ouvre plus l'arbre (focus des boutons)
+- Bug vu en partie réelle sur PC (17/12) : après un clic sur un bouton du HUD, Espace (pousser) réactivait ce bouton et ouvrait l'arbre. Plus aucun bouton ne prend le focus clavier (`focus_mode = FOCUS_NONE`), y compris ceux créés plus tard (`node_added`).
+- Aucun changement de règle ni de sauvegarde. Test `tests/space_focus_test.gd` en CI.
+
 # V15.61 — Le Registre raconte les rancunes des dieux et les gardiens (lore)
 - Fil lore, feuille de route n°1 : le Registre (I) explique enfin pourquoi chaque dieu s'acharne. Section « LES DIEUX ET LEURS RANCUNES » : les cinq Fatalités avec leur rang et la faute de Sisyphe qui les a provoquées (dénonciation, Mérope, mensonge à Hadès, retour forcé par Hermès, Thanatos enchaîné).
 - Section « LES GARDIENS DU CHEMIN » : Atlas, Cerbère, la Sentinelle d'Athéna et le Gardien du Tartare, vaincus ou à quelle altitude ils attendent, avec une ligne chacun.
