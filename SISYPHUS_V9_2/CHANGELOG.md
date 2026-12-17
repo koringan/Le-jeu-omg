@@ -1,3 +1,10 @@
+# V15.62 — Sound design : mixage Musique / Ambiance / Effets
+- Trois curseurs (0 à 100 %, pas de 5) dans Paramètres, sous le volume : Musique, Ambiance, Effets. Ils s'ajoutent au réglage de volume historique (4 crans), qui reste le volume général.
+- Réglages gardés dans `user://audio_mix.cfg`, un fichier à part : la sauvegarde de partie n'est pas modifiée. Par défaut : Musique 80 %, Ambiance 80 %, Effets 100 %.
+- Le bus SFX (poussée, interface, événements) suit le curseur Effets.
+- Tout est dans `scripts/sound_design.gd` (les curseurs sont ajoutés au panneau existant). `main.gd` n'est pas modifié.
+- Test `sound_design_test` étendu (curseurs présents, effet sur les bus, relecture du fichier, sauvegarde de partie intacte).
+
 # V15.61 — Le Registre raconte les rancunes des dieux et les gardiens (lore)
 - Fil lore, feuille de route n°1 : le Registre (I) explique enfin pourquoi chaque dieu s'acharne. Section « LES DIEUX ET LEURS RANCUNES » : les cinq Fatalités avec leur rang et la faute de Sisyphe qui les a provoquées (dénonciation, Mérope, mensonge à Hadès, retour forcé par Hermès, Thanatos enchaîné).
 - Section « LES GARDIENS DU CHEMIN » : Atlas, Cerbère, la Sentinelle d'Athéna et le Gardien du Tartare, vaincus ou à quelle altitude ils attendent, avec une ligne chacun.

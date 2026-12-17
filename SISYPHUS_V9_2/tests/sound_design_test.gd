@@ -6,7 +6,7 @@ extends SceneTree
 # Lancement : godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/sound_design_test.gd
 
 const SAVE_PATH := "user://sisyphus_save.json"
-const SAVE_FILES := [SAVE_PATH, SAVE_PATH + ".bak", SAVE_PATH + ".tmp"]
+const SAVE_FILES := [SAVE_PATH, SAVE_PATH + ".bak", SAVE_PATH + ".tmp", "user://audio_mix.cfg"]
 
 var failures: Array[String] = []
 var game
@@ -129,6 +129,27 @@ func _process(delta: float) -> bool:
 		7:
 			if t > 0.2:
 				_expect(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Musique")) <= -79.0, "volume coupé : la musique devrait se taire")
+				game.audio_volume_step = 2
+				step = 8
+				t = 0.0
+		8:
+			# Mixage : curseurs dans les Paramètres, effet sur les bus, fichier à part.
+			if t > 0.2:
+				_expect(sound.mix_ui_built and sound.mix_sliders.size() == 3, "les curseurs de mixage devraient être dans les Paramètres")
+				var box: Node = game.settings_audio_button.get_parent()
+				_expect(box.get_node_or_null("Mix_music") != null, "ligne Musique absente du panneau")
+				var music := AudioServer.get_bus_index("Musique")
+				var before := AudioServer.get_bus_volume_db(music)
+				sound.mix_sliders["music"].value = 40
+				sound.mix_sliders["effects"].value = 0
+				sound._process(0.016)
+				_expect(AudioServer.get_bus_volume_db(music) < before - 5.0, "baisser la musique devrait baisser son bus")
+				_expect(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("SFX")) <= -79.0, "effets à 0 : bus SFX coupé")
+				_expect(FileAccess.file_exists("user://audio_mix.cfg"), "le mixage devrait être enregistré à part")
+				sound.mix = {}
+				sound.load_mix()
+				_expect(int(sound.mix["music"]) == 40 and int(sound.mix["ambience"]) == 80, "mixage relu : %s" % str(sound.mix))
+				_expect(not FileAccess.get_file_as_string("user://sisyphus_save.json").contains("audio_mix"), "la sauvegarde de partie ne doit pas changer")
 				_finish()
 	return false
 

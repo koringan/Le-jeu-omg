@@ -26,6 +26,11 @@ extends Node
 #   « HA ! » d'hommes, plus aigu à chaque temps, avec un coup de tambour ; une
 #   chute parfaite (tous les cris réussis) se termine sur un chœur tenu.
 #
+# - Mixage (V15.62) : trois curseurs Musique / Ambiance / Effets ajoutés au
+#   panneau Paramètres, gardés dans user://audio_mix.cfg (fichier à part : la
+#   sauvegarde de partie n'est pas touchée). Ils s'ajoutent au réglage
+#   historique audio_volume_step, qui reste le volume général.
+#
 # Les échantillons sont synthétisés par tools/generate_sound_design.py (CC0).
 
 const PushCadence = preload("res://scripts/push_cadence.gd")
@@ -57,6 +62,9 @@ const LYRE_SAMPLES := {"lyre_d3": 146.83, "lyre_a3": 220.0, "lyre_d4": 293.66}
 const DRONE_FREQ := 146.83
 const AULOS_NOTE_FREQ := 220.0
 const LYRE_VOICES := 6
+const MIX_PATH := "user://audio_mix.cfg"
+const MIX_DEFAULTS := {"music": 80, "ambience": 80, "effects": 100}
+const MIX_LABELS := {"music": "Musique", "ambience": "Ambiance", "effects": "Effets"}
 
 var main: Node
 var rng := RandomNumberGenerator.new()
@@ -88,6 +96,10 @@ var dawn_steps: Array = []
 var dawn_timer := 0.0
 var dawn_mood := 0
 var current_volume_step := -1
+var mix: Dictionary = MIX_DEFAULTS.duplicate()
+var mix_dirty := true
+var mix_sliders: Dictionary = {}
+var mix_ui_built := false
 var paused_mix := false
 var music_lowpass: AudioEffectLowPassFilter
 # Tests : valeurs imposées à la place de l'état lu dans main (clé = nom de variable).
@@ -113,6 +125,7 @@ func _init() -> void:
 func _ready() -> void:
 	main = get_parent()
 	rng.seed = 1729
+	load_mix()
 	_setup_buses()
 	_load_streams()
 	_build_players()
@@ -222,6 +235,8 @@ func _process(delta: float) -> void:
 		return
 	var paused := bool(_read("game_paused")) if _read("game_paused") != null else false
 	_apply_volume(paused)
+	if not mix_ui_built:
+		_try_build_mix_ui()
 	var phase: String = str(_read("ascent_phase")) if _read("ascent_phase") != null else "climb"
 	var time_position := _time_position()
 	if phase != last_phase:
@@ -248,18 +263,95 @@ func _time_position() -> float:
 func _apply_volume(paused: bool) -> void:
 	var step = _read("audio_volume_step")
 	var volume_step := clampi(int(step) if step != null else 2, 0, 3)
-	if volume_step != current_volume_step or paused != paused_mix:
+	if volume_step != current_volume_step or paused != paused_mix or mix_dirty:
 		current_volume_step = volume_step
 		paused_mix = paused
+		mix_dirty = false
 		var base_db: float = [-80.0, -18.0, -10.0, -4.0][volume_step]
 		var ambience := AudioServer.get_bus_index(BUS_AMBIENCE)
 		var music := AudioServer.get_bus_index(BUS_MUSIC)
+		var sfx := AudioServer.get_bus_index(BUS_SFX)
 		if ambience >= 0:
-			AudioServer.set_bus_volume_db(ambience, base_db - 6.0 - (8.0 if paused else 0.0))
+			AudioServer.set_bus_volume_db(ambience, base_db - 6.0 - (8.0 if paused else 0.0) + _mix_db("ambience"))
 		if music >= 0:
-			AudioServer.set_bus_volume_db(music, base_db - 5.0 - (6.0 if paused else 0.0))
+			AudioServer.set_bus_volume_db(music, base_db - 5.0 - (6.0 if paused else 0.0) + _mix_db("music"))
+		if sfx >= 0:
+			# Les effets règlent déjà leur volume sur audio_volume_step : le bus n'ajoute que le curseur.
+			AudioServer.set_bus_volume_db(sfx, _mix_db("effects"))
 		if music_lowpass != null:
 			music_lowpass.cutoff_hz = 900.0 if paused else 20000.0
+
+# --- Mixage ----------------------------------------------------------------
+
+func _mix_db(key: String) -> float:
+	var percent := clampi(int(mix.get(key, MIX_DEFAULTS[key])), 0, 100)
+	return -80.0 if percent == 0 else linear_to_db(float(percent) / 100.0)
+
+func set_mix(key: String, percent: int) -> void:
+	if not MIX_DEFAULTS.has(key):
+		return
+	mix[key] = clampi(percent, 0, 100)
+	mix_dirty = true
+	save_mix()
+
+func load_mix() -> void:
+	mix = MIX_DEFAULTS.duplicate()
+	if not FileAccess.file_exists(MIX_PATH):
+		return
+	var config := ConfigFile.new()
+	if config.load(MIX_PATH) != OK:
+		return
+	for key in MIX_DEFAULTS.keys():
+		var value = config.get_value("mix", key, MIX_DEFAULTS[key])
+		if value is int or value is float:
+			mix[key] = clampi(int(value), 0, 100)
+	mix_dirty = true
+
+func save_mix() -> void:
+	var config := ConfigFile.new()
+	for key in mix.keys():
+		config.set_value("mix", key, mix[key])
+	config.save(MIX_PATH)
+
+# Les curseurs vont dans le panneau Paramètres de main, juste après le bouton
+# de volume. Le panneau est construit après ce nœud : on réessaie à chaque image.
+func _try_build_mix_ui() -> void:
+	var anchor = main.get("settings_audio_button")
+	if not (anchor is Button) or not is_instance_valid(anchor):
+		return
+	var box: Node = anchor.get_parent()
+	if box == null:
+		return
+	mix_ui_built = true
+	var index: int = anchor.get_index() + 1
+	for key in ["music", "ambience", "effects"]:
+		var row := HBoxContainer.new()
+		row.name = "Mix_" + key
+		var label := Label.new()
+		label.text = MIX_LABELS[key]
+		label.custom_minimum_size = Vector2(110, 0)
+		row.add_child(label)
+		var slider := HSlider.new()
+		slider.min_value = 0
+		slider.max_value = 100
+		slider.step = 5
+		slider.value = mix[key]
+		slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		slider.custom_minimum_size = Vector2(0, 26)
+		slider.focus_mode = Control.FOCUS_NONE
+		row.add_child(slider)
+		var value_label := Label.new()
+		value_label.text = "%d %%" % int(mix[key])
+		value_label.custom_minimum_size = Vector2(52, 0)
+		value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		row.add_child(value_label)
+		slider.value_changed.connect(func(v: float) -> void:
+			value_label.text = "%d %%" % int(v)
+			set_mix(key, int(v)))
+		box.add_child(row)
+		box.move_child(row, index)
+		index += 1
+		mix_sliders[key] = slider
 
 # --- Ambiance --------------------------------------------------------------
 
