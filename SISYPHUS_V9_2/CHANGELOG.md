@@ -1,3 +1,6 @@
+# V15.49 — Nuit lisible et crêtes au bord du chemin (finitions DA « Une journée d'Hellade »)
+- Demande du superviseur design : ce qui se joue reste lisible sous la lune et dans la brume de l'aube. Les éclats de la redescente gardent un halo doré (plus fort pour les éclats du Cri, `shaders/night_halo.gdshader`, sans brume). Chaque Stèle des vœux reçoit une lampe votive dorée la nuit : la pierre et son nom se voient de loin. L'anneau du Cri était déjà additif et sans ombrage.
+- Côté montagne, le premier ressaut de falaise se rapproche du chemin (x ≈ 10 m au lieu de 13 m) et une rangée d'affleurements calcaires à demi enterrés (x 6 à 8 m) casse la grande pente herbeuse, comme les rochers qui bordent le sentier sur l'image de référence.
 # V15.48 — Flammes vivantes (finitions DA « Une journée d'Hellade »)
 - Nouveau `shaders/flame.gdshader` et `RuinsKit.flame()` : carte additive tournée vers la caméra autour de l'axe vertical, découpée en goutte par un bruit qui monte. Cœur or pâle, bord orangé, la flamme ondule et ne se répète pas d'un feu à l'autre.
 - L'autel des fidèles perd sa goutte pleine (un cône jaune opaque) pour une vraie flamme ; `main.gd` en règle toujours la taille par le nœud « Flame ».

@@ -772,7 +772,9 @@ func _terrain_vertex_height(x: float, world_z: float, side: float, noise: FastNo
 	# V15.29 : paroi calcaire plus haute et plus franche côté montagne.
 	# V15.31 : deux ressauts, le premier près du chemin (x ≈ 13 m), comme les
 	# falaises calcaires qui dominent le sentier sur l'image de référence.
-	var cliff_t := clampf((u - 0.27 - broad * 0.06) / 0.08, 0.0, 1.0)
+	# V15.49 : premier ressaut rapproché (x ≈ 10 m) ; le talus nu entre le chemin et
+	# la paroi faisait une grande pente plate, loin des crêtes de la référence.
+	var cliff_t := clampf((u - 0.18 - broad * 0.05) / 0.08, 0.0, 1.0)
 	var cliff_step := cliff_t * cliff_t * (3.0 - 2.0 * cliff_t) * (12.0 + broad * 5.0 + detail * 1.4)
 	var upper_t := clampf((u - 0.6 + broad * 0.05) / 0.1, 0.0, 1.0)
 	var upper_step := upper_t * upper_t * (3.0 - 2.0 * upper_t) * (10.0 + broad * 4.0)
@@ -1019,7 +1021,7 @@ func _rebuild_slope_rocks() -> void:
 				# Affleurements au pied du premier ressaut et sur le second (V15.31 :
 				# plus grands, ils forment la paroi calcaire au-dessus du chemin).
 				var upper := rng.randf() < 0.35
-				var x: float = side * (rng.randf_range(21.5, 24.5) if upper else rng.randf_range(10.5, 13.5))
+				var x: float = side * (rng.randf_range(21.5, 24.5) if upper else rng.randf_range(8.4, 11.0))
 				var ground_y := _terrain_vertex_height(x, face_z, side, terrain_shape_noise, terrain_detail_noise) - 0.6
 				var scale := rng.randf_range(1.6, 2.8)
 				var yaw: float = (PI * 0.5 if side < 0.0 else -PI * 0.5) + rng.randf_range(-0.5, 0.5)
@@ -1027,6 +1029,20 @@ func _rebuild_slope_rocks() -> void:
 				var model := "rock_face_01" if rng.randf() < 0.5 else "rock_face_02"
 				transforms[model].append(Transform3D(basis, Vector3(x, ground_y - 0.4, face_z)))
 			face_z -= rng.randf_range(9.0, 17.0)
+		# V15.49 : crêtes rocheuses au bord du chemin, côté montagne : une rangée
+		# d'affleurements à demi enterrés casse la pente herbeuse, comme les rochers
+		# calcaires qui bordent le sentier sur l'image de référence.
+		var crag_z := chunk_start - rng.randf_range(0.0, 8.0)
+		while crag_z > chunk_start - chunk_length:
+			if rng.randf() < 0.62:
+				var crag_x := rng.randf_range(6.2, 8.2)
+				var crag_y := _terrain_vertex_height(crag_x, crag_z, 1.0, terrain_shape_noise, terrain_detail_noise)
+				var crag_scale := rng.randf_range(0.95, 1.7)
+				var crag_yaw := -PI * 0.5 + rng.randf_range(-0.7, 0.7)
+				var crag_basis := Basis.IDENTITY.rotated(Vector3.UP, crag_yaw).scaled(Vector3(crag_scale, crag_scale * rng.randf_range(0.8, 1.3), crag_scale))
+				var crag_model := "rock_face_02" if rng.randf() < 0.6 else "namaqualand_boulder_04"
+				transforms[crag_model].append(Transform3D(crag_basis, Vector3(crag_x, crag_y - 0.5 * crag_scale, crag_z)))
+			crag_z -= rng.randf_range(7.0, 15.0)
 		for model in transforms.keys():
 			var list: Array = transforms[model]
 			if list.is_empty():

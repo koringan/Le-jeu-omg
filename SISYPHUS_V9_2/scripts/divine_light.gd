@@ -173,6 +173,7 @@ func _process(delta: float) -> void:
 	_update_rays(delta)
 	_update_lights()
 	_update_rock_glow()
+	_update_night_marks()
 	var active := night_w > 0.001 or dawn_w > 0.001 or cloud_w > 0.001 or flash > 0.001 or ray_glow > 0.001
 	if active or _was_active or absf(_calm - _ennui()) > 0.0005:
 		_reapply()
@@ -257,6 +258,67 @@ func _update_rock_glow() -> void:
 		if _rock_material == null:
 			return
 	_rock_material.emission_energy_multiplier = _rock_glow_day * (1.0 - 0.75 * night_w)
+
+# --- Repères de jeu lisibles la nuit ------------------------------------------------
+# Sous la lune et dans la brume de l'aube, ce qui se joue doit rester visible d'un
+# coup d'œil : les éclats de la redescente gardent un halo doré (plus fort pour
+# les éclats du Cri), les Stèles des vœux reçoivent une lampe votive. L'anneau du
+# Cri est déjà additif et sans ombrage : il ressort seul sur le sol sombre.
+const HALO_SHADER := preload("res://shaders/night_halo.gdshader")
+var _night_mesh: ArrayMesh
+var _night_material: ShaderMaterial
+var _cry_night_material: ShaderMaterial
+
+func _halo_card(size: float, cry: bool) -> MeshInstance3D:
+	if _night_mesh == null:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var corners := [[Vector3(-0.5, -0.5, 0.0), Vector2(0, 1)], [Vector3(0.5, -0.5, 0.0), Vector2(1, 1)], [Vector3(0.5, 0.5, 0.0), Vector2(1, 0)], [Vector3(-0.5, 0.5, 0.0), Vector2(0, 0)]]
+		for index in [0, 2, 1, 0, 3, 2]:
+			st.set_normal(Vector3.BACK)
+			st.set_uv(corners[index][1])
+			st.add_vertex(corners[index][0])
+		_night_mesh = st.commit()
+		_night_mesh.custom_aabb = AABB(Vector3(-1, -1, -1), Vector3(2, 2, 2))
+		_night_material = ShaderMaterial.new()
+		_night_material.shader = HALO_SHADER
+		_night_material.set_shader_parameter("halo_color", Color("f1b95a"))
+		_cry_night_material = _night_material.duplicate()
+		_cry_night_material.set_shader_parameter("halo_color", Color("ffd36e"))
+	var card := MeshInstance3D.new()
+	card.name = "NightHalo"
+	card.mesh = _night_mesh
+	card.material_override = _cry_night_material if cry else _night_material
+	card.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	card.scale = Vector3.ONE * size
+	return card
+
+func _update_night_marks() -> void:
+	var dark := clampf(maxf(night_w, dawn_w * 0.6), 0.0, 1.0)
+	if _night_material != null:
+		_night_material.set_shader_parameter("strength", 0.55 * dark)
+		_cry_night_material.set_shader_parameter("strength", 0.95 * dark)
+	if dark < 0.01 or str(game.get("ascent_phase")) != "descent":
+		return
+	var shards = game.get("descent_shards")
+	if shards is Array:
+		for shard in shards:
+			if is_instance_valid(shard) and shard is Node3D and not shard.has_node("NightHalo"):
+				var cry: bool = shard.has_meta("cry")
+				shard.add_child(_halo_card(1.3 if cry else 0.95, cry))
+	var steles_node = game.get("steles")
+	if steles_node != null and steles_node.get("steles") is Array:
+		for stele in steles_node.steles:
+			var root = stele.get("node")
+			if is_instance_valid(root) and not root.has_node("VotiveLamp"):
+				var lamp := OmniLight3D.new()
+				lamp.name = "VotiveLamp"
+				lamp.light_color = Color("ffc978")
+				lamp.omni_range = 3.6
+				lamp.light_energy = 1.1
+				lamp.shadow_enabled = false
+				lamp.position = Vector3(0.0, 0.2, 0.9)
+				root.add_child(lamp)
 
 # --- Éclair froid : une Fatalité --------------------------------------------------
 
