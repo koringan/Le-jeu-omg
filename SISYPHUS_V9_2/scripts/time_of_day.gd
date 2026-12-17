@@ -54,6 +54,49 @@ const KEYS := [
 	},
 ]
 
+# V15.47 — Lot 9 : la nuit de la chute et l'aube du recommencement. Ces deux
+# heures ne dépendent pas de l'altitude : divine_light.gd les mélange par-dessus
+# l'heure de la zone selon la phase (chute, redescente, reprise).
+# Nuit : aucun soleil. La lumière directionnelle devient une lune froide et
+# basse, le ciel se remplit d'étoiles ; le rocher reçoit seul un rai de lune.
+const NIGHT := {
+	"sun_elevation": 32.0, "sun_yaw": -150.0, "sun_color": Color("a9b8e0"), "sun_energy": 0.32,
+	"fill_color": Color("5a6a96"), "fill_energy": 0.18,
+	"ambient_color": Color("5a6688"), "ambient_energy": 0.42, "sky_contribution": 0.35,
+	"fog_color": Color("2c3552"), "fog_density": 0.0024, "fog_depth_end": 200.0, "fog_sun_scatter": 0.05,
+	"volumetric_density": 0.0008, "exposure": 1.05,
+	"zenith": Color("070c1c"), "horizon": Color("26304e"), "glow": Color("aab8e8"), "haze": Color("2a3150"),
+	"range": Color("121828"), "cloud": Color("323c5c"), "ground": Color("10141e"),
+	"glow_size": 60.0, "glow_strength": 0.55, "cloud_amount": 0.22, "stars": 1.0, "sky_energy": 1.0,
+}
+# Aube : soleil à 5°, rose et or, brume basse (DA : #FFB98A).
+const DAWN := {
+	"sun_elevation": 5.0, "sun_yaw": -104.0, "sun_color": Color("ffb98a"), "sun_energy": 1.55,
+	"fill_color": Color("a99cc4"), "fill_energy": 0.3,
+	"ambient_color": Color("c8a8a2"), "ambient_energy": 0.36, "sky_contribution": 0.45,
+	"fog_color": Color("dcaa98"), "fog_density": 0.0034, "fog_depth_end": 190.0, "fog_sun_scatter": 0.45,
+	"volumetric_density": 0.0024, "exposure": 1.0,
+	"zenith": Color("6578aa"), "horizon": Color("f3bba2"), "glow": Color("ffb98a"), "haze": Color("e2b2a2"),
+	"range": Color("6a5a6c"), "cloud": Color("ffd2be"), "ground": Color("5a4a44"),
+	"glow_size": 4.0, "glow_strength": 1.0, "cloud_amount": 0.34, "stars": 0.06, "sky_energy": 1.0,
+}
+
+# Mélange de deux états (même clés que KEYS).
+static func blend(a: Dictionary, b: Dictionary, t: float) -> Dictionary:
+	var out := {}
+	var w := clampf(t, 0.0, 1.0)
+	for key in a.keys():
+		if not b.has(key):
+			out[key] = a[key]
+			continue
+		var va = a[key]
+		var vb = b[key]
+		if va is Color:
+			out[key] = (va as Color).lerp(vb, w)
+		else:
+			out[key] = lerpf(float(va), float(vb), w)
+	return out
+
 # Position dans la table (0 = zone 0 pure, 1,5 = mi-chemin entre zones 1 et 2).
 static func position_for_distance(distance_m: float) -> float:
 	var d := maxf(distance_m, 0.0)

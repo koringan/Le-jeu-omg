@@ -10,6 +10,7 @@ signal fall_bounce(index: int, time: float)
 signal furrow_depth(depth: float)
 # V15.40 — Cri de Révolte : un temps de la chute, réussi ou manqué (index depuis 0).
 signal revolt_cry(index: int, success: bool)
+signal fate_broken(god: String, rank: int)
 
 # V10.56: add four persistent per-ascent mountain trials with cumulative activity goals.\n\n# V10.55: add biome-specific gameplay modifiers and readable environmental effects.\n\n# V10.48: make the climb animation react smoothly to effort, speed and fatigue.
 
@@ -65,6 +66,8 @@ const SaveMigration = preload("res://scripts/save_migration.gd")
 const RevoltCry = preload("res://scripts/revolt_cry.gd")
 const VowSteles = preload("res://scripts/vow_steles.gd")
 const HelladeUI = preload("res://scripts/hellade_ui.gd")
+const DivineLight = preload("res://scripts/divine_light.gd")
+var divine_light
 
 var zone
 var events
@@ -1341,6 +1344,14 @@ func _build_sisyphus() -> void:
 	boulder_material.uv1_triplanar = true
 	boulder_material.uv1_triplanar_sharpness = 4.0
 	boulder_material.uv1_scale = Vector3(0.3, 0.3, 0.3)
+	# V15.47 : maintenant que la face tournée vers la caméra est la bonne (voir
+	# _create_faceted_boulder_mesh), elle est à contre-jour. Un peu de lumière
+	# propre, prise sur la texture, tient lieu du rebond du chemin ensoleillé et
+	# garde le calcaire clair de la référence. divine_light.gd la baisse la nuit.
+	boulder_material.emission_enabled = true
+	boulder_material.emission = Color(0.42, 0.36, 0.29)
+	boulder_material.emission_texture = TerrainSurface.ROCK_ALBEDO
+	boulder_material.emission_energy_multiplier = 0.14
 	rock.material_override = boulder_material
 	boulder.add_child(rock)
 	# V15.9 : les sphères, capsules et cristaux collés au rocher sont retirés ;
@@ -1433,7 +1444,11 @@ func _create_faceted_boulder_mesh(radius: float) -> ArrayMesh:
 		var a := points[face.x]
 		var b := points[face.y]
 		var c := points[face.z]
-		if (b - a).cross(c - a).dot(a + b + c) < 0.0:
+		# V15.47 : Godot tient pour faces avant celles qui tournent dans le sens des
+		# aiguilles d'une montre vu de l'extérieur. L'ancien test gardait l'ordre
+		# inverse : on voyait l'intérieur de la moitié arrière du rocher, éclairée
+		# à contre-jour (rocher sombre sous une lumière venue de la caméra).
+		if (b - a).cross(c - a).dot(a + b + c) > 0.0:
 			var swap := b
 			b = c
 			c = swap
@@ -2319,6 +2334,11 @@ func _build_ui() -> void:
 	steles.name = "VowSteles"
 	add_child(steles)
 	steles.setup(self)
+	# Langage des dieux et nuit de la chute, aube de la reprise (divine_light.gd, V15.47).
+	divine_light = DivineLight.new()
+	divine_light.name = "DivineLight"
+	add_child(divine_light)
+	divine_light.setup(self, ui_root)
 	# Titres en Cinzel sur frise, bandeaux des dieux, plaques sous le texte posé sur la 3D.
 	HelladeUI.skin(ui_root, self)
 
@@ -3016,6 +3036,8 @@ func _set_quality_preset(index: int) -> void:
 
 func _apply_time_of_day(position: float) -> void:
 	var state := TimeOfDay.sample(position)
+	if is_instance_valid(divine_light):
+		state = divine_light.shape(state)
 	# Le préréglage graphique module la brume sans changer l'heure.
 	state.fog_density = float(state.fog_density) * [0.8, 1.0, 1.15][clampi(quality_preset, 0, 2)]
 	TimeOfDay.apply(state, world_environment, sun_light, fill_light, hellade_sky_material)
@@ -3423,6 +3445,7 @@ func _break_fate(god: String) -> void:
 	fate_ranks[god] = Fates.rank_of(fate_ranks, god) + 1
 	var data: Dictionary = Fates.GODS[god]
 	var rank := int(fate_ranks[god])
+	fate_broken.emit(god, rank)
 	if rank >= Fates.MAX_RANK:
 		chronicle_entries.append("%.0f m — %s est brisée. %s se détourne." % [distance_m, data.name, data.god])
 		_show_banner("%s BRISÉE" % str(data.name).to_upper(), 3.0)

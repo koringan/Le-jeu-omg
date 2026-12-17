@@ -122,7 +122,9 @@ void sky() {
 				vec3 range_col = mix(haze_color, range_color, depth * 0.55);
 				// Liseré éclairé côté soleil, ombre portée en bas de pente.
 				float rim = smoothstep(height - 0.006, height, elevation);
-				range_col = mix(range_col, glow_color * 0.85 + haze_color * 0.25, rim * pow(sun_dot, 3.0) * 0.6);
+				// La nuit (étoiles), le liseré de lune reste discret : sinon un trait clair
+				// dessine toutes les crêtes sur le ciel sombre.
+				range_col = mix(range_col, glow_color * 0.85 + haze_color * 0.25, rim * pow(sun_dot, 3.0) * 0.6 * (1.0 - 0.85 * clamp(stars, 0.0, 1.0)));
 				range_col = mix(range_col, haze_color, smoothstep(height - 0.03, height - 0.07, elevation) * 0.35);
 				col = mix(col, range_col, ranges);
 			}

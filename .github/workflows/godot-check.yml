@@ -203,6 +203,16 @@ jobs:
             exit 1
           fi
           grep -q "VOW_STELES_TEST_OK" /tmp/sisyphus-steles.log
+      - name: Langage des dieux (nuit, aube, éclair, rayon d'or)
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/divine_light_test.gd 2>&1 | tee /tmp/sisyphus-divine.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-divine.log; then
+            echo "::error::Le test du langage des dieux contient des erreurs."
+            exit 1
+          fi
+          grep -q "DIVINE_LIGHT_TEST_OK" /tmp/sisyphus-divine.log
       - name: Sound design (ambiance, musique, métronome)
         shell: bash
         run: |
