@@ -86,6 +86,16 @@ static func create_sky_material() -> ShaderMaterial:
 	material.shader = preload("res://shaders/hellade_sky.gdshader")
 	return material
 
+# Depuis Godot 4.8, le rendu Compatibility (repli OpenGL) sort nettement plus
+# clair et plus délavé que Forward+ à réglages égaux (zone 0 : luminance moyenne
+# 200 contre 169, saturation 0,38 contre 0,48). Mesuré en rendu logiciel : une
+# exposition ×0,62 ramène le repli sur Forward+.
+const COMPATIBILITY_EXPOSURE := 0.62
+
+static func renderer_exposure_scale() -> float:
+	var method := RenderingServer.get_current_rendering_method()
+	return COMPATIBILITY_EXPOSURE if method == "gl_compatibility" else 1.0
+
 # Applique l'heure à l'environnement, au soleil, au contre-jour et au ciel.
 static func apply(state: Dictionary, env: Environment, sun: DirectionalLight3D, fill: DirectionalLight3D, sky_material: ShaderMaterial) -> void:
 	if is_instance_valid(sun):
@@ -105,7 +115,7 @@ static func apply(state: Dictionary, env: Environment, sun: DirectionalLight3D, 
 		env.fog_sun_scatter = state.fog_sun_scatter
 		env.volumetric_fog_density = state.volumetric_density
 		env.volumetric_fog_albedo = (state.fog_color as Color).lightened(0.2)
-		env.tonemap_exposure = state.exposure
+		env.tonemap_exposure = float(state.exposure) * renderer_exposure_scale()
 	if sky_material != null:
 		sky_material.set_shader_parameter("zenith_color", state.zenith)
 		sky_material.set_shader_parameter("horizon_color", state.horizon)

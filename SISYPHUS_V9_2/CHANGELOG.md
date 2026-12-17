@@ -1,3 +1,6 @@
+# V15.44 — Repli Compatibility recalé sur Forward+ en Godot 4.8
+- Depuis le passage à Godot 4.8, le rendu Compatibility (repli OpenGL, cartes sans Vulkan) sortait nettement plus clair et délavé que Forward+ : en zone 0, luminance moyenne 200 contre 169 et saturation 0,38 contre 0,48 (rendus logiciels comparés à réglages égaux).
+- `TimeOfDay.renderer_exposure_scale()` : exposition ×0,62 en Compatibility, ×1 en Forward+. Zone 0 après correction : 165 et 0,52, proche de Forward+. La zone 2 reste un peu plus sombre en Compatibility, qui n'a pas de brume volumétrique.
 # V15.43 — Interface à figures noires (DA « Une journée d'Hellade », lot 8)
 Nouveau `scripts/hellade_ui.gd` : tout le thème du HUD, comme un vase attique. `main.gd` n'appelle plus que `HelladeUI.build_theme()`, `HelladeUI.button_style()` et `HelladeUI.skin()`.
 - Panneaux en encre chaude translucide (#1E1712 à 80 %), liseré bronze de 1 px, angles presque vifs. Plus d'ombre portée ni de fond bleuté. Les grandes fenêtres (tutoriel, arbre, Registre, Chroniques, événements) passent en encre dense, pour qu'on ne lise plus le HUD au travers.
