@@ -396,7 +396,7 @@ func _update_chant_reveal(delta: float, event_open: bool) -> void:
 				return
 			_chant_descent_checked = true
 			var remaining_s: float = absf(float(game.descent_to_z) - float(game.descent_z)) / AscentCycle.DESCENT_SPEED
-			if remaining_s >= 3.0 and calm:
+			if remaining_s >= 2.5 and calm:
 				_reveal_chant()
 		"climb":
 			if int(game.summit_count) >= 1:

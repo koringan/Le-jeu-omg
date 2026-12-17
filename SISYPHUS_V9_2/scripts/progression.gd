@@ -13,7 +13,7 @@ extends RefCounted
 
 const BRANCHES := [
 	{"key":"trunk", "title":"LE CONDAMNÉ", "detail":"Le refus qui nourrit tout le reste."},
-	{"key":"body", "title":"I — LE CORPS", "detail":"La cadence : frapper juste, frapper fort."},
+	{"key":"body", "title":"I — LE CORPS", "detail":"La poussée : tenir, pas après pas, frapper fort."},
 	{"key":"will", "title":"II — LA VOLONTÉ", "detail":"La Foi et la Révolte : le Cri, les vœux."},
 	{"key":"craft", "title":"III — L’INGÉNIOSITÉ", "detail":"Le chemin : sillon, éboulis, machines."},
 ]
@@ -33,7 +33,7 @@ const NODES := {
 	"elan": {"branch":"body", "tier":2, "name":"Élan du damné", "icon":"»", "max":20, "currency":"foi", "base":120.0, "growth":1.5,
 		"detail":"L’élan monte 15 % plus vite et retombe 10 % moins vite", "requires":{"arms":3}},
 	"justesse": {"branch":"body", "tier":1, "name":"Justesse du pas", "icon":"◎", "max":5, "currency":"foi", "base":60.0, "growth":1.7,
-		"detail":"La fenêtre du coup parfait s’élargit de 0,03 s de chaque côté", "requires":{}},
+		"detail":"Le pas d’épaule revient 1,5 % plus vite quand tu tiens la poussée", "requires":{}},
 	"frappe": {"branch":"body", "tier":2, "name":"Coup juste", "icon":"✊", "max":15, "currency":"foi", "base":180.0, "growth":1.5,
 		"detail":"Un coup parfait pousse 6 % plus fort", "requires":{"justesse":1}},
 	"serie": {"branch":"body", "tier":3, "name":"Souffle du rythme", "icon":"♪", "max":2, "currency":"foi", "base":3000.0, "growth":5.0,

@@ -1,7 +1,7 @@
 extends SceneTree
 
 # V15.27 — poussée en cadence : règles de la série, puis en jeu,
-# des coups d'épaule en rythme montent plus vite qu'un simple maintien.
+# (V15.63) en jeu, tenir la poussée fait partir les pas d'épaule tout seuls.
 # Lancement : godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/cadence_test.gd
 
 const PushCadence = preload("res://scripts/push_cadence.gd")
@@ -13,6 +13,7 @@ var stashed := {}
 var game
 var stage := 0
 var t := 0.0
+var key_down := false
 var hold_distance := 0.0
 var started := false
 
@@ -52,28 +53,37 @@ func _process(delta: float) -> bool:
 	game.stamina = 100.0
 	game.exhausted = false
 	if stage == 0:
-		# 8 s en maintenant simplement la touche.
-		game.active_push = t > 0.5
+		# V15.63 — contrôle direct : tenir la poussée suffit, les pas partent seuls.
+		# Touche physique W (= Z en AZERTY) enfoncée, comme sur un vrai clavier.
+		if t > 0.5 and not key_down:
+			key_down = true
+			_send_physical_w(true)
 		if t >= 8.5:
 			hold_distance = game.distance_m
+			print("CADENCE hold=%.1f m streak=%d" % [hold_distance, game.cadence.streak])
+			_expect(hold_distance > 15.0, "tenir Z fait monter le rocher (%.1f m)" % hold_distance)
+			_expect(game.cadence.streak >= 8, "la série monte en tenant la poussée (%d)" % game.cadence.streak)
+			_expect(not game.cadence_gauge.visible, "plus de barre de cadence pendant la montée")
+			_expect(game.active_push, "la touche physique W/Z tenue active la poussée")
 			stage = 1
 			t = 0.0
-			game.active_push = false
-			game.boulder.global_position.z = game.boulder_peak_z
-			game.boulder.linear_velocity = Vector3.ZERO
-			game.push_momentum = 0.0
+			_send_physical_w(false)
 	elif stage == 1:
-		# Repos 1 s, puis 8 s de coups d'épaule en rythme.
-		if t > 1.0:
-			game.cadence_autoplay = true
-			game.active_push = true
-		if t >= 9.0:
-			var rhythm_distance: float = game.distance_m - hold_distance
-			print("CADENCE hold=%.1f m rhythm=%.1f m streak=%d" % [hold_distance, rhythm_distance, game.cadence.streak])
-			_expect(rhythm_distance > hold_distance * 1.6, "le rythme devrait battre le maintien (%.1f contre %.1f m)" % [rhythm_distance, hold_distance])
-			_expect(game.cadence.streak >= 8, "la série devrait monter en rythme (%d)" % game.cadence.streak)
+		# Lâcher : plus de pas, la série retombe.
+		if t >= 3.0:
+			_expect(not game.active_push, "relâcher Z arrête la poussée")
+			_expect(game.cadence.streak == 0, "lâcher la poussée fait retomber la série (%d)" % game.cadence.streak)
+			_expect(game.cadence.slope_kind == "pente", "le tempo ne suit plus le tronçon (Souffle de la pente retiré)")
 			_finish()
 	return false
+
+func _send_physical_w(down: bool) -> void:
+	var ev := InputEventKey.new()
+	ev.physical_keycode = KEY_W
+	ev.keycode = KEY_Z
+	ev.pressed = down
+	Input.parse_input_event(ev)
+	Input.flush_buffered_events()
 
 func _expect(ok: bool, message: String) -> void:
 	if not ok:

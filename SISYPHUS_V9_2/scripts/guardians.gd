@@ -2,15 +2,15 @@ extends RefCounted
 
 # Rencontres des gardiens (V15.13) : chaque gardien barre le chemin à son altitude.
 # Le rocher s'arrête devant lui et une épreuve se joue avec les gestes du jeu :
-# pousser (Espace), caler (C), garder l'élan. Une erreur fait reculer le rocher.
+# pousser (Z), retenir (S ou C), garder l'élan. Une erreur fait reculer le rocher.
 
 const SPECS := {
 	"atlas": {"name":"Atlas", "statue":"Atlas", "gate":3000.0, "reward":3,
-		"intro":"ATLAS BARRE LE COL — il repousse le rocher. Pousse plus fort que lui, cale (C) pour souffler."},
+		"intro":"ATLAS BARRE LE COL — il repousse le rocher. Pousse plus fort que lui, retiens-le (S) pour souffler."},
 	"cerberus": {"name":"Cerbère", "statue":"Cerberus", "gate":6000.0, "reward":4,
 		"intro":"CERBÈRE GARDE LE PASSAGE — garde ton élan au-dessus de 75. S'il te voit faiblir, il mord."},
 	"athena": {"name":"Sentinelle d’Athéna", "statue":"AthenaSentinel", "gate":9000.0, "reward":5,
-		"intro":"LA SENTINELLE D’ATHÉNA T’ÉPROUVE — quand elle lève sa lance, cesse de pousser et cale (C)."},
+		"intro":"LA SENTINELLE D’ATHÉNA T’ÉPROUVE — quand elle lève sa lance, lâche Z et retiens le rocher (S)."},
 	"hades": {"name":"Gardien du Tartare", "statue":"TartarusWarden", "gate":12000.0, "reward":6,
 		"intro":"LE GARDIEN DU TARTARE — les ombres tirent le rocher. Pousse sans relâche ; caler ne fait que les retenir."}
 }
@@ -85,7 +85,7 @@ func update(delta: float, pushing: bool, bracing: bool, momentum: float) -> Dict
 				window_open = true
 				window_braced = false
 				window_struck = false
-				signal_text = "LA LANCE SE LÈVE — CALE !"
+				signal_text = "LA LANCE SE LÈVE — RETIENS (S) !"
 			if window_open and raised:
 				if striking and pushing and not window_struck:
 					window_struck = true
@@ -128,6 +128,6 @@ func status_text() -> String:
 	match key:
 		"atlas": return "%s — bras de fer : %.0f %%" % [str(spec.name).to_upper(), gauge]
 		"cerberus": return "%s — élan tenu : %.0f %% · ne relâche pas plus de 4 s" % [str(spec.name).to_upper(), gauge]
-		"athena": return "%s — lances parées : %d / 4 %s" % [str(spec.name).to_upper(), int(round(gauge / 25.0)), "· LANCE LEVÉE : CALE !" if window_open else ""]
+		"athena": return "%s — lances parées : %d / 4 %s" % [str(spec.name).to_upper(), int(round(gauge / 25.0)), "· LANCE LEVÉE : RETIENS (S) !" if window_open else ""]
 		"hades": return "%s — résistance aux ombres : %.0f %%" % [str(spec.name).to_upper(), gauge]
 	return ""

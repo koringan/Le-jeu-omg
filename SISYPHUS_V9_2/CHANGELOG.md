@@ -1,3 +1,14 @@
+# V15.63 — Contrôle direct en ZQSD, caméra stable
+- Retours de la partie réelle du 17/12 : la barre de cadence était « pas fun, trop répétitive », la caméra partait avec ZQSD, et l'humain s'épuisait trop vite au début.
+- **Z tenu pousse** (touche physique : Z en AZERTY, W en QWERTY, ou ↑, Espace, clic). Les pas d'épaule partent seuls à chaque temps tant que Z est tenu ; la série monte et la poussée héroïque part toujours à ×10. **S (ou ↓) retient** le rocher (comme C). **Q/D (ou ←/→)** dirigent, eux aussi lus par position physique.
+- Barre de cadence retirée pendant la montée (la plaque ne reste qu'au sommet final) ; Souffle de la pente retiré (tempo fixe). Le Cri de Révolte (Espace à chaque rebond de la chute) ne change pas.
+- Caméra : Z/S ne la déplacent plus (l'ancien décalage montait à 12 m sans retour) ; contre le talus, elle rentre vite et ressort lentement au lieu de sauter. Redescente : plus de « presser le pas » sur Z, pas ordinaire 7,5 au lieu de 6.
+- Endurance : tenir Z use moitié moins que les anciens coups en cadence. Joueur sans aucun achat simulé : 1er sommet vers 6 min 20 (89 m en 3 min avant, mesuré sur PC).
+- Poussée héroïque : la recharge commence à la fin de la poussée (avec Rage, elles s'enchaînaient en rafale). Justesse du pas : le pas revient 1,5 % plus vite par rang (la fenêtre n'existe plus).
+- Bugs : l'événement d'Athéna passe au-dessus du panneau Pause ; la pause au focus perdu n'arrive plus au lancement (seulement après un vrai focus et 2,5 s).
+- Écran « Pendant ton absence » (absence_panel.gd, branche V15.61 du fil gameplay) fondu dans ce lot, test `absence_test.gd` en CI.
+- Aucune clé de sauvegarde ajoutée ni modifiée. Tests mis à jour : cadence (touche physique W), slope_tempo, own_fall ; joueur simulé : Ennui des dieux à ~43 min.
+
 # V15.62 — Espace n'ouvre plus l'arbre (focus des boutons)
 - Bug vu en partie réelle sur PC (17/12) : après un clic sur un bouton du HUD, Espace (pousser) réactivait ce bouton et ouvrait l'arbre. Plus aucun bouton ne prend le focus clavier (`focus_mode = FOCUS_NONE`), y compris ceux créés plus tard (`node_added`).
 - Aucun changement de règle ni de sauvegarde. Test `tests/space_focus_test.gd` en CI.

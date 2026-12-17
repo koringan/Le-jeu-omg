@@ -26,7 +26,8 @@ const FALL_ROLL_MIN := 3.0
 const FALL_ROLL_MAX := 7.5
 const FALL_DURATION := FALL_TEETER + FALL_ROLL_MAX + FALL_IMPACT_HOLD
 # Redescente : Sisyphe descend le haut de la montagne (le reste est franchi en un fondu).
-const DESCENT_SPEED := 6.0
+# V15.63 : plus de « presser le pas » sur Z ; le pas ordinaire est un peu plus vif.
+const DESCENT_SPEED := 7.5
 const DESCENT_FAST_MULTIPLIER := 1.9
 const DESCENT_MAX_WORLD := 150.0
 const DESCENT_MIN_SECONDS := 8.0

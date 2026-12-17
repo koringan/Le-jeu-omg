@@ -65,6 +65,7 @@ const Furrow = preload("res://scripts/furrow.gd")
 const SaveMigration = preload("res://scripts/save_migration.gd")
 const RevoltCry = preload("res://scripts/revolt_cry.gd")
 const VowSteles = preload("res://scripts/vow_steles.gd")
+const AbsencePanel = preload("res://scripts/absence_panel.gd")
 const HelladeUI = preload("res://scripts/hellade_ui.gd")
 const BoulderMesh = preload("res://scripts/boulder_mesh.gd")
 const DivineLight = preload("res://scripts/divine_light.gd")
@@ -142,6 +143,13 @@ var bracing := false
 var cadence = PushCadence.new()
 var cadence_autoplay := false
 var cadence_window_announced := true
+# V15.63 — contrôle direct : Z (touche physique W) tenu pousse, S retient.
+# Les pas d'épaule partent seuls au rythme du pas tant que Z est tenu.
+const DIRECT_DRAIN_SHARE := 0.5
+var push_key_held := false
+var brace_key_held := false
+var window_had_focus := false
+var ready_ticks_ms := 0
 var fall_bounce_index := -1
 var cadence_gauge: Control
 var cadence_window_rect: ColorRect
@@ -286,13 +294,12 @@ var camera_orbit_yaw := CAMERA_DEFAULT_YAW
 var camera_orbit_pitch := CAMERA_DEFAULT_PITCH
 var camera_orbit_dragging := false
 var camera_orbit_sensitivity := 0.006
-var camera_explore_offset := Vector3.ZERO
+var camera_clear_ratio := 1.0
 # V15.26 : position lissée de la caméra, sans les secousses de poussée.
 # Avant, la secousse était ajoutée à la position lissée et s'accumulait :
 # la caméra glissait jusqu'à 5 m du rocher pendant la poussée.
 var camera_base_position := Vector3.ZERO
 var camera_base_ready := false
-var camera_explore_velocity := Vector3.ZERO
 var last_dust_amount := -1
 var last_dust_color := Color(-1.0, -1.0, -1.0)
 var last_dust_emitting := false
@@ -327,6 +334,9 @@ var rites: Node
 var hazards: Node
 var cry: Node
 var steles: Node
+var absence: Node
+# Bilan du hors-ligne (V15.61), rempli par _load_game, montré à la première image.
+var absence_report: Dictionary = {}
 # Bandeau unique après la conversion de l'arbre (V15.43), montré à la première image.
 var tree_migration_note := ""
 var furrow = Furrow.new(PathHazards.LANE_MAX)
@@ -359,6 +369,7 @@ const MILESTONES := [
 ]
 
 func _ready() -> void:
+	ready_ticks_ms = Time.get_ticks_msec()
 	# Espace pousse le rocher : aucun bouton ne doit garder le focus clavier, sinon Espace (ui_accept)
 	# le réactive (ex. ouvrir l'arbre après un clic). Vaut aussi pour les boutons créés plus tard.
 	get_tree().node_added.connect(_strip_button_focus)
@@ -399,9 +410,15 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		active_push = false
 		_save_game()
+	elif what == NOTIFICATION_WM_WINDOW_FOCUS_IN:
+		window_had_focus = true
 	elif what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		bracing = false
-		_set_pause_state(true)
+		active_push = false
+		# V15.63 : au lancement, Windows envoie une perte de focus avant que la fenêtre
+		# ne soit vraiment au premier plan : la pause n'arrive qu'après un vrai focus.
+		if window_had_focus and Time.get_ticks_msec() - ready_ticks_ms > 2500:
+			_set_pause_state(true)
 
 func _physics_process(delta: float) -> void:
 	if game_paused:
@@ -526,6 +543,8 @@ func _physics_process(delta: float) -> void:
 			if _divine_pact_resonance():
 				stamina_drain_multiplier *= 0.90
 		var drain_share: float = cadence.drain_factor(active_push)
+		# V15.63 : tenir Z use moitié moins que les coups en cadence (test réel : épuisé trop vite au début).
+		drain_share *= DIRECT_DRAIN_SHARE
 		if is_instance_valid(rites):
 			drain_share *= rites.drain_multiplier()
 		if heroic_burst_timer > 0.0:
@@ -559,6 +578,25 @@ func _push_is_effective() -> bool:
 # Dans le rythme : un coup vient d'être donné, ou le suivant est encore attendu.
 func _in_cadence() -> bool:
 	return cadence.pulsing() or (cadence.streak > 0 and cadence.since <= cadence.current_window(_cadence_window_bonus()).y)
+
+# Intervalle entre deux pas d'épaule quand la poussée est tenue.
+func _step_interval() -> float:
+	return cadence.center * (1.0 - 0.5 * _cadence_window_bonus())
+
+# Z/S lus par position physique (AZERTY comme QWERTY), flèches en plus.
+# Seuls les changements d'état sont appliqués : Espace, clic et C restent utilisables.
+func _poll_direct_controls() -> void:
+	var tutorial_open: bool = (is_instance_valid(tutorial_panel) and tutorial_panel.visible) or (is_instance_valid(absence) and absence.is_open())
+	var forward: bool = not tutorial_open and (Input.is_physical_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP))
+	if forward != push_key_held:
+		push_key_held = forward
+		active_push = forward
+		if forward and ascent_phase == "summit_wait":
+			_heave()
+	var back: bool = not tutorial_open and (Input.is_physical_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN))
+	if back != brace_key_held:
+		brace_key_held = back
+		bracing = back
 
 func _cadence_window_bonus() -> float:
 	return minf(0.2, Progression.cadence_window_bonus(upgrade_levels))
@@ -613,7 +651,7 @@ func _tune_cadence() -> void:
 	cadence.perfect_multiplier = Progression.perfect_strength_multiplier(upgrade_levels)
 	cadence.hold_bonus = Forge.hold_bonus(tools, tool_variants)
 
-# Un coup d'épaule : Espace ou clic gauche, à chaque appui.
+# Un pas d'épaule : part seul à chaque temps tant que la poussée est tenue (V15.63).
 func _heave() -> void:
 	if ascent_phase == "summit_wait":
 		if not game_paused:
@@ -639,7 +677,8 @@ func _heave() -> void:
 func _update_cadence_gauge() -> void:
 	if not is_instance_valid(cadence_gauge):
 		return
-	cadence_gauge.visible = (ascent_phase == "climb" or ascent_phase == "summit_wait") and not game_paused
+	# V15.63 : plus de barre de cadence pendant la montée ; la plaque ne sert qu'au sommet final.
+	cadence_gauge.visible = ascent_phase == "summit_wait" and not game_paused
 	if not cadence_gauge.visible:
 		return
 	if ascent_phase == "summit_wait":
@@ -648,7 +687,7 @@ func _update_cadence_gauge() -> void:
 		cadence_window_rect.size.x = cadence_gauge_width
 		cadence_window_rect.color = Color(0.95, 0.76, 0.36, 0.55 + 0.3 * absf(sin(phase_timer * 2.0)))
 		cadence_needle.position.x = cadence_gauge_width * 0.5 - 2.0
-		cadence_label.text = "ESPACE — pousse-le toi-même" if not own_fall else "ESPACE — laisse rouler le rocher"
+		cadence_label.text = "Z / ESPACE — pousse-le toi-même" if not own_fall else "Z / ESPACE — laisse rouler le rocher"
 		cadence_label.add_theme_color_override("font_color", Color("fff0b0"))
 		return
 	var w: Vector2 = cadence.current_window(_cadence_window_bonus())
@@ -1059,11 +1098,10 @@ func _physics_ascent_phase(delta: float) -> void:
 					_begin_descent()
 		"descent":
 			var axis := 0.0
-			if Input.is_key_pressed(KEY_Q) or Input.is_key_pressed(KEY_A): axis -= 1.0
-			if Input.is_key_pressed(KEY_D): axis += 1.0
+			if Input.is_physical_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT): axis -= 1.0
+			if Input.is_physical_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT): axis += 1.0
 			descent_x = clampf(descent_x + axis * AscentCycle.DESCENT_STRAFE_SPEED * delta, AscentCycle.DESCENT_LANE_MIN, AscentCycle.DESCENT_LANE_MAX)
-			var fast := Input.is_key_pressed(KEY_Z) or Input.is_key_pressed(KEY_W)
-			var speed := AscentCycle.DESCENT_SPEED * (AscentCycle.DESCENT_FAST_MULTIPLIER if fast else 1.0)
+			var speed := AscentCycle.DESCENT_SPEED
 			var span := maxf(0.001, descent_to_z - descent_from_z)
 			speed = maxf(speed, span / 25.0)
 			if phase_timer < AscentCycle.DESCENT_MIN_SECONDS:
@@ -1091,6 +1129,11 @@ func _physics_ascent_phase(delta: float) -> void:
 				_end_descent()
 
 func _process(delta: float) -> void:
+	if not absence_report.is_empty() and is_instance_valid(absence) and is_instance_valid(boulder):
+		absence_report["below_record"] = ascent_phase == "climb" and climb_position_m() < distance_m - 1.0
+		absence_report["memory"] = furrow.memory_multiplier(climb_position_m(), boulder.global_position.x)
+		absence.show_report(absence_report)
+		absence_report = {}
 	if tree_migration_note != "" and is_instance_valid(guardian_banner_label):
 		_show_banner(tree_migration_note, 7.0)
 		tree_migration_note = ""
@@ -1098,8 +1141,7 @@ func _process(delta: float) -> void:
 		return
 	var effective_push := _push_is_effective()
 	heroic_burst_timer = maxf(0.0, heroic_burst_timer - delta)
-	if ascent_phase == "climb":
-		cadence.set_slope(current_slope_kind)
+	_poll_direct_controls()
 	cadence.update(delta)
 	# Annonce du prochain temps parfait, pour un tambour qui joue en avance.
 	if not cadence_window_announced and ascent_phase == "climb":
@@ -1111,8 +1153,9 @@ func _process(delta: float) -> void:
 		_heave()
 	if ascent_phase == "summit_wait" and phase_timer >= SUMMIT_WAIT_REMINDER and not summit_wait_reminded:
 		summit_wait_reminded = true
-		_show_banner("ESPACE — le rocher attend. Personne d'autre ne le poussera.", 5.0)
-	if cadence_autoplay and active_push and cadence.since >= cadence.center - 0.005:
+		_show_banner("Z / ESPACE — le rocher attend. Personne d'autre ne le poussera.", 5.0)
+	# Tenir la poussée suffit : un pas d'épaule part à chaque temps (Justesse du pas l'accélère).
+	if active_push and ascent_phase == "climb" and cadence.since >= _step_interval() - 0.005:
 		_heave()
 	heroic_burst_cooldown = maxf(0.0, heroic_burst_cooldown - delta)
 	Progression.summits_reached = summit_count
@@ -1249,14 +1292,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			cry.press(phase_timer)
 			return
 		active_push = event.pressed
-		if event.pressed:
+		if event.pressed and ascent_phase == "summit_wait":
 			_heave()
 	if event is InputEventKey and event.keycode == KEY_SPACE and not event.echo:
 		if event.pressed and ascent_phase == "fall" and not game_paused and is_instance_valid(cry):
 			cry.press(phase_timer)
 			return
 		active_push = event.pressed
-		if event.pressed:
+		if event.pressed and ascent_phase == "summit_wait":
 			_heave()
 	if event is InputEventKey and event.keycode == KEY_C and not event.echo:
 		bracing = event.pressed and not game_paused
@@ -1264,8 +1307,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		camera_zoom = 1.0
 		camera_orbit_yaw = CAMERA_DEFAULT_YAW
 		camera_orbit_pitch = CAMERA_DEFAULT_PITCH
-		camera_explore_offset = Vector3.ZERO
-		camera_explore_velocity = Vector3.ZERO
+		camera_clear_ratio = 1.0
 
 func _build_world() -> void:
 	var env := WorldEnvironment.new()
@@ -1884,27 +1926,21 @@ func _animate_climb(delta: float, speed: float) -> void:
 			camera_direction = Vector3(-camera_direction.x, camera_direction.y + 0.12, -camera_direction.z).normalized()
 		var camera_side := Vector3(cos(camera_orbit_yaw), 0.0, -sin(camera_orbit_yaw))
 		var camera_forward := Vector3(-sin(camera_orbit_yaw), 0.0, -cos(camera_orbit_yaw))
-		var explore_axis := Vector2.ZERO
-		# V15.33 : Q/D dirigent le rocher pendant la montée ; seuls Z/S déplacent la caméra.
-		if Input.is_key_pressed(KEY_Z) or Input.is_key_pressed(KEY_W): explore_axis.y += 1.0
-		if Input.is_key_pressed(KEY_S): explore_axis.y -= 1.0
-		if ascent_phase != "climb": explore_axis = Vector2.ZERO
-		if explore_axis.length_squared() > 1.0: explore_axis = explore_axis.normalized()
-		var desired_explore_velocity := (camera_side * explore_axis.x + camera_forward * explore_axis.y) * 5.4
-		camera_explore_velocity = camera_explore_velocity.move_toward(desired_explore_velocity, delta * 11.0)
-		camera_explore_offset += camera_explore_velocity * delta
-		if camera_explore_offset.length() > 12.0:
-			camera_explore_offset = camera_explore_offset.normalized() * 12.0
-			camera_explore_velocity = Vector3.ZERO
-		var exploration_shift := camera_explore_offset
-		camera_target += exploration_shift
-		var camera_position := focus_position + exploration_shift + camera_direction * CAMERA_DISTANCE * camera_zoom
+		# V15.63 : la caméra ne se déplace plus avec Z/S (Z pousse, S retient) ;
+		# elle suit le rocher, et la collision avec le talus est lissée au lieu de sauter.
+		var camera_position := focus_position + camera_direction * CAMERA_DISTANCE * camera_zoom
 		var camera_query := PhysicsRayQueryParameters3D.create(camera_target, camera_position)
 		if is_instance_valid(boulder):
 			camera_query.exclude = [boulder.get_rid()]
 		var camera_hit := get_world_3d().direct_space_state.intersect_ray(camera_query)
+		var ray_length := maxf(0.001, camera_target.distance_to(camera_position))
+		var clear_ratio := 1.0
 		if not camera_hit.is_empty():
-			camera_position = camera_hit.position + camera_hit.normal * 0.32
+			clear_ratio = clampf((camera_target.distance_to(camera_hit.position) - 0.45) / ray_length, 0.25, 1.0)
+		# Rentre vite devant un obstacle, ressort lentement : plus d'aller-retour contre le talus.
+		var clear_rate := 9.0 if clear_ratio < camera_clear_ratio else 1.6
+		camera_clear_ratio = move_toward(camera_clear_ratio, clear_ratio, delta * clear_rate)
+		camera_position = camera_target.lerp(camera_position, camera_clear_ratio)
 		if guardian_impact_timer > 0.0:
 			var shake := minf(guardian_impact_timer, 0.9) / 0.45 * 0.075
 			camera_position += Vector3(sin(float(Time.get_ticks_msec()) * 0.055) * shake, cos(float(Time.get_ticks_msec()) * 0.071) * shake * 0.65, 0.0)
@@ -2079,7 +2115,7 @@ func _build_ui() -> void:
 	hint_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui_root.add_child(hint_panel)
 	var hint := Label.new()
-	hint.text = "ESPACE / CLIC EN RYTHME : POUSSER   ·   Q/D : DIRIGER   ·   C : CALER   ·   K : COMPÉTENCES   ·   I : REGISTRE   ·   CLIC DROIT : ORBITE   ·   Z/S : EXPLORER   ·   MOLETTE : ZOOM   ·   R : RECENTRER   ·   F3 : FPS   ·   ÉCHAP : PAUSE"
+	hint.text = "Z (TENIR) : POUSSER   ·   S : RETENIR   ·   Q/D : DIRIGER   ·   K : COMPÉTENCES   ·   I : REGISTRE   ·   CLIC DROIT : ORBITE   ·   MOLETTE : ZOOM   ·   R : RECENTRER   ·   F3 : FPS   ·   ÉCHAP : PAUSE"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	hint.add_theme_font_size_override("font_size", 10)
@@ -2185,6 +2221,8 @@ func _build_ui() -> void:
 	prestige_button.visible = false
 	upgrade_panel.add_child(prestige_button)
 	event_panel = PanelContainer.new()
+	# V15.63 : jamais caché sous la Pause (événement d'Athéna au retour d'une longue absence).
+	event_panel.z_index = 22
 	event_panel.visible = false
 	event_panel.set_anchors_preset(Control.PRESET_CENTER)
 	event_panel.position = Vector2(-260, -125)
@@ -2289,7 +2327,7 @@ func _build_ui() -> void:
 	tutorial_title.add_theme_font_size_override("font_size", 22)
 	tutorial_box.add_child(tutorial_title)
 	var tutorial_copy := Label.new()
-	tutorial_copy.text = "TROIS VERBES\n\nPOUSSER — frappe ESPACE (ou clic) EN RYTHME, quand l’aiguille est dans l’or : pas vifs sur les replats, coups lents et lourds sur les raidillons. La série monte ; à ×10, la POUSSÉE HÉROÏQUE part d’elle-même et traverse les éboulis. Trop tôt, la série retombe.\n\nDIRIGER — Q/D (ou ←/→). Évite les ÉBOULIS, prends les OFFRANDES. Suis l’ornière de tes montées : sous ton record, elle porte le rocher.\n\nRÉPONDRE — au sommet, les dieux font choir le rocher et tout est à refaire. ESPACE à chaque rebond : c’est le CRI DE RÉVOLTE. En redescendant, touche une STÈLE pour prononcer un vœu (rester au centre : aucun vœu).\n\nLe reste se dévoile en jouant : CALER (C) sur les raidillons, la FOI qui paie l’arbre et la Forge (K), la RÉVOLTE qui brise les Fatalités, le Registre (I).\n\nCaméra : clic droit + glisser, molette, R pour recentrer. F3 : FPS · Échap : pause."
+	tutorial_copy.text = "TROIS VERBES\n\nPOUSSER — tiens Z (ou ↑, Espace, clic) : Sisyphe pousse, pas après pas. Plus tu tiens, plus la série monte ; à ×10, la POUSSÉE HÉROÏQUE part d’elle-même et traverse les éboulis. S (ou ↓) retient le rocher et te laisse souffler.\n\nDIRIGER — Q/D (ou ←/→). Évite les ÉBOULIS, prends les OFFRANDES. Suis l’ornière de tes montées : sous ton record, elle porte le rocher.\n\nRÉPONDRE — au sommet, les dieux font choir le rocher et tout est à refaire. ESPACE à chaque rebond : c’est le CRI DE RÉVOLTE. En redescendant, touche une STÈLE pour prononcer un vœu (rester au centre : aucun vœu).\n\nLe reste se dévoile en jouant : la FOI qui paie l’arbre et la Forge (K), la RÉVOLTE qui brise les Fatalités, le Registre (I).\n\nCaméra : clic droit + glisser, molette, R pour recentrer. F3 : FPS · Échap : pause."
 	tutorial_copy.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tutorial_copy.custom_minimum_size = Vector2(680, 0)
 	tutorial_box.add_child(tutorial_copy)
@@ -2354,6 +2392,11 @@ func _build_ui() -> void:
 	cry.name = "RevoltCry"
 	add_child(cry)
 	cry.setup(self)
+	# « Pendant ton absence » (absence_panel.gd, V15.61).
+	absence = AbsencePanel.new()
+	absence.name = "AbsencePanel"
+	add_child(absence)
+	absence.setup(self, ui_root)
 	# Stèles des vœux sur la redescente (vow_steles.gd, V15.46).
 	steles = VowSteles.new()
 	steles.name = "VowSteles"
@@ -3909,7 +3952,8 @@ func _activate_heroic_burst(from_streak: bool = false) -> void:
 		_show_banner("SÉRIE ×10 — POUSSÉE HÉROÏQUE : le rocher traverse les éboulis", 1.8)
 	heroic_burst_timer = 5.0 * Progression.heroic_duration_multiplier(upgrade_levels)
 	heroic_burst_timer += Forge.heroic_extra_seconds(tools, tool_variants)
-	heroic_burst_cooldown = 35.0 * Progression.heroic_cooldown_multiplier(upgrade_levels) * Forge.heroic_cooldown_multiplier(tools, tool_variants)
+	# V15.63 : la recharge commence à la fin de la poussée (avant, avec Rage, elles partaient en rafale).
+	heroic_burst_cooldown = heroic_burst_timer + 35.0 * Progression.heroic_cooldown_multiplier(upgrade_levels) * Forge.heroic_cooldown_multiplier(tools, tool_variants)
 	if is_instance_valid(push_feedback):
 		push_feedback.on_heroic_burst()
 	else:
@@ -4027,7 +4071,7 @@ func _update_ui() -> void:
 		push_status_label.text = "ROCHER CALÉ — tu reprends ton souffle"
 		push_status_label.add_theme_color_override("font_color", Color("d7b27c"))
 	elif rollback_speed > 0.05:
-		push_status_label.text = "LE ROCHER RECULE — pousse ou cale-le (C)"
+		push_status_label.text = "LE ROCHER RECULE — tiens Z pour pousser, S pour le retenir"
 		push_status_label.add_theme_color_override("font_color", Color("e0705c"))
 	elif exhausted:
 		push_status_label.text = "ÉPUISÉ — Sisyphe reprend son souffle (%d %%)" % int(round(stamina / maxf(1.0, _max_stamina()) * 100.0))
@@ -4781,6 +4825,12 @@ func _load_game() -> void:
 			# sinon le premier traitement en jeu attribue une seconde fois les mêmes éclats.
 			next_fragment_distance = (floor(distance_m / 100.0) + 1.0) * 100.0
 			offline_summary = "Hors ligne : +%.1f m gravis / +%s Foi" % [climbed, Progression.format_amount(offline_faith)]
+			absence_report = {"elapsed": elapsed, "capped": float(Time.get_unix_time_from_system() - saved_at) > 28800.0,
+				"climbed": climbed, "record_gain": offline_gain, "faith": offline_faith,
+				"fragments": maxi(0, int(floor(distance_m / 100.0)) - int(floor(previous_distance / 100.0))),
+				"stopped_at_summit": climbed > 0.0 and loaded_position >= _offline_cap_m(loaded_position - climbed) - 0.5,
+				"altar_full": bool(construction_state.altar) and float(construction_state.altar_fill) >= 1.0,
+				"reserve_full": bool(construction_state.reserve) and float(construction_state.reserve_fill) >= 1.0}
 	_process_milestones()
 	# V15.35 : le savoir d'une ancienne sauvegarde devient de la Foi (la clé reste lue).
 	_melt_knowledge()

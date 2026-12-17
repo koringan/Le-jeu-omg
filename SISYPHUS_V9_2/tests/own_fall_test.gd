@@ -56,7 +56,7 @@ func _process(_delta: float) -> bool:
 			_expect(game.ascent_phase == "summit_wait", "sans coup, le rocher reste au sommet")
 			_expect(game.summit_count == summits_at_wait, "aucun sommet compté pendant l'attente")
 			_expect(game.stamina >= stamina_at_wait - 0.01, "l'endurance ne s'use pas pendant l'attente")
-			_expect(game.cadence_gauge.visible and game.cadence_label.text.begins_with("ESPACE"), "la jauge invite à frapper ESPACE")
+			_expect(game.cadence_gauge.visible and game.cadence_label.text.begins_with("Z / ESPACE"), "la plaque invite à pousser (Z / ESPACE)")
 			_expect(not Lore.newly_earned([], game.rites.stats()).has("a_lui"), "le dernier Chant attend la dernière chute")
 			game._heave()
 			_expect(game.ascent_phase == "fall" and game.player_fall, "un coup : Sisyphe pousse lui-même le rocher")

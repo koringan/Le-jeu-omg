@@ -58,9 +58,10 @@ func setup(main_node: Node) -> void:
 
 func _input_axis() -> float:
 	var axis := 0.0
-	if Input.is_key_pressed(KEY_Q) or Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+	# Touches physiques (V15.63) : Q en AZERTY = A en QWERTY, même place sur le clavier.
+	if Input.is_physical_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
 		axis -= 1.0
-	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+	if Input.is_physical_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
 		axis += 1.0
 	return axis
 

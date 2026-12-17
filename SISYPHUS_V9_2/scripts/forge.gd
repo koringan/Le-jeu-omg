@@ -17,7 +17,7 @@ const SLOTS := {
 		"title":"MAINS", "icon":"✋",
 		"tiers":["Mains nues", "Bandelettes de lin", "Gants de cuir", "Gantelets de bronze", "Poings d’airain"],
 		"variants":{
-			"a":{"name":"Gantelets de bronze", "effect":"Un coup parfait frappé juste avant un éboulis le brise (0,35 s, +0,1 s par palier)"},
+			"a":{"name":"Gantelets de bronze", "effect":"Un pas d'épaule donné juste avant un éboulis le brise (0,35 s, +0,1 s par palier)"},
 			"b":{"name":"Gants lestés", "effect":"La série monte un cran plus haut par palier (×11 … ×14)"},
 		},
 		"requires":{}, "lock":"",
@@ -47,7 +47,7 @@ const SLOTS := {
 		"title":"HARNAIS", "icon":"⌇",
 		"tiers":["Aucun harnais", "Corde de chanvre", "Harnais de cuir", "Joug de bronze", "Chaînes brisées"],
 		"variants":{
-			"a":{"name":"Joug d’épaule", "effect":"Maintenir ESPACE sans frapper tient le rocher plus fort (+25 % de la poussée tenue par palier)"},
+			"a":{"name":"Joug d’épaule", "effect":"Entre deux pas, tenir Z appuie plus fort (+25 % de la poussée tenue par palier)"},
 			"b":{"name":"Corde de halage", "effect":"+0,25 force automatique par palier : le rocher monte sans toi"},
 		},
 		"requires":{"atelier":1}, "lock":"Atelier des Fidèles rang 1",

@@ -344,7 +344,7 @@ func objective_text() -> String:
 	var parts: Array[String] = []
 	var distance: float = game.distance_m
 	if distance < 3.0:
-		return "Pousse le rocher : ESPACE (ou clic) en rythme, quand l'aiguille est dans l'or."
+		return "Pousse le rocher : tiens Z (ou ↑). Q/D pour diriger, S pour retenir."
 	var phase = game.get("ascent_phase")
 	if phase != null and str(phase) == "fall":
 		parts.append("Le rocher tombe : ESPACE à chaque rebond (Cri de Révolte)")

@@ -252,6 +252,16 @@ jobs:
             exit 1
           fi
           grep -q "LEGACY_SAVES_TEST_OK" /tmp/sisyphus-legacy.log
+      - name: While you were away (offline report)
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/absence_test.gd 2>&1 | tee /tmp/sisyphus-absence.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-absence.log; then
+            echo "::error::Le test de l'écran d'absence contient des erreurs."
+            exit 1
+          fi
+          grep -q "ABSENCE_TEST_OK" /tmp/sisyphus-absence.log
       - name: Sound design (ambiance, musique, métronome)
         shell: bash
         run: |

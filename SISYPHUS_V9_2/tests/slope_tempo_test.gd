@@ -95,8 +95,9 @@ func _process(_delta: float) -> bool:
 		game.boulder.linear_velocity = Vector3.ZERO
 	if frames == 36:
 		var kind: String = game.current_slope_kind
-		_expect(game.cadence.slope_kind == kind, "en jeu, la cadence suit le tronçon du rocher (%s contre %s)" % [game.cadence.slope_kind, kind])
-		_expect(is_equal_approx(game.cadence.center, float(PushCadence.tempo_for(kind).center)), "tempo du tronçon appliqué en jeu (%s)" % kind)
+		# V15.63 : contrôle direct, le pas garde le même tempo sur tous les tronçons.
+		_expect(game.cadence.slope_kind == "pente", "en jeu, le tempo ne suit plus le tronçon (%s sur %s)" % [game.cadence.slope_kind, kind])
+		_expect(is_equal_approx(game.cadence.center, float(PushCadence.tempo_for("pente").center)), "tempo ordinaire en jeu (%s)" % kind)
 		_finish()
 	return false
 
