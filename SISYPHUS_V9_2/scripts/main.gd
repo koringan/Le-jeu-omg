@@ -65,6 +65,7 @@ const Furrow = preload("res://scripts/furrow.gd")
 const SaveMigration = preload("res://scripts/save_migration.gd")
 const RevoltCry = preload("res://scripts/revolt_cry.gd")
 const VowSteles = preload("res://scripts/vow_steles.gd")
+const AbsencePanel = preload("res://scripts/absence_panel.gd")
 const HelladeUI = preload("res://scripts/hellade_ui.gd")
 const BoulderMesh = preload("res://scripts/boulder_mesh.gd")
 const DivineLight = preload("res://scripts/divine_light.gd")
@@ -327,6 +328,9 @@ var rites: Node
 var hazards: Node
 var cry: Node
 var steles: Node
+var absence: Node
+# Bilan du hors-ligne (V15.61), rempli par _load_game, montré à la première image.
+var absence_report: Dictionary = {}
 # Bandeau unique après la conversion de l'arbre (V15.43), montré à la première image.
 var tree_migration_note := ""
 var furrow = Furrow.new(PathHazards.LANE_MAX)
@@ -1088,6 +1092,11 @@ func _physics_ascent_phase(delta: float) -> void:
 				_end_descent()
 
 func _process(delta: float) -> void:
+	if not absence_report.is_empty() and is_instance_valid(absence) and is_instance_valid(boulder):
+		absence_report["below_record"] = ascent_phase == "climb" and climb_position_m() < distance_m - 1.0
+		absence_report["memory"] = furrow.memory_multiplier(climb_position_m(), boulder.global_position.x)
+		absence.show_report(absence_report)
+		absence_report = {}
 	if tree_migration_note != "" and is_instance_valid(guardian_banner_label):
 		_show_banner(tree_migration_note, 7.0)
 		tree_migration_note = ""
@@ -2347,6 +2356,11 @@ func _build_ui() -> void:
 	cry.name = "RevoltCry"
 	add_child(cry)
 	cry.setup(self)
+	# « Pendant ton absence » (absence_panel.gd, V15.61).
+	absence = AbsencePanel.new()
+	absence.name = "AbsencePanel"
+	add_child(absence)
+	absence.setup(self, ui_root)
 	# Stèles des vœux sur la redescente (vow_steles.gd, V15.46).
 	steles = VowSteles.new()
 	steles.name = "VowSteles"
@@ -4774,6 +4788,12 @@ func _load_game() -> void:
 			# sinon le premier traitement en jeu attribue une seconde fois les mêmes éclats.
 			next_fragment_distance = (floor(distance_m / 100.0) + 1.0) * 100.0
 			offline_summary = "Hors ligne : +%.1f m gravis / +%s Foi" % [climbed, Progression.format_amount(offline_faith)]
+			absence_report = {"elapsed": elapsed, "capped": float(Time.get_unix_time_from_system() - saved_at) > 28800.0,
+				"climbed": climbed, "record_gain": offline_gain, "faith": offline_faith,
+				"fragments": maxi(0, int(floor(distance_m / 100.0)) - int(floor(previous_distance / 100.0))),
+				"stopped_at_summit": climbed > 0.0 and loaded_position >= _offline_cap_m(loaded_position - climbed) - 0.5,
+				"altar_full": bool(construction_state.altar) and float(construction_state.altar_fill) >= 1.0,
+				"reserve_full": bool(construction_state.reserve) and float(construction_state.reserve_fill) >= 1.0}
 	_process_milestones()
 	# V15.35 : le savoir d'une ancienne sauvegarde devient de la Foi (la clé reste lue).
 	_melt_knowledge()

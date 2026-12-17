@@ -1,3 +1,13 @@
+# V15.61 — Pendant ton absence
+Nouveau `scripts/absence_panel.gd`. Au retour (au moins une minute hors ligne), un panneau lisible en 5 s raconte ce qui s'est passé, sans nouvelle monnaie :
+- la durée (« Tu es parti 2 h 03 », avec la mention du plafond de 8 h si besoin) ;
+- les mètres poussés par la force automatique et la part au-delà du record, ou « le rocher n'a pas bougé » si la force manque ; s'il s'est arrêté sous un sommet ou un gardien, il t'y attend ;
+- la Foi et les éclats gagnés ;
+- le sillon : sous ton record, il n'a pas bougé et te porte encore (×N), ou le rocher est hors de l'ornière ;
+- l'autel et le treuil de réserve pleins, à recueillir.
+ESPACE, un clic ou une touche le referment sans donner de coup d'épaule ; il se ferme seul au bout de 15 s et attend que le tutoriel soit fermé. Le calcul du hors-ligne ne change pas.
+- Nouveau test `tests/absence_test.gd`, lancé en CI.
+
 # V15.60 — La chute de Sisyphe se joue de jour, ciel moins laiteux (finitions DA)
 - Demande du fil « Une idée » (après V15.59) : quand les dieux sont partis, la chute que Sisyphe pousse lui-même ne tombe plus dans la nuit. Le rocher qui attend au sommet (`summit_wait`), cette chute et sa redescente baignent dans l'or de 18 h (`divine_light.day_w`, fondu en 2 s), sans nuit ni aube ; la montée suivante repart de 16 h. La nuit et l'aube restent celles des chutes voulues par les dieux.
 - Ciel moins laiteux à 16 h et 18 h : la brume ne recouvre plus le ciel qu'à 20 % (`fog_sky_affect`, au lieu de 35 %), le ciel est un peu moins lumineux (énergie 0,8 et 0,86) et le halo du soleil plus serré, la brume plus légère ; le bleu monte plus bas dans le dégradé et les chaînes lointaines s'étagent plus franchement. À contre-jour, la vallée et ses chaînes ne disparaissent plus dans un aplat crème.
