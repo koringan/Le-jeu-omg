@@ -34,6 +34,8 @@ func _process(delta: float) -> bool:
 			if game.ascent_phase == "descent":
 				_expect(game.steles.active, "les stèles doivent se dresser à la redescente")
 				_expect(game.steles.steles.size() == 3, "trois vœux, trois stèles (%d)" % game.steles.steles.size())
+				_expect(not game.steles.steles[2].label.visible, "libellé de la seconde paire caché au départ")
+				_expect(game.steles.steles[0].label.text.count("\n") == 1, "libellé : nom et une ligne courte")
 				target_key = str(game.steles.steles[1].key) if round == 0 else ""
 				timer = 0.0
 				step = 2
@@ -42,6 +44,8 @@ func _process(delta: float) -> bool:
 				step = 9
 		2:
 			timer += delta
+			if game.ascent_phase == "descent" and game.steles.active and game.descent_z > float(game.steles.steles[0].z) + 1.0:
+				_expect(game.steles.steles[2].label.visible, "libellé de la seconde paire visible après la première")
 			if game.ascent_phase == "descent" and round == 0:
 				# Va toucher la stèle de droite de la première paire.
 				game.descent_x = float(game.steles.steles[1].x)

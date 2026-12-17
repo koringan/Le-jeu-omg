@@ -11,6 +11,17 @@ const Vows = preload("res://scripts/vows.gd")
 const RuinsKit = preload("res://scripts/ruins_kit.gd")
 
 const PAIR_AT := [0.5, 0.7]
+# Au-dessus de chaque stèle : le nom du vœu et une ligne de 4 à 6 mots ; le détail
+# est dans le bandeau d'annonce et le Registre.
+const SHORT := {
+	"fardeau": "Moins de force, plus de Révolte",
+	"silence": "Foi seulement en poussant",
+	"sueur": "Moins de souffle, plus de Foi",
+	"augure": "Deux fois plus d'offrandes",
+	"pierre": "Des éclats à chaque sommet",
+	"hate": "La mémoire porte plus vite",
+	"orgueil": "Plus de force, coups ratés coûteux",
+}
 const HITBOX := 0.8
 const MIN_SPAN_WORLD := 20.0
 const SIDE_INSET := 0.55
@@ -59,7 +70,7 @@ func begin(keys: Array, from_z: float, to_z: float, lane_min: float, lane_max: f
 		body.material_override = material
 		root.add_child(body)
 		var label := Label3D.new()
-		label.text = "%s\n%s" % [Vows.title(str(keys[i])), str(Vows.VOWS[str(keys[i])].text)]
+		label.text = "%s\n%s" % [Vows.title(str(keys[i])), str(SHORT.get(str(keys[i]), ""))]
 		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		label.font_size = 40
 		label.pixel_size = 0.006
@@ -67,13 +78,21 @@ func begin(keys: Array, from_z: float, to_z: float, lane_min: float, lane_max: f
 		label.modulate = Color("f6dfaa")
 		label.position = Vector3(0.0, 1.45, 0.0)
 		root.add_child(label)
+		# La deuxième paire reste muette tant que la première n'est pas dépassée.
+		label.visible = i < 2
 		steles.append({"key": str(keys[i]), "x": x, "z": z, "node": root, "material": material, "label": label})
 	active = true
 	return true
 
 # Redescente : la stèle touchée prononce son vœu ; les autres s'éteignent.
 func update(descent_z: float, descent_x: float) -> void:
-	if not active or chosen != "":
+	if not active:
+		return
+	# Première paire dépassée : les libellés de la seconde paire apparaissent.
+	if steles.size() > 2 and descent_z > float(steles[0].z) + HITBOX:
+		for i in range(2, steles.size()):
+			(steles[i].label as Label3D).visible = true
+	if chosen != "":
 		return
 	for stele in steles:
 		if absf(descent_z - float(stele.z)) <= HITBOX and absf(descent_x - float(stele.x)) <= HITBOX:
