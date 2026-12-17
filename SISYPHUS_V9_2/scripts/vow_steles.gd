@@ -9,6 +9,15 @@ extends Node
 
 const Vows = preload("res://scripts/vows.gd")
 const RuinsKit = preload("res://scripts/ruins_kit.gd")
+const TerrainSurface = preload("res://scripts/terrain_surface.gd")
+const HelladeUI = preload("res://scripts/hellade_ui.gd")
+
+# V15.51 (DA) : chaque stèle porte, gravés et dorés sur la face tournée vers le
+# joueur, le signe et le nom grec du dieu qui offre le vœu.
+const VOW_GODS := {
+	"fardeau": ["ϟ", "ΖΕΥΣ"], "silence": ["☾", "ΑΙΔΗΣ"], "sueur": ["⚖", "ΗΡΑ"],
+	"augure": ["☀", "ΑΠΟΛΛΩΝ"], "pierre": ["◆", "ΓΑΙΑ"], "hate": ["☿", "ΕΡΜΗΣ"], "orgueil": ["⚔", "ΑΡΗΣ"],
+}
 
 const PAIR_AT := [0.5, 0.7]
 # Au-dessus de chaque stèle : le nom du vœu et une ligne de 4 à 6 mots ; le détail
@@ -53,9 +62,16 @@ func begin(keys: Array, from_z: float, to_z: float, lane_min: float, lane_max: f
 		return false
 	if _mesh == null:
 		_mesh = RuinsKit.stele(0.62, 1.7, 0.24)
+		# Calcaire usé (même pierre photo et même teinte que les marches antiques),
+		# plus un prisme blanc lisse.
 		_material = StandardMaterial3D.new()
-		_material.albedo_color = Color("d8c9a6")
-		_material.roughness = 0.88
+		_material.albedo_texture = TerrainSurface.ROCK_ALBEDO
+		_material.normal_enabled = true
+		_material.normal_texture = TerrainSurface.ROCK_NORMAL
+		_material.albedo_color = Color("f5ecdf")
+		_material.uv1_triplanar = true
+		_material.uv1_scale = Vector3(0.9, 0.9, 0.9)
+		_material.roughness = 0.9
 	for i in range(mini(keys.size(), PAIR_AT.size() * 2)):
 		var s := slot(i)
 		var z := lerpf(from_z, to_z, float(s.t))
@@ -69,6 +85,7 @@ func begin(keys: Array, from_z: float, to_z: float, lane_min: float, lane_max: f
 		var material := _material.duplicate() as StandardMaterial3D
 		body.material_override = material
 		root.add_child(body)
+		_engrave(root, str(keys[i]))
 		var label := Label3D.new()
 		label.text = "%s\n%s" % [Vows.title(str(keys[i])), str(SHORT.get(str(keys[i]), ""))]
 		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -141,3 +158,27 @@ func announce_text() -> String:
 	for stele in steles:
 		names.append(("◀ " if float(stele.x) < 0.0 else "") + Vows.title(str(stele.key)) + (" ▶" if float(stele.x) > 0.0 else ""))
 	return "LES DIEUX PROPOSENT : " + " · ".join(names) + " — le centre : aucun vœu"
+
+# Signe et nom du dieu, dorés, sur la face de la stèle tournée vers la montée
+# (le joueur redescend vers +z : il voit la face -z).
+func _engrave(root: Node3D, key: String) -> void:
+	var god: Array = VOW_GODS.get(key, ["", ""])
+	if str(god[1]) == "":
+		return
+	var font := HelladeUI.body_font(700)
+	var lines := [[str(god[0]), 0.42, 96], [str(god[1]), 0.08, 44]]
+	for line in lines:
+		var mark := Label3D.new()
+		mark.name = "Engraving"
+		mark.text = str(line[0])
+		if font != null:
+			mark.font = font
+		mark.font_size = int(line[2])
+		mark.pixel_size = 0.004
+		mark.outline_size = 3
+		mark.outline_modulate = Color(0.25, 0.17, 0.08, 0.8)
+		mark.modulate = Color("d9a63c")
+		mark.double_sided = false
+		mark.rotation.y = PI
+		mark.position = Vector3(0.0, float(line[1]), -0.128)
+		root.add_child(mark)

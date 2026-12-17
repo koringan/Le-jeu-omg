@@ -1,3 +1,7 @@
+# V15.51 — Stèles des vœux en calcaire gravé (finitions DA « Une journée d'Hellade »)
+- Demande du superviseur design : les stèles n'étaient que des prismes blancs lisses, sans trace du dieu. Elles prennent la pierre calcaire photo des marches antiques (texture et relief en triplanaire, même teinte f5ecdf).
+- Sur la face tournée vers le joueur qui redescend, le signe du dieu et son nom grec sont gravés et dorés : ϟ ΖΕΥΣ (Fardeau), ☾ ΑΙΔΗΣ (Silence), ⚖ ΗΡΑ (Sueur), ☀ ΑΠΟΛΛΩΝ (Augure), ◆ ΓΑΙΑ (Pierre), ☿ ΕΡΜΗΣ (Hâte), ⚔ ΑΡΗΣ (Orgueil). On reconnaît le vœu de loin, avant de lire son libellé.
+
 # V15.50 — Stèles lisibles
 - Au-dessus de chaque stèle des vœux : seulement le nom du vœu et une ligne courte (4 à 6 mots). Le détail reste dans le bandeau d'annonce et le Registre.
 - Les libellés de la deuxième paire de stèles (Parole donnée) restent cachés tant que la première paire n'est pas dépassée : plus de superposition.
