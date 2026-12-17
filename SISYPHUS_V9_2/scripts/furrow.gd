@@ -59,15 +59,18 @@ func x_at(position_m: float) -> float:
 	var i := slice_of(position_m)
 	return xs[i] if i < xs.size() else 0.15
 
-static func proximity(dx: float) -> float:
+static func proximity(dx: float, reach: float = 0.0) -> float:
 	var d := absf(dx)
-	if d <= NEAR:
+	if d <= NEAR + reach:
 		return 1.0
-	return clampf(1.0 - (d - NEAR) / (FAR - NEAR), 0.0, 1.0)
+	return clampf(1.0 - (d - NEAR - reach) / (FAR - NEAR), 0.0, 1.0)
+
+# Ornière large (arbre, V15.43) : mètres de portée en plus de chaque côté.
+var reach := 0.0
 
 # Multiplicateur de la mémoire du chemin à cette position (sous le record).
 func memory_multiplier(position_m: float, rock_x: float) -> float:
-	return 1.0 + 2.0 * depth_at(position_m) * proximity(rock_x - x_at(position_m))
+	return 1.0 + 2.0 * depth_at(position_m) * proximity(rock_x - x_at(position_m), reach)
 
 # Le rocher passe une tranche. Sous le record, il creuse et attire le sillon vers lui ;
 # au-delà, il trace une ornière neuve. Rend true si une tranche a changé.

@@ -42,7 +42,7 @@ func try_trigger(zone_index: int, _game: Node) -> void:
 		data["id"] = event_id
 		if event_id == 18:
 			var upgrades: Dictionary = _game.get("upgrade_levels")
-			var workshop_level := int(upgrades.get("stonework", 0))
+			var workshop_level := int(upgrades.get("machinerie", 0))
 			data["text"] += " Atelier actuel : niveau %d." % workshop_level
 			data["choices"][0] = "Allumer la forge maîtresse (+2,2 force passive, +18 éclats)." if workshop_level >= 3 else "Restaurer la forge (+1,1 force passive, +9 éclats)."
 		elif event_id == 19:
@@ -56,7 +56,7 @@ func try_trigger(zone_index: int, _game: Node) -> void:
 				data["choices"][0] = "Forger ta propre voie (+force active et passive)."
 		elif event_id == 20:
 			var upgrades: Dictionary = _game.get("upgrade_levels")
-			var machine_levels := int(upgrades.get("assistant", 0)) + int(upgrades.get("winch", 0)) + int(upgrades.get("stonework", 0))
+			var machine_levels := int(upgrades.get("atelier", 0)) + 2 * int(upgrades.get("machinerie", 0))
 			data["text"] += " Ton réseau mécanique totalise %d niveaux d’infrastructure." % machine_levels
 			if machine_levels >= 8:
 				data["choices"][0] = "Transmettre le grand réseau (+Foi, récupération renforcée)."

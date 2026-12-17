@@ -1,5 +1,8 @@
 extends Node
 
+const Progression = preload("res://scripts/progression.gd")
+const Forge = preload("res://scripts/forge.gd")
+
 # V15.33 — Diriger le rocher. Pendant la montée, Q/D (ou ←/→) déplacent le rocher
 # entre le bord de la vallée et la paroi. Des éboulis tombent sur le chemin devant
 # lui : les heurter brise la série et casse l'élan ; une poussée héroïque les
@@ -97,7 +100,7 @@ func process_step(delta: float, climbing: bool) -> void:
 	spawn_timer -= delta
 	if spawn_timer > 0.0 or items.size() >= MAX_ITEMS:
 		return
-	spawn_timer = rng.randf_range(SPAWN_MIN, SPAWN_MAX) * (1.0 - 0.45 * edge_factor())
+	spawn_timer = rng.randf_range(SPAWN_MIN, SPAWN_MAX) * (1.0 - 0.45 * edge_factor()) * Progression.hazard_interval_multiplier(game.upgrade_levels)
 	var ahead := maxf(LEAD_MIN, speed_world * LEAD_SECONDS)
 	var z: float = game.boulder.global_position.z - ahead
 	# Pas d'objet au-delà du sommet ni sur une porte de gardien.
@@ -162,7 +165,10 @@ func _check_items(pos: Vector3) -> void:
 
 func _hit(node: Node3D) -> void:
 	node.visible = false
-	if float(game.heroic_burst_timer) > 0.0:
+	# Gantelets de bronze (Forge, V15.43) : un coup parfait juste avant l'impact brise l'éboulis.
+	var gauntlet := Forge.smash_window(game.tools, game.tool_variants)
+	var gauntlet_smash: bool = gauntlet > 0.0 and str(game.cadence.last_grade) == "perfect" and float(game.cadence.since) <= gauntlet
+	if float(game.heroic_burst_timer) > 0.0 or gauntlet_smash:
 		smashed += 1
 		game.push_momentum = minf(100.0, float(game.push_momentum) + 8.0)
 		_banner("LE ROCHER PULVÉRISE L'ÉBOULIS")

@@ -13,9 +13,9 @@ extends RefCounted
 
 const BRANCHES := [
 	{"key":"trunk", "title":"LE CONDAMNÉ", "detail":"Le refus qui nourrit tout le reste."},
-	{"key":"body", "title":"I — LE CORPS", "detail":"Pousser plus fort."},
-	{"key":"will", "title":"II — LA VOLONTÉ", "detail":"Arracher la Foi aux dieux."},
-	{"key":"craft", "title":"III — L’INGÉNIOSITÉ", "detail":"Pousser plus loin, même sans toi."},
+	{"key":"body", "title":"I — LE CORPS", "detail":"La cadence : frapper juste, frapper fort."},
+	{"key":"will", "title":"II — LA VOLONTÉ", "detail":"La Foi et la Révolte : le Cri, les vœux."},
+	{"key":"craft", "title":"III — L’INGÉNIOSITÉ", "detail":"Le chemin : sillon, éboulis, machines."},
 ]
 
 # tier : rangée dans la branche (1 = racine de la branche).
@@ -32,6 +32,12 @@ const NODES := {
 		"detail":"+15 endurance maximale", "requires":{"rest":2}},
 	"elan": {"branch":"body", "tier":2, "name":"Élan du damné", "icon":"»", "max":20, "currency":"foi", "base":120.0, "growth":1.5,
 		"detail":"L’élan monte 15 % plus vite et retombe 10 % moins vite", "requires":{"arms":3}},
+	"justesse": {"branch":"body", "tier":1, "name":"Justesse du pas", "icon":"◎", "max":5, "currency":"foi", "base":60.0, "growth":1.7,
+		"detail":"La fenêtre du coup parfait s’élargit de 0,03 s de chaque côté", "requires":{}},
+	"frappe": {"branch":"body", "tier":2, "name":"Coup juste", "icon":"✊", "max":15, "currency":"foi", "base":180.0, "growth":1.5,
+		"detail":"Un coup parfait pousse 6 % plus fort", "requires":{"justesse":1}},
+	"serie": {"branch":"body", "tier":3, "name":"Souffle du rythme", "icon":"♪", "max":2, "currency":"foi", "base":3000.0, "growth":5.0,
+		"detail":"La série monte jusqu’à ×11, puis ×12 : chaque cran au-delà de ×10 pousse plus fort", "requires":{"frappe":3}},
 	"appui": {"branch":"body", "tier":3, "name":"Appui ferme", "icon":"▼", "max":7, "currency":"foi", "base":400.0, "growth":1.6,
 		"detail":"−12 % de recul quand le rocher reprend du terrain", "requires":{"souffle":2, "elan":1}},
 	"rage": {"branch":"body", "tier":4, "name":"Rage contre les dieux", "icon":"ϟ", "max":6, "currency":"foi", "base":1500.0, "growth":1.6,
@@ -52,6 +58,12 @@ const NODES := {
 		"detail":"Quand le rocher te reprend du terrain, gagne de la Foi", "requires":{"ferveur":1}},
 	"temoins": {"branch":"will", "tier":3, "name":"Témoins", "icon":"☗", "max":60, "currency":"foi", "base":500.0, "growth":1.35,
 		"detail":"+1 Fidèle : 0,4 Foi / s, plus en altitude", "requires":{"ferveur":2}},
+	"clameur": {"branch":"will", "tier":2, "name":"Clameur", "icon":"!", "max":4, "currency":"foi", "base":800.0, "growth":1.8,
+		"detail":"Cri de Révolte : la fenêtre de chaque rebond s’élargit de 0,02 s", "requires":{"priere":1}, "summits":1},
+	"colere": {"branch":"will", "tier":4, "name":"Colère des damnés", "icon":"✊", "max":3, "currency":"foi", "base":6000.0, "growth":2.2,
+		"detail":"Cri de Révolte : la série parfaite rapporte +10 % de Révolte du sommet en plus (×1,3 → ×1,6)", "requires":{"clameur":2}, "summits":2},
+	"parole": {"branch":"will", "tier":3, "name":"Parole donnée", "icon":"✋", "max":1, "currency":"foi", "base":2500.0, "growth":2.0,
+		"detail":"Au pied, les dieux proposent un quatrième vœu", "requires":{"ferveur":1}, "summits":1},
 	"memoire": {"branch":"will", "tier":4, "name":"Mémoire du rocher", "icon":"∞", "max":6, "currency":"foi", "base":2500.0, "growth":1.6,
 		"detail":"+5 % de Foi pour chaque mètre regagné sous ton record", "requires":{"temoins":3, "martyr":1}},
 
@@ -60,20 +72,16 @@ const NODES := {
 	"hymne": {"branch":"will", "tier":6, "name":"Hymne de défi", "icon":"♫", "max":5, "currency":"foi", "base":600000.0, "growth":2.2,
 		"detail":"Quand la foudre de Zeus frappe : élan au maximum et 60 s de Foi passive", "requires":{"procession":3}, "summits":12},
 
-	"method": {"branch":"craft", "tier":1, "name":"Méthode de poussée", "icon":"↗", "max":200, "currency":"foi", "base":35.0, "growth":1.5,
-		"detail":"+0,12 force automatique", "requires":{"obstination":1}},
-	"stonework": {"branch":"craft", "tier":1, "name":"Taille de pierre", "icon":"▦", "max":100, "currency":"eclats", "base":3.0, "growth":1.8,
-		"detail":"+0,18 force automatique", "requires":{}},
-	"assistant": {"branch":"craft", "tier":2, "name":"Aides mécaniques", "icon":"⚙", "max":100, "currency":"foi", "base":120.0, "growth":1.7,
-		"detail":"+0,22 force automatique", "requires":{"stonework":1}},
-	"ruse": {"branch":"craft", "tier":2, "name":"Ruse de Sisyphe", "icon":"◈", "max":30, "currency":"foi", "base":200.0, "growth":1.5,
-		"detail":"+8 % de force automatique", "requires":{"method":3}},
-	"winch": {"branch":"craft", "tier":3, "name":"Treuil de fortune", "icon":"⛓", "max":100, "currency":"eclats", "base":12.0, "growth":1.75,
-		"detail":"+0,42 force automatique", "requires":{"stonework":2, "assistant":1}},
-	"contrepoids": {"branch":"craft", "tier":4, "name":"Contrepoids", "icon":"⚖", "max":40, "currency":"eclats", "base":25.0, "growth":1.45,
-		"detail":"+0,5 force automatique", "requires":{"winch":2, "ruse":1}},
+	"atelier": {"branch":"craft", "tier":1, "name":"Atelier des Fidèles", "icon":"⚙", "max":300, "currency":"foi", "base":35.0, "growth":1.4,
+		"detail":"+0,3 force automatique et +4 % de force automatique", "requires":{"obstination":1}},
+	"machinerie": {"branch":"craft", "tier":1, "name":"Treuil et contrepoids", "icon":"⛓", "max":200, "currency":"eclats", "base":3.0, "growth":1.45,
+		"detail":"+0,6 force automatique", "requires":{}},
+	"orniere": {"branch":"craft", "tier":2, "name":"Ornière large", "icon":"≋", "max":3, "currency":"foi", "base":1500.0, "growth":2.0,
+		"detail":"Le sillon te porte de 0,2 m plus loin de chaque côté", "requires":{"atelier":2}, "summits":1},
+	"guetteur": {"branch":"craft", "tier":3, "name":"Guetteur du chemin", "icon":"◉", "max":5, "currency":"eclats", "base":15.0, "growth":1.6,
+		"detail":"Les éboulis tombent 8 % moins souvent", "requires":{"machinerie":2}},
 	"batisseurs": {"branch":"craft", "tier":5, "name":"Bâtisseurs", "icon":"⚒", "max":5, "currency":"eclats", "base":60.0, "growth":1.7,
-		"detail":"Les Fidèles plantent une cale gratuite à chaque raidillon · +4 cales max", "requires":{"contrepoids":2}, "summits":5},
+		"detail":"Les Fidèles plantent une cale gratuite à chaque raidillon · +4 cales max", "requires":{"machinerie":4}, "summits":5},
 	"rampe": {"branch":"craft", "tier":6, "name":"Rampe des Titans", "icon":"⛰", "max":5, "currency":"eclats", "base":150.0, "growth":1.8,
 		"detail":"Marches plus douces, +2 max · le sillon garde 8 % de profondeur de plus après une chute", "requires":{"batisseurs":2}, "summits":9},
 	"defi": {"branch":"trunk", "tier":7, "name":"Défi éternel", "icon":"✶", "max":10, "currency":"foi", "base":5000000.0, "growth":2.0,
@@ -82,6 +90,31 @@ const NODES := {
 
 const CURRENCY_LABELS := {"foi":"Foi", "eclats":"éclats", "savoir":"savoir"}
 
+# V15.43 — Anciens nœuds de « force automatique », fusionnés dans Atelier des Fidèles
+# (Foi) et Treuil et contrepoids (éclats). Leurs clés restent dans upgrade_levels (à 0
+# après conversion) car du code ancien les lit encore ; coûts gardés pour le remboursement.
+const LEGACY_NODES := {
+	"method": {"currency":"foi", "base":35.0, "growth":1.5, "into":"atelier"},
+	"assistant": {"currency":"foi", "base":120.0, "growth":1.7, "into":"atelier"},
+	"ruse": {"currency":"foi", "base":200.0, "growth":1.5, "into":"atelier"},
+	"stonework": {"currency":"eclats", "base":3.0, "growth":1.8, "into":"machinerie"},
+	"winch": {"currency":"eclats", "base":12.0, "growth":1.75, "into":"machinerie"},
+	"contrepoids": {"currency":"eclats", "base":25.0, "growth":1.45, "into":"machinerie"},
+}
+# Force automatique que chaque rang ancien avait ajoutée à passive_power.
+const LEGACY_PASSIVE := {"method":0.12, "stonework":0.18, "assistant":0.22, "winch":0.42, "contrepoids":0.5}
+const ATELIER_PASSIVE := 0.3
+const MACHINERIE_PASSIVE := 0.6
+
+# Total dépensé pour les rangs 0..level-1 d'un ancien nœud.
+static func legacy_spent(key: String, level: int) -> float:
+	var node: Dictionary = LEGACY_NODES[key]
+	var total := 0.0
+	for i in range(maxi(0, level)):
+		var raw := float(node.base) * pow(float(node.growth), i)
+		total += ceil(raw) if str(node.currency) != "foi" else raw
+	return total
+
 # Sommets atteints pendant l'ascension en cours : les nœuds de fin de partie
 # (clé "summits") n'apparaissent qu'au fil des chutes. Tenu à jour par main.gd.
 static var summits_reached := 0
@@ -89,6 +122,8 @@ static var summits_reached := 0
 static func empty_levels() -> Dictionary:
 	var levels := {}
 	for key in NODES.keys():
+		levels[key] = 0
+	for key in LEGACY_NODES.keys():
 		levels[key] = 0
 	return levels
 
@@ -240,10 +275,34 @@ static func martyr_faith(levels: Dictionary, distance_m: float) -> float:
 	return (20.0 + distance_m * 0.03) * rank
 
 static func passive_force_multiplier(levels: Dictionary) -> float:
-	return 1.0 + 0.08 * level_of(levels, "ruse")
+	return 1.0 + 0.04 * level_of(levels, "atelier")
 
-static func passive_force_bonus(levels: Dictionary) -> float:
-	return 0.5 * level_of(levels, "contrepoids")
+# --- Verbes (V15.43) ------------------------------------------------------
+
+# Secondes ajoutées de chaque côté de la fenêtre du coup parfait.
+static func cadence_window_bonus(levels: Dictionary) -> float:
+	return 0.03 * level_of(levels, "justesse")
+
+static func perfect_strength_multiplier(levels: Dictionary) -> float:
+	return 1.0 + 0.06 * level_of(levels, "frappe")
+
+static func streak_cap_bonus(levels: Dictionary) -> int:
+	return level_of(levels, "serie")
+
+static func cry_window_bonus(levels: Dictionary) -> float:
+	return 0.02 * level_of(levels, "clameur")
+
+static func cry_bonus_share(levels: Dictionary) -> float:
+	return 0.10 * level_of(levels, "colere")
+
+static func vow_choices(levels: Dictionary) -> int:
+	return 3 + level_of(levels, "parole")
+
+static func furrow_reach_bonus(levels: Dictionary) -> float:
+	return 0.2 * level_of(levels, "orniere")
+
+static func hazard_interval_multiplier(levels: Dictionary) -> float:
+	return 1.0 / maxf(0.5, 1.0 - 0.08 * level_of(levels, "guetteur"))
 
 # Part de la Foi conservée à l'Offrande (prestige).
 static func faith_kept_on_prestige(levels: Dictionary) -> float:

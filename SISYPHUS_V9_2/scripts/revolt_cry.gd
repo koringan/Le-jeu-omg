@@ -27,6 +27,9 @@ var game: Node
 var rng := RandomNumberGenerator.new()
 # Joueur simulé : probabilité de réussir chaque cri (0 = n'appuie jamais).
 var autoplay_rate := 0.0
+# Arbre, Volonté (V15.43) : Clameur élargit la fenêtre, Colère des damnés relève la part.
+var window_bonus := 0.0
+var extra_share := 0.0
 
 var active := false
 var beat_times: Array[float] = []
@@ -66,12 +69,12 @@ static func bounce_shape(r: float, n: int) -> float:
 	return absf(sin(r * r * PI * float(maxi(1, n))))
 
 # Révolte en plus pour s cris réussis sur n : jusqu'à +30 % de celle du sommet.
-static func bonus_for(base: int, s: int, n: int) -> int:
+static func bonus_for(base: int, s: int, n: int, share: float = PERFECT_BONUS) -> int:
 	if base <= 0 or n <= 0 or s <= 0:
 		return 0
 	if s >= n:
-		return maxi(1, int(ceil(float(base) * PERFECT_BONUS - 0.0001)))
-	return int(floor(float(base) * PERFECT_BONUS * float(s) / float(n) + 0.0001))
+		return maxi(1, int(ceil(float(base) * share - 0.0001)))
+	return int(floor(float(base) * share * float(s) / float(n) + 0.0001))
 
 func beats() -> int:
 	return beat_times.size()
@@ -97,11 +100,11 @@ func press(t: float) -> bool:
 		if results[k] != PENDING:
 			continue
 		var bt: float = beat_times[k]
-		if absf(t - bt) <= WINDOW:
+		if absf(t - bt) <= WINDOW + window_bonus:
 			_resolve(k, true)
 			return true
-		if t < bt - WINDOW:
-			if t >= bt - WINDOW - EARLY_LOCK:
+		if t < bt - WINDOW - window_bonus:
+			if t >= bt - WINDOW - window_bonus - EARLY_LOCK:
 				_resolve(k, false)
 			return true
 	return true
@@ -117,7 +120,7 @@ func update(t: float, delta: float) -> void:
 		var bt: float = beat_times[k]
 		if autoplay_rate > 0.0 and t >= bt:
 			_resolve(k, rng.randf() < autoplay_rate)
-		elif t > bt + WINDOW:
+		elif t > bt + WINDOW + window_bonus:
 			_resolve(k, false)
 	_update_rings(delta)
 
@@ -132,7 +135,7 @@ func _resolve(k: int, success: bool) -> void:
 			x = game.boulder.global_position.x
 			_spawn_ring(game.boulder.global_position)
 		impacts.append({"k": k, "frac": frac, "x": x})
-		var bonus := bonus_for(base_revolt, successes, beat_times.size())
+		var bonus := bonus_for(base_revolt, successes, beat_times.size(), PERFECT_BONUS + extra_share)
 		if bonus > bonus_granted and is_instance_valid(game):
 			game.revolt += bonus - bonus_granted
 			bonus_granted = bonus

@@ -47,7 +47,7 @@ func _run() -> void:
 	first.divine_favor = 3
 	first.ascension_count = 2
 	first.upgrade_levels["arms"] = 4
-	first.upgrade_levels["winch"] = 2
+	first.upgrade_levels["machinerie"] = 2
 	first.quality_preset = 2
 	first.tutorial_seen = true
 	first._process_milestones()

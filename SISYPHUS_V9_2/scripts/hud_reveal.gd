@@ -522,7 +522,7 @@ func registre_text() -> String:
 	lines.append("")
 	lines.append("FORCE")
 	lines.append("   Poussée : %.2f × %.2f (multiplicateurs) × élan +%.0f %%" % [game.push_power, active_force_mult, game.push_momentum * 0.35])
-	lines.append("   Automatique : %.2f × %.2f (dont Ruse de Sisyphe ×%.2f) + %.1f Contrepoids" % [game.passive_power, passive_force_mult, tree_passive_mult, Progression.passive_force_bonus(levels)])
+	lines.append("   Automatique : %.2f × %.2f (dont Atelier des Fidèles ×%.2f)" % [game.passive_power, passive_force_mult, tree_passive_mult])
 	lines.append("   Recul subi : %.0f %% (Appui ferme et outils)" % (_rollback() * 100.0))
 	lines.append("")
 	lines.append("ENDURANCE")

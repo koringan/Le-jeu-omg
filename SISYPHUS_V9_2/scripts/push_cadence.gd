@@ -26,6 +26,10 @@ var pulse_strength := 0.0
 var last_grade := ""
 var grade_timer := 0.0
 var best_streak := 0
+# V15.43 — réglés par main.gd selon l'arbre (Corps) et la Forge.
+var max_streak := MAX_STREAK
+var perfect_multiplier := 1.0
+var hold_bonus := 0.0
 
 # Fenêtre réelle, élargie par les améliorations (secondes ajoutées de chaque côté).
 static func window(bonus: float = 0.0) -> Vector2:
@@ -40,8 +44,8 @@ func heave(bonus: float = 0.0) -> String:
 		pulse_strength = EARLY_STRENGTH
 	elif since <= w.y:
 		grade = "perfect"
-		streak = mini(MAX_STREAK, streak + 1)
-		pulse_strength = 1.0 + float(streak) * STREAK_BONUS
+		streak = mini(max_streak, streak + 1)
+		pulse_strength = (1.0 + float(streak) * STREAK_BONUS) * perfect_multiplier
 	elif since <= LATE_LIMIT:
 		grade = "late"
 		streak = maxi(0, streak - 2)
@@ -85,7 +89,7 @@ func envelope() -> float:
 
 func force_factor(holding: bool) -> float:
 	var hit := PULSE_PEAK * pulse_strength * envelope()
-	return maxf(HOLD_FACTOR if holding else 0.0, hit)
+	return maxf(HOLD_FACTOR * (1.0 + hold_bonus) if holding else 0.0, hit)
 
 # Part de l'endurance dépensée : pleine pendant un coup, réduite en simple appui.
 func drain_factor(holding: bool) -> float:

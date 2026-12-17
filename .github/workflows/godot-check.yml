@@ -183,6 +183,16 @@ jobs:
             exit 1
           fi
           grep -q "REVOLT_CRY_TEST_OK" /tmp/sisyphus-cry.log
+      - name: Tree and Forge by verbs (save conversion)
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/tree_verbs_test.gd 2>&1 | tee /tmp/sisyphus-tree.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-tree.log; then
+            echo "::error::Le test de l'arbre par verbes contient des erreurs."
+            exit 1
+          fi
+          grep -q "TREE_VERBS_TEST_OK" /tmp/sisyphus-tree.log
       - name: Sound design (ambiance, musique, métronome)
         shell: bash
         run: |

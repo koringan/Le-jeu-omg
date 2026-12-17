@@ -7,36 +7,55 @@ extends RefCounted
 
 const MAX_TIER := 4
 
+# V15.43 — Plus de « +% » : à chaque palier, on forge l'une de deux variantes, et la
+# variante change un geste. Le palier mesure la force de l'effet ; la variante
+# choisie au dernier palier forgé vaut pour tout l'outil (clé de sauvegarde
+# « tool_variants », optionnelle). Un outil d'avant V15.43 garde son palier et
+# reçoit la variante la plus proche de son ancien effet (DEFAULT_VARIANT).
 const SLOTS := {
 	"mains": {
 		"title":"MAINS", "icon":"✋",
 		"tiers":["Mains nues", "Bandelettes de lin", "Gants de cuir", "Gantelets de bronze", "Poings d’airain"],
-		"effect":"+12 % force active et −5 % d’endurance dépensée par palier",
+		"variants":{
+			"a":{"name":"Gantelets de bronze", "effect":"Un coup parfait frappé juste avant un éboulis le brise (0,35 s, +0,1 s par palier)"},
+			"b":{"name":"Gants lestés", "effect":"La série monte un cran plus haut par palier (×11 … ×14)"},
+		},
 		"requires":{}, "lock":"",
 		"colors":["c99a72", "e6dcc4", "7a5236", "b98a46", "6f5a2c"],
 	},
 	"pieds": {
 		"title":"PIEDS", "icon":"▟",
 		"tiers":["Pieds nus", "Sandales cloutées", "Bottes lacées", "Grèves de bronze", "Talons de Talos"],
-		"effect":"−15 % de recul et +10 % de récupération en calant par palier",
+		"variants":{
+			"a":{"name":"Grèves d’appui", "effect":"Après chaque coup, le rocher ne recule pas pendant 0,4 s par palier"},
+			"b":{"name":"Sandales ailées", "effect":"À la redescente, Sisyphe ramasse les éclats de 0,3 m plus loin par palier"},
+		},
 		"requires":{}, "lock":"",
 		"colors":["493629", "5d4330", "6b4a2e", "b0874a", "8f6b3a"],
 	},
 	"levier": {
 		"title":"LEVIER", "icon":"╱",
 		"tiers":["Aucun levier", "Bâton d’olivier", "Levier de chêne", "Levier cerclé de fer", "Pieu de Prométhée"],
-		"effect":"Poussée héroïque (série ×10) +0,25 de force et −8 % de recharge par palier",
-		"requires":{"stonework":1}, "lock":"Taille de pierre rang 1",
+		"variants":{
+			"a":{"name":"Pieu de Prométhée", "effect":"La poussée héroïque dure 1 s de plus par palier"},
+			"b":{"name":"Levier de chêne", "effect":"La poussée héroïque part plus tôt : dès ×9 (paliers 1-2), dès ×8 (paliers 3-4)"},
+		},
+		"requires":{"machinerie":1}, "lock":"Treuil et contrepoids rang 1",
 		"colors":["000000", "8a7a4a", "6e4a2a", "5c5c5c", "d98c3a"],
 	},
 	"harnais": {
 		"title":"HARNAIS", "icon":"⌇",
 		"tiers":["Aucun harnais", "Corde de chanvre", "Harnais de cuir", "Joug de bronze", "Chaînes brisées"],
-		"effect":"+0,25 force automatique et −6 % d’endurance dépensée par palier",
-		"requires":{"assistant":1}, "lock":"Aides mécaniques rang 1",
+		"variants":{
+			"a":{"name":"Joug d’épaule", "effect":"Maintenir ESPACE sans frapper tient le rocher plus fort (+25 % de la poussée tenue par palier)"},
+			"b":{"name":"Corde de halage", "effect":"+0,25 force automatique par palier : le rocher monte sans toi"},
+		},
+		"requires":{"atelier":1}, "lock":"Atelier des Fidèles rang 1",
 		"colors":["000000", "b39b6a", "6a4630", "a87e42", "4a4a50"],
 	},
 }
+const DEFAULT_VARIANT := {"mains":"b", "pieds":"a", "levier":"a", "harnais":"b"}
+const HARNESS_PASSIVE := 0.25
 
 # Coût du palier t (1..4) : [éclats, Foi].
 const TIER_COSTS := [[0, 0.0], [4, 80.0], [15, 600.0], [45, 4000.0], [120, 25000.0]]
@@ -47,6 +66,20 @@ const AMULETS := {
 	"icare": {"name":"Plume d’Icare", "detail":"L’élan monte 25 % plus vite", "cost":[20, 2500.0]},
 }
 const AMULET_REQUIREMENT := {"priere":3}
+
+static func empty_variants() -> Dictionary:
+	return DEFAULT_VARIANT.duplicate()
+
+static func variant_of(variants: Dictionary, slot: String) -> String:
+	var v := str(variants.get(slot, DEFAULT_VARIANT.get(slot, "a")))
+	return v if v == "a" or v == "b" else str(DEFAULT_VARIANT.get(slot, "a"))
+
+static func variant_name(slot: String, variant: String) -> String:
+	return str(SLOTS[slot].variants[variant].name)
+
+# Palier effectif d'une variante : le palier de l'outil si c'est sa variante, sinon 0.
+static func tier_as(tools: Dictionary, variants: Dictionary, slot: String, variant: String) -> int:
+	return tier_of(tools, slot) if variant_of(variants, slot) == variant else 0
 
 static func empty_tools() -> Dictionary:
 	var tools := {}
@@ -82,26 +115,39 @@ static func cost_label(cost: Array) -> String:
 
 # --- Effets -------------------------------------------------------------
 
-static func active_force_multiplier(tools: Dictionary) -> float:
-	return 1.0 + 0.12 * tier_of(tools, "mains")
+# Mains — Gantelets : délai (s) après un coup parfait pendant lequel un éboulis est brisé.
+static func smash_window(tools: Dictionary, variants: Dictionary) -> float:
+	var t := tier_as(tools, variants, "mains", "a")
+	return 0.0 if t <= 0 else 0.25 + 0.1 * t
 
-static func stamina_drain_multiplier(tools: Dictionary) -> float:
-	return maxf(0.35, (1.0 - 0.05 * tier_of(tools, "mains")) * (1.0 - 0.06 * tier_of(tools, "harnais")))
+# Mains — Gants lestés : crans de série en plus.
+static func streak_cap_bonus(tools: Dictionary, variants: Dictionary) -> int:
+	return tier_as(tools, variants, "mains", "b")
 
-static func rollback_multiplier(tools: Dictionary) -> float:
-	return maxf(0.3, 1.0 - 0.15 * tier_of(tools, "pieds"))
+# Pieds — Grèves : durée (s) sans recul après un coup.
+static func no_rollback_seconds(tools: Dictionary, variants: Dictionary) -> float:
+	return 0.4 * tier_as(tools, variants, "pieds", "a")
 
-static func brace_recovery_bonus(tools: Dictionary) -> float:
-	return 1.0 + 0.10 * tier_of(tools, "pieds")
+# Pieds — Sandales ailées : rayon de ramassage en plus à la redescente.
+static func pick_radius_bonus(tools: Dictionary, variants: Dictionary) -> float:
+	return 0.3 * tier_as(tools, variants, "pieds", "b")
 
-static func heroic_force_bonus(tools: Dictionary) -> float:
-	return 0.25 * tier_of(tools, "levier")
+# Levier — Pieu : secondes de poussée héroïque en plus.
+static func heroic_extra_seconds(tools: Dictionary, variants: Dictionary) -> float:
+	return 1.0 * tier_as(tools, variants, "levier", "a")
 
-static func heroic_cooldown_multiplier(tools: Dictionary) -> float:
-	return 1.0 - 0.08 * tier_of(tools, "levier")
+# Levier — Levier de chêne : série qui déclenche la poussée héroïque.
+static func heroic_streak(tools: Dictionary, variants: Dictionary, base: int) -> int:
+	var t := tier_as(tools, variants, "levier", "b")
+	return base - int(ceil(float(t) / 2.0))
 
-static func passive_force_bonus(tools: Dictionary) -> float:
-	return 0.25 * tier_of(tools, "harnais")
+# Harnais — Joug : part de la poussée tenue (maintenir sans frapper) en plus.
+static func hold_bonus(tools: Dictionary, variants: Dictionary) -> float:
+	return 0.25 * tier_as(tools, variants, "harnais", "a")
+
+# Harnais — Corde de halage : force automatique comprise dans passive_power.
+static func harness_passive(tools: Dictionary, variants: Dictionary) -> float:
+	return HARNESS_PASSIVE * tier_as(tools, variants, "harnais", "b")
 
 static func faith_multiplier(amulet: String) -> float:
 	return 1.25 if amulet == "olivier" else 1.0

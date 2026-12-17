@@ -91,19 +91,35 @@ func _check_scene() -> void:
 	var faith_before: float = game.effort
 	game._process(1.0)
 	_expect(game.effort > faith_before, "la Prière doit produire de la Foi passive")
-	# Forge (V15.7) : mains forgeables d'emblée, levier verrouillé sans Taille de pierre.
+	# Forge (V15.43) : mains forgeables d'emblée, levier verrouillé sans Treuil et contrepoids ;
+	# chaque palier se forge dans l'une de deux variantes qui changent un geste.
 	game.stone_fragments = 500
-	game._forge_tool("mains")
-	_expect(int(game.tools["mains"]) == 1, "forge des mains refusée")
+	game._forge_tool("mains", "a")
+	_expect(int(game.tools["mains"]) == 1 and game.tool_variants["mains"] == "a", "forge des mains (Gantelets) refusée")
 	_expect(game.sisyphus_left_arm.get_node_or_null("ForgeGauntlet") != null, "gantelet absent du bras")
+	_expect(Forge.smash_window(game.tools, game.tool_variants) > 0.3, "Gantelets : un coup parfait doit briser les éboulis")
+	_expect(Forge.streak_cap_bonus(game.tools, game.tool_variants) == 0, "Gantelets : pas de cran de série en plus")
 	game._forge_tool("levier")
-	_expect(int(game.tools["levier"]) == 0, "levier forgé sans Taille de pierre")
-	var drain_before := Forge.stamina_drain_multiplier(game.tools)
-	game._forge_tool("pieds")
-	game._forge_tool("pieds")
+	_expect(int(game.tools["levier"]) == 0, "levier forgé sans Treuil et contrepoids")
+	game._forge_tool("pieds", "a")
+	game._forge_tool("pieds", "a")
 	_expect(int(game.tools["pieds"]) == 2, "deux paliers de pieds attendus")
-	_expect(is_equal_approx(Forge.rollback_multiplier(game.tools), 0.7), "pieds palier 2 : recul ×0,7")
-	_expect(drain_before < 1.0, "les mains doivent réduire l'endurance dépensée")
+	_expect(is_equal_approx(Forge.no_rollback_seconds(game.tools, game.tool_variants), 0.8), "Grèves palier 2 : 0,8 s sans recul")
+	game.cadence.since = 0.1
+	_expect(is_zero_approx(game._rollback_multiplier()), "Grèves : pas de recul juste après un coup")
+	game.upgrade_levels["atelier"] = 1
+	var passive_before: float = game.passive_power
+	game._forge_tool("harnais", "b")
+	_expect(is_equal_approx(game.passive_power - passive_before, Forge.HARNESS_PASSIVE), "Corde de halage : +0,25 force automatique")
+	game._forge_tool("harnais", "a")
+	_expect(is_equal_approx(game.passive_power, passive_before), "passer au Joug retire la Corde de halage de la force automatique")
+	_expect(Forge.hold_bonus(game.tools, game.tool_variants) > 0.4, "Joug palier 2 : poussée tenue plus forte")
+	# Arbre par verbes (V15.43).
+	game.upgrade_levels["serie"] = 2
+	game._tune_cadence()
+	_expect(game.cadence.max_streak == 12, "Souffle du rythme rang 2 : série ×12")
+	game.upgrade_levels["justesse"] = 2
+	_expect(is_equal_approx(game._cadence_window_bonus(), 0.06), "Justesse du pas : fenêtre +0,06 s")
 	game.upgrade_levels["priere"] = 3
 	game._choose_amulet("olivier")
 	_expect(game.amulet == "olivier", "amulette non portée")

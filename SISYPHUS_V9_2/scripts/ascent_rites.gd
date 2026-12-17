@@ -12,6 +12,7 @@ const Omens = preload("res://scripts/omens.gd")
 const Vows = preload("res://scripts/vows.gd")
 const Feats = preload("res://scripts/feats.gd")
 const Fates = preload("res://scripts/fates.gd")
+const Progression = preload("res://scripts/progression.gd")
 
 const REGAIN_MIN_M := 300.0
 const OFFER_TITLE := "AU PIED DE LA MONTAGNE — PRONONCE UN VŒU"
@@ -146,7 +147,7 @@ func on_descent_end() -> void:
 	regain_active = regain_target - regain_from >= REGAIN_MIN_M
 	if int(game.summit_count) >= 1:
 		offer_pending = true
-		offer_keys = Vows.offer(int(game.summit_count))
+		offer_keys = Vows.offer(int(game.summit_count), Progression.vow_choices(game.upgrade_levels))
 
 # --- Boucle ----------------------------------------------------------------
 

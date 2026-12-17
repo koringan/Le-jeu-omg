@@ -37,12 +37,12 @@ static func value(key: String, field: String, default_value = 1.0):
 	return VOWS[key].get(field, default_value)
 
 # Trois vœux distincts, tirés de façon reproductible pour un sommet donné.
-static func offer(summit_count: int) -> Array[String]:
+static func offer(summit_count: int, count: int = 3) -> Array[String]:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7741 + summit_count * 977
 	var pool: Array = ORDER.duplicate()
 	var picked: Array[String] = []
-	while picked.size() < 3 and not pool.is_empty():
+	while picked.size() < count and not pool.is_empty():
 		var index := rng.randi_range(0, pool.size() - 1)
 		picked.append(str(pool[index]))
 		pool.remove_at(index)

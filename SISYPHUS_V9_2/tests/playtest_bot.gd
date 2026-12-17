@@ -4,6 +4,7 @@ extends SceneTree
 # achète le nœud le moins cher, forge, brise les Fatalités, et journalise sommets et blocages.
 # Lancement : godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/playtest_bot.gd -- 3600
 # La sauvegarde locale est mise de côté puis restaurée à la fin.
+const Fates = preload("res://scripts/fates.gd")
 const Progression = preload("res://scripts/progression.gd")
 var game
 var t := 0.0
@@ -126,6 +127,7 @@ func _process(delta: float) -> bool:
 		print("END t=%d summits=%d record=%.0f" % [t, game.summit_count, game.distance_m])
 		game.set_process(false)
 		game.set_physics_process(false)
+		print("PASSIVE_TOTAL=%.3f passive_power=%.3f mult=%.3f foi=%.0f eclats=%d levels=%s fates=%s weight=%.3f biome=%.3f" % [game.passive_power * game._passive_force_multiplier(), game.passive_power, game._passive_force_multiplier(), game.effort, game.stone_fragments, str(game.upgrade_levels), str(game.fate_ranks), Fates.weight_multiplier(game.fate_ranks, int(game.distance_m / 500.0)), game._biome_passive_multiplier()])
 		game.queue_free()
 		for p in SAVE_FILES:
 			if FileAccess.file_exists(p): DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
