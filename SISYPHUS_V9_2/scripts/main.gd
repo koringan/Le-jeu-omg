@@ -359,6 +359,9 @@ const MILESTONES := [
 ]
 
 func _ready() -> void:
+	# Espace pousse le rocher : aucun bouton ne doit garder le focus clavier, sinon Espace (ui_accept)
+	# le réactive (ex. ouvrir l'arbre après un clic). Vaut aussi pour les boutons créés plus tard.
+	get_tree().node_added.connect(_strip_button_focus)
 	_build_world()
 	_build_audio()
 	zone = MountainZone.new()
@@ -1188,6 +1191,10 @@ func _process(delta: float) -> void:
 	if ui_refresh_timer >= 0.1:
 		ui_refresh_timer = 0.0
 		_update_ui()
+
+func _strip_button_focus(node: Node) -> void:
+	if node is BaseButton:
+		(node as BaseButton).focus_mode = Control.FOCUS_NONE
 
 func _input(event: InputEvent) -> void:
 	if is_instance_valid(tutorial_panel) and tutorial_panel.visible:
