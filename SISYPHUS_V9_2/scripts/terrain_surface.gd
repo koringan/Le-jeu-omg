@@ -26,19 +26,23 @@ const BIOME_SURFACES := [
 		"vegetation_amount": 0.8, "snow_amount": 0.0, "ember_strength": 0.0
 	},
 	{
+		# V15.52 : herbe sèche olive-or (DA : jamais de vert vif ; le cyprès seul est sombre).
 		"soil": Color("5c4e3b"), "dust": Color("877862"), "rock": Color("8b8677"),
-		"rock_dark": Color("3b362d"), "strata": Color("a59c86"), "vegetation": Color("5b6240"),
+		"rock_dark": Color("3f362d"), "strata": Color("a59c86"), "vegetation": Color("757042"),
 		"vegetation_amount": 0.6, "snow_amount": 0.0, "ember_strength": 0.0
 	},
 	{
-		"soil": Color("3a3436"), "dust": Color("57504e"), "rock": Color("443d40"),
-		"rock_dark": Color("1a1619"), "strata": Color("5f4c4a"), "vegetation": Color("4a3b2f"),
-		"vegetation_amount": 0.12, "snow_amount": 0.0, "ember_strength": 1.15
+		# V15.52 : calcaire brûlé et cendre au lieu du basalte noir ; quelques braises
+		# dans les fissures, plus de veines de lave (DA : fumée grise, braises).
+		"soil": Color("4f4440"), "dust": Color("736862"), "rock": Color("6e645e"),
+		"rock_dark": Color("33292a"), "strata": Color("8a7d76"), "vegetation": Color("5a4a3a"),
+		"vegetation_amount": 0.12, "snow_amount": 0.0, "ember_strength": 0.32
 	},
 	{
-		"soil": Color("6f7377"), "dust": Color("8f8e8a"), "rock": Color("8f939b"),
-		"rock_dark": Color("444b58"), "strata": Color("b9b7b0"), "vegetation": Color("6e7b70"),
-		"vegetation_amount": 0.22, "snow_amount": 0.45, "ember_strength": 0.0
+		# V15.52 : marbre clair et calcaire pâle (DA), un peu de givre seulement.
+		"soil": Color("7a766f"), "dust": Color("a29d94"), "rock": Color("b4b0a7"),
+		"rock_dark": Color("575660"), "strata": Color("d0cbc0"), "vegetation": Color("7b8068"),
+		"vegetation_amount": 0.22, "snow_amount": 0.12, "ember_strength": 0.0
 	}
 ]
 

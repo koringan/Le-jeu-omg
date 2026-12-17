@@ -35,20 +35,24 @@ const KEYS := [
 	{ # Marches de Cendre — coucher, ciel orange et violet, fumées.
 		"sun_elevation": 7.0, "sun_yaw": -152.0, "sun_color": Color("ff9a5c"), "sun_energy": 1.85,
 		"fill_color": Color("8d8fb8"), "fill_energy": 0.3,
-		"ambient_color": Color("c99c8c"), "ambient_energy": 0.36, "sky_contribution": 0.45,
-		"fog_color": Color("c98f72"), "fog_density": 0.0026, "fog_depth_end": 220.0, "fog_sun_scatter": 0.5,
-		"volumetric_density": 0.002, "exposure": 1.0,
-		"zenith": Color("4b4f7e"), "horizon": Color("f6a46a"), "glow": Color("ff8a4c"), "haze": Color("d99a7a"),
+		# V15.52 : brume de fumée gris-violet plus légère ; l'orange reste au soleil et
+		# au ciel bas au lieu de noyer tout l'écran (DA : aucune dominante plein écran).
+		"ambient_color": Color("b89f9c"), "ambient_energy": 0.38, "sky_contribution": 0.45,
+		"fog_color": Color("a88a86"), "fog_density": 0.0018, "fog_depth_end": 240.0, "fog_sun_scatter": 0.28,
+		"volumetric_density": 0.0011, "exposure": 0.96,
+		"zenith": Color("443f78"), "horizon": Color("f2a070"), "glow": Color("ff8a4c"), "haze": Color("b8908c"),
 		"range": Color("5e4c58"), "cloud": Color("ffb487"), "ground": Color("4a3430"),
 		"glow_size": 3.0, "glow_strength": 1.25, "cloud_amount": 0.42, "stars": 0.0, "sky_energy": 1.0,
 	},
 	{ # Seuil des Dieux — heure bleue, marbre clair, dernier reflet froid.
 		"sun_elevation": 9.0, "sun_yaw": -165.0, "sun_color": Color("dfe4ff"), "sun_energy": 1.35,
 		"fill_color": Color("9fb2d8"), "fill_energy": 0.4,
-		"ambient_color": Color("b8c4dc"), "ambient_energy": 0.42, "sky_contribution": 0.5,
-		"fog_color": Color("a8b6d2"), "fog_density": 0.0022, "fog_depth_end": 230.0, "fog_sun_scatter": 0.2,
-		"volumetric_density": 0.0015, "exposure": 1.0,
-		"zenith": Color("2f4470"), "horizon": Color("c2c8de"), "glow": Color("e6d8ff"), "haze": Color("aeb9d4"),
+		# V15.52 : ciel plus profond et brume plus claire-semée : le marbre se lit sur
+		# un fond bleu nuit au lieu d'un voile laiteux.
+		"ambient_color": Color("b4bdd4"), "ambient_energy": 0.42, "sky_contribution": 0.5,
+		"fog_color": Color("8f9cbc"), "fog_density": 0.0015, "fog_depth_end": 240.0, "fog_sun_scatter": 0.15,
+		"volumetric_density": 0.0008, "exposure": 0.94,
+		"zenith": Color("1e2f5e"), "horizon": Color("aab3cf"), "glow": Color("e6d8ff"), "haze": Color("97a3c2"),
 		"range": Color("56607e"), "cloud": Color("d8dcf0"), "ground": Color("3c4256"),
 		"glow_size": 4.0, "glow_strength": 0.6, "cloud_amount": 0.28, "stars": 0.35, "sky_energy": 1.0,
 	},

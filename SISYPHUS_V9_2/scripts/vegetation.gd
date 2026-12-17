@@ -18,7 +18,7 @@ const BIOME_FOLIAGE := [
 	{"leaf": Color(0.8, 0.78, 0.72), "shrub": Color(0.5, 0.6, 0.38), "grass": Color(0.95, 0.84, 0.58), "bark": Color(0.72, 0.66, 0.6), "grass_density": 1.0, "tree": "olive"},
 	{"leaf": Color(0.5, 0.6, 0.42), "shrub": Color(0.42, 0.52, 0.34), "grass": Color(0.8, 0.77, 0.5), "bark": Color(0.55, 0.5, 0.44), "grass_density": 1.0, "tree": "cypress"},
 	{"leaf": Color(0.4, 0.33, 0.27), "shrub": Color(0.38, 0.31, 0.26), "grass": Color(0.36, 0.29, 0.24), "bark": Color(0.28, 0.24, 0.23), "grass_density": 0.25, "tree": "burnt"},
-	{"leaf": Color(0.7, 0.78, 0.76), "shrub": Color(0.58, 0.66, 0.6), "grass": Color(0.82, 0.84, 0.82), "bark": Color(0.66, 0.66, 0.68), "grass_density": 0.5, "tree": "olive_sparse"}
+	{"leaf": Color(0.7, 0.76, 0.72), "shrub": Color(0.6, 0.64, 0.54), "grass": Color(0.9, 0.85, 0.68), "bark": Color(0.66, 0.66, 0.68), "grass_density": 0.5, "tree": "olive_sparse"}
 ]
 
 static func palette(zone: int) -> Dictionary:

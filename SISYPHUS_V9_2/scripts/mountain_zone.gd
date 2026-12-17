@@ -19,6 +19,7 @@ const Vegetation = preload("res://scripts/vegetation.gd")
 const RuinsKit = preload("res://scripts/ruins_kit.gd")
 const StageSet = preload("res://scripts/stage_set.gd")
 const PATH_SHADER := preload("res://shaders/path_ground.gdshader")
+const PATH_TINTS := [Color(0.93, 0.84, 0.75), Color(0.86, 0.75, 0.64), Color(0.76, 0.7, 0.67), Color(0.95, 0.92, 0.88)]
 const PATH_ALBEDO := preload("res://assets/textures/Ground081_1K-JPG_Color.jpg")
 const PATH_NORMAL := preload("res://assets/textures/Ground081_1K-JPG_NormalGL.jpg")
 const PATH_ROUGHNESS := preload("res://assets/textures/Ground081_1K-JPG_Roughness.jpg")
@@ -237,7 +238,9 @@ func set_zone(index: int) -> void:
 	# coordonnées monde ; la couleur du biome teinte la photo.
 	# V15.31 : terre ocre chaude dans la zone 0 (DA), au lieu du gravier gris.
 	# V15.34 : shader dédié (shaders/path_ground.gdshader), qui porte aussi le Sillon.
-	terrain_material.set_shader_parameter("tint", Color(0.93, 0.84, 0.75) if current_zone == 0 else Color.WHITE.lerp(z.ground * 1.9, 0.75))
+	# V15.52 : la terre du chemin reste dans la palette à toutes les heures (DA #8A6A4A) :
+	# terre ocre, terre brune des bois, cendre sur la terre, poussière de marbre.
+	terrain_material.set_shader_parameter("tint", PATH_TINTS[clampi(current_zone, 0, PATH_TINTS.size() - 1)])
 	terrain_material.set_shader_parameter("albedo_tex", PATH_ALBEDO)
 	terrain_material.set_shader_parameter("normal_tex", PATH_NORMAL)
 	terrain_material.set_shader_parameter("roughness_tex", PATH_ROUGHNESS)

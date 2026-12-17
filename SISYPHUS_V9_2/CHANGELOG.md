@@ -1,3 +1,9 @@
+# V15.52 — Les zones hautes dans la palette (finitions DA « Une journée d'Hellade »)
+- Captures des quatre zones : au-delà de 500 m le chemin devenait vert-gris (teinte tirée de l'ancienne couleur de biome), l'écran du coucher était noyé d'orange et l'heure bleue sous un voile laiteux. Les règles de la DA (terre du chemin #8A6A4A, saturation sous 45 %, aucune dominante plein écran) valent maintenant à toutes les altitudes.
+- Chemin : une teinte par zone (`MountainZone.PATH_TINTS`) : terre ocre, terre brune des bois, cendre sur la terre, poussière de marbre.
+- Bois de l'Oubli : herbes olive-or au lieu de vert. Marches de Cendre : calcaire brûlé et cendre au lieu du basalte noir, braises discrètes dans les fissures au lieu de veines de lave. Seuil des Dieux : marbre et calcaire pâles, un peu de givre au lieu de la neige, herbes sèches.
+- Lumière : brume du coucher gris-violet plus légère (l'orange reste au soleil et au ciel bas), heure bleue avec un zénith plus profond et moins de brume.
+
 # V15.51 — Stèles des vœux en calcaire gravé (finitions DA « Une journée d'Hellade »)
 - Demande du superviseur design : les stèles n'étaient que des prismes blancs lisses, sans trace du dieu. Elles prennent la pierre calcaire photo des marches antiques (texture et relief en triplanaire, même teinte f5ecdf).
 - Sur la face tournée vers le joueur qui redescend, le signe du dieu et son nom grec sont gravés et dorés : ϟ ΖΕΥΣ (Fardeau), ☾ ΑΙΔΗΣ (Silence), ⚖ ΗΡΑ (Sueur), ☀ ΑΠΟΛΛΩΝ (Augure), ◆ ΓΑΙΑ (Pierre), ☿ ΕΡΜΗΣ (Hâte), ⚔ ΑΡΗΣ (Orgueil). On reconnaît le vœu de loin, avant de lire son libellé.
