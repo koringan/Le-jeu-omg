@@ -21,7 +21,7 @@ const KEYS := [
 		"fog_color": Color("dcc39c"), "fog_density": 0.0011, "fog_depth_end": 280.0, "fog_sun_scatter": 0.15,
 		"volumetric_density": 0.0008, "exposure": 0.92,
 		"zenith": Color("6a9cc9"), "horizon": Color("e2d0b0"), "glow": Color("ffd08c"), "haze": Color("d2bf9e"),
-		"range": Color("7a756f"), "cloud": Color("fff4e2"), "ground": Color("8a6a4a"),
+		"range": Color("6c6c74"), "cloud": Color("fff4e2"), "ground": Color("8a6a4a"),
 		"glow_size": 8.0, "glow_strength": 0.6, "cloud_amount": 0.32, "stars": 0.0, "sky_energy": 0.8,
 	},
 	{ # Bois de l'Oubli — 18 h, lumière rasante et chaude entre les cyprès.
@@ -31,7 +31,7 @@ const KEYS := [
 		"fog_color": Color("dcbb8c"), "fog_density": 0.0015, "fog_depth_end": 260.0, "fog_sun_scatter": 0.24,
 		"volumetric_density": 0.0011, "exposure": 0.95,
 		"zenith": Color("5a8cbc"), "horizon": Color("e8c896"), "glow": Color("ffc47e"), "haze": Color("d6b88e"),
-		"range": Color("726860"), "cloud": Color("ffe6c4"), "ground": Color("7a5e44"),
+		"range": Color("66616a"), "cloud": Color("ffe6c4"), "ground": Color("7a5e44"),
 		"glow_size": 6.0, "glow_strength": 0.8, "cloud_amount": 0.36, "stars": 0.0, "sky_energy": 0.86,
 	},
 	{ # Marches de Cendre — coucher, ciel orange et violet, fumées.
@@ -157,6 +157,11 @@ static func create_sky_material() -> ShaderMaterial:
 # 200 contre 169, saturation 0,38 contre 0,48). Mesuré en rendu logiciel : une
 # exposition ×0,62 ramène le repli sur Forward+.
 const COMPATIBILITY_EXPOSURE := 0.62
+const HAZE_SCALE := 0.42
+const VOLUMETRIC_SCALE := 0.25
+const SSAO_INTENSITY := 1.1
+const SSAO_RADIUS := 1.0
+const SSAO_POWER := 1.25
 
 static func renderer_exposure_scale() -> float:
 	var method := RenderingServer.get_current_rendering_method()
@@ -176,10 +181,18 @@ static func apply(state: Dictionary, env: Environment, sun: DirectionalLight3D, 
 		env.ambient_light_energy = state.ambient_energy
 		env.ambient_light_sky_contribution = state.sky_contribution
 		env.fog_light_color = state.fog_color
-		env.fog_density = state.fog_density
+		# V15.66 : « trop de brume » en partie réelle : brume de distance et brume
+		# volumétrique fortement réduites ; les rapports entre zones et heures restent.
+		env.fog_density = float(state.fog_density) * HAZE_SCALE
 		env.fog_depth_end = state.fog_depth_end
 		env.fog_sun_scatter = state.fog_sun_scatter
-		env.volumetric_fog_density = state.volumetric_density
+		env.volumetric_fog_density = float(state.volumetric_density) * VOLUMETRIC_SCALE
+		# V15.66 : « creux sombre sous le rocher » : l'occlusion ambiante de
+		# main.gd (intensité 2,2, rayon 1,6) noircissait tout le dessous du rocher
+		# et le pied des parois. Adoucie ici, avec le reste de la lumière.
+		env.ssao_intensity = SSAO_INTENSITY
+		env.ssao_radius = SSAO_RADIUS
+		env.ssao_power = SSAO_POWER
 		env.volumetric_fog_albedo = (state.fog_color as Color).lightened(0.2)
 		env.tonemap_exposure = float(state.exposure) * renderer_exposure_scale()
 	if sky_material != null:

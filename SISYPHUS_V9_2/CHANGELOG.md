@@ -1,3 +1,12 @@
+# V15.66 — Vraies falaises, beaucoup moins de brume, sillon lisible (DA)
+- Retours de mARIUS en partie réelle (17/12) : « pas de falaises », « trop de brume », « creux sombre sous le rocher », « sillon invisible ».
+- Falaises : les deux ressauts du versant (x ≈ 10 m et x ≈ 24 m, 10 à 12 m de haut) sont couverts d'une paroi continue de grandes faces rocheuses scannées qui se chevauchent (10 à 18 m de haut, une tous les 11 à 19 m) ; au-dessus, des aiguilles calcaires de 15 à 25 m (MountainZone.cliff_transforms, MultiMesh par tronçon ; aiguilles sans ombre portée).
+- Brume : densité de la brume de distance ×0,42 et de la brume volumétrique ×0,25 (TimeOfDay.HAZE_SCALE, VOLUMETRIC_SCALE), en gardant les rapports entre zones et heures ; les chaînes peintes dans le ciel gardent leur couleur de roche et la bande claire au bout de la vallée devient une plaine lointaine.
+- Creux sombre : occlusion ambiante adoucie (intensité 2,2 → 1,1, rayon 1,6 → 1,0), et le sillon frais juste derrière le rocher n'est plus un trou noir.
+- Sillon : sa présence compte plus que sa profondeur ; même érodé à 40 %, il se lit en avant du rocher (fond tassé plus sombre, bourrelets de terre claire, traces de roulement, parois en pente).
+- Sisyphe : exomis en laine écrue plus chaude (comme la tunique de la référence), cheveux et barbe châtains.
+- Aucun changement de règle ni de sauvegarde. Test `tests/mountain_look_test.gd` en CI (parois sur les ressauts, hauteur, continuité, aiguilles, brume et occlusion réduites).
+
 # V15.65 — Un nouveau Sisyphe : vrai corps animé, habillé en exomis (DA)
 - Retour de mARIUS en partie réelle (17/12) : « le personnage est moche ». Refonte complète, pas des retouches : Sisyphe est désormais le mannequin CC0 de l'Universal Animation Library de Quaternius (assets/characters/ual, 4 Mo, 46 animations, crédits dans CREDITS.md), proportions humaines réelles et squelette de 53 os.
 - Il est habillé à l'exécution à partir de ses propres sommets (scripts/sisyphus_rig.gd) : peau hâlée et poussiéreuse aux mollets, exomis de lin qui laisse l'épaule droite nue, jupe plissée ajustée au bassin et portée par les cuisses, ceinture et brassards de cuir, sandales à lanières, cheveux bouclés, barbe, nez et arcades. Aucune primitive.

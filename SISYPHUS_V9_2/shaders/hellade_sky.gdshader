@@ -122,7 +122,9 @@ void sky() {
 				// Plus la chaîne est proche, plus elle est dense et sombre.
 				float depth = (fi + 1.0) / 3.0;
 				// V15.60 : étagement plus franc (perspective aérienne de la référence).
-				vec3 range_col = mix(haze_color, range_color, depth * 0.85);
+				// V15.66 : moins de voile (« trop de brume ») : même la chaîne la plus
+				// lointaine garde sa couleur de roche, la plus proche est franche.
+				vec3 range_col = mix(haze_color, range_color, 0.4 + depth * 0.6);
 				// Liseré éclairé côté soleil, ombre portée en bas de pente.
 				float rim = smoothstep(height - 0.006, height, elevation);
 				// La nuit (étoiles), le liseré de lune reste discret : sinon un trait clair
@@ -136,7 +138,9 @@ void sky() {
 
 	// Sous l'horizon : sol voilé de brume (rarement visible derrière le terrain).
 	if (dir.y < 0.0) {
-		col = mix(haze_color, ground_color, smoothstep(0.0, 0.25, -dir.y));
+		// V15.66 : plus de bande de brume claire au bout de la vallée : une plaine
+		// lointaine, teintée comme les chaînes.
+		col = mix(mix(haze_color, range_color, 0.55), ground_color, smoothstep(0.0, 0.08, -dir.y));
 	}
 
 	// Disque solaire.

@@ -17,8 +17,8 @@ const CHARACTER := preload("res://assets/characters/ual/AnimationLibrary_Godot_S
 
 const SKIN := Color("a8765a")
 const SKIN_DUST := Color("a48466")
-const LINEN := Color("dccdb0")
-const LINEN_SHADE := Color("b9a681")
+const LINEN := Color("c4ab84")
+const LINEN_SHADE := Color("98805c")
 const LEATHER := Color("5b3d27")
 const SOLE := Color("3d2a1c")
 const HAIR := Color("4a3424")

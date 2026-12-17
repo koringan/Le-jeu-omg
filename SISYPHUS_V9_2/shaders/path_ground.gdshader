@@ -23,7 +23,7 @@ uniform float rut_slices = 256.0;
 uniform float rut_lane_max = 2.57;
 uniform float rut_start_z = -1.15;
 uniform float rut_z_per_m = 0.0792208;
-uniform float rut_half_width = 0.78;
+uniform float rut_half_width = 0.95;
 
 // V15.58 : bord du chemin irrégulier. Près du bord, la terre battue se fond
 // dans la poussière du talus (edge_color) selon un bruit le long du chemin :
@@ -63,11 +63,19 @@ void fragment() {
 	float rut_x = (rut.r * 2.0 - 1.0) * rut_lane_max;
 	float dx = world_pos.x - rut_x;
 	float band = 1.0 - smoothstep(rut_half_width * 0.45, rut_half_width, abs(dx));
-	float depth = rut.g * inside;
+	// V15.66 : sillon lisible en avant du rocher (« sillon invisible » en partie
+	// réelle) sans creux noir juste derrière lui (« creux sombre sous le rocher ») :
+	// la présence du sillon compte plus que sa profondeur ; un sillon érodé à 40 %
+	// reste net, un sillon frais n'est guère plus sombre. Bourrelets de terre
+	// claire rejetée de part et d'autre, traces de roulement dans l'axe.
+	float depth = smoothstep(0.02, 0.25, rut.g) * (0.65 + 0.35 * rut.g) * inside;
 	float core = band * depth;
 	float wall = band * (1.0 - band) * 4.0 * depth;
-	// Fond tassé plus sombre et plus lisse, bords ombrés.
-	albedo *= 1.0 - 0.34 * core - 0.12 * wall;
+	float bank = smoothstep(rut_half_width * 0.85, rut_half_width * 1.15, abs(dx)) * (1.0 - smoothstep(rut_half_width * 1.3, rut_half_width * 1.85, abs(dx))) * depth;
+	float streaks = 0.5 + 0.5 * sin(dx * 46.0 + edge_noise(world_pos.z * 2.0) * 3.0);
+	// Fond tassé plus sombre et plus lisse, bords ombrés, bourrelets clairs.
+	albedo *= 1.0 - 0.26 * core - 0.14 * wall - 0.07 * core * streaks;
+	albedo *= 1.0 + 0.22 * bank;
 	rough = mix(rough, 0.55, core * 0.8);
 
 	// Bord irrégulier : avancées de poussière et de gravier vers le milieu.
@@ -82,7 +90,7 @@ void fragment() {
 	SPECULAR = specular_amount + 0.12 * core;
 	EMISSION = emission_color * emission_energy;
 	// Parois du creux : la normale penche vers le milieu du sillon.
-	vec3 tilt_world = vec3(-sign(dx) * wall * 0.45, 0.0, 0.0);
+	vec3 tilt_world = vec3(-sign(dx) * (wall * 0.9 - bank * 0.35), 0.0, 0.0);
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(tilt_world, 0.0)).xyz);
 	NORMAL_MAP = texture(normal_tex, uv).rgb;
 }

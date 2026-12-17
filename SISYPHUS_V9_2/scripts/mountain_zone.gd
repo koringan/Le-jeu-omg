@@ -1062,6 +1062,7 @@ func _rebuild_slope_rocks() -> void:
 				var e_basis := Basis.IDENTITY.rotated(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(e_scale, e_scale * rng.randf_range(0.55, 0.9), e_scale))
 				transforms[boulder_models[member % 2]].append(Transform3D(e_basis, Vector3(ex, e_y - 0.3 * e_scale, ez)))
 			edge_z -= rng.randf_range(2.5, 6.0)
+		_add_cliff_chunk(chunk, chunk_start, chunk_length)
 		for model in transforms.keys():
 			var list: Array = transforms[model]
 			if list.is_empty():
@@ -1079,6 +1080,71 @@ func _rebuild_slope_rocks() -> void:
 			rocks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 			rocks.visibility_range_end = 230.0
 			slope_rock_root.add_child(rocks)
+
+# V15.66 — Vraies falaises (retour de mARIUS : « pas de falaises ») : les deux
+# ressauts du versant (x ≈ 10 m et x ≈ 24 m, 10 à 12 m de haut) sont couverts
+# d'une paroi continue de grandes faces rocheuses scannées, qui se chevauchent ;
+# au-dessus, des aiguilles calcaires de 15 à 25 m, comme les pitons de l'image
+# de référence (pas sur l'autre versant : le terrain lointain les laissait flotter). Tirage à part
+# (graine propre) : les rochers déjà placés ne bougent pas.
+const CLIFF_FACE_MODELS := ["rock_face_01", "rock_face_02"]
+
+func _add_cliff_chunk(chunk: int, chunk_start: float, chunk_length: float) -> void:
+	var placed := cliff_transforms(chunk, chunk_start, chunk_length)
+	for group in [[placed.walls, "CliffWall", 420.0, true], [placed.spires, "Spires", 1100.0, false]]:
+		var lists: Dictionary = group[0]
+		for model in lists.keys():
+			var list: Array = lists[model]
+			if list.is_empty():
+				continue
+			var multimesh := MultiMesh.new()
+			multimesh.transform_format = MultiMesh.TRANSFORM_3D
+			multimesh.mesh = _scanned_rock_mesh(model)
+			multimesh.instance_count = list.size()
+			for i in range(list.size()):
+				multimesh.set_instance_transform(i, list[i])
+			var rocks := MultiMeshInstance3D.new()
+			rocks.name = "%s_%s_%02d" % [group[1], model, chunk]
+			rocks.multimesh = multimesh
+			rocks.material_override = _scanned_rock_material(model)
+			rocks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if group[3] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			rocks.visibility_range_end = group[2]
+			slope_rock_root.add_child(rocks)
+
+## Positions des parois et des aiguilles d'un tronçon (séparé pour les tests).
+func cliff_transforms(chunk: int, chunk_start: float, chunk_length: float) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 520031 + current_zone * 104729 + chunk * 7
+	var walls := {"rock_face_01": [], "rock_face_02": []}
+	var spires := {"rock_face_01": [], "rock_face_02": []}
+	# Paroi du premier ressaut (pied vers x = 9,8 m) puis du second (x ≈ 23,5 m).
+	for band in [[10.6, 3.4, 4.4, 11.0, 15.0], [24.6, 3.0, 4.0, 13.0, 19.0]]:
+		var z := chunk_start - rng.randf_range(0.0, 6.0)
+		while z > chunk_start - chunk_length:
+			var model: String = CLIFF_FACE_MODELS[0] if rng.randf() < 0.7 else CLIFF_FACE_MODELS[1]
+			# rock_face_02 est deux fois plus petit : on le grandit d'autant.
+			var size: float = rng.randf_range(band[1], band[2]) * (1.0 if model == "rock_face_01" else 1.7)
+			var x: float = band[0] + rng.randf_range(-0.6, 0.8)
+			var foot := _terrain_vertex_height(x - 1.2, z, 1.0, terrain_shape_noise, terrain_detail_noise)
+			var yaw := -PI * 0.5 + rng.randf_range(-0.32, 0.32)
+			var basis := Basis.IDENTITY.rotated(Vector3.UP, yaw).scaled(Vector3(size, size * rng.randf_range(0.95, 1.3), size))
+			walls[model].append(Transform3D(basis, Vector3(x, foot - 1.4, z)))
+			z -= rng.randf_range(band[3], band[4])
+	# Aiguilles : faces étirées en hauteur, deux par piton, tournées l'une contre l'autre.
+	var spire_z := chunk_start - rng.randf_range(10.0, 60.0)
+	while spire_z > chunk_start - chunk_length:
+		var far_side := false
+		var x := rng.randf_range(30.0, 35.5)
+		var foot := _terrain_vertex_height(x, spire_z, -1.0 if x < 0.0 else 1.0, terrain_shape_noise, terrain_detail_noise)
+		var height := rng.randf_range(7.0, 10.5) * (1.4 if far_side else 1.0)
+		var width := rng.randf_range(2.6, 3.6) * (1.4 if far_side else 1.0)
+		for piece in 2:
+			var yaw := rng.randf_range(0.0, TAU) + float(piece) * 2.4
+			var basis := Basis.IDENTITY.rotated(Vector3.UP, yaw).scaled(Vector3(width, height * (1.0 - 0.28 * piece), width))
+			var offset := Vector3(rng.randf_range(-1.5, 1.5), -1.5, rng.randf_range(-1.5, 1.5)) * (1.0 + float(piece))
+			spires["rock_face_02"].append(Transform3D(basis, Vector3(x, foot, spire_z) + offset))
+		spire_z -= rng.randf_range(45.0, 110.0)
+	return {"walls": walls, "spires": spires}
 
 static var _scanned_mesh_cache: Dictionary = {}
 static var _contact_shadow_mesh: ArrayMesh

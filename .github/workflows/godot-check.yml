@@ -251,6 +251,16 @@ jobs:
             exit 1
           fi
           grep -q "SISYPHUS_RIG_TEST_OK" /tmp/sisyphus-rig.log
+      - name: Montagne (falaises, brume, occlusion)
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/mountain_look_test.gd 2>&1 | tee /tmp/sisyphus-mountain.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-mountain.log; then
+            echo "::error::Le test de la montagne contient des erreurs."
+            exit 1
+          fi
+          grep -q "MOUNTAIN_LOOK_TEST_OK" /tmp/sisyphus-mountain.log
       - name: Langage des dieux (nuit, aube, éclair, rayon d'or)
         shell: bash
         run: |
