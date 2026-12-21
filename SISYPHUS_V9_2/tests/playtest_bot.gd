@@ -25,6 +25,7 @@ var stashed := {}
 var seen_unlocks := {}
 var cry_rate := 0.8
 var devers_correct := true
+var devers_passive := false
 var bored_logged := false
 var own_fall_logged := false
 var bored_summits := 0
@@ -34,7 +35,10 @@ func _initialize() -> void:
 	# Second argument : taux de réussite du Cri de Révolte (défaut 0,8 ; 0 = n'appuie jamais).
 	if args.size() > 1: cry_rate = float(args[1])
 	# Troisième argument : 0 = le joueur simulé ne corrige pas le Dévers.
-	if args.size() > 2: devers_correct = float(args[2]) > 0.5
+	# -1 = ne touche jamais Q/D (pire cas).
+	if args.size() > 2:
+		devers_correct = float(args[2]) > 0.5
+		devers_passive = float(args[2]) < -0.5
 func _process(delta: float) -> bool:
 	if game == null:
 		for p in SAVE_FILES:
@@ -49,6 +53,7 @@ func _process(delta: float) -> bool:
 			game.cry.autoplay_rate = cry_rate
 		if game.hazards != null:
 			game.hazards.autopilot_corrects_devers = devers_correct
+			game.hazards.autopilot_passive = devers_passive
 		return false
 	t += delta
 	if game.event_panel.visible and game.event_buttons.get_child_count() > 0:
@@ -152,7 +157,7 @@ func _process(delta: float) -> bool:
 	if t > max_t:
 		print("END t=%d summits=%d own_fall=%s phase=%s" % [t, game.summit_count, str(game.own_fall), game.ascent_phase])
 		if game.hazards != null:
-			print("PATH dodges=%d offerings=%d smashed=%d clean_summits=%d" % [game.hazards.dodges, game.hazards.offerings, game.hazards.smashed, game.hazards.clean_summits])
+			print("PATH dodges=%d offerings=%d/%d smashed=%d clean_summits=%d slips=%d" % [game.hazards.dodges, game.hazards.offerings, game.hazards.offerings_spawned, game.hazards.smashed, game.hazards.clean_summits, game.hazards.slips_total])
 		if game.rites != null:
 			print("RITES omens=%d vows_kept=%d feats=%d/%d best_pace=%.1f streak_hold=%.0f" % [game.rites.omens.caught, game.rites.vows_kept, game.rites.feats_done.size(), game.rites.Feats.FEATS.size(), game.rites.best_regain_pace, game.rites.best_streak_hold])
 		if game.cry != null:

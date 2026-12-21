@@ -25,9 +25,13 @@ const FADE_IN_M := 6.0
 const RAMP_SUMMITS := 4.0
 # Dérapage au bord : recul (m) plafonné, puis Sisyphe recale le rocher vers l'intérieur.
 const SLIP_MAX_M := 3.0
-const SLIP_BASE_M := 1.2
+const SLIP_BASE_M := 2.2
 const SLIP_COOLDOWN := 4.0
 const SLIP_RECENTER := 0.7
+# Le recul se joue en glissade visible ; élan ×SLIP_MOMENTUM ; Foi du bord perdue quelques secondes.
+const SLIP_SLIDE_TIME := 0.6
+const SLIP_MOMENTUM := 0.4
+const SLIP_EDGE_LOCK := 6.0
 
 # Montée douce : 0 avant le premier sommet, puis 1/RAMP_SUMMITS par sommet atteint.
 static func ramp(summit_count: int) -> float:

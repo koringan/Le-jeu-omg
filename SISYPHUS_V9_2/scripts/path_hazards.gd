@@ -31,6 +31,10 @@ const DODGE_RADIUS := 2.4
 const PICK_RADIUS := 1.05
 const OFFERING_SHARE := 0.3
 const DESPAWN_BEHIND := 4.0
+# V15.xx — Les dons de l'aval : sur un tronçon qui penche, les offrandes tombent
+# plutôt du côté aval (où le rocher glisse) et les éboulis du côté amont (ils
+# poussent vers l'aval). 0,5 = côté au hasard (effet coupé).
+const SIDE_BIAS := 0.7
 
 var game: Node
 var enabled := true
@@ -41,6 +45,8 @@ var steer_axis := 0.0
 var last_z := 0.0
 var hits_this_climb := 0
 var spawned_this_climb := 0
+# Offrandes posées (non sauvegardé) : taux de prise du joueur simulé.
+var offerings_spawned := 0
 # Compteurs gardés dans la sauvegarde (clé « path »), lus par les exploits.
 var dodges := 0
 var offerings := 0
@@ -51,9 +57,16 @@ var devers_drift := 0.0
 var slip_cooldown := 0.0
 var slips_this_climb := 0
 var slips_total := 0
+# Dérapage en cours : le rocher glisse en arrière pendant SLIP_SLIDE_TIME (visible
+# même Z tenu), puis la Foi du bord est perdue pendant SLIP_EDGE_LOCK.
+var slip_slide_left := 0.0
+var slip_slide_speed := 0.0
+var edge_lock := 0.0
 var devers_hint_shown := false
 # Joueur simulé : corrige-t-il le dévers ? (comparaison avec/sans correction)
 var autopilot_corrects_devers := true
+# Joueur simulé passif : ne touche jamais Q/D (mesure du pire cas).
+var autopilot_passive := false
 
 var _rock_material: Material
 var _offering_mesh: Mesh
@@ -104,6 +117,9 @@ func physics_step(delta: float, can_steer: bool) -> void:
 func _apply_devers(delta: float, can_steer: bool, x: float, position_m: float, furrow_hold: float) -> float:
 	slip_cooldown = maxf(0.0, slip_cooldown - delta)
 	devers_drift = 0.0
+	edge_lock = maxf(0.0, edge_lock - delta)
+	if slip_slide_left > 0.0:
+		_slide_back(delta)
 	if not can_steer or game.get("encounter") != null:
 		return x
 	devers_drift = SlopeDevers.drift(position_m, float(game.physical_speed), int(game.summit_count), furrow_hold)
@@ -128,11 +144,25 @@ func _slip(meters: float) -> void:
 	slips_this_climb += 1
 	slips_total += 1
 	var boulder: RigidBody3D = game.boulder
-	var uphill := Vector3(0.0, float(game.CLIMB_SLOPE), -1.0).normalized()
-	boulder.apply_central_impulse(-uphill * minf(meters, SlopeDevers.SLIP_MAX_M) * float(game.WORLD_Z_PER_METER) * 18.1)
-	game.push_momentum = float(game.push_momentum) * 0.6
+	# Le recul se joue en glissade (et non en impulsion, que Z tenu annulait) :
+	# le rocher redescend de « meters » en SLIP_SLIDE_TIME, quoi que fasse le joueur.
+	slip_slide_left = SlopeDevers.SLIP_SLIDE_TIME
+	slip_slide_speed = minf(meters, SlopeDevers.SLIP_MAX_M) * float(game.WORLD_Z_PER_METER) / SlopeDevers.SLIP_SLIDE_TIME
+	edge_lock = SlopeDevers.SLIP_EDGE_LOCK
+	game.push_momentum = float(game.push_momentum) * SlopeDevers.SLIP_MOMENTUM
 	if game.has_method("_show_banner"):
 		game._show_banner("LE ROCHER DÉRAPE AU BORD", 1.2)
+
+# Glissade du dérapage : le rocher recule le long de la pente, posé sur le sol.
+func _slide_back(delta: float) -> void:
+	slip_slide_left = maxf(0.0, slip_slide_left - delta)
+	var boulder: RigidBody3D = game.boulder
+	if float(game.climb_position_m()) <= 0.5:
+		slip_slide_left = 0.0
+		return
+	# Vitesse imposée vers l'aval chaque pas : la poussée tenue ne la compense pas.
+	var uphill := Vector3(0.0, float(game.CLIMB_SLOPE), -1.0).normalized()
+	boulder.linear_velocity = -uphill * slip_slide_speed
 
 # Pour l'affichage (fil graphismes) : dérive signée du moment, en m/s.
 func devers_now() -> float:
@@ -161,18 +191,35 @@ func process_step(delta: float, climbing: bool) -> void:
 		return
 	var rock_x: float = game.boulder.global_position.x
 	var share: float = OFFERING_SHARE * (game.rites.offering_share_multiplier() if is_instance_valid(game.rites) else 1.0)
+	# Dévers du tronçon où tombera l'objet (0 sur un replat ou avant le 1er sommet).
+	var downhill := signf(SlopeDevers.drift_at(target_m) * SlopeDevers.ramp(int(game.summit_count)))
 	if rng.randf() < minf(0.6, share):
 		# L'offrande est posée loin du rocher : il faut aller la chercher.
 		var side := LANE_MAX if rock_x < 0.15 else LANE_MIN
-		_spawn("offering", lerpf(side, 0.15, rng.randf_range(0.0, 0.35)), z)
+		if downhill != 0.0:
+			# Dons de l'aval : plutôt du côté où le rocher glisse, sans toucher le bord
+			# (prise possible sans dérapage).
+			side = (LANE_MAX if downhill > 0.0 else LANE_MIN) * biased_side(rng.randf())
+			_spawn("offering", lerpf(side, 0.0, rng.randf_range(0.15, 0.45)), z)
+		else:
+			_spawn("offering", lerpf(side, 0.15, rng.randf_range(0.0, 0.35)), z)
+		offerings_spawned += 1
 	else:
 		# L'éboulis tombe sur la trajectoire du rocher : il faut l'éviter.
-		var x := clampf(rock_x + rng.randf_range(-0.7, 0.7), LANE_MIN + 0.3, LANE_MAX - 0.3)
+		var offset := rng.randf_range(-0.7, 0.7)
+		if downhill != 0.0:
+			# Plutôt du côté amont : l'esquive pousse vers l'aval.
+			offset = -downhill * absf(offset) * biased_side(rng.randf())
+		var x := clampf(rock_x + offset, LANE_MIN + 0.3, LANE_MAX - 0.3)
 		_spawn("rubble", x, z)
 		# Plus haut dans la partie, deux éboulis ne laissent qu'un passage.
 		if int(game.summit_count) >= 3 and rng.randf() < 0.35:
 			var other := x + (2.3 if x < 0.15 else -2.3)
 			_spawn("rubble", clampf(other, LANE_MIN, LANE_MAX), z - 0.4)
+
+# +1 (côté favorisé) avec la probabilité SIDE_BIAS, sinon -1 (l'autre côté).
+static func biased_side(roll: float, bias: float = SIDE_BIAS) -> float:
+	return 1.0 if roll < bias else -1.0
 
 func _spawn(kind: String, x: float, z: float) -> void:
 	var node := Node3D.new()
@@ -272,6 +319,9 @@ func edge_factor(x: float = NAN) -> float:
 	return clampf((EDGE_START - x) / (EDGE_START - LANE_MIN), 0.0, 1.0)
 
 func edge_faith_multiplier() -> float:
+	# Après un dérapage, le bord du ravin ne rapporte plus rien quelques secondes.
+	if edge_lock > 0.0:
+		return 1.0
 	return 1.0 + EDGE_FAITH_BONUS * edge_factor()
 
 # --- Cycle ---------------------------------------------------------------------
@@ -285,6 +335,8 @@ func on_summit() -> void:
 func on_climb_start() -> void:
 	hits_this_climb = 0
 	slips_this_climb = 0
+	slip_slide_left = 0.0
+	edge_lock = 0.0
 	spawned_this_climb = 0
 	spawn_timer = 3.0
 	steer_axis = 0.0
@@ -299,6 +351,8 @@ func clear() -> void:
 
 # Joueur simulé (tests, bot) : évite l'éboulis le plus proche, va chercher l'offrande.
 func _autopilot_axis() -> float:
+	if autopilot_passive:
+		return 0.0
 	var pos: Vector3 = game.boulder.global_position
 	var best := {}
 	var best_dist := 1e9
