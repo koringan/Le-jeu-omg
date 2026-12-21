@@ -34,6 +34,10 @@ func _process(_delta: float) -> bool:
 		var registre := "\n".join(game.rites.registre_lines())
 		_expect(registre.contains("LES DIEUX ET LEURS RANCUNES") and registre.contains("LES GARDIENS DU CHEMIN"), "rancunes et gardiens dans le Registre")
 		_expect(registre.contains(Lore.grudge("thanatos")), "la rancune de Thanatos est lisible")
+		# Relecture (V15.70) : le tutoriel parle des touches actuelles, plus de la barre de cadence.
+		var tuto := _labels_text(game.tutorial_panel)
+		_expect(tuto.contains("Z ou ESPACE") and tuto.contains("Chants de Corinthe"), "tutoriel relu (touches et Chants)")
+		_expect(not tuto.contains("aiguille") and not tuto.contains("dans l’or"), "le tutoriel ne parle plus de la barre de cadence")
 		stage = 1
 		return false
 	if stage == 1:
@@ -156,6 +160,14 @@ func _check_save() -> void:
 	other.load_from({})
 	other.load_from(null)
 	other.free()
+
+func _labels_text(node: Node) -> String:
+	var text := ""
+	if node is Label:
+		text += (node as Label).text
+	for child in node.get_children():
+		text += _labels_text(child)
+	return text
 
 func _same(a: Array, b: Array) -> bool:
 	return str(a) == str(b)

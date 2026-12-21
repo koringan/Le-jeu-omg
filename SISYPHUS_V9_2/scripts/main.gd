@@ -692,7 +692,7 @@ func _update_cadence_gauge() -> void:
 		cadence_window_rect.size.x = cadence_gauge_width
 		cadence_window_rect.color = Color(0.95, 0.76, 0.36, 0.55 + 0.3 * absf(sin(phase_timer * 2.0)))
 		cadence_needle.position.x = cadence_gauge_width * 0.5 - 2.0
-		cadence_label.text = "Z / ESPACE — pousse-le toi-même" if not own_fall else "Z / ESPACE — laisse rouler le rocher"
+		cadence_label.text = "Z / ESPACE — pousse-le toi-même" if not own_fall else "Z / ESPACE — laisse-le rouler"
 		cadence_label.add_theme_color_override("font_color", Color("fff0b0"))
 		return
 	var w: Vector2 = cadence.current_window(_cadence_window_bonus())
@@ -859,7 +859,7 @@ func _begin_summit_wait() -> void:
 	if is_instance_valid(hazards):
 		hazards.on_summit()
 	if is_instance_valid(guardian_banner_label):
-		guardian_banner_label.text = "PERSONNE NE POUSSE PLUS LE ROCHER — IL EST À TOI" if not own_fall else "SOMMET N°%d — LE ROCHER ATTEND" % (summit_count + 1)
+		guardian_banner_label.text = "AU SOMMET, LE ROCHER ATTEND — PERSONNE NE LE POUSSERA PLUS" if not own_fall else "SOMMET N°%d — LE ROCHER ATTEND" % (summit_count + 1)
 		guardian_banner_label.modulate = Color("fff0b0")
 		guardian_banner_label.visible = true
 		guardian_banner_timer = 6.0
@@ -2371,7 +2371,7 @@ func _build_ui() -> void:
 	tutorial_title.add_theme_font_size_override("font_size", 22)
 	tutorial_box.add_child(tutorial_title)
 	var tutorial_copy := Label.new()
-	tutorial_copy.text = "TROIS VERBES\n\nPOUSSER — tiens Z (ou ↑, Espace, clic) : Sisyphe pousse, pas après pas. Plus tu tiens, plus la série monte ; à ×10, la POUSSÉE HÉROÏQUE part d’elle-même et traverse les éboulis. S (ou ↓) retient le rocher et te laisse souffler.\n\nDIRIGER — Q/D (ou ←/→). Évite les ÉBOULIS, prends les OFFRANDES. Suis l’ornière de tes montées : sous ton record, elle porte le rocher.\n\nRÉPONDRE — au sommet, les dieux font choir le rocher et tout est à refaire. ESPACE à chaque rebond : c’est le CRI DE RÉVOLTE. En redescendant, touche une STÈLE pour prononcer un vœu (rester au centre : aucun vœu).\n\nLe reste se dévoile en jouant : la FOI qui paie l’arbre et la Forge (K), la RÉVOLTE qui brise les Fatalités, le Registre (I).\n\nCaméra : clic droit + glisser, molette, R pour recentrer. F3 : FPS · Échap : pause."
+	tutorial_copy.text = "TROIS VERBES\n\nPOUSSER — tiens Z (ou ↑, Espace, clic) : Sisyphe pousse, pas après pas. Plus tu tiens, plus la série monte ; à ×10, la POUSSÉE HÉROÏQUE part d’elle-même et traverse les éboulis. S (ou ↓) retient le rocher et te laisse souffler.\n\nDIRIGER — Q/D (ou ←/→). Évite les ÉBOULIS, prends les OFFRANDES. Suis l’ornière de tes montées : sous ton record, elle porte le rocher.\n\nRÉPONDRE — au sommet, les dieux font choir le rocher : tout est à refaire. Frappe Z ou ESPACE à chaque rebond : c’est le CRI DE RÉVOLTE. En redescendant, traverse une STÈLE pour prononcer un vœu (le centre : aucun vœu).\n\nLe reste se dévoile en jouant : la FOI paie l’arbre et la Forge (K), la RÉVOLTE brise les Fatalités des dieux, le Registre (I) garde tout, jusqu’aux Chants de Corinthe.\n\nCaméra : clic droit + glisser, molette, R pour recentrer. F3 : FPS · Échap : pause."
 	tutorial_copy.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tutorial_copy.custom_minimum_size = Vector2(680, 0)
 	tutorial_box.add_child(tutorial_copy)
@@ -3566,7 +3566,7 @@ func _break_fate(god: String) -> void:
 	if Fates.all_broken(fate_ranks) and not gods_bored:
 		gods_bored = true
 		chronicle_entries.append("%.0f m — Les dieux se sont lassés. Le rocher n’appartient plus qu’à Sisyphe." % distance_m)
-		_show_banner("L’ENNUI DES DIEUX — ils se détournent. Personne ne fera plus choir le rocher. Monte.", 8.0)
+		_show_banner("L’ENNUI DES DIEUX — l’Olympe regarde ailleurs. Personne ne fera plus choir le rocher. Monte.", 8.0)
 	_play_sfx(prestige_sfx)
 	_update_ui()
 	_save_game()

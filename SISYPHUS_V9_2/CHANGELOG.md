@@ -1,3 +1,8 @@
+# V15.70 — Texte de fin définitif, tutoriel relu (lore)
+- Fil lore, feuille de route n°2 et n°3 : texte de fin définitif. Bandeau de l'Ennui : « l'Olympe regarde ailleurs. Personne ne fera plus choir le rocher. Monte. » Première attente au sommet : « AU SOMMET, LE ROCHER ATTEND — PERSONNE NE LE POUSSERA PLUS ». Jauge des chutes suivantes : « Z / ESPACE — laisse-le rouler ».
+- Tutoriel relu pour les commandes actuelles (sans barre de cadence) : le Cri se frappe avec Z ou ESPACE, on traverse une stèle pour prononcer un vœu, et le Registre garde les Chants de Corinthe.
+- Uniquement des chaînes dans `main.gd`, sans changer la logique. `tests/lore_test.gd` vérifie que le tutoriel ne parle plus de la barre de cadence.
+
 # V15.69 — Les dieux parlent quand ils donnent (offrandes), relecture des vœux (lore)
 - Fil lore, feuille de route n°2 (partie sans main.gd) : chaque offrande laisse dans la Chronique une ligne du dieu qui donne (Zeus, Athéna, Hermès, Perséphone), dans le ton de la bible : ils donnent, mais de haut. Textes dans `scripts/lore.gd` (OFFERING_LINES), bandeaux inchangés.
 - Relecture : le dernier vœu s'appelle « Vœu d'orgueil » comme les autres ; sa ligne de stèle devient « Plus de force, faux pas coûteux ».
