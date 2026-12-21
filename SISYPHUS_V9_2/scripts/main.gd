@@ -1189,6 +1189,7 @@ func _process(delta: float) -> void:
 		stamina += recovered_stamina
 		lifetime_stamina_recovered += recovered_stamina
 	effort += _passive_faith() * delta
+	_disciples_step(delta)
 	lifetime_knowledge_generated += passive_knowledge * _knowledge_multiplier() * delta
 	_melt_knowledge()
 	if distance_m >= next_fragment_distance:
@@ -3741,6 +3742,8 @@ func _refresh_tree_button(button: Button, key: String, compact: bool) -> void:
 		var detail_text := str(node.detail)
 		if key == "obstination" and Progression.next_obstination_milestone(upgrade_levels) > 0:
 			detail_text += "\nProchain ×2 au rang %d · Foi ×%.1f" % [Progression.next_obstination_milestone(upgrade_levels), Progression.obstination_multiplier(upgrade_levels)]
+		elif Progression.next_rank_milestone(upgrade_levels, key) > 0:
+			detail_text += "\nProchain ×2 au rang %d · déjà ×%.0f" % [Progression.next_rank_milestone(upgrade_levels, key), Progression.rank_milestone_multiplier(upgrade_levels, key)]
 		button.text = "%s  %s\n%d / %d\n%s\n%s" % [node.icon, node.name, level, int(node.max), detail_text, state]
 	button.disabled = lock_reason != "" or maxed or not affordable
 	if lock_reason != "":
@@ -3779,6 +3782,34 @@ const GOD_TAUNTS := [
 	"Hermès l’a noté, pour l’oublier.",
 	"Les dieux ont froncé les sourcils.",
 ]
+
+# V15.72 — les Fidèles (Témoins rang 5+) rachètent l'Obstination eux-mêmes,
+# seulement si le rang coûte moins de 10 % de la Foi en réserve (les choix restent au joueur).
+const DISCIPLES_RANK := 5
+const DISCIPLES_SHARE := 0.1
+var disciples_timer := 0.0
+var disciples_announced := false
+
+func _disciples_step(delta: float) -> void:
+	disciples_timer += delta
+	if disciples_timer < 1.0:
+		return
+	disciples_timer = 0.0
+	if Progression.level_of(upgrade_levels, "temoins") < DISCIPLES_RANK or Progression.is_maxed(upgrade_levels, "obstination"):
+		return
+	var bought := 0
+	while bought < 20 and not Progression.is_maxed(upgrade_levels, "obstination"):
+		var price := Progression.cost("obstination", int(upgrade_levels["obstination"]))
+		if price > effort * DISCIPLES_SHARE:
+			break
+		effort -= price
+		_apply_node_rank("obstination")
+		upgrade_levels["obstination"] = int(upgrade_levels["obstination"]) + 1
+		bought += 1
+	if bought > 0 and not disciples_announced:
+		disciples_announced = true
+		_show_banner("LES FIDÈLES PRENNENT TA PLACE — ils rachètent l'Obstination pour toi", 4.0)
+		chronicle_entries.append("%.0f m — Les Fidèles rachètent l'Obstination d'eux-mêmes." % distance_m)
 
 func _buy_upgrade(key: String) -> void:
 	if key.begins_with("divine_"):

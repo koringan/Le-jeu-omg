@@ -68,6 +68,7 @@ var _baseline_ready := false
 var _last_zone := -1
 var _max_zone := 0
 var _last_milestones := 0
+var _last_ranks := {}
 var _last_obstination := 0
 var _next_record := 1000.0
 
@@ -327,9 +328,11 @@ func stats_text() -> String:
 	if is_revealed("faith"):
 		var shown: float = _displayed_faith if _baseline_ready else float(game.effort)
 		var faith_text := Progression.format_amount(shown) if shown >= 10000.0 else "%.1f" % shown
-		var passive := _passive_faith()
-		lines.append("Foi : %s" % faith_text + (" (+%.1f/s)" % passive if passive > 0.0 else ""))
-	if is_revealed("knowledge"):
+		# V15.72 : le revenu réel (mesuré sur 10 s) est mis en avant.
+		var rate := maxf(measured_faith_rate(), _passive_faith())
+		var rate_text := Progression.format_amount(rate) if rate >= 10000.0 else "%.1f" % rate
+		lines.append("FOI : %s   +%s/s" % [faith_text, rate_text])
+	if is_revealed("knowledge") and float(game.knowledge) > 0.01:
 		lines.append("Savoir : %.1f (+%.2f/s)" % [game.knowledge, game.passive_knowledge])
 	if is_revealed("fragments"):
 		lines.append("Éclats : %d" % game.stone_fragments)
@@ -494,6 +497,13 @@ func _check_story() -> void:
 				if game.has_method("_play_sfx") and game.get("event_sfx") != null:
 					game._play_sfx(game.event_sfx)
 	_last_obstination = rank
+	for key in Progression.RANK_MILESTONES.keys():
+		var r := Progression.level_of(game.upgrade_levels, key)
+		var before := int(_last_ranks.get(key, r))
+		for palier in Progression.RANK_MILESTONES[key]:
+			if before < int(palier) and r >= int(palier):
+				show_banner("%s %d — DOUBLÉE" % [str(Progression.NODES[key].name).to_upper(), int(palier)])
+		_last_ranks[key] = r
 	if game.distance_m >= _next_record:
 		_chronicle("%d mètres. Personne n'était jamais monté si haut en portant autant." % int(floor(game.distance_m / 1000.0) * 1000.0))
 		_next_record = (floor(game.distance_m / 1000.0) + 1.0) * 1000.0

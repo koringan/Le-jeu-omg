@@ -1,3 +1,13 @@
+# V15.72 — Un vrai incrémental : des achats qui se méritent, un arbre qui s'ouvre
+- Demande de mARIUS (21/12) : « une vraie incrémental ». Constat au joueur simulé (V15.71) : pendant 25 min, chaque achat se payait en quelques secondes (revenu ×13 000 en 7 min), et l'Ennui des dieux tombait à 43 min.
+- **Frein à l'inflation** : les nœuds payés en Foi coûtent ×3 (Progression.FOI_COST_SCALE), l'Obstination croît en ×1,17 par rang (au lieu de ×1,14). Fin de partie : le prochain achat vaut ~1 min de revenu du joueur simulé. Les rangs déjà achetés sont gardés tels quels.
+- **L'arbre s'ouvre par sommet** : le Corps (et l'Obstination) d'emblée, la Forge au 1er sommet, la Volonté au 2e, l'Ingéniosité au 3e (Progression.BRANCH_SUMMITS, Forge.FORGE_SUMMIT). Une branche fermée reste scellée ; les rangs déjà achetés sont gardés.
+- **Des chiffres qui montent** : « FOI : X   +Y/s » (revenu mesuré sur 10 s) en tête du panneau ; Prière muette et Témoins doublent aux rangs 10, 25 et 50 (bandeau, « prochain ×2 » sur le nœud) ; dès Témoins rang 5, les Fidèles rachètent l'Obstination eux-mêmes quand un rang coûte moins de 10 % de la Foi en réserve.
+- **Rythme de fin** : la Révolte de sommet passe en racine cubique au-delà de 20 km, raccordée sans saut (28 à 20 km, 51 à 120 km au lieu de 69). BREAK_COSTS inchangés.
+- Joueur simulé (Cri 80 %) : 1er sommet 73 → 134 s, 6e 345 → 629 s, 10e 653 → 990 s, Ennui des dieux 43 → 65 min. Mesure humaine sur PC à refaire.
+- La ligne « Savoir » ne s'affiche plus quand il n'y a plus de savoir. Joueur simulé : journal ECON (revenu, prix, attente).
+- Aucune clé de sauvegarde ajoutée. Tests : progression_test (branches scellées, paliers, Fidèles, Révolte cubique).
+
 # V15.71 — Le Dévers : Q/D tiennent le rocher sur sa ligne
 Idée du fil « Une idée », validée par le superviseur, pour rendre la montée plus vivante. Depuis le contrôle direct (V15.63), monter revenait à tenir Z : Q/D ne servaient qu'aux éboulis.
 - Pentes et raidillons penchent d'un côté (gauche ou droite selon le tronçon, toujours le même) et le rocher glisse vers l'aval, d'autant plus vite qu'il va vite : pente 0,28 m/s, raidillon 0,5 m/s à 1,5 m/s de montée (moitié à l'arrêt, ×1,6 au plus). De petites corrections Q/D suffisent à le garder sur sa ligne.

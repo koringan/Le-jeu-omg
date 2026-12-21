@@ -9,6 +9,9 @@ const Progression = preload("res://scripts/progression.gd")
 var game
 var t := 0.0
 var shop_t := 0.0
+var econ_t := 0.0
+var econ_foi := 0.0
+var foi_spent := 0.0
 var print_t := 0.0
 var mode := "push"
 var last_encounter := ""
@@ -94,6 +97,7 @@ func _process(delta: float) -> bool:
 				if game._currency_amount(str(Progression.NODES[key].currency)) >= c and c < best_cost:
 					best_cost = c; best_key = key
 			if best_key == "": break
+			if str(Progression.NODES[best_key].currency) == "foi": foi_spent += best_cost
 			game._buy_upgrade(best_key)
 		for slot in ["mains", "pieds", "levier", "harnais"]:
 			game._forge_tool(slot)
@@ -121,6 +125,16 @@ func _process(delta: float) -> bool:
 	if game.summit_count != last_summits:
 		last_summits = game.summit_count
 		print("SUMMIT %d at t=%d (record %.0f, revolt %d/%d, fates %s, tools %s, cales %d, slips %d)" % [last_summits, t, game.distance_m, game.revolt - game.revolt_spent, game.revolt, str(game.fate_ranks), str(game.tools), game.construction_state.cales.size(), game.hazards.slips_total])
+	# Économie : revenu de Foi (brut) et prix du nœud de Foi le moins cher encore achetable plus tard.
+	econ_t += delta
+	if econ_t >= 60.0:
+		var income: float = (game.effort - econ_foi + foi_spent) / econ_t
+		var cheapest := 1e30
+		for key in Progression.NODES.keys():
+			if str(Progression.NODES[key].currency) != "foi" or Progression.is_maxed(game.upgrade_levels, key) or game._upgrade_lock_reason(key) != "": continue
+			cheapest = minf(cheapest, Progression.cost(key, int(game.upgrade_levels[key])))
+		print("ECON t=%d income=%.1f/s cheapest=%.0f wait=%.1f min summits=%d" % [t, income, cheapest, cheapest / maxf(0.001, income) / 60.0, game.summit_count])
+		econ_t = 0.0; econ_foi = game.effort; foi_spent = 0.0
 	print_t += delta
 	if print_t >= 300.0:
 		print_t = 0.0

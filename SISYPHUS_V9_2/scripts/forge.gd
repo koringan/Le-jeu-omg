@@ -90,7 +90,12 @@ static func empty_tools() -> Dictionary:
 static func tier_of(tools: Dictionary, slot: String) -> int:
 	return clampi(int(tools.get(slot, 0)), 0, MAX_TIER)
 
+# V15.72 — la Forge s'ouvre au premier sommet.
+const FORGE_SUMMIT := 1
+
 static func lock_reason(levels: Dictionary, slot: String) -> String:
+	if int(load("res://scripts/progression.gd").summits_reached) < FORGE_SUMMIT:
+		return "Prérequis : Sommet n°%d" % FORGE_SUMMIT
 	var requires: Dictionary = SLOTS[slot].requires
 	for key in requires.keys():
 		if int(levels.get(key, 0)) < int(requires[key]):

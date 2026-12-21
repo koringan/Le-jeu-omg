@@ -85,12 +85,31 @@ func _check_scene() -> void:
 	var push_before: float = game.push_power
 	game._buy_upgrade("arms")
 	_expect(game.push_power > push_before, "Épaules de titan doit augmenter la poussée active")
+	# V15.72 : l'arbre s'ouvre par sommet (Volonté au 2e, Ingéniosité au 3e, Forge au 1er).
 	game.upgrade_purchase_mode = "max"
+	game._buy_upgrade("priere")
+	_expect(int(game.upgrade_levels["priere"]) == 0, "la Volonté reste scellée avant le 2e sommet")
+	_expect(Progression.lock_reason(game.upgrade_levels, "atelier").contains("Sommet n°3"), "l'Ingéniosité attend le 3e sommet")
+	_expect(Forge.lock_reason(game.upgrade_levels, "mains") != "", "la Forge attend le 1er sommet")
+	game.summit_count = 3
+	Progression.summits_reached = 3
 	game._buy_upgrade("priere")
 	_expect(int(game.upgrade_levels["priere"]) > 1, "achat MAX de Prière muette")
 	var faith_before: float = game.effort
 	game._process(1.0)
 	_expect(game.effort > faith_before, "la Prière doit produire de la Foi passive")
+	# V15.72 : paliers ×2 aux rangs ronds, Fidèles qui rachètent l'Obstination, Révolte en racine cubique.
+	_expect(Progression.rank_milestone_multiplier({"priere": 25}, "priere") == 4.0, "Prière rang 25 : ×4")
+	_expect(Progression.next_rank_milestone({"temoins": 12}, "temoins") == 25, "Fidèles : prochain palier au rang 25")
+	_expect(Fates.revolt_for_height(20000.0) == 28 and Fates.revolt_for_height(160000.0) == 56, "Révolte : racine cubique raccordée à 20 km")
+	var obst_before := int(game.upgrade_levels["obstination"])
+	game.upgrade_levels["temoins"] = 4
+	game.effort = 1.0e7
+	game._disciples_step(1.0)
+	_expect(int(game.upgrade_levels["obstination"]) == obst_before, "pas de rachat avant Témoins rang 5")
+	game.upgrade_levels["temoins"] = 5
+	game._disciples_step(1.0)
+	_expect(int(game.upgrade_levels["obstination"]) > obst_before, "les Fidèles rachètent l'Obstination")
 	# Forge (V15.43) : mains forgeables d'emblée, levier verrouillé sans Treuil et contrepoids ;
 	# chaque palier se forge dans l'une de deux variantes qui changent un geste.
 	game.stone_fragments = 500

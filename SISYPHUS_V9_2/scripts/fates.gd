@@ -56,8 +56,15 @@ static func total_broken_ranks(ranks: Dictionary) -> int:
 	return total
 
 # Révolte gagnée quand le rocher retombe depuis h_max mètres (R5).
+# Au-delà de REVOLT_CUBIC_FROM, la courbe passe en racine cubique, raccordée sans saut :
+# les hauts sommets rapportent moins, pour que l'Ennui des dieux vienne en 2-3 h humaines.
+const REVOLT_CUBIC_FROM := 20000.0
 static func revolt_for_height(h_max: float) -> int:
-	return int(floor(sqrt(maxf(0.0, h_max) / 25.0)))
+	var h := maxf(0.0, h_max)
+	if h <= REVOLT_CUBIC_FROM:
+		return int(floor(sqrt(h / 25.0)))
+	var at_join := sqrt(REVOLT_CUBIC_FROM / 25.0)
+	return int(floor(at_join * pow(h / REVOLT_CUBIC_FROM, 1.0 / 3.0)))
 
 # --- Effets -------------------------------------------------------------
 

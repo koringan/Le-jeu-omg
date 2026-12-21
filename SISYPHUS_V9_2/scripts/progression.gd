@@ -11,6 +11,7 @@ extends RefCounted
 # Les clés historiques (arms, method, rest, stonework, assistant, winch, scribe)
 # sont conservées telles quelles : les sauvegardes existantes restent valides.
 
+const BRANCH_SUMMITS := {"will": 2, "craft": 3}
 const BRANCHES := [
 	{"key":"trunk", "title":"LE CONDAMNÉ", "detail":"Le refus qui nourrit tout le reste."},
 	{"key":"body", "title":"I — LE CORPS", "detail":"La poussée : tenir, pas après pas, frapper fort."},
@@ -21,7 +22,7 @@ const BRANCHES := [
 # tier : rangée dans la branche (1 = racine de la branche).
 # requires : {clé: rang minimum} — tous requis pour acheter un rang de plus.
 const NODES := {
-	"obstination": {"branch":"trunk", "tier":0, "name":"Obstination", "icon":"⚑", "max":500, "currency":"foi", "base":15.0, "growth":1.14,
+	"obstination": {"branch":"trunk", "tier":0, "name":"Obstination", "icon":"⚑", "max":500, "currency":"foi", "base":15.0, "growth":1.17,
 		"detail":"+6 % de Foi · ×2 aux rangs 10, 25, 50, 100, 200", "requires":{}},
 
 	"arms": {"branch":"body", "tier":1, "name":"Épaules de titan", "icon":"⚒", "max":200, "currency":"foi", "base":25.0, "growth":1.5,
@@ -57,7 +58,7 @@ const NODES := {
 	"martyr": {"branch":"will", "tier":3, "name":"Martyr", "icon":"✝", "max":20, "currency":"foi", "base":300.0, "growth":1.5,
 		"detail":"Quand le rocher te reprend du terrain, gagne de la Foi", "requires":{"ferveur":1}},
 	"temoins": {"branch":"will", "tier":3, "name":"Témoins", "icon":"☗", "max":60, "currency":"foi", "base":500.0, "growth":1.35,
-		"detail":"+1 Fidèle : 0,4 Foi / s, plus en altitude", "requires":{"ferveur":2}},
+		"detail":"+1 Fidèle : 0,4 Foi / s, plus en altitude · dès le rang 5, ils rachètent l’Obstination pour toi", "requires":{"ferveur":2}},
 	"clameur": {"branch":"will", "tier":2, "name":"Clameur", "icon":"!", "max":4, "currency":"foi", "base":800.0, "growth":1.8,
 		"detail":"Cri de Révolte : la fenêtre de chaque rebond s’élargit de 0,02 s", "requires":{"priere":1}, "summits":1},
 	"colere": {"branch":"will", "tier":4, "name":"Colère des damnés", "icon":"✊", "max":3, "currency":"foi", "base":6000.0, "growth":2.2,
@@ -138,9 +139,14 @@ static func node_keys_for(branch: String) -> Array:
 static func level_of(levels: Dictionary, key: String) -> int:
 	return int(levels.get(key, 0))
 
+# V15.69 — frein à l'inflation : chaque achat de Foi doit se mériter (viser 1-3 min de revenu).
+const FOI_COST_SCALE := 3.0
+
 static func cost(key: String, level: int) -> float:
 	var node: Dictionary = NODES[key]
 	var raw := float(node.base) * pow(float(node.growth), level)
+	if str(node.currency) == "foi":
+		raw *= FOI_COST_SCALE
 	return ceil(raw) if str(node.currency) != "foi" else raw
 
 static func cost_label(key: String, level: int) -> String:
@@ -150,10 +156,14 @@ static func cost_label(key: String, level: int) -> String:
 static func is_maxed(levels: Dictionary, key: String) -> bool:
 	return level_of(levels, key) >= int(NODES[key].max)
 
+# V15.72 — l'arbre s'ouvre par sommet : le Corps d'abord, la Volonté au 2e, l'Ingéniosité au 3e.
+static func summits_needed_for(key: String) -> int:
+	return maxi(int(NODES[key].get("summits", 0)), int(BRANCH_SUMMITS.get(str(NODES[key].branch), 0)))
+
 static func lock_reason(levels: Dictionary, key: String) -> String:
 	var requires: Dictionary = NODES[key].requires
 	var missing: Array[String] = []
-	var summits_needed := int(NODES[key].get("summits", 0))
+	var summits_needed := summits_needed_for(key)
 	if summits_reached < summits_needed:
 		missing.append("Sommet n°%d" % summits_needed)
 	for required_key in requires.keys():
@@ -183,6 +193,22 @@ static func obstination_multiplier(levels: Dictionary) -> float:
 			result *= 2.0
 	return result
 
+# V15.72 — paliers aux rangs ronds : la Prière et les Fidèles doublent aussi.
+const RANK_MILESTONES := {"priere": [10, 25, 50], "temoins": [10, 25, 50]}
+
+static func rank_milestone_multiplier(levels: Dictionary, key: String) -> float:
+	var result := 1.0
+	for milestone in RANK_MILESTONES.get(key, []):
+		if level_of(levels, key) >= int(milestone):
+			result *= 2.0
+	return result
+
+static func next_rank_milestone(levels: Dictionary, key: String) -> int:
+	for milestone in RANK_MILESTONES.get(key, []):
+		if level_of(levels, key) < int(milestone):
+			return int(milestone)
+	return 0
+
 static func next_obstination_milestone(levels: Dictionary) -> int:
 	var rank := level_of(levels, "obstination")
 	for milestone in OBSTINATION_MILESTONES:
@@ -195,7 +221,7 @@ static func is_hidden(levels: Dictionary, key: String) -> bool:
 	var requires: Dictionary = NODES[key].requires
 	if level_of(levels, key) > 0:
 		return false
-	if summits_reached < int(NODES[key].get("summits", 0)):
+	if summits_reached < summits_needed_for(key):
 		return true
 	if requires.is_empty():
 		return false
@@ -214,8 +240,8 @@ static func faith_per_meter_multiplier(levels: Dictionary, momentum: float, push
 
 # Foi passive par seconde (Prière muette + Fidèles).
 static func passive_faith_per_second(levels: Dictionary, distance_m: float) -> float:
-	var base := 0.15 * level_of(levels, "priere")
-	base += 0.4 * level_of(levels, "temoins") * (1.0 + distance_m / 10000.0)
+	var base := 0.15 * level_of(levels, "priere") * rank_milestone_multiplier(levels, "priere")
+	base += 0.4 * level_of(levels, "temoins") * (1.0 + distance_m / 10000.0) * rank_milestone_multiplier(levels, "temoins")
 	return base * obstination_multiplier(levels) * procession_faith_multiplier(levels)
 
 # --- Déblocages de fin de partie --------------------------------------
