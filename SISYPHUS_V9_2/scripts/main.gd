@@ -65,6 +65,7 @@ const Furrow = preload("res://scripts/furrow.gd")
 const SaveMigration = preload("res://scripts/save_migration.gd")
 const RevoltCry = preload("res://scripts/revolt_cry.gd")
 const VowSteles = preload("res://scripts/vow_steles.gd")
+const HeroicCharges = preload("res://scripts/heroic_charges.gd")
 const AbsencePanel = preload("res://scripts/absence_panel.gd")
 const HelladeUI = preload("res://scripts/hellade_ui.gd")
 const BoulderMesh = preload("res://scripts/boulder_mesh.gd")
@@ -203,6 +204,10 @@ var conversion_fragments_button: Button
 var upgrade_purchase_mode := "one"
 var purchase_mode_buttons: Dictionary = {}
 var guardian_banner_timer := 0.0
+# V15.74 — consigne des gardiens, grosse et au centre, tant que l'épreuve dure.
+var guardian_prompt_label: Label
+# V15.74 — la poussée héroïque se garde (1 à 3 charges) et se lâche avec E.
+var heroic = HeroicCharges.new()
 var guardian_impact_timer := 0.0
 var guardian_trials_claimed: Array[String] = []
 var pantheon_devotion: Dictionary = {"zeus":0, "athena":0, "hephaestus":0}
@@ -670,8 +675,6 @@ func _heave() -> void:
 	var grade: String = cadence.heave(_cadence_window_bonus())
 	cadence_beat.emit(grade, cadence.streak)
 	cadence_window_announced = false
-	if grade == "perfect" and cadence.streak >= Forge.heroic_streak(tools, tool_variants, PushCadence.MAX_STREAK):
-		_activate_heroic_burst(true)
 	if grade == "early":
 		push_momentum = maxf(0.0, push_momentum - PushCadence.EARLY_MOMENTUM_LOSS)
 	if is_instance_valid(rites):
@@ -1212,6 +1215,14 @@ func _process(delta: float) -> void:
 			performance_refresh_timer = 0.0
 			performance_frame_time_total = 0.0
 			performance_frame_count = 0
+	_update_heroic_charges(delta)
+	if is_instance_valid(guardian_prompt_label):
+		var prompt: String = encounter.prompt_text() if encounter != null and ascent_phase == "climb" else ""
+		guardian_prompt_label.visible = prompt != ""
+		if prompt != "":
+			guardian_prompt_label.text = prompt
+			var urgent: bool = encounter.window_open or prompt.ends_with("!")
+			guardian_prompt_label.modulate = Color("ff9a6a") if urgent else Color("fff0c8")
 	if guardian_banner_timer > 0.0:
 		guardian_banner_timer = maxf(0.0, guardian_banner_timer - delta)
 		if guardian_banner_timer <= 0.0 and is_instance_valid(guardian_banner_label):
@@ -1333,6 +1344,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		active_push = event.pressed
 		if event.pressed and ascent_phase == "summit_wait":
 			_heave()
+	if event is InputEventKey and event.pressed and not event.echo and (event.physical_keycode == KEY_E or event.keycode == KEY_SHIFT):
+		_release_heroic()
 	if event is InputEventKey and event.keycode == KEY_C and not event.echo:
 		bracing = event.pressed and not game_paused
 	if event is InputEventKey and event.pressed and event.keycode == KEY_R:
@@ -2040,6 +2053,20 @@ func _build_ui() -> void:
 	guardian_progress_bar.show_percentage = false
 	guardian_progress_bar.custom_minimum_size = Vector2(310, 8)
 	milestone_box.add_child(guardian_progress_bar)
+	guardian_prompt_label = Label.new()
+	guardian_prompt_label.set_anchors_preset(Control.PRESET_CENTER)
+	guardian_prompt_label.position = Vector2(-460.0, -170.0)
+	guardian_prompt_label.size = Vector2(920.0, 60.0)
+	guardian_prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	guardian_prompt_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	guardian_prompt_label.add_theme_font_size_override("font_size", 34)
+	guardian_prompt_label.add_theme_color_override("font_color", Color("fff0c8"))
+	guardian_prompt_label.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.95))
+	guardian_prompt_label.add_theme_constant_override("shadow_offset_x", 2)
+	guardian_prompt_label.add_theme_constant_override("shadow_offset_y", 2)
+	guardian_prompt_label.visible = false
+	guardian_prompt_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui_root.add_child(guardian_prompt_label)
 	guardian_banner_label = Label.new()
 	guardian_banner_label.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	guardian_banner_label.position = Vector2(0.0, 112.0)
@@ -2151,7 +2178,7 @@ func _build_ui() -> void:
 	ui_root.add_child(hint_panel)
 	controls_hint_panel = hint_panel
 	var hint := Label.new()
-	hint.text = "Z (TENIR) : POUSSER   ·   S : RETENIR   ·   Q/D : DIRIGER   ·   K : COMPÉTENCES   ·   TAB : PROGRESSION   ·   I : REGISTRE   ·   CLIC DROIT : ORBITE   ·   MOLETTE : ZOOM   ·   R : RECENTRER   ·   F3 : FPS   ·   ÉCHAP : PAUSE"
+	hint.text = "Z (TENIR) : POUSSER   ·   S : RETENIR   ·   Q/D : DIRIGER   ·   E : HÉROÏQUE   ·   K : COMPÉTENCES   ·   TAB : PROGRESSION   ·   I : REGISTRE   ·   CLIC DROIT : ORBITE   ·   MOLETTE : ZOOM   ·   R : RECENTRER   ·   F3 : FPS   ·   ÉCHAP : PAUSE"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	hint.add_theme_font_size_override("font_size", 10)
@@ -2372,7 +2399,7 @@ func _build_ui() -> void:
 	tutorial_title.add_theme_font_size_override("font_size", 22)
 	tutorial_box.add_child(tutorial_title)
 	var tutorial_copy := Label.new()
-	tutorial_copy.text = "TROIS VERBES\n\nPOUSSER — tiens Z (ou ↑, Espace, clic) : Sisyphe pousse, pas après pas. Plus tu tiens, plus la série monte ; à ×10, la POUSSÉE HÉROÏQUE part d’elle-même et traverse les éboulis. S (ou ↓) retient le rocher et te laisse souffler.\n\nDIRIGER — Q/D (ou ←/→). Évite les ÉBOULIS, prends les OFFRANDES. Suis l’ornière de tes montées : sous ton record, elle porte le rocher.\n\nRÉPONDRE — au sommet, les dieux font choir le rocher : tout est à refaire. Frappe Z ou ESPACE à chaque rebond : c’est le CRI DE RÉVOLTE. En redescendant, traverse une STÈLE pour prononcer un vœu (le centre : aucun vœu).\n\nLe reste se dévoile en jouant : la FOI paie l’arbre et la Forge (K), la RÉVOLTE brise les Fatalités des dieux, le Registre (I) garde tout, jusqu’aux Chants de Corinthe.\n\nCaméra : clic droit + glisser, molette, R pour recentrer. F3 : FPS · Échap : pause."
+	tutorial_copy.text = "TROIS VERBES\n\nPOUSSER — tiens Z (ou ↑, Espace, clic) : Sisyphe pousse, pas après pas. Plus tu tiens, plus la série monte ; à ×10, tu gagnes une POUSSÉE HÉROÏQUE : lâche-la avec E quand tu veux, elle traverse les éboulis. S (ou ↓) retient le rocher et te laisse souffler.\n\nDIRIGER — Q/D (ou ←/→). Évite les ÉBOULIS, prends les OFFRANDES. Suis l’ornière de tes montées : sous ton record, elle porte le rocher.\n\nRÉPONDRE — au sommet, les dieux font choir le rocher : tout est à refaire. Frappe Z ou ESPACE à chaque rebond : c’est le CRI DE RÉVOLTE. En redescendant, traverse une STÈLE pour prononcer un vœu (le centre : aucun vœu).\n\nLe reste se dévoile en jouant : la FOI paie l’arbre et la Forge (K), la RÉVOLTE brise les Fatalités des dieux, le Registre (I) garde tout, jusqu’aux Chants de Corinthe.\n\nCaméra : clic droit + glisser, molette, R pour recentrer. F3 : FPS · Échap : pause."
 	tutorial_copy.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tutorial_copy.custom_minimum_size = Vector2(680, 0)
 	tutorial_box.add_child(tutorial_copy)
@@ -4014,6 +4041,28 @@ func _guardian_trial_status() -> Dictionary:
 
 # V15.36 : la poussée héroïque n'a plus de touche ; atteindre la série ×10 la déclenche
 # (gratuitement). L'appel direct (joueur simulé) garde l'ancien coût d'endurance.
+func _heroic_charge_seconds() -> float:
+	return HeroicCharges.CHARGE_SECONDS * Progression.heroic_cooldown_multiplier(upgrade_levels) * Forge.heroic_cooldown_multiplier(tools, tool_variants)
+
+func _update_heroic_charges(delta: float) -> void:
+	heroic.set_max(HeroicCharges.max_for(Progression.level_of(upgrade_levels, "rage")))
+	if ascent_phase != "climb":
+		return
+	var streak_ok: bool = cadence.streak >= Forge.heroic_streak(tools, tool_variants, PushCadence.MAX_STREAK) and heroic_burst_timer <= 0.0
+	if heroic.update(delta, streak_ok, _heroic_charge_seconds()):
+		_show_banner("SÉRIE ×%d — POUSSÉE HÉROÏQUE PRÊTE (%d) : E pour la lâcher" % [cadence.streak, heroic.charges], 2.2)
+
+# Touche E : lâche une charge (refusée sans charge, pendant une héroïque ou hors de la montée).
+func _release_heroic() -> bool:
+	if ascent_phase != "climb" or game_paused or exhausted or heroic_burst_timer > 0.0 or heroic.charges <= 0:
+		return false
+	if is_instance_valid(event_panel) and event_panel.visible:
+		return false
+	heroic.release()
+	heroic_burst_cooldown = 0.0
+	_activate_heroic_burst(true)
+	return heroic_burst_timer > 0.0
+
 func _activate_heroic_burst(from_streak: bool = false) -> void:
 	if ascent_phase != "climb":
 		return
@@ -4024,7 +4073,7 @@ func _activate_heroic_burst(from_streak: bool = false) -> void:
 	if not from_streak:
 		stamina -= 25.0
 	else:
-		_show_banner("SÉRIE ×10 — POUSSÉE HÉROÏQUE : le rocher traverse les éboulis", 1.8)
+		_show_banner("POUSSÉE HÉROÏQUE : le rocher traverse les éboulis", 1.8)
 	heroic_burst_timer = 5.0 * Progression.heroic_duration_multiplier(upgrade_levels)
 	heroic_burst_timer += Forge.heroic_extra_seconds(tools, tool_variants)
 	# V15.63 : la recharge commence à la fin de la poussée (avant, avec Rage, elles partaient en rafale).
@@ -4678,7 +4727,7 @@ func _choose_event(event_id: int, choice_index: int) -> void:
 	_save_game()
 
 func _save_game() -> void:
-	var data := {"divine_pact": divine_pact, "ascension_count": ascension_count, "ascension_legacy": ascension_legacy, "ascension_records": ascension_records, "divine_relics": divine_relics, "divine_trials_claimed": divine_trials_claimed, "mountain_trials_claimed": mountain_trials_claimed, "guardian_trials_claimed": guardian_trials_claimed, "guardian_trial_baselines": guardian_trial_baselines, "upgrade_purchase_mode": upgrade_purchase_mode, "pantheon_devotion": pantheon_devotion, "apotheosis_claimed": apotheosis_claimed, "lifetime_knowledge_generated": lifetime_knowledge_generated, "lifetime_active_push_seconds": lifetime_active_push_seconds, "lifetime_stamina_recovered": lifetime_stamina_recovered, "lifetime_high_momentum_seconds": lifetime_high_momentum_seconds, "tutorial_seen": tutorial_seen, "shadows_enabled": shadows_enabled, "fullscreen_enabled": fullscreen_enabled, "audio_volume_step": audio_volume_step, "quality_preset": quality_preset, "fps_cap": fps_cap, "heroic_burst_cooldown": heroic_burst_cooldown, "specialization": specialization, "specialization_mastery": specialization_mastery, "automation_doctrine": automation_doctrine, "distance_m": distance_m, "summit_count": summit_count, "climb_position_m": climb_position_m(), "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "divine_favor_spent": divine_favor_spent, "divine_blessings": divine_blessings, "stone_fragments": stone_fragments, "stamina": stamina, "push_momentum": push_momentum, "upgrade_levels": upgrade_levels, "tools": tools, "tool_variants": tool_variants, "amulet": amulet, "fate_ranks": fate_ranks, "constructions": construction_state, "revolt": revolt, "revolt_spent": revolt_spent, "gods_bored": gods_bored, "own_fall": own_fall, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "milestones_claimed": milestone_claimed, "chronicle_entries": chronicle_entries, "saved_at": int(Time.get_unix_time_from_system())}
+	var data := {"divine_pact": divine_pact, "ascension_count": ascension_count, "ascension_legacy": ascension_legacy, "ascension_records": ascension_records, "divine_relics": divine_relics, "divine_trials_claimed": divine_trials_claimed, "mountain_trials_claimed": mountain_trials_claimed, "guardian_trials_claimed": guardian_trials_claimed, "guardian_trial_baselines": guardian_trial_baselines, "upgrade_purchase_mode": upgrade_purchase_mode, "pantheon_devotion": pantheon_devotion, "apotheosis_claimed": apotheosis_claimed, "lifetime_knowledge_generated": lifetime_knowledge_generated, "lifetime_active_push_seconds": lifetime_active_push_seconds, "lifetime_stamina_recovered": lifetime_stamina_recovered, "lifetime_high_momentum_seconds": lifetime_high_momentum_seconds, "tutorial_seen": tutorial_seen, "shadows_enabled": shadows_enabled, "fullscreen_enabled": fullscreen_enabled, "audio_volume_step": audio_volume_step, "quality_preset": quality_preset, "fps_cap": fps_cap, "heroic_burst_cooldown": heroic_burst_cooldown, "specialization": specialization, "specialization_mastery": specialization_mastery, "automation_doctrine": automation_doctrine, "distance_m": distance_m, "summit_count": summit_count, "climb_position_m": climb_position_m(), "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "divine_favor_spent": divine_favor_spent, "divine_blessings": divine_blessings, "stone_fragments": stone_fragments, "stamina": stamina, "push_momentum": push_momentum, "upgrade_levels": upgrade_levels, "tools": tools, "tool_variants": tool_variants, "amulet": amulet, "fate_ranks": fate_ranks, "constructions": construction_state, "revolt": revolt, "revolt_spent": revolt_spent, "gods_bored": gods_bored, "own_fall": own_fall, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "milestones_claimed": milestone_claimed, "chronicle_entries": chronicle_entries, "heroic_charges": heroic.to_save(), "saved_at": int(Time.get_unix_time_from_system())}
 	if is_instance_valid(rites):
 		data["rites"] = rites.to_save()
 	if is_instance_valid(hazards):
@@ -4830,6 +4879,8 @@ func _load_game() -> void:
 	for key in upgrade_levels.keys():
 		upgrade_levels[key] = clampi(int(saved_levels.get(key, 0)), 0, int(Progression.NODES[key].max) if Progression.NODES.has(key) else 1000)
 	stamina = clampf(stamina, 0.0, _max_stamina())
+	heroic.set_max(HeroicCharges.max_for(Progression.level_of(upgrade_levels, "rage")))
+	heroic.load_from(parsed.get("heroic_charges", 0))
 	var saved_tools: Dictionary = parsed.get("tools", {})
 	for slot in tools.keys():
 		tools[slot] = clampi(int(saved_tools.get(slot, 0)), 0, Forge.MAX_TIER)

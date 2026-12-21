@@ -1,3 +1,10 @@
+# V15.75 — La poussée héroïque se garde, les gardiens se lisent
+- Revue de partie sur le PC (21/12) : tenir Z donnait 526 pas parfaits sur 555, et un joueur scripté est resté 1 min 40 bloqué devant Athéna, la consigne n'étant lisible que dans le panneau de droite.
+- **Poussée héroïque à la demande** (scripts/heroic_charges.gd) : la série ×10 ne la déclenche plus ; elle remplit une charge. On en garde 1, 2 au rang 3 de Rage, 3 au rang 6, et on la lâche avec **E** (ou Maj) : devant un raidillon, un éboulis, un gardien. Une charge de plus toutes les 35 s tenues à série pleine (Rage et Levier raccourcissent ce temps). Charges affichées dans le panneau ; clé de sauvegarde optionnelle "heroic_charges".
+- **Gardiens lisibles** : une grosse consigne au centre de l'écran pendant toute l'épreuve (« LANCE LEVÉE — LÂCHE Z, RETIENS (S) ! », orange quand il faut agir). Après 3 coups de lance, Athéna aide : la lance se lève plus tôt et lâcher Z suffit à parer.
+- Aide des touches et tutoriel mis à jour (E : HÉROÏQUE). Joueur simulé : il lâche ses charges sur les raidillons et face aux gardiens ; 4 gardiens passés, Ennui des dieux à 56 min (65 min en V15.72, l'héroïque placée au bon moment pousse plus loin).
+- Test `tests/heroic_guardians_test.gd` en CI.
+
 # V15.74 — Un vrai Sisyphe : corps humain continu, visage, barbe, et le corps qui parle (DA)
 Demande de mARIUS (21/12) : « retravaille bien le personnage ». Le mannequin articulé de la V15.65 (membres séparés, rotules visibles, tête en œuf) est remplacé.
 - **Corps** : « Superhero_Male » des Universal Base Characters de Quaternius (CC0, `assets/characters/ubc`) : un seul corps continu, musclé, texturé (relief, rugosité), avec visage, yeux, sourcils, cheveux « SimpleParted » et barbe du kit. Peau passée de l'orange du kit à un bronze hâlé moins saturé (`T_Sisyphus_Skin.png`), diffusion sous la peau en Forward+, liseré doré. Textures réduites en 1024 px.

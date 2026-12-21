@@ -67,8 +67,9 @@ func _process(delta: float) -> bool:
 			if str(game.encounter.key) != last_encounter:
 				last_encounter = str(game.encounter.key)
 				print("ENCOUNTER %s at t=%d" % [last_encounter, t])
-		if kind == "raidillon" and mode == "push" and game.heroic_burst_cooldown <= 0.0 and game.stamina > 30.0:
-			game._activate_heroic_burst()
+		# V15.74 : l'héroïque se garde ; le joueur simulé la lâche sur un raidillon ou face à un gardien.
+		if mode == "push" and (kind == "raidillon" or game.encounter != null) and game.heroic.charges > 0:
+			game._release_heroic()
 		var pos: float = game.climb_position_m()
 		if pos > best_pos + 1.0:
 			best_pos = pos; best_pos_t = t

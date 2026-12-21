@@ -319,6 +319,16 @@ jobs:
             exit 1
           fi
           grep -q "ABSENCE_TEST_OK" /tmp/sisyphus-absence.log
+      - name: Héroïque à la demande et gardiens lisibles
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/heroic_guardians_test.gd 2>&1 | tee /tmp/sisyphus-heroic.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-heroic.log; then
+            echo "::error::Le test héroïque/gardiens contient des erreurs."
+            exit 1
+          fi
+          grep -q "HEROIC_GUARDIANS_TEST_OK" /tmp/sisyphus-heroic.log
       - name: Sound design (ambiance, musique, métronome)
         shell: bash
         run: |

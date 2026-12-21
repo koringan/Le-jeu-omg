@@ -26,6 +26,9 @@ var window_open := false
 var window_braced := false
 var window_struck := false
 var successes := 0
+# Échecs subis pendant l'épreuve : après ASSIST_AFTER, l'épreuve aide le joueur.
+var strikes := 0
+const ASSIST_AFTER := 3
 
 static func gate_of(guardian_key: String) -> float:
 	return float(SPECS[guardian_key].gate)
@@ -44,6 +47,7 @@ func start(guardian_key: String) -> void:
 	timer = 0.0
 	idle_time = 0.0
 	successes = 0
+	strikes = 0
 	window_open = false
 	window_braced = false
 	window_struck = false
@@ -78,21 +82,23 @@ func update(delta: float, pushing: bool, bracing: bool, momentum: float) -> Dict
 				signal_text = "CERBÈRE A MORDU"
 		"athena":
 			# La lance se lève à 3,0 s (avertissement) et frappe qui pousse à partir de 3,6 s.
+			# Aide (V15.7x) : après 3 coups de lance, elle se lève plus tôt et il suffit de lâcher Z.
 			var phase := fmod(timer, 5.0)
-			var raised := phase >= 3.0
+			var raised := phase >= (2.4 if assisted() else 3.0)
 			var striking := phase >= 3.6
 			if raised and not window_open:
 				window_open = true
 				window_braced = false
 				window_struck = false
-				signal_text = "LA LANCE SE LÈVE — RETIENS (S) !"
+				signal_text = "LA LANCE SE LÈVE — LÂCHE Z !" if assisted() else "LA LANCE SE LÈVE — LÂCHE Z, RETIENS (S) !"
 			if window_open and raised:
 				if striking and pushing and not window_struck:
 					window_struck = true
+					strikes += 1
 					setback = 20.0
 					gauge -= 25.0
 					signal_text = "LA LANCE A FRAPPÉ"
-				elif bracing and not pushing:
+				elif not pushing and (bracing or assisted()):
 					window_braced = true
 			if window_open and not raised:
 				window_open = false
@@ -122,6 +128,21 @@ func stamina_multiplier() -> float:
 		"atlas": return 1.5
 		"hades": return 1.4
 	return 1.0
+
+func assisted() -> bool:
+	return strikes >= ASSIST_AFTER
+
+# Consigne courte et grosse, au centre de l'écran (V15.7x) : ce qu'il faut faire maintenant.
+func prompt_text() -> String:
+	match key:
+		"atlas": return "ATLAS POUSSE — TIENS Z, RETIENS (S) POUR SOUFFLER"
+		"cerberus": return "CERBÈRE — GARDE L'ÉLAN : NE LÂCHE PAS Z" if idle_time < 2.0 else "CERBÈRE VA MORDRE — REPRENDS Z !"
+		"athena":
+			if window_open:
+				return "LANCE LEVÉE — LÂCHE Z !" if assisted() else "LANCE LEVÉE — LÂCHE Z, RETIENS (S) !"
+			return "SENTINELLE D'ATHÉNA — POUSSE, ET LÂCHE QUAND LA LANCE SE LÈVE"
+		"hades": return "LES OMBRES TIRENT — NE T'ARRÊTE PAS"
+	return ""
 
 func status_text() -> String:
 	var spec: Dictionary = SPECS[key]

@@ -344,6 +344,9 @@ func stats_text() -> String:
 		var rate := maxf(measured_faith_rate(), _passive_faith())
 		var rate_text := Progression.format_amount(rate) if rate >= 10000.0 else "%.1f" % rate
 		lines.append("FOI : %s   +%s/s" % [faith_text, rate_text])
+	var heroic = game.get("heroic")
+	if heroic != null and heroic.hud_text() != "":
+		lines.append(heroic.hud_text())
 	if is_revealed("knowledge") and float(game.knowledge) > 0.01:
 		lines.append("Savoir : %.1f (+%.2f/s)" % [game.knowledge, game.passive_knowledge])
 	if is_revealed("fragments"):
