@@ -1,3 +1,10 @@
+# V15.67 — Perf des zones hautes : moins d'appels de dessin pendant la chute (DA)
+- Mesure en partie réelle (17/12) : zones 3 à 5 à 76-95 FPS, creux à 19-36 pendant la chute ; zones 0 à 2 vers 115.
+- Mesuré ici en rendu logiciel (lavapipe, 640×360, chute depuis 2 600 m) : 887 appels de dessin et 2 067 objets au départ de la chute, dont 500 appels pour les seules ruines du décor (ombres comprises). Après ce lot : 703 appels et 1 742 objets. Aucune mesure de FPS ici : à refaire sur le PC.
+- Ruines du décor (stage_set.gd) : les petites pièces (moins de 1,3 m : tambours, blocs, pierres, braseros) ne portent plus d'ombre et ne se dessinent plus au-delà de 70 m ; les moyennes (moins de 3,2 m) au-delà de 120 m ; colonnes, temples, arbres et flammes ne changent pas.
+- Rochers et falaises scannés : un MultiMesh dessine toutes ses instances au même niveau de détail ; les tronçons de 400 m sont coupés en lots de 100 m (MountainZone._emit_rock_bins), pour que portée de visibilité, cadrage et niveaux de détail agissent lot par lot.
+- Aucun changement de règle ni de sauvegarde. `tests/mountain_look_test.gd` vérifie aussi les lots de 100 m et les petites pièces sans ombre ni dessin au loin.
+
 # V15.66 — Vraies falaises, beaucoup moins de brume, sillon lisible (DA)
 - Retours de mARIUS en partie réelle (17/12) : « pas de falaises », « trop de brume », « creux sombre sous le rocher », « sillon invisible ».
 - Falaises : les deux ressauts du versant (x ≈ 10 m et x ≈ 24 m, 10 à 12 m de haut) sont couverts d'une paroi continue de grandes faces rocheuses scannées qui se chevauchent (10 à 18 m de haut, une tous les 11 à 19 m) ; au-dessus, des aiguilles calcaires de 15 à 25 m (MountainZone.cliff_transforms, MultiMesh par tronçon ; aiguilles sans ombre portée).

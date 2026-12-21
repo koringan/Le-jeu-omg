@@ -1063,23 +1063,7 @@ func _rebuild_slope_rocks() -> void:
 				transforms[boulder_models[member % 2]].append(Transform3D(e_basis, Vector3(ex, e_y - 0.3 * e_scale, ez)))
 			edge_z -= rng.randf_range(2.5, 6.0)
 		_add_cliff_chunk(chunk, chunk_start, chunk_length)
-		for model in transforms.keys():
-			var list: Array = transforms[model]
-			if list.is_empty():
-				continue
-			var multimesh := MultiMesh.new()
-			multimesh.transform_format = MultiMesh.TRANSFORM_3D
-			multimesh.mesh = _scanned_rock_mesh(model)
-			multimesh.instance_count = list.size()
-			for i in range(list.size()):
-				multimesh.set_instance_transform(i, list[i])
-			var rocks := MultiMeshInstance3D.new()
-			rocks.name = "ScannedRocks_%s_%02d" % [model, chunk]
-			rocks.multimesh = multimesh
-			rocks.material_override = _scanned_rock_material(model)
-			rocks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-			rocks.visibility_range_end = 230.0
-			slope_rock_root.add_child(rocks)
+		_emit_rock_bins(transforms, "ScannedRocks", chunk, chunk_start, 230.0, true)
 
 # V15.66 — Vraies falaises (retour de mARIUS : « pas de falaises ») : les deux
 # ressauts du versant (x ≈ 10 m et x ≈ 24 m, 10 à 12 m de haut) sont couverts
@@ -1091,12 +1075,27 @@ const CLIFF_FACE_MODELS := ["rock_face_01", "rock_face_02"]
 
 func _add_cliff_chunk(chunk: int, chunk_start: float, chunk_length: float) -> void:
 	var placed := cliff_transforms(chunk, chunk_start, chunk_length)
-	for group in [[placed.walls, "CliffWall", 420.0, true], [placed.spires, "Spires", 1100.0, false]]:
-		var lists: Dictionary = group[0]
-		for model in lists.keys():
-			var list: Array = lists[model]
-			if list.is_empty():
-				continue
+	_emit_rock_bins(placed.walls, "CliffWall", chunk, chunk_start, 420.0, true)
+	_emit_rock_bins(placed.spires, "Spires", chunk, chunk_start, 1100.0, false)
+
+# V15.67 (perf des zones hautes) : un MultiMesh dessine toutes ses instances et
+# choisit un seul niveau de détail pour tout le lot. Les tronçons de 400 m sont
+# coupés en lots de 100 m : la portée de visibilité, le cadrage et les niveaux de
+# détail des rochers scannés (générés à l'import) agissent enfin lot par lot ;
+# pendant la chute, la caméra qui plonge vers la vallée ne dessine plus 400 m de
+# rochers en pleine définition.
+const ROCK_BIN_M := 100.0
+
+func _emit_rock_bins(lists: Dictionary, prefix: String, chunk: int, chunk_start: float, visible_range: float, shadows: bool) -> void:
+	for model in lists.keys():
+		var bins := {}
+		for xf in lists[model]:
+			var b := int(floor((chunk_start - (xf as Transform3D).origin.z) / ROCK_BIN_M))
+			if not bins.has(b):
+				bins[b] = []
+			bins[b].append(xf)
+		for b in bins.keys():
+			var list: Array = bins[b]
 			var multimesh := MultiMesh.new()
 			multimesh.transform_format = MultiMesh.TRANSFORM_3D
 			multimesh.mesh = _scanned_rock_mesh(model)
@@ -1104,11 +1103,11 @@ func _add_cliff_chunk(chunk: int, chunk_start: float, chunk_length: float) -> vo
 			for i in range(list.size()):
 				multimesh.set_instance_transform(i, list[i])
 			var rocks := MultiMeshInstance3D.new()
-			rocks.name = "%s_%s_%02d" % [group[1], model, chunk]
+			rocks.name = "%s_%s_%02d_%d" % [prefix, model, chunk, b]
 			rocks.multimesh = multimesh
 			rocks.material_override = _scanned_rock_material(model)
-			rocks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if group[3] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			rocks.visibility_range_end = group[2]
+			rocks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			rocks.visibility_range_end = visible_range
 			slope_rock_root.add_child(rocks)
 
 ## Positions des parois et des aiguilles d'un tronçon (séparé pour les tests).

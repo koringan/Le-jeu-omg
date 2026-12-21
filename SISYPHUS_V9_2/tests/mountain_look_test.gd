@@ -25,6 +25,7 @@ func _process(_delta: float) -> bool:
 	if frames == 30:
 		_check_cliffs()
 		_check_air()
+		_check_perf()
 		_restore_player_saves()
 		if failures.is_empty():
 			print("MOUNTAIN_LOOK_TEST_OK")
@@ -77,6 +78,32 @@ func _check_air() -> void:
 	for i in TimeOfDay.KEYS.size():
 		var state: Dictionary = TimeOfDay.KEYS[i]
 		_expect(float(state.fog_density) * TimeOfDay.HAZE_SCALE < 0.001, "zone %d : brume sous 0,001" % i)
+
+# V15.67 (perf des zones hautes) : rochers en lots de 100 m, petites ruines sans
+# ombre ni dessin au-delà de 70 m.
+func _check_perf() -> void:
+	var lots := 0
+	for node in game.zone.slope_rock_root.get_children():
+		if node is MultiMeshInstance3D:
+			lots += 1
+			var parts := String(node.name).split("_")
+			_expect(parts.size() >= 3 and parts[parts.size() - 1].is_valid_int() and parts[parts.size() - 2].is_valid_int(), "lot de rochers sans découpe de 100 m : %s" % node.name)
+	_expect(lots > 200, "les rochers sont découpés en lots (%d)" % lots)
+	var small := 0
+	var stage: Node = game.zone.get("stage_root")
+	_expect(stage != null, "décor de ruines présent")
+	if stage == null:
+		return
+	for node in stage.find_children("*", "MeshInstance3D", true, false):
+		var m: MeshInstance3D = node
+		if m.mesh == null or m.name == "FlameCard":
+			continue
+		var extent := m.mesh.get_aabb().size * m.scale.abs()
+		if maxf(extent.x, maxf(extent.y, extent.z)) < 1.2:
+			small += 1
+			_expect(m.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "petite pièce sans ombre (%s dans %s, %s)" % [m.name, m.get_parent().name, m.mesh.resource_name if m.mesh.resource_name != "" else str(m.mesh.get_aabb().size)])
+			_expect(m.visibility_range_end > 0.0 and m.visibility_range_end <= 90.0, "petite pièce non dessinée au loin (%s)" % m.name)
+	_expect(small > 30, "des petites pièces de ruines sont vérifiées (%d)" % small)
 
 func _expect(condition: bool, message: String) -> void:
 	if not condition:

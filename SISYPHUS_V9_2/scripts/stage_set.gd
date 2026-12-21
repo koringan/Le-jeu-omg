@@ -54,6 +54,11 @@ func rebuild() -> void:
 				"edge_right": _build_edge_right(piece, i)
 				"stair_shrine": _build_stair_shrine(piece, i)
 				"valley_temple": _build_valley_temple(piece, i)
+			# Pièces posées par d'autres aides (braseros, lampes) : même tri par taille ;
+			# les flammes restent visibles de loin.
+			for node in piece.find_children("*", "MeshInstance3D", true, false):
+				if node.name != "FlameCard" and (node as MeshInstance3D).visibility_range_end == 0.0:
+					_cull_by_size(node)
 			nodes.append(piece)
 		pools[kind] = {"nodes": nodes, "slots": []}
 		for i in range(nodes.size()):
@@ -131,11 +136,32 @@ func _mesh(parent: Node3D, mesh: Mesh, pos: Vector3, rot: Vector3, material: Mat
 	if settle:
 		instance.set_meta("ground", ground)
 	parent.add_child(instance)
+	_cull_by_size(instance)
 	return instance
+
+# V15.67 (perf des zones hautes) : mesuré au sommet de 2 600 m pendant la chute,
+# les ruines du décor coûtaient 500 appels de dessin sur 890 (ombres comprises).
+# Les petites pièces (tambours, blocs, pierres) ne se dessinent plus au loin et ne
+# portent plus d'ombre ; les grandes (colonnes, temples, arbres) restent.
+const SMALL_PIECE := 1.3
+const MEDIUM_PIECE := 3.2
+
+static func _cull_by_size(instance: GeometryInstance3D) -> void:
+	var mesh_size := 0.0
+	if instance is MeshInstance3D and (instance as MeshInstance3D).mesh != null:
+		var extent := (instance as MeshInstance3D).mesh.get_aabb().size * instance.scale.abs()
+		mesh_size = maxf(extent.x, maxf(extent.y, extent.z))
+	instance.visibility_range_end_margin = 8.0
+	if mesh_size < SMALL_PIECE:
+		instance.visibility_range_end = 70.0
+		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	elif mesh_size < MEDIUM_PIECE:
+		instance.visibility_range_end = 120.0
 
 func _rock(parent: Node3D, model: String, pos: Vector3, scale: float, yaw: float, sink: float = 0.18) -> void:
 	var instance := _mesh(parent, zone._scanned_rock_mesh(model), pos, Vector3(0.0, yaw, 0.0), zone._scanned_rock_material(model), -sink * scale)
 	instance.scale = Vector3(scale, scale * 0.85, scale)
+	_cull_by_size(instance)
 
 func _shrub(parent: Node3D, pos: Vector3, scale: float = 1.0) -> void:
 	var key := "stage_shrub"
@@ -150,6 +176,8 @@ func _shrub(parent: Node3D, pos: Vector3, scale: float = 1.0) -> void:
 	shrub.scale = Vector3.ONE * scale
 	shrub.set_meta("ground", -0.05)
 	shrub.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shrub.visibility_range_end = 90.0
+	shrub.visibility_range_end_margin = 8.0
 	parent.add_child(shrub)
 
 func _tree(parent: Node3D, pos: Vector3, scale: float, cypress: bool) -> void:
