@@ -14,6 +14,7 @@ extends Node
 
 const Progression = preload("res://scripts/progression.gd")
 const Fates = preload("res://scripts/fates.gd")
+const StaminaPose = preload("res://scripts/stamina_pose.gd")
 
 const FLOAT_INTERVAL := 0.3
 const FLOAT_LIFETIME := 0.9 # DA : petits, en or, partis en moins d'une seconde
@@ -229,6 +230,7 @@ func _process(delta: float) -> void:
 			_spawn_float(_float_accumulator)
 		_float_accumulator = 0.0
 	_update_floats(delta)
+	_fade_stamina_bar(delta)
 	if _banner_timer > 0.0:
 		_banner_timer -= delta
 		_banner_label.modulate.a = clampf(_banner_timer / 0.8, 0.0, 1.0)
@@ -248,6 +250,16 @@ func _process(delta: float) -> void:
 		_objective_label.visible = _objective_label.text != ""
 		if _registre_panel.visible:
 			_registre_text.text = registre_text()
+
+# Le corps parle : la barre d'endurance s'efface tant que Sisyphe est frais
+# (c'est son corps qui montre la fatigue) et revient dès qu'il faiblit.
+func _fade_stamina_bar(delta: float) -> void:
+	var bar = game.get("stamina_bar")
+	if bar == null or not is_instance_valid(bar):
+		return
+	var target := StaminaPose.bar_alpha(float(game.stamina), float(game._max_stamina()), bool(game.exhausted))
+	var speed := 6.0 if target > bar.modulate.a else 1.5
+	bar.modulate.a = move_toward(bar.modulate.a, target, delta * speed)
 
 func _init_baseline() -> void:
 	_baseline_ready = true

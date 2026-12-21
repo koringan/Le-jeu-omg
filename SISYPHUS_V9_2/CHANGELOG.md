@@ -1,3 +1,10 @@
+# V15.73 — Le corps parle : la fatigue se lit sur Sisyphe
+Idée du fil « Une idée », validée par le superviseur (demande de mARIUS : améliorer le personnage, moins d'interface).
+- Nouveau `scripts/stamina_pose.gd` (fonctions pures) : l'endurance donne une pose cible. Frais (≥ 60 %) : pose de poussée ordinaire. Fatigué : buste penché (jusqu'à +0,22 rad à 30 %), foulée raccourcie (×0,72), genoux un peu pliés, souffle audible. Épuisé : arc-bouté (+0,38 rad), foulée ×0,45, genoux pliés (+0,42 rad), souffle rapide. Les transitions sont continues.
+- La barre d'endurance s'estompe (opacité 0,18) tant que Sisyphe est au-dessus de 70 % d'endurance, et revient en entier sous 60 % ou pendant l'épuisement (`hud_reveal.gd`).
+- Le branchement de la pose dans le corps animé (`sisyphus_rig.gd`) et la boucle de souffle viennent ensuite, par les fils graphismes et son. Ce lot ne change ni main.gd, ni règle, ni sauvegarde.
+- Nouveau test `tests/stamina_pose_test.gd` en CI.
+
 # V15.72 — Un vrai incrémental : des achats qui se méritent, un arbre qui s'ouvre
 - Demande de mARIUS (21/12) : « une vraie incrémental ». Constat au joueur simulé (V15.71) : pendant 25 min, chaque achat se payait en quelques secondes (revenu ×13 000 en 7 min), et l'Ennui des dieux tombait à 43 min.
 - **Frein à l'inflation** : les nœuds payés en Foi coûtent ×3 (Progression.FOI_COST_SCALE), l'Obstination croît en ×1,17 par rang (au lieu de ×1,14). Fin de partie : le prochain achat vaut ~1 min de revenu du joueur simulé. Les rangs déjà achetés sont gardés tels quels.

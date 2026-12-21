@@ -190,6 +190,15 @@ jobs:
             exit 1
           fi
           grep -q "DEVERS_TEST_OK" /tmp/sisyphus-devers.log
+      - name: Stamina pose (the body shows fatigue)
+        shell: bash
+        run: |
+          godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/stamina_pose_test.gd 2>&1 | tee /tmp/sisyphus-stamina-pose.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-stamina-pose.log; then
+            echo "::error::Le test de la pose de fatigue contient des erreurs."
+            exit 1
+          fi
+          grep -q "STAMINA_POSE_TEST_OK" /tmp/sisyphus-stamina-pose.log
       - name: Ascent rites (omens, vows, feats)
         shell: bash
         run: |
