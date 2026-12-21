@@ -1,0 +1,155 @@
+extends SceneTree
+
+# Test headless du Dévers (idée n°8) : pas de dérive sur les replats ni avant le
+# premier sommet, dérive vers l'aval du tronçon ensuite, sillon qui l'annule,
+# dérapage au bord plafonné à 3 m et sans perte du record.
+# Lancement : godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/devers_test.gd
+
+const SAVE_PATH := "user://sisyphus_save.json"
+const SAVE_FILES := [SAVE_PATH, SAVE_PATH + ".bak", SAVE_PATH + ".tmp"]
+const SlopeDevers = preload("res://scripts/slope_devers.gd")
+const SlopeProfile = preload("res://scripts/slope_profile.gd")
+
+var failures: Array[String] = []
+var game
+var step := 0
+var timer := 0.0
+var stashed := {}
+var start_x := 0.0
+var side := 0.0
+var record := 0.0
+
+# 60 m = début de la première pente (sous le 1er sommet) ; on se place 10 m plus haut.
+const PENTE_M := 70.0
+const REPLAT_M := 20.0
+
+func _process(delta: float) -> bool:
+	match step:
+		0:
+			_stash_player_saves()
+			_check_logic()
+			game = load("res://scenes/main.tscn").instantiate()
+			root.add_child(game)
+			game.tutorial_panel.visible = false
+			game.cadence_autoplay = false
+			game.summit_count = 0
+			_place(PENTE_M, 0.0)
+			step = 1
+		1:
+			# Avant le premier sommet : aucune dérive.
+			if _hold(delta, 2.0):
+				_expect(absf(game.boulder.global_position.x) < 0.02, "avant le 1er sommet, le rocher ne doit pas dériver (x=%.2f)" % game.boulder.global_position.x)
+				game.summit_count = 6
+				_place(REPLAT_M, 0.0)
+				step = 2
+		2:
+			# Replat : aucune dérive, même après plusieurs sommets.
+			if _hold(delta, 2.0):
+				_expect(absf(game.boulder.global_position.x) < 0.02, "sur un replat, le rocher ne doit pas dériver (x=%.2f)" % game.boulder.global_position.x)
+				_place(PENTE_M, 0.0)
+				side = SlopeDevers.side_of(float(SlopeProfile.segment_at(PENTE_M).start))
+				step = 3
+		3:
+			# Pente : le rocher glisse vers l'aval du tronçon.
+			if _hold(delta, 3.0):
+				var dx: float = game.boulder.global_position.x
+				_expect(dx * side > 0.25, "sur une pente, le rocher doit dériver du côté du dévers (dx=%.2f, côté %.0f)" % [dx, side])
+				_expect(absf(dx) < 2.0, "la dérive doit rester douce : petites corrections (dx=%.2f)" % dx)
+				_place(PENTE_M, side * (game.hazards.LANE_MAX - 0.05))
+				record = game.distance_m
+				game.bracing = false
+				step = 4
+		4:
+			# Au bord : dérapage, recul plafonné, record intact.
+			timer += delta
+			_keep_climbing()
+			game.bracing = false
+			if game.hazards.slips_this_climb >= 1 or timer > 3.0:
+				_expect(game.hazards.slips_this_climb == 1, "le rocher laissé au bord doit déraper une fois (%d)" % game.hazards.slips_this_climb)
+				_expect(absf(game.boulder.global_position.x) < game.hazards.LANE_MAX - 0.4, "après le dérapage, Sisyphe recale le rocher vers l'intérieur")
+				timer = 0.0
+				step = 5
+		5:
+			timer += delta
+			_keep_climbing()
+			game.bracing = false
+			if timer >= 1.5:
+				_expect(game.distance_m >= record, "un dérapage ne doit jamais faire perdre le record")
+				_expect(game.climb_position_m() > PENTE_M - SlopeDevers.SLIP_MAX_M - 1.5, "le recul d'un dérapage reste de quelques mètres (%.1f m)" % game.climb_position_m())
+				step = 9
+		9:
+			if is_instance_valid(game):
+				game.queue_free()
+			_restore_player_saves()
+			if failures.is_empty():
+				print("DEVERS_TEST_OK")
+				quit(0)
+			else:
+				for failure in failures:
+					printerr("DEVERS_TEST_FAIL: " + failure)
+				quit(1)
+			step = 10
+	return false
+
+func _keep_climbing() -> void:
+	if game.event_panel.visible:
+		game.event_panel.visible = false
+	game.stamina = 100000.0
+	game.active_push = false
+
+# Rocher calé (S) : il ne recule pas, la dérive à l'arrêt seule agit.
+func _hold(delta: float, seconds: float) -> bool:
+	timer += delta
+	_keep_climbing()
+	game.bracing = true
+	if timer >= seconds:
+		timer = 0.0
+		return true
+	return false
+
+func _check_logic() -> void:
+	_expect(SlopeDevers.ramp(0) == 0.0, "aucun dévers avant le 1er sommet")
+	_expect(SlopeDevers.ramp(1) > 0.0 and SlopeDevers.ramp(1) < 0.5, "le dévers monte en douceur après le 1er sommet")
+	_expect(SlopeDevers.ramp(10) == 1.0, "le dévers est plein après quelques sommets")
+	for p in [0.0, 30.0, 520.0, 1470.0]:
+		_expect(SlopeDevers.drift_at(p) == 0.0, "aucun dévers sur le replat à %.0f m" % p)
+	_expect(absf(SlopeDevers.drift(PENTE_M, 1.0, 6, 1.0)) < 0.001, "un sillon plein annule le dévers")
+	_expect(absf(SlopeDevers.drift(PENTE_M, 1.0, 6, 0.0)) > 0.1, "hors sillon, la pente dérive")
+	_expect(SlopeDevers.slip_meters(100.0) <= SlopeDevers.SLIP_MAX_M, "un dérapage ne recule jamais de plus de 3 m")
+	var sides := {}
+	for zone in range(4):
+		for segment_start in [60.0, 185.0, 265.0, 345.0]:
+			sides[SlopeDevers.side_of(zone * 500.0 + segment_start)] = true
+	_expect(sides.size() == 2, "les tronçons penchent des deux côtés")
+
+func _place(distance: float, x: float) -> void:
+	game.distance_m = distance
+	var z: float = game.BOULDER_START_Z - distance * game.WORLD_Z_PER_METER
+	var surface: float = 0.6 + (1.0 - z) * game.CLIMB_SLOPE
+	game.boulder.global_position = Vector3(x, surface + 0.95, z)
+	game.boulder.linear_velocity = Vector3.ZERO
+	game.last_boulder_z = z
+	game.boulder_peak_z = z
+	game.cycle_peak_z = z
+	game.hazards.slips_this_climb = 0
+	game.hazards.slip_cooldown = 0.0
+
+func _expect(condition: bool, message: String) -> void:
+	if not condition:
+		failures.append(message)
+
+func _stash_player_saves() -> void:
+	for path in SAVE_FILES:
+		if FileAccess.file_exists(path):
+			stashed[path] = FileAccess.get_file_as_bytes(path)
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+func _restore_player_saves() -> void:
+	for path in SAVE_FILES:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	for path in stashed.keys():
+		var file := FileAccess.open(path, FileAccess.WRITE)
+		if file:
+			file.store_buffer(stashed[path])
+			file.close()

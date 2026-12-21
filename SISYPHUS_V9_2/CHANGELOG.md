@@ -1,3 +1,13 @@
+# V15.71 — Le Dévers : Q/D tiennent le rocher sur sa ligne
+Idée du fil « Une idée », validée par le superviseur, pour rendre la montée plus vivante. Depuis le contrôle direct (V15.63), monter revenait à tenir Z : Q/D ne servaient qu'aux éboulis.
+- Pentes et raidillons penchent d'un côté (gauche ou droite selon le tronçon, toujours le même) et le rocher glisse vers l'aval, d'autant plus vite qu'il va vite : pente 0,28 m/s, raidillon 0,5 m/s à 1,5 m/s de montée (moitié à l'arrêt, ×1,6 au plus). De petites corrections Q/D suffisent à le garder sur sa ligne.
+- Aucun dévers sur les replats ni avant le premier sommet ; il s'installe en douceur sur les 4 sommets suivants, et sur les 6 premiers mètres de chaque tronçon.
+- Laissé filer jusqu'au bord, le rocher dérape : bandeau « LE ROCHER DÉRAPE AU BORD », recul de 1,2 à 3 m au plus (jamais de perte du record), élan ×0,6, puis Sisyphe le recale vers l'intérieur (au plus un dérapage toutes les 4 s). Tirer déjà vers l'intérieur ou caler (S) l'évite.
+- Dans le sillon, sous le record, l'ornière annule le dévers à proportion de sa profondeur : le sillon devient un rail.
+- Tout est dans `scripts/slope_devers.gd` (`DEVERS_SCALE` règle l'ensemble, 0 = coupé) et `scripts/path_hazards.gd` (`devers_now()` pour un futur repère au sol). Aucun changement de main.gd ni de sauvegarde.
+- Joueur simulé (3 000 s) : premier sommet inchangé (73 s) ; Ennui des dieux 2 571 s en corrigeant, 2 617 s sans corriger, contre 2 593 s avant (±1 %). Le ressenti reste à régler sur une vraie partie (`DEVERS_SCALE`).
+- Nouveau test `tests/devers_test.gd` en CI ; le joueur simulé prend un 3e argument (0 = ne corrige pas le dévers).
+
 # V15.70 — Texte de fin définitif, tutoriel relu (lore)
 - Fil lore, feuille de route n°2 et n°3 : texte de fin définitif. Bandeau de l'Ennui : « l'Olympe regarde ailleurs. Personne ne fera plus choir le rocher. Monte. » Première attente au sommet : « AU SOMMET, LE ROCHER ATTEND — PERSONNE NE LE POUSSERA PLUS ». Jauge des chutes suivantes : « Z / ESPACE — laisse-le rouler ».
 - Tutoriel relu pour les commandes actuelles (sans barre de cadence) : le Cri se frappe avec Z ou ESPACE, on traverse une stèle pour prononcer un vœu, et le Registre garde les Chants de Corinthe.

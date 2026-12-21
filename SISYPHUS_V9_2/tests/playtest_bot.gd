@@ -21,6 +21,7 @@ const SAVE_FILES := ["user://sisyphus_save.json", "user://sisyphus_save.json.bak
 var stashed := {}
 var seen_unlocks := {}
 var cry_rate := 0.8
+var devers_correct := true
 var bored_logged := false
 var own_fall_logged := false
 var bored_summits := 0
@@ -29,6 +30,8 @@ func _initialize() -> void:
 	if args.size() > 0: max_t = float(args[0])
 	# Second argument : taux de réussite du Cri de Révolte (défaut 0,8 ; 0 = n'appuie jamais).
 	if args.size() > 1: cry_rate = float(args[1])
+	# Troisième argument : 0 = le joueur simulé ne corrige pas le Dévers.
+	if args.size() > 2: devers_correct = float(args[2]) > 0.5
 func _process(delta: float) -> bool:
 	if game == null:
 		for p in SAVE_FILES:
@@ -41,6 +44,8 @@ func _process(delta: float) -> bool:
 		game.cadence_autoplay = true
 		if game.cry != null:
 			game.cry.autoplay_rate = cry_rate
+		if game.hazards != null:
+			game.hazards.autopilot_corrects_devers = devers_correct
 		return false
 	t += delta
 	if game.event_panel.visible and game.event_buttons.get_child_count() > 0:
@@ -115,7 +120,7 @@ func _process(delta: float) -> bool:
 			print("UNLOCK %s at t=%d (summit %d)" % [tool_key, t, game.summit_count])
 	if game.summit_count != last_summits:
 		last_summits = game.summit_count
-		print("SUMMIT %d at t=%d (record %.0f, revolt %d/%d, fates %s, tools %s, cales %d)" % [last_summits, t, game.distance_m, game.revolt - game.revolt_spent, game.revolt, str(game.fate_ranks), str(game.tools), game.construction_state.cales.size()])
+		print("SUMMIT %d at t=%d (record %.0f, revolt %d/%d, fates %s, tools %s, cales %d, slips %d)" % [last_summits, t, game.distance_m, game.revolt - game.revolt_spent, game.revolt, str(game.fate_ranks), str(game.tools), game.construction_state.cales.size(), game.hazards.slips_total])
 	print_t += delta
 	if print_t >= 300.0:
 		print_t = 0.0

@@ -181,6 +181,15 @@ jobs:
             exit 1
           fi
           grep -q "OWN_FALL_TEST_OK" /tmp/sisyphus-own-fall.log
+      - name: Slope devers (Q/D hold the boulder on its line)
+        shell: bash
+        run: |
+          godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/devers_test.gd 2>&1 | tee /tmp/sisyphus-devers.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-devers.log; then
+            echo "::error::Le test du dévers contient des erreurs."
+            exit 1
+          fi
+          grep -q "DEVERS_TEST_OK" /tmp/sisyphus-devers.log
       - name: Ascent rites (omens, vows, feats)
         shell: bash
         run: |

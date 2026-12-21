@@ -12,6 +12,7 @@ const Forge = preload("res://scripts/forge.gd")
 
 const RuinsKit = preload("res://scripts/ruins_kit.gd")
 const MountainZone = preload("res://scripts/mountain_zone.gd")
+const SlopeDevers = preload("res://scripts/slope_devers.gd")
 
 # Bande du rocher dérivée du sentier visible (MountainZone.PATH_EDGE) : le rocher
 # (rayon visuel 1,28) reste entièrement sur la terre, même si le sentier s'élargit.
@@ -45,6 +46,14 @@ var dodges := 0
 var offerings := 0
 var smashed := 0
 var clean_summits := 0
+# Le Dévers : dérive du moment (m/s, signée), dérapages, aide affichée une fois.
+var devers_drift := 0.0
+var slip_cooldown := 0.0
+var slips_this_climb := 0
+var slips_total := 0
+var devers_hint_shown := false
+# Joueur simulé : corrige-t-il le dévers ? (comparaison avec/sans correction)
+var autopilot_corrects_devers := true
 
 var _rock_material: Material
 var _offering_mesh: Mesh
@@ -74,18 +83,60 @@ func physics_step(delta: float, can_steer: bool) -> void:
 	steer_axis = move_toward(steer_axis, axis if can_steer else 0.0, delta * 8.0)
 	var pos := boulder.global_position
 	var x := clampf(pos.x + steer_axis * STEER_SPEED * delta, LANE_MIN, LANE_MAX)
+	var position_m: float = float(game.climb_position_m())
 	# V15.37 : dans le sillon, sous le record, un recentrage doux guide le rocher.
-	if absf(steer_axis) < 0.1 and bool(game.memory_active) and game.furrow != null:
-		var position_m: float = float(game.climb_position_m())
+	var furrow_hold := 0.0
+	if bool(game.memory_active) and game.furrow != null:
 		var fx: float = game.furrow.x_at(position_m)
-		var pull: float = game.furrow.proximity(x - fx) * game.furrow.depth_at(position_m)
-		if pull > 0.0:
-			x = move_toward(x, fx, 0.9 * pull * delta)
+		furrow_hold = game.furrow.proximity(pos.x - fx) * game.furrow.depth_at(position_m)
+		if absf(steer_axis) < 0.1 and furrow_hold > 0.0:
+			x = move_toward(x, fx, 0.9 * furrow_hold * delta)
+	x = _apply_devers(delta, can_steer, x, position_m, furrow_hold)
 	if not is_equal_approx(x, pos.x):
 		boulder.global_position = Vector3(x, pos.y, pos.z)
 	boulder.linear_velocity.x = 0.0
 	_check_items(boulder.global_position)
 	last_z = boulder.global_position.z
+
+# --- Le Dévers ------------------------------------------------------------------
+
+# Fait dériver le rocher vers l'aval du tronçon ; au bord, il dérape et recule.
+func _apply_devers(delta: float, can_steer: bool, x: float, position_m: float, furrow_hold: float) -> float:
+	slip_cooldown = maxf(0.0, slip_cooldown - delta)
+	devers_drift = 0.0
+	if not can_steer or game.get("encounter") != null:
+		return x
+	devers_drift = SlopeDevers.drift(position_m, float(game.physical_speed), int(game.summit_count), furrow_hold)
+	if is_zero_approx(devers_drift):
+		return x
+	if not devers_hint_shown and game.has_method("_show_banner"):
+		devers_hint_shown = true
+		game._show_banner("LE CHEMIN PENCHE — Q/D TIENNENT LE ROCHER SUR SA LIGNE", 3.0)
+	var drifted := x + devers_drift * delta
+	var bound := LANE_MAX if devers_drift > 0.0 else LANE_MIN
+	var pressed := (devers_drift > 0.0 and drifted >= LANE_MAX) or (devers_drift < 0.0 and drifted <= LANE_MIN)
+	x = clampf(drifted, LANE_MIN, LANE_MAX)
+	# Le joueur qui tire déjà vers l'intérieur ne dérape pas.
+	var countering := signf(steer_axis) == -signf(devers_drift) and absf(steer_axis) > 0.3
+	if pressed and not countering and slip_cooldown <= 0.0:
+		_slip(SlopeDevers.slip_meters(devers_drift))
+		x = bound - signf(devers_drift) * SlopeDevers.SLIP_RECENTER
+	return x
+
+func _slip(meters: float) -> void:
+	slip_cooldown = SlopeDevers.SLIP_COOLDOWN
+	slips_this_climb += 1
+	slips_total += 1
+	var boulder: RigidBody3D = game.boulder
+	var uphill := Vector3(0.0, float(game.CLIMB_SLOPE), -1.0).normalized()
+	boulder.apply_central_impulse(-uphill * minf(meters, SlopeDevers.SLIP_MAX_M) * float(game.WORLD_Z_PER_METER) * 18.1)
+	game.push_momentum = float(game.push_momentum) * 0.6
+	if game.has_method("_show_banner"):
+		game._show_banner("LE ROCHER DÉRAPE AU BORD", 1.2)
+
+# Pour l'affichage (fil graphismes) : dérive signée du moment, en m/s.
+func devers_now() -> float:
+	return devers_drift
 
 # --- Apparition et passage -----------------------------------------------------
 
@@ -233,6 +284,7 @@ func on_summit() -> void:
 
 func on_climb_start() -> void:
 	hits_this_climb = 0
+	slips_this_climb = 0
 	spawned_this_climb = 0
 	spawn_timer = 3.0
 	steer_axis = 0.0
@@ -257,6 +309,15 @@ func _autopilot_axis() -> float:
 		if dist < best_dist:
 			best_dist = dist
 			best = item
+	# Le joueur simulé tient le rocher contre le dévers (petites corrections).
+	if autopilot_corrects_devers and not is_zero_approx(devers_drift):
+		var line_x := 0.0
+		if bool(game.memory_active) and game.furrow != null:
+			line_x = game.furrow.x_at(float(game.climb_position_m()))
+		if best.is_empty() or str(best.kind) != "offering":
+			var off := pos.x - line_x
+			if absf(off) > 0.6 and signf(off) == signf(devers_drift):
+				return -signf(off)
 	if best.is_empty():
 		# Sous le record, le joueur simulé suit son sillon.
 		if bool(game.memory_active) and game.furrow != null:
