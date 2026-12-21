@@ -1,6 +1,6 @@
 extends SceneTree
 
-# Test headless du nouveau Sisyphe (V15.62, sisyphus_rig.gd) : mannequin CC0
+# Test headless du nouveau Sisyphe (V15.62, sisyphus_rig.gd ; corps continu V15.74) : corps CC0
 # animé et habillé, sans primitive ; poussée animée en montée, marche puis course
 # à la redescente ; anciens pivots (bras, jambes, bassin) recalés sur les os, pour
 # que les pièces de la Forge suivent le corps ; pieds au sol.
@@ -17,6 +17,9 @@ var timer := 0.0
 var stashed := {}
 var seen := {}
 var walk_z := 0.0
+var head_low := INF
+var head_high := -INF
+var fresh_head := 0.0
 
 func _process(delta: float) -> bool:
 	match step:
@@ -28,7 +31,8 @@ func _process(delta: float) -> bool:
 			game.cadence_autoplay = true
 			rig = game.sisyphus
 			_expect(rig != null and rig.get("skeleton") is Skeleton3D, "Sisyphe doit être porté par un squelette animé")
-			_place(595.0)
+			# Assez loin sous le premier sommet (600 m) pour pousser 3 s sans l'atteindre.
+			_place(330.0)
 			game.stamina = 100000.0
 			game.push_momentum = 100.0
 			game.active_push = true
@@ -38,12 +42,34 @@ func _process(delta: float) -> bool:
 			if game.event_panel.visible:
 				game.event_panel.visible = false
 			game.active_push = true
+			if timer > 0.5:
+				# Les retouches de pose ne s'accumulent pas d'une image à l'autre.
+				var sk: Skeleton3D = rig.skeleton
+				var head_y := sk.get_bone_global_pose(sk.find_bone("Head")).origin.y
+				head_low = minf(head_low, head_y)
+				head_high = maxf(head_high, head_y)
 			if timer > 1.5:
+				_expect(head_high - head_low < 0.25, "la tête reste stable pendant la poussée (écart %.2f m)" % (head_high - head_low))
 				_check_body()
 				seen[String(rig.current)] = true
 				_expect(String(rig.current) == "Push", "en montée, Sisyphe joue la poussée (vu : %s)" % rig.current)
 				_check_pivots()
 				_check_feet()
+				fresh_head = _head_height()
+				timer = 0.0
+				step = 10
+		10:
+			# « Le corps parle » : à bout de souffle, il se penche et plie les genoux.
+			timer += delta
+			if game.event_panel.visible:
+				game.event_panel.visible = false
+			game.active_push = true
+			game.stamina = game._max_stamina() * 0.2
+			if timer > 1.6:
+				var tired_head := _head_height()
+				_expect(tired_head < fresh_head - 0.03, "fatigué, Sisyphe se penche davantage (tête %.2f, frais %.2f)" % [tired_head, fresh_head])
+				_check_feet()
+				game.stamina = 100000.0
 				game.summit_count = maxi(1, game.summit_count)
 				game._begin_fall()
 				timer = 0.0
@@ -83,20 +109,33 @@ func _process(delta: float) -> bool:
 
 func _check_body() -> void:
 	var skeleton: Skeleton3D = rig.skeleton
-	for part in ["Mannequin", "Exomis", "Skirt"]:
+	for part in ["BodyMesh", "Exomis", "Skirt", "Hair", "Beard", "Eyes", "Eyebrows"]:
 		var node := skeleton.find_child(part, true, false) as MeshInstance3D
 		_expect(node != null and node.mesh != null and node.mesh.get_surface_count() > 0, "le corps a sa pièce %s" % part)
 		if node:
 			_expect(node.skin != null, "%s est déformé par le squelette" % part)
-	for part in ["Hair", "Beard", "Nose"]:
-		_expect(skeleton.find_child(part, true, false) != null, "la tête a %s" % part)
+	# V15.74 : un seul corps continu (plus de rotules du mannequin articulé).
+	var body_mesh := skeleton.find_child("BodyMesh", true, false) as MeshInstance3D
+	if body_mesh:
+		_expect(body_mesh.mesh.get_surface_count() == 1, "le corps est d'un seul tenant (%d surfaces)" % body_mesh.mesh.get_surface_count())
+		var material := body_mesh.mesh.surface_get_material(0) as StandardMaterial3D
+		_expect(material != null and material.albedo_texture != null and material.normal_texture != null, "la peau a sa texture et son relief")
+	# Animations recalées : le bassin garde la hauteur du corps.
+	var pelvis := skeleton.find_bone("pelvis")
+	var pelvis_y := (skeleton.get_bone_global_pose(pelvis).origin.y) if pelvis >= 0 else 0.0
+	_expect(pelvis_y > 0.6 and pelvis_y < 1.05, "le bassin reste à hauteur de hanche en poussée (%.2f)" % pelvis_y)
+	# La tête et la barbe suivent le cou : la barbe reste sous les yeux.
+	var head := skeleton.find_bone("Head")
+	var head_y := skeleton.get_bone_global_pose(head).origin.y
+	var rest_head_y := skeleton.get_bone_global_rest(head).origin.y
+	_expect(head_y < rest_head_y - 0.05, "Sisyphe se penche sur le rocher (tête %.2f, au repos %.2f)" % [head_y, rest_head_y])
 	for node in rig.find_children("*", "MeshInstance3D", true, false):
 		_expect(not (node.mesh is PrimitiveMesh), "pas de primitive sur Sisyphe (%s)" % node.name)
 
 func _check_pivots() -> void:
 	var skeleton: Skeleton3D = rig.skeleton
-	var pairs := [[game.sisyphus_left_arm, "DEF-upper_arm.L"], [game.sisyphus_right_arm, "DEF-upper_arm.R"],
-			[game.sisyphus_left_leg, "DEF-thigh.L"], [game.sisyphus_right_leg, "DEF-thigh.R"]]
+	var pairs := [[game.sisyphus_left_arm, "upperarm_l"], [game.sisyphus_right_arm, "upperarm_r"],
+			[game.sisyphus_left_leg, "thigh_l"], [game.sisyphus_right_leg, "thigh_r"]]
 	for pair in pairs:
 		var pivot: Node3D = pair[0]
 		var bone := skeleton.find_bone(pair[1])
@@ -104,14 +143,19 @@ func _check_pivots() -> void:
 		_expect(pivot.global_position.distance_to(bone_pos) < 0.05, "le pivot %s suit l'os %s" % [pivot.name, pair[1]])
 	# Le gantelet de la Forge part de l'épaule vers -Z du pivot : il doit longer le bras.
 	var arm: Node3D = game.sisyphus_left_arm
-	var forearm := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("DEF-forearm.L")).origin
+	var forearm := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("lowerarm_l")).origin
 	var along := (arm.global_transform * Vector3(0.0, 0.0, -0.2)).distance_to(arm.global_position.lerp(forearm, 0.2 / maxf(0.01, arm.global_position.distance_to(forearm))))
 	_expect(along < 0.05, "le gantelet longe le bras (écart %.3f)" % along)
+
+func _head_height() -> float:
+	var skeleton: Skeleton3D = rig.skeleton
+	var p := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("Head")).origin
+	return p.y - rig.global_position.y
 
 func _check_feet() -> void:
 	var skeleton: Skeleton3D = rig.skeleton
 	var lowest := INF
-	for bone_name in ["DEF-toe.L", "DEF-toe.R", "DEF-foot.L", "DEF-foot.R"]:
+	for bone_name in ["ball_l", "ball_r", "foot_l", "foot_r"]:
 		var p := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(bone_name)).origin
 		lowest = minf(lowest, p.y)
 	var ground: float = rig.global_position.y

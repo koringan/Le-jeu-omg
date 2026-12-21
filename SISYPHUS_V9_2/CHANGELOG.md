@@ -1,3 +1,14 @@
+# V15.74 — Un vrai Sisyphe : corps humain continu, visage, barbe, et le corps qui parle (DA)
+Demande de mARIUS (21/12) : « retravaille bien le personnage ». Le mannequin articulé de la V15.65 (membres séparés, rotules visibles, tête en œuf) est remplacé.
+- **Corps** : « Superhero_Male » des Universal Base Characters de Quaternius (CC0, `assets/characters/ubc`) : un seul corps continu, musclé, texturé (relief, rugosité), avec visage, yeux, sourcils, cheveux « SimpleParted » et barbe du kit. Peau passée de l'orange du kit à un bronze hâlé moins saturé (`T_Sisyphus_Skin.png`), diffusion sous la peau en Forward+, liseré doré. Textures réduites en 1024 px.
+- **Animations** : `UAL1_Standard.glb` (même squelette, 43 animations, CC0) remplace l'ancienne copie glTF. Les rotations sont recalées une fois au chargement sur les os au repos du corps (`SisyphusRig.retargeted_library`, partagée par toutes les instances) ; seul le bassin garde ses translations, mises à sa hauteur.
+- **Habits** : exomis à bord net (triangles découpés sur la diagonale au lieu de bords crénelés), lin plus brun et poussiéreux vers l'ourlet, vraie ceinture de cuir tressée, sandales et brassards peints sur la peau.
+- **Poussée** : bras ramenés vers la poitrine, dos plus courbé, épaule dans le rocher (les mains ne passent plus au-dessus de la tête vue de dos). Les retouches de pose repartent de la pose animée à chaque image (elles s'accumulaient sur les pistes constantes).
+- **Le corps parle** (branchement de `stamina_pose.gd`, V15.73) : fatigué, Sisyphe penche le buste, plie les genoux (le bassin descend, les pieds restent au sol) et sa poitrine se soulève au rythme du souffle.
+- Les anciens pivots (bras, jambes, buste, tête) suivent toujours les os : pièces de la Forge et écharpe inchangées. Aucun changement de main.gd ni de sauvegarde.
+- `tests/sisyphus_rig_test.gd` : corps d'un seul tenant avec texture et relief, cheveux, barbe, yeux et sourcils, bassin à hauteur de hanche, tête penchée et stable pendant la poussée, plus penchée quand il est fatigué, pieds au sol.
+- Testé en headless (suite complète) et en captures logicielles Forward+ (lavapipe), pas sur une vraie carte graphique.
+
 # V15.73 — Le corps parle : la fatigue se lit sur Sisyphe
 Idée du fil « Une idée », validée par le superviseur (demande de mARIUS : améliorer le personnage, moins d'interface).
 - Nouveau `scripts/stamina_pose.gd` (fonctions pures) : l'endurance donne une pose cible. Frais (≥ 60 %) : pose de poussée ordinaire. Fatigué : buste penché (jusqu'à +0,22 rad à 30 %), foulée raccourcie (×0,72), genoux un peu pliés, souffle audible. Épuisé : arc-bouté (+0,38 rad), foulée ×0,45, genoux pliés (+0,42 rad), souffle rapide. Les transitions sont continues.
