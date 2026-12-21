@@ -1,3 +1,8 @@
+# V15.68 — La caméra ne coupe plus Sisyphe
+- Retour de la partie réelle (17/12) : « la caméra coupe Sisyphe au-delà de 4 m/s ». Mesuré en headless : les pieds de Sisyphe étaient à 86-92 % de la hauteur de l'image, au ras du bord bas, et la poussée avance encore la caméra.
+- La visée est ramenée sur le rocher (1 m devant lui au lieu de 5 m) : pieds à 74-78 % de la hauteur, tête vers le milieu de l'image, à toutes les vitesses et contre les deux bords du chemin. La caméra garde son orbite, sa distance et la collision lissée de la V15.63.
+- Test `tests/camera_frame_test.gd` en CI (poussée normale, puis 0,4 et 2,5 m/s imposés, au milieu et contre chaque bord).
+
 # V15.67 — Perf des zones hautes : moins d'appels de dessin pendant la chute (DA)
 - Mesure en partie réelle (17/12) : zones 3 à 5 à 76-95 FPS, creux à 19-36 pendant la chute ; zones 0 à 2 vers 115.
 - Mesuré ici en rendu logiciel (lavapipe, 640×360, chute depuis 2 600 m) : 887 appels de dessin et 2 067 objets au départ de la chute, dont 500 appels pour les seules ruines du décor (ombres comprises). Après ce lot : 703 appels et 1 742 objets. Aucune mesure de FPS ici : à refaire sur le PC.

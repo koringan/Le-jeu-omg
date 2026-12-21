@@ -261,6 +261,16 @@ jobs:
             exit 1
           fi
           grep -q "MOUNTAIN_LOOK_TEST_OK" /tmp/sisyphus-mountain.log
+      - name: Cadrage (Sisyphe entier dans l'image)
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/camera_frame_test.gd 2>&1 | tee /tmp/sisyphus-frame.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-frame.log; then
+            echo "::error::Le test de cadrage contient des erreurs."
+            exit 1
+          fi
+          grep -q "CAMERA_FRAME_TEST_OK" /tmp/sisyphus-frame.log
       - name: Langage des dieux (nuit, aube, éclair, rayon d'or)
         shell: bash
         run: |

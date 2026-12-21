@@ -1944,7 +1944,10 @@ func _animate_climb(delta: float, speed: float) -> void:
 		if is_instance_valid(atmosphere_particles):
 			atmosphere_particles.global_position = focus_position + Vector3(0.0, 4.0, 0.0)
 		# Visée au-dessus et en avant du rocher : le chemin monte dans le cadre.
-		var camera_target := focus_position + Vector3(-0.4, 0.7, -5.0)
+		# V15.68 : visée ramenée sur le rocher (-5 → -1 m) : Sisyphe avait les
+		# pieds au bord bas de l'image (92 % de la hauteur) et sortait du cadre dès
+		# que la poussée avançait la caméra (« la caméra coupe Sisyphe »).
+		var camera_target := focus_position + Vector3(-0.4, 0.35, -1.0)
 		var camera_direction := Vector3(sin(camera_orbit_yaw) * cos(camera_orbit_pitch), sin(camera_orbit_pitch), cos(camera_orbit_yaw) * cos(camera_orbit_pitch))
 		if chasing:
 			# Dégringolade : la caméra suit en amont du rocher et regarde la vallée où il file.
