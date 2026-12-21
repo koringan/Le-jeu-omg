@@ -29,7 +29,7 @@ const SHORT := {
 	"augure": "Deux fois plus d'offrandes",
 	"pierre": "Des éclats à chaque sommet",
 	"hate": "La mémoire porte plus vite",
-	"orgueil": "Plus de force, coups ratés coûteux",
+	"orgueil": "Plus de force, faux pas coûteux",
 }
 const HITBOX := 0.8
 const MIN_SPAN_WORLD := 20.0

@@ -58,6 +58,17 @@ const GUARDIAN_LINES := {
 	"hades": "Les ombres du Tartare réclament celui qui leur a faussé compagnie.",
 }
 
+# Offrandes (V15.61) : ce que chaque dieu laisse entendre en donnant (Chronique).
+const OFFERING_LINES := {
+	"Zeus": "Zeus jette la foudre où il veut. Cette fois, elle a poussé.",
+	"Athéna": "La chouette a compté les coups. Athéna aime ceux qui comptent juste.",
+	"Hermès": "Hermès est passé sans s'arrêter. Il a oublié ses sandales, dit-il.",
+	"Perséphone": "Perséphone se souvient d'une plainte qu'elle a crue. Elle sème quand même.",
+}
+
+static func offering_line(god: String) -> String:
+	return str(OFFERING_LINES.get(god, ""))
+
 static func grudge(god: String) -> String:
 	return str(FATE_GRUDGES.get(god, ""))
 

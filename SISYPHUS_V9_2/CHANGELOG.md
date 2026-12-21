@@ -1,3 +1,8 @@
+# V15.69 — Les dieux parlent quand ils donnent (offrandes), relecture des vœux (lore)
+- Fil lore, feuille de route n°2 (partie sans main.gd) : chaque offrande laisse dans la Chronique une ligne du dieu qui donne (Zeus, Athéna, Hermès, Perséphone), dans le ton de la bible : ils donnent, mais de haut. Textes dans `scripts/lore.gd` (OFFERING_LINES), bandeaux inchangés.
+- Relecture : le dernier vœu s'appelle « Vœu d'orgueil » comme les autres ; sa ligne de stèle devient « Plus de force, faux pas coûteux ».
+- `tests/lore_test.gd` vérifie que chaque dieu des offrandes a sa ligne.
+
 # V15.68 — La caméra ne coupe plus Sisyphe
 - Retour de la partie réelle (17/12) : « la caméra coupe Sisyphe au-delà de 4 m/s ». Mesuré en headless : les pieds de Sisyphe étaient à 86-92 % de la hauteur de l'image, au ras du bord bas, et la poussée avance encore la caméra.
 - La visée est ramenée sur le rocher (1 m devant lui au lieu de 5 m) : pieds à 74-78 % de la hauteur, tête vers le milieu de l'image, à toutes les vitesses et contre les deux bords du chemin. La caméra garde son orbite, sa distance et la collision lissée de la V15.63.
