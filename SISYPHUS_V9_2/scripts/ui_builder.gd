@@ -15,6 +15,7 @@ const PathHazards = preload("res://scripts/path_hazards.gd")
 const RevoltCry = preload("res://scripts/revolt_cry.gd")
 const VowSteles = preload("res://scripts/vow_steles.gd")
 const Tablet = preload("res://scripts/tablet.gd")
+const PassSite = preload("res://scripts/pass_site.gd")
 const ToolGestures = preload("res://scripts/tool_gestures.gd")
 const ToolBar = preload("res://scripts/tool_bar.gd")
 
@@ -835,6 +836,10 @@ func _build_ui() -> void:
 	game.hazards.name = "PathHazards"
 	game.add_child(game.hazards)
 	game.hazards.setup(game)
+	# PROTOTYPE chantier libre : cols éboulés à ouvrir à la main (pass_site.gd).
+	game.pass_site = PassSite.new()
+	game.add_child(game.pass_site)
+	game.pass_site.setup(game)
 	# Outils actifs, touches 1 à 4 (tool_gestures.gd).
 	game.gestures = ToolGestures.new()
 	game.add_child(game.gestures)

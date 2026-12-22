@@ -72,6 +72,8 @@ func _save_game() -> void:
 	data["furrow"] = game.furrow.to_save(game.distance_m)
 	if is_instance_valid(game.cry):
 		data["cry"] = game.cry.to_save()
+	if game.pass_site != null and is_instance_valid(game.pass_site):
+		data["pass_state"] = game.pass_site.to_save()
 	# Outils actifs (tool_gestures.gd) : clés optionnelles tool_cooldowns et tool_auto.
 	if game.gestures != null and is_instance_valid(game.gestures):
 		data.merge(game.gestures.to_save(), true)
@@ -256,6 +258,8 @@ func _load_game() -> void:
 	game.tool_variants = Forge.empty_variants()
 	if game.gestures != null and is_instance_valid(game.gestures):
 		game.gestures.load_from(parsed)
+	if game.pass_site != null and is_instance_valid(game.pass_site):
+		game.pass_site.load_from(parsed)
 	if typeof(saved_variants) == TYPE_DICTIONARY:
 		for slot in game.tool_variants.keys():
 			game.tool_variants[slot] = Forge.variant_of(saved_variants, slot)

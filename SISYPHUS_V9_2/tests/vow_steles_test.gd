@@ -25,6 +25,7 @@ func _process(delta: float) -> bool:
 			_expect(VowSteles.slot(0).side < 0.0 and VowSteles.slot(1).side > 0.0, "une stèle de chaque côté")
 			game = load("res://scenes/main.tscn").instantiate()
 			root.add_child(game)
+			game.pass_site.open_passes = 99 # prototype chantier libre : cycle classique, cols ouverts
 			game.tutorial_panel.visible = false
 			game.cadence_autoplay = false
 			# V16.14 : begin() sans préparation pendant la chute (même image) : pas d'erreur, stèles dressées.

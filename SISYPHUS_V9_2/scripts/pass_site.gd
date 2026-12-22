@@ -1,0 +1,443 @@
+extends Node3D
+
+# PROTOTYPE « chantier libre » (branche claude/chantier-proto, hors main).
+# Chaque sommet est un col éboulé : le rocher bute dessus, les dieux le font choir,
+# puis Sisyphe reste au col, marche librement (ZQSD, caméra au clic droit), casse les
+# blocs (clic gauche ou E), ramasse les pierres en marchant dessus et les porte au
+# chantier des Fidèles. À 3 pierres déposées, les Fidèles lui remettent la pioche.
+# Quand tous les blocs sont cassés et les pierres posées, le col s'ouvre : Sisyphe
+# redescend et la montée suivante va jusqu'au col d'après.
+# Sauvegarde : clé optionnelle "pass_state" {"open": n}. Absente (ancienne partie),
+# tous les cols jusqu'au nombre de sommets atteints sont ouverts.
+
+const PROTO_PASSES := 2          # cols jouables dans le prototype (les suivants s'ouvrent seuls)
+const BLOCKS_PER_PASS := 5
+const STONES_PER_BLOCK := 2
+const STONES_NEEDED := 6
+const PICKAXE_AT := 3
+const HAND_HITS := 3
+const PICKAXE_HITS := 1
+const WALK_SPEED := 3.2          # unités monde par seconde
+const RUN_FACTOR := 1.6
+const REACH := 1.5
+const PICK_RADIUS := 0.85
+const DEPOT_RADIUS := 1.7
+const STRIKE_COOLDOWN := 0.35
+const LANE := 3.6
+const CARRY_CAPACITY := 1
+
+var game: Node
+var open_passes := 0
+var has_pickaxe := false
+var active := false
+var done_timer := -1.0
+var pass_index := 0
+var col_z := 0.0
+var walker := Vector3.ZERO
+var heading := PI
+var moving := false
+var carried := 0
+var deposited := 0
+var blocks: Array[Dictionary] = []
+var stones: Array[Dictionary] = []
+var _strike_cooldown := 0.0
+var _depot: Node3D
+var _wall: Node3D
+var _carry_node: MeshInstance3D
+var _label: Label
+var _layer: CanvasLayer
+var _preview_index := -1
+var _block_mesh: BoxMesh
+var _stone_mesh: BoxMesh
+var _rock_material: StandardMaterial3D
+var _stone_material: StandardMaterial3D
+var strikes := 0
+var autopilot := false
+
+func setup(main_node: Node) -> void:
+	game = main_node
+	name = "PassSite"
+	_block_mesh = BoxMesh.new()
+	_block_mesh.size = Vector3(1.0, 0.85, 0.9)
+	_stone_mesh = BoxMesh.new()
+	_stone_mesh.size = Vector3(0.38, 0.26, 0.32)
+	_rock_material = StandardMaterial3D.new()
+	_rock_material.albedo_color = Color("8a7d69")
+	_rock_material.roughness = 0.95
+	_stone_material = StandardMaterial3D.new()
+	_stone_material.albedo_color = Color("b5a586")
+	_stone_material.roughness = 0.9
+	_layer = CanvasLayer.new()
+	_layer.layer = 5
+	add_child(_layer)
+	_label = Label.new()
+	_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_label.offset_left = -360.0
+	_label.offset_right = 360.0
+	_label.offset_top = 96.0
+	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_label.add_theme_font_size_override("font_size", 17)
+	_label.add_theme_color_override("font_color", Color("f3e6c8"))
+	_label.add_theme_color_override("font_outline_color", Color(0.08, 0.06, 0.05, 0.9))
+	_label.add_theme_constant_override("outline_size", 6)
+	_label.visible = false
+	_layer.add_child(_label)
+
+# --- Règles --------------------------------------------------------------------------
+
+# Sommet n°n atteint (summit_count après la chute) : son col est-il encore fermé ?
+func needs_work(summit_number: int) -> bool:
+	return summit_number > open_passes and summit_number <= PROTO_PASSES
+
+func hits_needed() -> int:
+	return PICKAXE_HITS if has_pickaxe else HAND_HITS
+
+func blocks_left() -> int:
+	var n := 0
+	for b in blocks:
+		if not bool(b.broken):
+			n += 1
+	return n
+
+func is_complete() -> bool:
+	return blocks_left() == 0 and deposited >= STONES_NEEDED
+
+# --- Col éboulé visible pendant la montée ------------------------------------------------
+
+# Appelé au début de chaque montée et au chargement : si le col du prochain sommet est
+# fermé, l'éboulis se dresse juste au-delà du sommet, et le rocher y butera.
+func on_climb_start() -> void:
+	if active:
+		return
+	var next_summit: int = int(game.summit_count) + 1
+	if needs_work(next_summit):
+		if _preview_index != next_summit:
+			_clear()
+			var z: float = float(game.BOULDER_START_Z) - float(game.current_summit_m()) * float(game.WORLD_Z_PER_METER)
+			_build_blocks(z)
+			_preview_index = next_summit
+	elif _preview_index >= 0:
+		_clear()
+		_preview_index = -1
+
+func _build_blocks(z0: float) -> void:
+	col_z = z0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4243 + int(game.summit_count) * 97
+	for i in range(BLOCKS_PER_PASS):
+		var x := lerpf(-LANE + 0.6, LANE - 0.6, float(i) / float(BLOCKS_PER_PASS - 1)) + rng.randf_range(-0.25, 0.25)
+		var z := z0 - 1.6 - rng.randf_range(0.0, 1.6)
+		var node := MeshInstance3D.new()
+		node.mesh = _block_mesh
+		node.material_override = _rock_material
+		var s := rng.randf_range(0.85, 1.25)
+		node.scale = Vector3(s, s * rng.randf_range(0.8, 1.15), s)
+		node.rotation = Vector3(rng.randf_range(-0.2, 0.2), rng.randf_range(-0.8, 0.8), rng.randf_range(-0.2, 0.2))
+		add_child(node)
+		node.global_position = Vector3(x, float(game._surface_y(z)) + 0.35 * s, z)
+		blocks.append({"node": node, "hp": HAND_HITS, "broken": false, "base": node.global_position})
+
+# --- Chantier -----------------------------------------------------------------------------
+
+func begin(summit_number: int) -> void:
+	active = true
+	done_timer = -1.0
+	pass_index = summit_number
+	carried = 0
+	deposited = 0
+	if _preview_index != summit_number or blocks.is_empty():
+		_clear()
+		var z: float = float(game.summit_z)
+		_build_blocks(z)
+	_preview_index = summit_number
+	for b in blocks:
+		b.hp = hits_needed()
+	walker = Vector3(-0.8, 0.0, col_z + 3.0)
+	heading = 0.0
+	_build_depot()
+	game.ascent_phase = "chantier"
+	game.phase_timer = 0.0
+	game.camera_cut_pending = true
+	_label.visible = true
+	_banner("LE COL EST ÉBOULÉ — casse les blocs (clic ou E), porte les pierres au chantier", 5.0)
+	_update_label()
+
+func _build_depot() -> void:
+	if is_instance_valid(_depot):
+		_depot.queue_free()
+	_depot = Node3D.new()
+	_depot.name = "Chantier"
+	add_child(_depot)
+	var dz := col_z + 6.5
+	_depot.global_position = Vector3(2.4, float(game._surface_y(dz)), dz)
+	var pallet := MeshInstance3D.new()
+	var pm := BoxMesh.new()
+	pm.size = Vector3(1.6, 0.12, 1.2)
+	pallet.mesh = pm
+	var wood := StandardMaterial3D.new()
+	wood.albedo_color = Color("6b4a2e")
+	pallet.material_override = wood
+	pallet.position = Vector3(0.0, 0.06, 0.0)
+	_depot.add_child(pallet)
+	for side in [-1.0, 1.0]:
+		var post := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.05
+		cm.bottom_radius = 0.06
+		cm.height = 1.8
+		post.mesh = cm
+		post.material_override = wood
+		post.position = Vector3(side * 0.9, 0.9, -0.7)
+		_depot.add_child(post)
+	_wall = Node3D.new()
+	_depot.add_child(_wall)
+
+func _process(delta: float) -> void:
+	if not active or game == null:
+		return
+	if bool(game.game_paused):
+		return
+	_strike_cooldown = maxf(0.0, _strike_cooldown - delta)
+	var move := _input_move() if not autopilot else _autopilot_move()
+	moving = move.length() > 0.05
+	if moving:
+		var speed := WALK_SPEED * (RUN_FACTOR if Input.is_key_pressed(KEY_SHIFT) else 1.0)
+		walker += Vector3(move.x, 0.0, move.y) * speed * delta
+		heading = atan2(-move.x, -move.y)
+	walker.x = clampf(walker.x, -LANE, LANE)
+	walker.z = clampf(walker.z, col_z - 4.0, col_z + 9.0)
+	walker.y = float(game._surface_y(walker.z)) + 0.95
+	if autopilot and _strike_cooldown <= 0.0 and _nearest_block(REACH) >= 0:
+		strike()
+	_pick_and_drop()
+	_animate_blocks(delta)
+	if is_instance_valid(_carry_node):
+		_carry_node.visible = carried > 0
+		_carry_node.global_position = walker + Vector3(0.0, 0.75, 0.0) + Vector3(-sin(heading), 0.0, -cos(heading)) * 0.35
+	if done_timer >= 0.0:
+		done_timer -= delta
+		if done_timer < 0.0:
+			_finish()
+	_update_label()
+
+func _input_move() -> Vector2:
+	var fwd := 0.0
+	var side := 0.0
+	if Input.is_physical_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP): fwd += 1.0
+	if Input.is_physical_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN): fwd -= 1.0
+	if Input.is_physical_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT): side -= 1.0
+	if Input.is_physical_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT): side += 1.0
+	if fwd == 0.0 and side == 0.0:
+		return Vector2.ZERO
+	var yaw: float = float(game.camera_orbit_yaw)
+	var forward := Vector2(-sin(yaw), -cos(yaw))
+	var right := Vector2(cos(yaw), -sin(yaw))
+	return (forward * fwd + right * side).normalized()
+
+# Joueur simulé (tests, bot) : pierre à porter → chantier ; sinon pierre au sol → la ramasser ;
+# sinon bloc le plus proche → s'en approcher et frapper.
+func _autopilot_move() -> Vector2:
+	var target := Vector3.INF
+	if carried >= CARRY_CAPACITY or (carried > 0 and _free_stone() < 0 and blocks_left() == 0):
+		target = _depot.global_position
+	else:
+		var s := _free_stone()
+		if s >= 0:
+			target = (stones[s].node as Node3D).global_position
+		else:
+			var best := -1
+			var best_d := INF
+			for i in range(blocks.size()):
+				if bool(blocks[i].broken):
+					continue
+				var d := walker.distance_to(blocks[i].base)
+				if d < best_d:
+					best_d = d
+					best = i
+			if best >= 0:
+				target = blocks[best].base
+				if best_d < REACH * 0.8:
+					return Vector2.ZERO
+			elif carried > 0:
+				target = _depot.global_position
+	if target == Vector3.INF:
+		return Vector2.ZERO
+	var d2 := Vector2(target.x - walker.x, target.z - walker.z)
+	return d2.normalized() if d2.length() > 0.3 else Vector2.ZERO
+
+func _free_stone() -> int:
+	var best := -1
+	var best_d := INF
+	for i in range(stones.size()):
+		var d := walker.distance_to((stones[i].node as Node3D).global_position)
+		if d < best_d:
+			best_d = d
+			best = i
+	return best
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not active or game == null or bool(game.game_paused):
+		return
+	var press := false
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		press = true
+	elif event is InputEventKey and event.pressed and not event.echo and (event.physical_keycode == KEY_E or event.keycode == KEY_E):
+		press = true
+	if press:
+		strike()
+		get_viewport().set_input_as_handled()
+
+func _nearest_block(radius: float) -> int:
+	var best := -1
+	var best_d := radius
+	for i in range(blocks.size()):
+		if bool(blocks[i].broken):
+			continue
+		var b: Vector3 = blocks[i].base
+		var d := Vector2(b.x - walker.x, b.z - walker.z).length()
+		if d < best_d:
+			best_d = d
+			best = i
+	return best
+
+func strike() -> bool:
+	if not active or _strike_cooldown > 0.0:
+		return false
+	_strike_cooldown = STRIKE_COOLDOWN
+	var i := _nearest_block(REACH)
+	if i < 0:
+		return false
+	strikes += 1
+	var b: Dictionary = blocks[i]
+	b.hp = int(b.hp) - 1
+	b["shake"] = 0.18
+	var target: Vector3 = b.base
+	heading = atan2(-(target.x - walker.x), -(target.z - walker.z))
+	if int(b.hp) <= 0:
+		b.broken = true
+		(b.node as Node3D).queue_free()
+		for k in range(STONES_PER_BLOCK):
+			_spawn_stone(target + Vector3(0.45 * (float(k) - 0.5), 0.0, 0.35))
+		game.guardian_impact_timer = maxf(float(game.guardian_impact_timer), 0.25)
+	return true
+
+func _spawn_stone(at: Vector3) -> void:
+	var node := MeshInstance3D.new()
+	node.mesh = _stone_mesh
+	node.material_override = _stone_material
+	add_child(node)
+	node.global_position = Vector3(at.x, float(game._surface_y(at.z)) + 0.15, at.z)
+	node.rotation.y = randf() * TAU
+	stones.append({"node": node})
+
+func _pick_and_drop() -> void:
+	if carried < CARRY_CAPACITY:
+		for i in range(stones.size() - 1, -1, -1):
+			var node: Node3D = stones[i].node
+			var p := node.global_position
+			if Vector2(p.x - walker.x, p.z - walker.z).length() <= PICK_RADIUS:
+				node.queue_free()
+				stones.remove_at(i)
+				carried += 1
+				_ensure_carry_node()
+				break
+	if carried > 0 and is_instance_valid(_depot):
+		var dp := _depot.global_position
+		if Vector2(dp.x - walker.x, dp.z - walker.z).length() <= DEPOT_RADIUS:
+			for k in range(carried):
+				_lay_stone(deposited)
+				deposited += 1
+			carried = 0
+			if not has_pickaxe and deposited >= PICKAXE_AT:
+				has_pickaxe = true
+				for b in blocks:
+					if not bool(b.broken):
+						b.hp = mini(int(b.hp), PICKAXE_HITS)
+				_banner("LES FIDÈLES TE REMETTENT UNE PIOCHE — un coup suffit", 4.0)
+			if is_complete() and done_timer < 0.0:
+				done_timer = 2.5
+				_banner("LE COL EST OUVERT — la prochaine montée ira plus haut", 3.0)
+
+func _lay_stone(n: int) -> void:
+	var node := MeshInstance3D.new()
+	node.mesh = _stone_mesh
+	node.material_override = _stone_material
+	var row := n / 3
+	var col := n % 3
+	node.position = Vector3(-0.45 + 0.45 * float(col), 0.25 + 0.27 * float(row), 0.0)
+	_wall.add_child(node)
+
+func _ensure_carry_node() -> void:
+	if is_instance_valid(_carry_node):
+		return
+	_carry_node = MeshInstance3D.new()
+	_carry_node.mesh = _stone_mesh
+	_carry_node.material_override = _stone_material
+	add_child(_carry_node)
+
+func _animate_blocks(delta: float) -> void:
+	for b in blocks:
+		if bool(b.broken) or not b.has("shake"):
+			continue
+		var t := float(b.shake)
+		if t <= 0.0:
+			continue
+		t = maxf(0.0, t - delta)
+		b.shake = t
+		var node := b.node as Node3D
+		if is_instance_valid(node):
+			node.global_position = (b.base as Vector3) + Vector3(sin(t * 90.0) * 0.06, 0.0, 0.0)
+
+func _finish() -> void:
+	active = false
+	open_passes = maxi(open_passes, pass_index)
+	_label.visible = false
+	_clear()
+	_preview_index = -1
+	if game.has_method("_begin_descent"):
+		game._begin_descent()
+	if game.has_method("_save_game"):
+		game._save_game()
+
+func _clear() -> void:
+	for b in blocks:
+		if is_instance_valid(b.node):
+			(b.node as Node3D).queue_free()
+	blocks.clear()
+	for s in stones:
+		if is_instance_valid(s.node):
+			(s.node as Node3D).queue_free()
+	stones.clear()
+	if is_instance_valid(_depot):
+		_depot.queue_free()
+	if is_instance_valid(_carry_node):
+		_carry_node.queue_free()
+	carried = 0
+
+func _update_label() -> void:
+	if not active:
+		return
+	var tool := "Pioche : 1 coup" if has_pickaxe else "Mains nues : %d coups" % HAND_HITS
+	var carry := " · tu portes une pierre" if carried > 0 else ""
+	_label.text = "COL N°%d — Blocs : %d/%d · Pierres au chantier : %d/%d · %s%s" % [pass_index, BLOCKS_PER_PASS - blocks_left(), BLOCKS_PER_PASS, mini(deposited, STONES_NEEDED), STONES_NEEDED, tool, carry]
+
+func _banner(text: String, seconds: float) -> void:
+	if game.has_method("_show_banner"):
+		game._show_banner(text, seconds)
+
+# --- Sauvegarde ---------------------------------------------------------------------------
+
+func to_save() -> Dictionary:
+	return {"open": open_passes, "pickaxe": has_pickaxe}
+
+func load_from(parsed: Dictionary) -> void:
+	var data = parsed.get("pass_state", null)
+	if typeof(data) == TYPE_DICTIONARY:
+		# Un chantier quitté en cours est compté comme ouvert (prototype).
+		open_passes = maxi(maxi(0, int(data.get("open", 0))), int(parsed.get("summit_count", 0)))
+		has_pickaxe = data.get("pickaxe", false) == true
+	else:
+		# Ancienne partie : tous les cols déjà franchis sont ouverts.
+		open_passes = int(parsed.get("summit_count", 0))
+		has_pickaxe = open_passes > 0
