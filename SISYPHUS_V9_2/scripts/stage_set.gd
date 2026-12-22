@@ -117,6 +117,10 @@ func _place(kind: String, piece: Node3D, k: int, spacing: float, phase: float) -
 	# L'escalier monte en biais vers l'avant : on voit ses marches depuis la caméra.
 	if kind == "stair_shrine":
 		piece.rotation.y = 0.72
+	# V16.26 : rien ne se pose sur une statue de gardien (l'emplacement reste vide).
+	if kind != "valley_temple" and zone.guardian_gap(signf(x), z) < (6.5 if kind.begins_with("edge") else 9.5):
+		piece.visible = false
+		return
 	piece.visible = true
 	_settle(piece)
 	if kind == "stair_shrine":

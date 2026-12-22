@@ -1,3 +1,14 @@
+# V16.26 — Quatre vraies statues pour les gardiens (DA)
+- Demande de mARIUS (« ils sont moches ») : les mannequins posés de la V15.96 laissent la place à de vraies sculptures.
+- Atlas : bronze patiné, un genou sur la roche, tête d'un philosophe barbu antique, pagne aux plis simulés. Il porte la sphère céleste aux constellations d'or (Orion, la Grande Ourse, le Scorpion… à peu près à leur place dans le ciel).
+- Cerbère : molosse assis en basalte, sculpté pour le jeu. Trois gueules ouvertes, crocs, crinière en mèches, queue de serpent, yeux de braise.
+- Sentinelle d'Athéna : une Minerve antique scannée, en marbre, avec une lance et un bouclier de bronze au soleil à seize rais.
+- Gardien du Tartare : une reine voilée et enchaînée, en pierre noire, entre deux lampes à flamme bleue.
+- Socles de calcaire à degrés, frise de méandres et noms grecs dorés, à la place des tambours gris et des anneaux lumineux.
+- Cerbère et le Gardien du Tartare étaient à moitié enfoncés dans les rochers : une clairière est dégagée autour de chaque statue. Les autres rochers ne bougent pas.
+- Modèles façonnés hors ligne (`tools/gardiens`), sources et droits dans `assets/CREDITS.md`. Aucun effet sur les épreuves, la progression ni la sauvegarde.
+- `tests/guardian_statues_test.gd` vérifie les textures, les socles gravés, les parties animées, la défaite, la reconstruction en moins de 30 ms et la clairière.
+
 # V16.25 — La cinématique de fin : « Le rocher est à lui »
 - Demande de mARIUS (« faudra prévoir une cinématique de fin »), scénario validé par lui le 22/12. Au premier sommet sans les dieux, la fin se joue en dix plans, dans le moteur du jeu : Sisyphe se protège du coup des dieux, rien ne vient, et c'est le joueur qui pousse le rocher (Espace, Z ou clic, sans limite de temps). Le rocher dévale devant les Fidèles, Sisyphe redescend au crépuscule entre leurs torches, puis l'aube se lève sur le Chant XVII et le bilan de la partie.
 - `scripts/ending_scene.gd` tient la caméra, l'heure, le rocher, les Fidèles, les textes et les bandes noires. main.gd, divine_light.gd, sisyphus_rig.gd et sound_design.gd lui laissent la main par des appels courts. Les plans larges filment le vrai chemin de la partie.
