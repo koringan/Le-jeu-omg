@@ -36,13 +36,14 @@ func build(col: int, col_z: float, lane: float) -> void:
 	for i in range(n):
 		var x := (-lane * 0.45) if i % 2 == 0 else (lane * 0.45)
 		var z := col_z - 3.4 - 1.2 * float(i / 2)
-		var node: Node3D = site._rock_node(SIZE, i + 7)
+		var heavy := PassPlan.heavy_boulder(col, i)
+		var node: Node3D = site._rock_node(SIZE * (1.35 if heavy else 1.0), i + 7)
 		node.name = "GrosRocher%d" % i
 		add_child(node)
 		var y := float(site.game._surface_y(z)) + SIZE * 0.4
 		node.global_position = Vector3(x, y, z)
 		node.rotation.y = 0.7 * float(i)
-		rocks.append({"node": node, "base": node.global_position, "pry": 0.0, "done": false, "falling": -1.0})
+		rocks.append({"node": node, "base": node.global_position, "pry": 0.0, "done": false, "falling": -1.0, "heavy": heavy})
 
 func left() -> int:
 	var n := 0
@@ -70,6 +71,12 @@ func target(walker: Vector3) -> Vector3:
 	var i := nearest(walker, INF)
 	return Vector3.INF if i < 0 else (rocks[i].base as Vector3)
 
+func heavy_left() -> bool:
+	for r in rocks:
+		if bool(r.heavy) and not bool(r.done):
+			return true
+	return false
+
 func _lever_tier() -> int:
 	var game = site.game
 	return int(game.tools.get("levier", 0)) if game != null else 0
@@ -95,7 +102,8 @@ func _process(delta: float) -> void:
 				site.game._apply_tool_visuals()
 			site._banner("LES FIDÈLES TE TENDENT UN BÂTON D'OLIVIER — garde E enfoncé pour peser", 4.0)
 		var r: Dictionary = rocks[i]
-		r.pry = minf(1.0, float(r.pry) + delta / PassPlan.pry_seconds(_lever_tier()))
+		var seconds := PassPlan.heavy_pry_seconds(_lever_tier()) if bool(r.heavy) else PassPlan.pry_seconds(_lever_tier())
+		r.pry = minf(1.0, float(r.pry) + delta / seconds)
 		site.heading = atan2(-((r.base as Vector3).x - walker.x), -((r.base as Vector3).z - walker.z))
 		if float(r.pry) >= 1.0:
 			r.falling = 0.0
@@ -142,4 +150,6 @@ func status_text() -> String:
 		var i := nearest(site.walker, REACH)
 		if i >= 0:
 			s += " (pesée %d %%)" % int(round(float(rocks[i].pry) * 100.0))
+			if bool(rocks[i].heavy) and _lever_tier() < PassPlan.CRANE_TIER:
+				s += " — trop lourd pour le levier : la grue (Forge) le lèverait en 2 s"
 	return s

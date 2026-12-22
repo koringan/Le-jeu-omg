@@ -5,10 +5,23 @@ extends RefCounted
 ## gestes nouveaux (gros rochers, portage plus long) et non d'un nombre de blocs gonflé.
 
 ## Cols jouables dans le prototype ; les suivants s'ouvrent seuls.
-const PLAYABLE := 6
-const BLOCKS := [5, 6, 8, 10, 12, 14]
+## Un col à chaque sommet jusqu'au 22e (120 km) : la partie s'achève quand le dernier est ouvert
+## (validé par mARIUS le 22/12 : plus de plateau de sommets identiques à 120 km).
+const PLAYABLE := 22
+const LAST_COL := 22
+const BLOCKS := [5, 6, 8, 10, 12, 14, 15, 16, 17, 18, 19, 20, 20, 20, 18, 18, 18, 18, 18, 18, 18, 18]
 ## Gros rochers à basculer au levier (site_boulder.gd).
-const BOULDERS := [0, 0, 1, 1, 2, 2]
+const BOULDERS := [0, 0, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 2, 2, 2, 2, 2, 2, 2, 2]
+## À partir de ce col, le premier gros rocher est trop lourd pour le levier : il faut la grue
+## (levier palier 3, ouvert au col 9).
+const HEAVY_FROM := 9
+const CRANE_TIER := 3
+## Pierres à bâtir en soutènement (cols 7-8) puis en tronçon bâti (cols 9-12), au-delà du muret.
+const BUILD := [0, 0, 0, 0, 0, 0, 16, 20, 30, 34, 37, 40, 40, 40, 30, 30, 30, 30, 30, 30, 30, 30]
+## Chaque col bâti (7 et plus) rend la pente plus douce : Foi par mètre +6 %.
+const BUILT_FAITH_STEP := 0.06
+## Pierre livrée : un éclat, et la Foi de quelques secondes de prière des Fidèles.
+const STONE_FAITH_SECONDS := 3.0
 const STONES_PER_BLOCK := 2
 const STONES_PER_BOULDER := 4
 ## Blocs durs à partir de ce col : la pioche ne suffit plus en un coup.
@@ -38,6 +51,24 @@ static func boulders(col: int) -> int:
 static func stones_needed(col: int) -> int:
 	return blocks(col) * STONES_PER_BLOCK + boulders(col) * STONES_PER_BOULDER
 
+## Pierres à bâtir (soutènement, tronçon) : prises sur le total, le reste va au muret.
+static func build_needed(col: int) -> int:
+	return _at(BUILD, col) if col <= BUILD.size() else 0
+
+static func depot_needed(col: int) -> int:
+	return stones_needed(col) - build_needed(col)
+
+static func heavy_boulder(col: int, index: int) -> bool:
+	return col >= HEAVY_FROM and index == 0
+
+## Cols bâtis (7 et plus ouverts) → multiplicateur de Foi par mètre.
+static func built_faith_multiplier(open_passes: int) -> float:
+	var built := 0
+	for c in range(1, mini(open_passes, BUILD.size()) + 1):
+		if build_needed(c) > 0:
+			built += 1
+	return 1.0 + BUILT_FAITH_STEP * float(built)
+
 ## Coups par bloc : mains nues, pioche (cadeau des Fidèles au col 1), puis masse (mains palier 3+).
 static func block_hits(col: int, has_pickaxe: bool, mains_tier: int) -> int:
 	var hard := col >= HARD_FROM
@@ -49,7 +80,7 @@ static func block_hits(col: int, has_pickaxe: bool, mains_tier: int) -> int:
 
 ## Le chantier des Fidèles s'éloigne du col à mesure qu'on monte : on porte plus loin.
 static func depot_offset(col: int) -> float:
-	return 6.5 + 1.5 * float(maxi(0, col - 1))
+	return 6.5 + 1.5 * float(clampi(col - 1, 0, 11))
 
 ## Harnais : 1 pierre à la main, 4 au panier (palier 2), 10 à la charrette (palier 3).
 static func carry_capacity(harnais_tier: int) -> int:
@@ -73,6 +104,10 @@ static func walk_multiplier(pieds_tier: int) -> float:
 	return 1.0 + 0.1 * float(clampi(pieds_tier, 0, 4))
 
 ## Secondes de pesée pour basculer un gros rocher (levier tenu) ; palier 3 = grue.
+## Gros rocher lourd (col 9+) : 2 s à la grue, sinon une longue pesée de 20 s (jamais bloquant).
+static func heavy_pry_seconds(levier_tier: int) -> float:
+	return pry_seconds(levier_tier) if levier_tier >= CRANE_TIER else 20.0
+
 static func pry_seconds(levier_tier: int) -> float:
 	match clampi(levier_tier, 0, 4):
 		0, 1:
@@ -102,8 +137,13 @@ static func crew_size(col: int, fideles: int) -> int:
 ## Pendant la montée, les Fidèles dégagent déjà le col suivant : au plus la moitié des blocs.
 const PREWORK_SECONDS_PER_BLOCK := 90.0
 const PREWORK_MAX_SHARE := 0.5
+## Relais des Fidèles : à partir du col 15, ils dégagent jusqu'aux 4/5 du col pendant la montée,
+## et Sisyphe garde les gros ouvrages (rochers, mur bâti).
+const RELAY_FROM := 15
+const RELAY_MAX_SHARE := 0.8
 static func prework_blocks(col: int, crew: int, climb_seconds: float) -> int:
 	if crew <= 0:
 		return 0
 	var done := int(floor(float(crew) * climb_seconds / PREWORK_SECONDS_PER_BLOCK))
-	return mini(done, int(floor(float(blocks(col)) * PREWORK_MAX_SHARE)))
+	var share := RELAY_MAX_SHARE if col >= RELAY_FROM else PREWORK_MAX_SHARE
+	return mini(done, int(floor(float(blocks(col)) * share)))

@@ -59,8 +59,12 @@ func begin(col: int) -> void:
 		b.broken = true
 		if is_instance_valid(b.node):
 			(b.node as Node3D).queue_free()
+		# Le muret d'abord, puis le mur bâti : pas une pierre de trop au muret.
 		for k in range(PassPlan.STONES_PER_BLOCK):
-			site._deposit_one(true)
+			if site.deposited < PassPlan.depot_needed(col) or not site.build.active():
+				site._deposit_one(true)
+			else:
+				site.build.lay(1)
 		pre -= 1
 	for i in range(n):
 		var fig: Node3D = FollowerFigure.new(20 + i)
@@ -115,11 +119,15 @@ func _process(delta: float) -> void:
 						site._damage_block(i, "pick", (site.blocks[i].base as Vector3).lerp(fig.global_position, 0.3) + Vector3(0.0, 0.3, 0.0))
 		else:
 			if int(w.carry) > 0:
-				target = site._depot.global_position
-				if _flat(fig.global_position, target) <= float(site.DEPOT_RADIUS):
+				target = site.drop_target()
+				var to_build: bool = site.depot_full()
+				if _flat(fig.global_position, target) <= (float(site.build.RADIUS) if to_build else float(site.DEPOT_RADIUS)):
 					w.carry = 0
 					crew_deposits += 1
-					site._deposit_one(true)
+					if to_build:
+						site.build.lay(1)
+					else:
+						site._deposit_one(true)
 					target = Vector3.INF
 			else:
 				var s := _nearest_stone(fig.global_position)
@@ -176,6 +184,12 @@ func _nearest_stone(from: Vector3) -> int:
 			best_d = d
 			best = i
 	return best
+
+func carrying() -> int:
+	var n := 0
+	for w in workers:
+		n += int(w.carry)
+	return n
 
 func status_text() -> String:
 	if workers.is_empty():

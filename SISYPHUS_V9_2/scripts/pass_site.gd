@@ -73,6 +73,8 @@ const PassPlan = preload("res://scripts/pass_plan.gd")
 const SiteBoulder = preload("res://scripts/site_boulder.gd")
 const SiteCrew = preload("res://scripts/site_crew.gd")
 const ChantierEconomy = preload("res://scripts/chantier_economy.gd")
+const SiteBuild = preload("res://scripts/site_build.gd")
+var build: Node3D
 var economy: Node
 const Forge = preload("res://scripts/forge.gd")
 const PavedRoad = preload("res://scripts/paved_road.gd")
@@ -103,6 +105,9 @@ func setup(main_node: Node) -> void:
 	add_child(economy)
 	_scenery = PassScenery.new()
 	add_child(_scenery)
+	build = SiteBuild.new()
+	build.setup(self)
+	add_child(build)
 	_block_mesh = BoxMesh.new()
 	_block_mesh.size = Vector3(1.0, 0.85, 0.9)
 	_stone_mesh = BoxMesh.new()
@@ -161,7 +166,18 @@ func blocks_left() -> int:
 	return n
 
 func is_complete() -> bool:
-	return blocks_left() == 0 and boulders.left() == 0 and deposited >= PassPlan.stones_needed(pass_index)
+	return blocks_left() == 0 and boulders.left() == 0 and deposited >= PassPlan.depot_needed(pass_index) and not build.active()
+
+# Muret des Fidèles plein : les pierres vont au soutènement / tronçon bâti (site_build.gd).
+# Garde-fou : plus rien à casser, porter ni bâtir (pierre perdue en route) → le col s'ouvre quand même.
+func _nothing_left() -> bool:
+	return blocks_left() == 0 and boulders.left() == 0 and stones.is_empty() and carried == 0 and _lifting == null and crew.carrying() == 0
+
+func depot_full() -> bool:
+	return build.active() and deposited >= PassPlan.depot_needed(pass_index)
+
+func drop_target() -> Vector3:
+	return build.drop_position() if depot_full() else _depot.global_position
 
 # --- Col éboulé visible pendant la montée ------------------------------------------------
 
@@ -192,6 +208,7 @@ func _build_blocks(z0: float, col: int) -> void:
 	for i in range(_scenery.block_count()):
 		blocks.append({"node": _scenery.block_node(i), "hp": PassPlan.block_hits(col, false, 0), "broken": false, "base": _scenery.block_position(i)})
 	boulders.build(col, z0, LANE)
+	_scenery.walk_back_extra = 5.5 if PassPlan.build_needed(col) > 0 else 0.0
 
 # --- Chantier -----------------------------------------------------------------------------
 
@@ -221,6 +238,7 @@ func begin(summit_number: int) -> void:
 	boulders.auto_hold = autopilot
 	economy.auto_buy = autopilot
 	_banner("LE COL EST ÉBOULÉ — casse les blocs (clic ou E), porte les pierres au chantier", 5.0)
+	build.begin(summit_number, col_z)
 	crew.begin(summit_number)
 	_update_label()
 
@@ -272,6 +290,7 @@ func _process(delta: float) -> void:
 	if (autopilot or _holding) and _strike_cooldown <= 0.0 and carried == 0 and _lifting == null and _nearest_block(REACH) >= 0:
 		strike()
 	_pick_and_drop()
+	_check_complete()
 	_animate_blocks(delta)
 	if _worker == null and is_instance_valid(_carry_node):
 		_carry_node.visible = carried > 0
@@ -312,7 +331,7 @@ func _autopilot_move() -> Vector2:
 	var target := Vector3.INF
 	# Mains pleines, il ne peut plus frapper : il va poser dès qu'il n'y a plus de pierre à ramasser.
 	if carried >= carry_capacity() or (carried > 0 and _free_stone() < 0):
-		target = _depot.global_position
+		target = drop_target()
 	else:
 		var s := _free_stone()
 		if s >= 0:
@@ -332,7 +351,7 @@ func _autopilot_move() -> Vector2:
 				if best_d < REACH * 0.8:
 					return Vector2.ZERO
 			elif carried > 0:
-				target = _depot.global_position
+				target = drop_target()
 			else:
 				# Plus de bloc ni de pierre : le gros rocher restant, levier tenu (site_boulder.gd).
 				target = boulders.target(walker)
@@ -425,9 +444,13 @@ func _on_hit(kind: String, point: Vector3) -> void:
 				_lifting = null
 		"drop":
 			if carried > 0:
-				for k in range(carried):
+				# Le muret ne prend que sa part ; le reste reste porté, pour bâtir.
+				var room := carried
+				if build.active():
+					room = mini(carried, maxi(0, PassPlan.depot_needed(pass_index) - deposited))
+				for k in range(room):
 					_deposit_one(false)
-				carried = 0
+				carried -= room
 				strike_effects.settle(point)
 
 # Le poing ou le fer touche la pierre : le bloc s'use, puis cède (effets de strike_effects.gd).
@@ -491,15 +514,23 @@ func _pick_and_drop() -> void:
 					carried += 1
 					_ensure_carry_node()
 				break
-	if carried > 0 and is_instance_valid(_depot) and (_worker == null or not _worker.busy()):
+	if carried > 0 and (_worker == null or not _worker.busy()) and build.near(walker) and build.active():
+		var laid := int(build.lay(carried))
+		carried -= laid
+		if laid > 0:
+			strike_effects.settle(walker + Vector3(0.0, 0.3, 0.0))
+	if carried > 0 and is_instance_valid(_depot) and not depot_full() and (_worker == null or not _worker.busy()):
 		var dp := _depot.global_position
 		if Vector2(dp.x - walker.x, dp.z - walker.z).length() <= DEPOT_RADIUS:
 			if _worker != null:
 				_worker.act("drop", _wall_slot(deposited))
 			else:
-				for k in range(carried):
+				var room := carried
+				if build.active():
+					room = mini(carried, maxi(0, PassPlan.depot_needed(pass_index) - deposited))
+				for k in range(room):
 					_deposit_one(true)
-				carried = 0
+				carried -= room
 				strike_effects.settle(dp + Vector3(0.0, 0.3, 0.0))
 
 func _deposit_one(build_mesh: bool) -> void:
@@ -513,7 +544,11 @@ func _deposit_one(build_mesh: bool) -> void:
 			if not bool(b.broken):
 				b.hp = mini(int(b.hp), hits_needed())
 		_banner("LES FIDÈLES TE REMETTENT UNE PIOCHE — un coup suffit", 4.0)
-	if is_complete() and done_timer < 0.0:
+	_check_complete()
+
+# Le col s'ouvre dès que tout est fait, quel que soit le dernier geste (muret, mur bâti, rocher).
+func _check_complete() -> void:
+	if active and (is_complete() or _nothing_left()) and done_timer < 0.0:
 		done_timer = 2.5
 		_banner("LE COL EST OUVERT — la prochaine montée ira plus haut", 3.0)
 
@@ -549,8 +584,10 @@ func _finish() -> void:
 	if _worker != null:
 		_worker.stop()
 	open_passes = maxi(open_passes, pass_index)
-	road.add_col(pass_index, deposited)
+	road.add_col(pass_index, deposited + int(build.laid))
 	paved_announced = false
+	if pass_index >= PassPlan.LAST_COL:
+		_last_col_opened()
 	_label.visible = false
 	_clear()
 	_preview_index = -1
@@ -558,6 +595,15 @@ func _finish() -> void:
 		game._begin_descent()
 	if game.has_method("_save_game"):
 		game._save_game()
+
+# Le dernier col est ouvert : le chemin est bâti jusqu'en haut, les dieux se lassent.
+# Même fin que les Fatalités brisées (main._break_fate) ; la suite « le rocher est à lui » ne change pas.
+func _last_col_opened() -> void:
+	if bool(game.gods_bored):
+		return
+	game.gods_bored = true
+	game.chronicle_entries.append("%.0f m — Le dernier col est ouvert. Les dieux se sont lassés. Le rocher n’appartient plus qu’à Sisyphe." % float(game.distance_m))
+	_banner("LE CHEMIN EST BÂTI JUSQU’AU SOMMET — l’Olympe se lasse. Personne ne fera plus choir le rocher. Monte.", 8.0)
 
 func _clear() -> void:
 	for b in blocks:
@@ -578,6 +624,7 @@ func _clear() -> void:
 	_laid.clear()
 	boulders.clear()
 	crew.clear()
+	build.clear()
 	if is_instance_valid(_lifting):
 		_lifting.queue_free()
 	_lifting = null
@@ -595,8 +642,8 @@ func _update_label() -> void:
 	if carried > 0:
 		carry = " · tu portes %d/%d pierre%s" % [carried, cap, "s" if cap > 1 else ""]
 	var total := PassPlan.blocks(pass_index)
-	var need := PassPlan.stones_needed(pass_index)
-	_label.text = "COL N°%d — Blocs : %d/%d%s · Pierres au chantier : %d/%d · %s%s%s" % [pass_index, total - blocks_left(), total, boulders.status_text(), mini(deposited, need), need, tool, carry, crew.status_text() + economy.status_text()]
+	var need := PassPlan.depot_needed(pass_index)
+	_label.text = "COL N°%d — Blocs : %d/%d%s · Pierres au chantier : %d/%d · %s%s%s" % [pass_index, total - blocks_left(), total, boulders.status_text() + build.status_text(), mini(deposited, need), need, tool, carry, crew.status_text() + economy.status_text()]
 
 func _banner(text: String, seconds: float) -> void:
 	if game.has_method("_show_banner"):
