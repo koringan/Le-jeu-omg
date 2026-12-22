@@ -56,6 +56,9 @@ var _chant_timer := 0.0
 var _registre_panel: PanelContainer
 var _registre_text: Label
 var _registre_button: Button
+# Interface PC (tablet.gd) : quand elle est là, elle remplace la colonne PROGRESSION, le panneau
+# des gardiens (repris dans le bandeau) et le bouton REGISTRE.
+var tablet = null
 
 var _displayed_faith := 0.0
 var _last_faith := 0.0
@@ -351,10 +354,15 @@ func _apply_reveal() -> void:
 		# garde que l'état des gardiens.
 		_set_visible(game.milestone_label, false)
 		_set_visible(game.get("milestone_bar"), false)
-	if is_instance_valid(game.upgrade_panel):
-		_set_visible(game.upgrade_panel.get_parent().get_parent(), is_revealed("progression") and not bool(game.get("progression_collapsed")))
-	if is_instance_valid(game.get("progression_tab")):
-		_set_visible(game.progression_tab, is_revealed("progression"))
+	if tablet != null and is_instance_valid(tablet):
+		tablet.apply_reveal()
+		if is_instance_valid(game.milestone_label):
+			_set_visible(game.milestone_label.get_parent().get_parent(), false)
+	else:
+		if is_instance_valid(game.upgrade_panel):
+			_set_visible(game.upgrade_panel.get_parent().get_parent(), is_revealed("progression") and not bool(game.get("progression_collapsed")))
+		if is_instance_valid(game.get("progression_tab")):
+			_set_visible(game.progression_tab, is_revealed("progression"))
 	if is_instance_valid(game.conversion_status_label):
 		var exchange := is_revealed("exchange")
 		var index: int = game.conversion_status_label.get_index()
@@ -366,7 +374,7 @@ func _apply_reveal() -> void:
 		_set_visible(game.conversion_knowledge_button, false)
 		_set_visible(game.conversion_fragments_button, exchange)
 	_set_visible(game.chronicle_button, is_revealed("chronicle"))
-	_set_visible(_registre_button, is_revealed("registre"))
+	_set_visible(_registre_button, is_revealed("registre") and tablet == null)
 	_reveal_when_useful(game.get("forge_button_refs"))
 	_reveal_when_useful(game.get("construction_button_refs"))
 
