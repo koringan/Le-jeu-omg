@@ -85,7 +85,7 @@ func _refresh_auto_boxes() -> void:
 		var box: CheckBox = auto_boxes[slot]
 		if not is_instance_valid(box):
 			continue
-		box.visible = g != null and ToolGestures.can_auto(game.tools, str(slot))
+		box.visible = not ToolGestures.REPLACED_BY_CHANTIER and g != null and ToolGestures.can_auto(game.tools, str(slot))
 		if box.visible:
 			box.set_pressed_no_signal(bool(g.auto[slot]))
 
@@ -164,6 +164,8 @@ func slot_state(id: String) -> Dictionary:
 		return {"shown": _heroic_seen, "unlocked": _heroic_seen, "ready": charges > 0, "ratio": 0.0 if charges > 0 else 1.0,
 			"caption": "Héroïque ×%d" % charges, "tip": "E — Poussée héroïque (%d charge%s)" % [charges, "s" if charges > 1 else ""]}
 	var g = game.gestures
+	if ToolGestures.REPLACED_BY_CHANTIER:
+		return {"shown": false, "unlocked": false, "ready": false, "ratio": 1.0, "caption": "", "tip": ""}
 	var spec: Dictionary = ToolGestures.GESTURES[id]
 	var unlocked: bool = g != null and g.unlocked(id)
 	var ratio: float = g.cooldown_ratio(id) if unlocked else 1.0
@@ -185,6 +187,8 @@ func should_show() -> bool:
 		return false
 	if int(game.heroic.charges) > 0:
 		return true
+	if ToolGestures.REPLACED_BY_CHANTIER:
+		return false
 	for slot in ToolGestures.ORDER:
 		if Forge.tier_of(game.tools, slot) > 0:
 			return true

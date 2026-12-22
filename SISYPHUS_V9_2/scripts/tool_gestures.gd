@@ -22,6 +22,10 @@ const GESTURES := {
 		"detail": "Un moment, la force automatique triple et Sisyphe souffle en poussant"},
 }
 const AUTO_TIER := 4
+# Chantier libre (22/12, validé par mARIUS) : les outils se prennent en main au chantier
+# (pass_site.gd). Les gestes 1-4 en montée sont retirés ; leurs clés de sauvegarde
+# (tool_cooldowns, tool_auto) sont lues puis ignorées, et plus écrites.
+const REPLACED_BY_CHANTIER := true
 # Effets par palier t (1..4).
 const BREAK_RANGE_BASE := 40.0
 const BREAK_RANGE_PER_TIER := 10.0
@@ -73,7 +77,7 @@ static func can_auto(tools: Dictionary, slot: String) -> bool:
 	return tier(tools, slot) >= AUTO_TIER
 
 func unlocked(slot: String) -> bool:
-	return game != null and tier(game.tools, slot) > 0
+	return not REPLACED_BY_CHANTIER and game != null and tier(game.tools, slot) > 0
 
 func gesture_ready(slot: String) -> bool:
 	return unlocked(slot) and float(cooldowns.get(slot, 0.0)) <= 0.0
@@ -95,7 +99,7 @@ func passive_multiplier() -> float:
 # --- Déclenchement ----------------------------------------------------------------
 
 func _can_use() -> bool:
-	if game == null or str(game.ascent_phase) != "climb" or bool(game.game_paused):
+	if REPLACED_BY_CHANTIER or game == null or str(game.ascent_phase) != "climb" or bool(game.game_paused):
 		return false
 	var panel = game.get("event_panel")
 	return not (panel != null and is_instance_valid(panel) and panel.visible)
@@ -147,7 +151,7 @@ func wants(slot: String) -> bool:
 	return false
 
 func _process(delta: float) -> void:
-	if game == null:
+	if game == null or REPLACED_BY_CHANTIER:
 		return
 	for slot in ORDER:
 		cooldowns[slot] = maxf(0.0, float(cooldowns[slot]) - delta)
@@ -163,7 +167,7 @@ func _process(delta: float) -> void:
 			trigger(slot)
 
 func _input(event: InputEvent) -> void:
-	if game == null or not (event is InputEventKey) or not event.pressed or event.echo:
+	if REPLACED_BY_CHANTIER or game == null or not (event is InputEventKey) or not event.pressed or event.echo:
 		return
 	var tutorial = game.get("tutorial_panel")
 	if tutorial != null and is_instance_valid(tutorial) and tutorial.visible:
@@ -211,6 +215,8 @@ func _banner(text: String) -> void:
 # --- Sauvegarde ---------------------------------------------------------------------
 
 func to_save() -> Dictionary:
+	if REPLACED_BY_CHANTIER:
+		return {}
 	return {"tool_cooldowns": cooldowns.duplicate(), "tool_auto": auto.duplicate()}
 
 func load_from(parsed: Dictionary) -> void:
@@ -223,5 +229,6 @@ func load_from(parsed: Dictionary) -> void:
 		cooldowns[slot] = clampf(cd, 0.0, float(GESTURES[slot].cooldown))
 		var on := false
 		if typeof(saved_auto) == TYPE_DICTIONARY:
-			on = saved_auto.get(slot, false) == true
+			var v = saved_auto.get(slot, false)
+			on = typeof(v) == TYPE_BOOL and v
 		auto[slot] = on and game != null and can_auto(game.tools, slot)

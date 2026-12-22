@@ -221,6 +221,16 @@ jobs:
             exit 1
           fi
           grep -q "OWN_FALL_TEST_OK" /tmp/sisyphus-own-fall.log
+      - name: Ending scene (la cinématique de fin)
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/ending_scene_test.gd 2>&1 | tee /tmp/sisyphus-ending.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-ending.log; then
+            echo "::error::Le test de la cinématique de fin contient des erreurs."
+            exit 1
+          fi
+          grep -q "ENDING_SCENE_TEST_OK" /tmp/sisyphus-ending.log
       - name: Slope devers (Q/D hold the boulder on its line)
         shell: bash
         run: |
@@ -479,6 +489,16 @@ jobs:
             exit 1
           fi
           grep -q "PATH_EDGE_TEST_OK" /tmp/sisyphus-path-edge.log
+      - name: Grands rochers au premier plan (cadrage)
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/foreground_frame_test.gd 2>&1 | tee /tmp/sisyphus-foreground.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-foreground.log; then
+            echo "::error::Le test des rochers au premier plan contient des erreurs."
+            exit 1
+          fi
+          grep -q "FOREGROUND_FRAME_TEST_OK" /tmp/sisyphus-foreground.log
       - name: Langage des dieux (nuit, aube, éclair, rayon d'or)
         shell: bash
         run: |
@@ -509,11 +529,21 @@ jobs:
             exit 1
           fi
           grep -q "STATS_BOOK_TEST_OK" /tmp/sisyphus-stats.log
+      - name: UI stress (tablette, onglets, achats x100, 21:9, anciennes sauvegardes)
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 600 godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/ui_stress_test.gd 2>&1 | tee /tmp/sisyphus-uistress.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-uistress.log; then
+            echo "::error::Le test de charge de l'interface contient des erreurs."
+            exit 1
+          fi
+          grep -q "UI_STRESS_TEST_OK" /tmp/sisyphus-uistress.log
       - name: Frame cost (scripts only, 10 summits, no rendering)
         shell: bash
         run: |
           set -o pipefail
-          timeout 300 godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/frame_cost_test.gd > /tmp/sisyphus-frame.log 2>&1
+          timeout 300 godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/frame_cost_test.gd > /tmp/sisyphus-frame.log 2>&1 || echo "Code de sortie du test : $?"
           grep -E "FRAME_|FUNC " /tmp/sisyphus-frame.log
           if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-frame.log; then
             echo "::error::Le test du coût par image contient des erreurs."

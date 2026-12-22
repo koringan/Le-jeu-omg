@@ -1,3 +1,50 @@
+# V16.28 — Le chantier libre : Sisyphe ouvre lui-même les cols
+- Demande de mARIUS (« Pousse la modif », 22/12) : la direction « incrémental PC à la Steam » arrive dans le jeu. Chaque sommet est un col éboulé : le rocher y bute, les dieux le font choir, puis Sisyphe reste au col.
+- Au col : marche libre (ZQSD, Maj pour courir, caméra au clic droit), coups au clic ou à E (gardés enfoncés, ils s'enchaînent), pierres ramassées en passant et portées au chantier des Fidèles. Mains nues d'abord, la pioche à la 3e pierre posée. Col ouvert : Sisyphe redescend, la montée suivante mène au col d'après.
+- Cols 1 à 6 jouables : rangées de blocs plus profondes, gros rochers à basculer au levier, Fidèles casseurs et porteurs à partir du col 3, chaque pierre livrée rapporte un éclat, R forge sur place le prochain outil. Les paliers des outils sont liés aux cols (pioche au col 2, panier au 4, charrette au 6, grue au 9, palier 4 au 15) ; au chantier, seul le col ouvre un outil.
+- Gestes de Sisyphe animés (marche, poings, pioche, pierre soulevée et posée), éclats, poussière, fissures et sons des coups, nuit au col (lune, torches du chantier).
+- Les gestes 1 à 4 de la V16.12 sont remplacés par ces outils en main (choix de mARIUS) : touches et cases retirées, la poussée héroïque (E) reste.
+- Sauvegarde : clé optionnelle « chantier ». Une ancienne partie garde tout : ses cols sont dégagés jusqu'à son record, ses outils restent forgés, les clés tool_cooldowns/tool_auto sont lues puis ignorées. `legacy_saves_test` ajoute une partie à 30 km.
+- Tests : `pass_site_test`, `chantier_cols_test`, `sisyphus_worker_test`, `strike_effects_test` ; `tool_gestures_test` vérifie le retrait des gestes. Rien n'a été regardé à l'écran ici : à juger sur PC.
+
+# V16.27 — Plus de disque noir en l'air ni sous le rocher
+- Corrigé pour de bon : un disque noir pouvait flotter au-dessus du chemin pendant les premières secondes, et un ovale noir apparaître sous le rocher en poussant. La V16.09 l'attribuait à l'ancien nuage de poussières ; la vraie cause est que Godot dessine en noir, à l'origine de l'émetteur, les particules qui ne sont pas encore nées.
+- Les nuages continus démarrent avec une vie d'avance ; les bouffées lâchent tout à la même image.
+- La poussière du rocher ne repart plus de zéro à chaque changement d'élan : l'élan joue sur son opacité, et la qualité graphique règle enfin son nombre de volutes.
+- `world_effects_test` vérifie chaque émetteur. Aucun effet sur le jeu ni sur la sauvegarde.
+- CI : quand le test du coût par image échoue, son relevé s'affiche dans le journal (il restait caché).
+
+# V16.26 — Quatre vraies statues pour les gardiens (DA)
+- Demande de mARIUS (« ils sont moches ») : les mannequins posés de la V15.96 laissent la place à de vraies sculptures.
+- Atlas : bronze patiné, un genou sur la roche, tête d'un philosophe barbu antique, pagne aux plis simulés. Il porte la sphère céleste aux constellations d'or (Orion, la Grande Ourse, le Scorpion… à peu près à leur place dans le ciel).
+- Cerbère : molosse assis en basalte, sculpté pour le jeu. Trois gueules ouvertes, crocs, crinière en mèches, queue de serpent, yeux de braise.
+- Sentinelle d'Athéna : une Minerve antique scannée, en marbre, avec une lance et un bouclier de bronze au soleil à seize rais.
+- Gardien du Tartare : une reine voilée et enchaînée, en pierre noire, entre deux lampes à flamme bleue.
+- Socles de calcaire à degrés, frise de méandres et noms grecs dorés, à la place des tambours gris et des anneaux lumineux.
+- Cerbère et le Gardien du Tartare étaient à moitié enfoncés dans les rochers : une clairière est dégagée autour de chaque statue. Les autres rochers ne bougent pas.
+- Modèles façonnés hors ligne (`tools/gardiens`), sources et droits dans `assets/CREDITS.md`. Aucun effet sur les épreuves, la progression ni la sauvegarde.
+- `tests/guardian_statues_test.gd` vérifie les textures, les socles gravés, les parties animées, la défaite, la reconstruction en moins de 30 ms et la clairière.
+
+# V16.25 — La cinématique de fin : « Le rocher est à lui »
+- Demande de mARIUS (« faudra prévoir une cinématique de fin »), scénario validé par lui le 22/12. Au premier sommet sans les dieux, la fin se joue en dix plans, dans le moteur du jeu : Sisyphe se protège du coup des dieux, rien ne vient, et c'est le joueur qui pousse le rocher (Espace, Z ou clic, sans limite de temps). Le rocher dévale devant les Fidèles, Sisyphe redescend au crépuscule entre leurs torches, puis l'aube se lève sur le Chant XVII et le bilan de la partie.
+- `scripts/ending_scene.gd` tient la caméra, l'heure, le rocher, les Fidèles, les textes et les bandes noires. main.gd, divine_light.gd, sisyphus_rig.gd et sound_design.gd lui laissent la main par des appels courts. Les plans larges filment le vrai chemin de la partie.
+- Musique de fin composée et synthétisée pour la scène (`ending_theme.ogg`, calée sur les rebonds du rocher) et souffle de Sisyphe (`breath.ogg`), par `tools/generate_sound_design.py`.
+- Maintenir Échap passe la scène ; le coup du joueur lui reste toujours. Bouton « Revoir la fin » dans le Registre une fois la fin vue : la revoir ne rapporte rien et n'écrit rien dans la sauvegarde.
+- Aucun gain ni coût ne change : un seul sommet compté, les éclats de cette redescente sont acquis. Quitter au sommet où le rocher attend fait maintenant revenir au sommet (avant : au pied). Aucune clé de sauvegarde ajoutée ; une partie qui a déjà vu la fin ne la rejoue pas seule.
+- `tests/ending_scene_test.gd` (en CI) joue la scène en entier, la quitte et la recharge, la revoit et la passe.
+
+# V16.24 — De grands rochers au premier plan (DA)
+- Sur l'image de référence, de grosses masses de calcaire encadrent le bas de l'image, à droite comme à gauche. En jeu, le bas de l'image était souvent un talus nu.
+- De nouveaux groupes de rochers scannés (trois blocs serrés, jusqu'à 3,9 fois la taille d'un éboulis, avec buissons et parfois un olivier) sont posés sur le talus côté montagne, à 7-9 m du milieu du chemin, tous les 17 m environ : un groupe se trouve dans le coin bas-droit de l'image environ deux tiers du temps. Côté vallée, des rochers plus bas et une colonne couchée bordent la lèvre du talus, tous les 29 m, sans cacher la vallée.
+- Comme les autres ruines mises en scène (`scripts/stage_set.gd`), ces groupes sont recyclés autour du rocher ; ils ne sont posés que jusqu'à 90 m devant lui (réglage « ahead » par emplacement), la brume noie le reste.
+- Aucun effet sur le jeu ni sur la sauvegarde : ces rochers sont hors du chemin.
+- `tests/foreground_frame_test.gd` (en CI) fait avancer le rocher sur 300 m et vérifie que des grands rochers occupent le coin bas-droit souvent mais pas toujours (66 % mesuré), et qu'aucun groupe n'est posé trop loin devant.
+# V16.23 — Test de charge de l'interface PC (stabilisation, réflexion n°3)
+
+- Nouveau test `tests/ui_stress_test.gd`, en CI : partie neuve puis les quatre anciennes sauvegardes (V15.25, V15.32, V15.42, V15.75) ; à chaque fois, touches K F C T I, Tab et outils 1-4 + E enchaînés, achats ×100, ×10, Max et ×1 sur tout l'arbre, clic sur chaque bouton d'achat (arbre, Forge, Fidèles, constructions), fenêtre 1600×900, 3440×1440 et 2560×1080 (21:9) et 1280×720.
+- Vérifie que la tablette reste collée au bord droit, que le bandeau couvre toute la largeur, que la barre d'outils reste dans le cadre sans passer sous la tablette, que C ne cale plus le rocher, que le Registre affiche ses statistiques dans les deux formats de nombres et que la clé `stats_book` est écrite puis relue.
+- Aucun défaut trouvé ; joueur simulé « humain » avec les outils actifs (`-- 9000 0.5 1 human gestes`) jusqu'à l'Ennui des dieux (7 499 s, 33 sommets) sans aucune erreur de script.
+
 # V16.22 — Le rocher s'écrase, on voit Sisyphe (DA)
 - À chaque chute, la caméra suivait le rocher jusqu'en bas et on ne voyait jamais la réaction de Sisyphe. Une fois le rocher écrasé, elle coupe maintenant sur lui, resté au sommet, pour 1,2 seconde.
 - Il suit le rocher des yeux, puis se prend la tête quand le bruit du choc lui parvient, et ploie. Si c'est lui qui a poussé le rocher (après l'Ennui des dieux), il le regarde partir, mains sur les hanches.

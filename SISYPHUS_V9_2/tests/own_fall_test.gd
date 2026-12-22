@@ -56,9 +56,13 @@ func _process(_delta: float) -> bool:
 			_expect(game.ascent_phase == "summit_wait", "sans coup, le rocher reste au sommet")
 			_expect(game.summit_count == summits_at_wait, "aucun sommet compté pendant l'attente")
 			_expect(game.stamina >= stamina_at_wait - 0.01, "l'endurance ne s'use pas pendant l'attente")
-			_expect(game.cadence_gauge.visible and game.cadence_label.text.begins_with("Z / ESPACE"), "la plaque invite à pousser (Z / ESPACE)")
 			_expect(not Lore.newly_earned([], game.rites.stats()).has("a_lui"), "le dernier Chant attend la dernière chute")
+			# La cinématique (ending_scene.gd) tient la scène jusqu'au choix du joueur (plan 4).
+			_expect(game.ending.active, "la cinématique de fin joue au premier sommet sans les dieux")
 			game._heave()
+			_expect(game.ascent_phase == "summit_wait", "avant le plan 4, un coup ne fait rien")
+			game.ending.skip()
+			game.ending.shove()
 			_expect(game.ascent_phase == "fall" and game.player_fall, "un coup : Sisyphe pousse lui-même le rocher")
 			_expect(game.own_fall, "la scène est marquée jouée")
 			_expect(game.summit_count == summits_at_wait + 1, "le sommet compte une fois")
@@ -66,12 +70,14 @@ func _process(_delta: float) -> bool:
 			game._save_game()
 			var parsed = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
 			_expect(parsed is Dictionary and bool(parsed.get("own_fall", false)), "own_fall sauvegardé")
-			game._end_descent()
+			game.ending.finish()
 			_expect(not game.player_fall, "fin de la redescente : retour à la montée")
 		320:
 			_to_summit()
 		340:
 			_expect(game.ascent_phase == "summit_wait", "partie libre : chaque sommet attend le joueur (%s)" % game.ascent_phase)
+			_expect(not game.ending.active, "la cinématique ne se rejoue pas seule")
+			_expect(game.cadence_gauge.visible and game.cadence_label.text.begins_with("Z / ESPACE"), "la plaque invite à pousser (Z / ESPACE)")
 			var banner: String = game.guardian_banner_label.text
 			game._heave()
 			_expect(game.ascent_phase == "fall" and game.guardian_banner_label.text.contains("SISYPHE LAISSE ROULER"), "partie libre : bandeau sans les dieux (%s)" % game.guardian_banner_label.text)

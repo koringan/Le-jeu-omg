@@ -41,6 +41,7 @@ var title_label: Label
 var _bar_labels := {}
 var _refresh := 0.0
 var _registre_text: Label
+var _ending_button: Button
 var stats: Node
 var _numbers_button: Button
 var _registre_refresh := 0.0
@@ -270,6 +271,15 @@ func _build_panel() -> void:
 	_numbers_button.pressed.connect(toggle_number_format)
 	pages["registre"].add_child(_numbers_button)
 	_update_numbers_button()
+	# La cinématique de fin, à revoir une fois vue (ending_scene.gd).
+	_ending_button = Button.new()
+	_ending_button.name = "ReplayEnding"
+	_ending_button.text = "Revoir la fin"
+	_ending_button.custom_minimum_size = Vector2(0, 30)
+	_ending_button.add_theme_font_size_override("font_size", 12)
+	_ending_button.visible = false
+	_ending_button.pressed.connect(func(): game.ending.replay())
+	pages["registre"].add_child(_ending_button)
 	_registre_text = Label.new()
 	_registre_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_registre_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -474,6 +484,10 @@ func is_open() -> bool:
 	return not bool(game.progression_collapsed)
 
 func _refresh_registre() -> void:
+	if is_instance_valid(_ending_button):
+		_ending_button.visible = bool(game.get("own_fall"))
+		_ending_button.disabled = not is_instance_valid(game.get("ending")) or not game.ending.can_replay()
+		_ending_button.tooltip_text = "Disponible pendant la montée, hors combat de gardien" if _ending_button.disabled else ""
 	var hud = game.get("hud_reveal")
 	if hud != null and is_instance_valid(_registre_text):
 		var head: Array[String] = stats.lines() if stats != null else []

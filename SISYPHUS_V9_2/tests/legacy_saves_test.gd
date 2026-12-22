@@ -9,7 +9,7 @@ extends SceneTree
 
 const SAVE_PATH := "user://sisyphus_save.json"
 const SAVE_FILES := [SAVE_PATH, SAVE_PATH + ".bak", SAVE_PATH + ".tmp"]
-const FIXTURES := ["save_v15_25", "save_v15_32", "save_v15_42", "save_v15_42_bored", "save_v15_75", "save_v15_75_gardiens"]
+const FIXTURES := ["save_v15_25", "save_v15_32", "save_v15_42", "save_v15_42_bored", "save_v15_42_finie_bored", "save_v15_75", "save_v15_75_gardiens", "save_v15_75_30km"]
 const Progression = preload("res://scripts/progression.gd")
 const Guardians = preload("res://scripts/guardians.gd")
 
@@ -54,7 +54,7 @@ func _load_fixture(name: String) -> void:
 	for path in SAVE_FILES:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
-	var text := FileAccess.get_file_as_string("res://tests/fixtures/%s.json" % name.trim_suffix("_bored").trim_suffix("_gardiens"))
+	var text := FileAccess.get_file_as_string("res://tests/fixtures/%s.json" % name.trim_suffix("_bored").trim_suffix("_finie").trim_suffix("_gardiens").trim_suffix("_30km"))
 	old = JSON.parse_string(text)
 	if name.ends_with("_bored"):
 		var ranks := {}
@@ -63,6 +63,18 @@ func _load_fixture(name: String) -> void:
 		old["fate_ranks"] = ranks
 		old["gods_bored"] = true
 		old.erase("own_fall")
+		# Partie qui a déjà poussé son rocher : la cinématique de fin ne se joue pas seule.
+		if name.contains("_finie"):
+			old["own_fall"] = true
+		text = JSON.stringify(old)
+	if name.ends_with("_30km"):
+		# Chantier libre : une partie V16.24 à 30 km (10 sommets, gestes V16.12 en cours) se charge
+		# sans perte ; tous ses cols sont dégagés, les clés de gestes sont lues puis ignorées.
+		old["distance_m"] = 30000.0
+		old["summit_count"] = 10
+		old["tools"] = {"mains": 3, "pieds": 2, "levier": 2, "harnais": 4}
+		old["tool_cooldowns"] = {"mains": 45.0, "pieds": 0.0, "levier": 12.5, "harnais": 200.0}
+		old["tool_auto"] = {"harnais": true}
 		text = JSON.stringify(old)
 	if name.ends_with("_gardiens"):
 		# Les Jalons : une partie à 10 km qui a battu Atlas, Cerbère et Athéna (anciennes portes
@@ -81,7 +93,10 @@ func _load_fixture(name: String) -> void:
 func _check(name: String) -> void:
 	var tag := name + " : "
 	if name.ends_with("_bored"):
-		_expect(game.gods_bored and not game.own_fall, tag + "partie terminée sans own_fall : la scène reste à voir")
+		if name.contains("_finie"):
+			_expect(game.gods_bored and game.own_fall and not game.ending.active, tag + "fin déjà vue : la cinématique ne rejoue pas")
+		else:
+			_expect(game.gods_bored and not game.own_fall and game.ending.active, tag + "partie terminée sans own_fall : la cinématique de fin joue")
 		_expect(game.ascent_phase == "summit_wait", tag + "au sommet suivant, le rocher attend Sisyphe (%s)" % game.ascent_phase)
 	_expect(absf(game.distance_m - float(old.distance_m)) < 0.5, tag + "record perdu (%.0f / %.0f)" % [game.distance_m, float(old.distance_m)])
 	_expect(int(game.summit_count) >= int(old.get("summit_count", 0)), tag + "sommets perdus")
@@ -127,7 +142,13 @@ func _check(name: String) -> void:
 	print("LEGACY %s interface : sommets %d, cachés %s" % [name, game.summit_count, str(hidden_ui)])
 	_expect(hidden_ui.is_empty(), tag + "vétéran : tout doit être visible (%s)" % str(hidden_ui))
 	# Outils actifs : une sauvegarde sans tool_cooldowns ni tool_auto donne des gestes prêts et manuels.
-	for slot in ["mains", "pieds", "levier", "harnais"]:
+	if name.ends_with("_30km"):
+		_expect(game.pass_site.open_passes >= 10 and not game.pass_site.needs_work(11), tag + "cols dégagés jusqu'au record, aucun chantier imposé")
+		_expect(int(game.summit_count) == 10 and game.distance_m >= 30000.0, tag + "record et sommets gardés")
+		for slot in ["mains", "pieds", "levier", "harnais"]:
+			_expect(int(game.tools.get(slot, 0)) == int(old.tools[slot]), tag + "outil %s gardé" % slot)
+		_expect(not game.gestures.to_save().has("tool_cooldowns"), tag + "clés de gestes plus réécrites")
+	for slot in ([] if name.ends_with("_30km") else ["mains", "pieds", "levier", "harnais"]):
 		_expect(is_zero_approx(float(game.gestures.cooldowns[slot])) and not bool(game.gestures.auto[slot]), tag + "geste %s : prêt et manuel" % slot)
 	# Les Jalons : la victoire est gardée par gardien, jamais recalculée par hauteur.
 	for key in old.get("guardian_trials_claimed", []):

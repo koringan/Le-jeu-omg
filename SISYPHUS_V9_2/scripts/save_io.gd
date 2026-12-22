@@ -73,7 +73,7 @@ func _save_game() -> void:
 	if is_instance_valid(game.cry):
 		data["cry"] = game.cry.to_save()
 	if game.pass_site != null and is_instance_valid(game.pass_site):
-		data["pass_state"] = game.pass_site.to_save()
+		data["chantier"] = game.pass_site.to_save()
 	# Outils actifs (tool_gestures.gd) : clés optionnelles tool_cooldowns et tool_auto.
 	if game.gestures != null and is_instance_valid(game.gestures):
 		data.merge(game.gestures.to_save(), true)
@@ -129,9 +129,7 @@ func _load_game() -> void:
 	# V15.40 : user:// ne dépend plus de la version ; au premier lancement, on reprend
 	# la partie restée dans un ancien dossier versionné (copie, rien n'est effacé).
 	# Pas pendant les tests headless (-s), qui ne doivent pas lire la vraie partie.
-	# PROTOTYPE chantier libre : dossier de sauvegarde à part (Sisyphus_Chantier), jamais d'import.
-	var separate_proto := str(ProjectSettings.get_setting("application/config/custom_user_dir_name", "Sisyphus")) != "Sisyphus"
-	if not separate_proto and game.get_tree() != null and game.get_tree().get_script() == null:
+	if game.get_tree() != null and game.get_tree().get_script() == null:
 		var imported = SaveMigration.import_legacy(game.SAVE_PATH)
 		if imported != "":
 			print("Sauvegarde reprise depuis l'ancien dossier : " + imported)

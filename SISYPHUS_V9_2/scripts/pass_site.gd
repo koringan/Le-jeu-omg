@@ -7,7 +7,7 @@ extends Node3D
 # chantier des Fidèles. À 3 pierres déposées, les Fidèles lui remettent la pioche.
 # Quand tous les blocs sont cassés et les pierres posées, le col s'ouvre : Sisyphe
 # redescend et la montée suivante va jusqu'au col d'après.
-# Sauvegarde : clé optionnelle "pass_state" {"open": n}. Absente (ancienne partie),
+# Sauvegarde : clé optionnelle "chantier" {"open": n}. Absente (ancienne partie),
 # tous les cols jusqu'au nombre de sommets atteints sont ouverts.
 
 const StrikeEffects = preload("res://scripts/strike_effects.gd")
@@ -150,23 +150,6 @@ func blocks_left() -> int:
 
 func is_complete() -> bool:
 	return blocks_left() == 0 and boulders.left() == 0 and deposited >= PassPlan.stones_needed(pass_index)
-
-# PROTOTYPE : une partie neuve, lancée à l'écran (pas en test headless), démarre à
-# QUICK_START_M, à quelques dizaines de mètres du premier col, pour juger vite.
-const QUICK_START_M := 540.0
-
-func quick_start_if_new() -> void:
-	if DisplayServer.get_name() == "headless" or int(game.summit_count) > 0:
-		return
-	var start_z: float = float(game.BOULDER_START_Z)
-	if float(game.boulder.global_position.z) < start_z - 5.0:
-		return
-	var z: float = start_z - QUICK_START_M * float(game.WORLD_Z_PER_METER)
-	game.boulder.global_position = Vector3(0.15, float(game._surface_y(z)) + 0.95, z)
-	game.boulder.linear_velocity = Vector3.ZERO
-	game.last_boulder_z = z
-	game.boulder_peak_z = z
-	game.cycle_peak_z = z
 
 # --- Col éboulé visible pendant la montée ------------------------------------------------
 
@@ -649,12 +632,25 @@ func to_save() -> Dictionary:
 	return {"open": open_passes, "pickaxe": has_pickaxe}
 
 func load_from(parsed: Dictionary) -> void:
-	var data = parsed.get("pass_state", null)
+	# Clé "chantier" (main) ; "pass_state" = parties du prototype.
+	var data = parsed.get("chantier", parsed.get("pass_state", null))
 	if typeof(data) == TYPE_DICTIONARY:
 		# Un chantier quitté en cours est compté comme ouvert (prototype).
-		open_passes = maxi(maxi(0, int(data.get("open", 0))), int(parsed.get("summit_count", 0)))
-		has_pickaxe = data.get("pickaxe", false) == true
+		var open_v = data.get("open", 0)
+		var opened := int(open_v) if typeof(open_v) in [TYPE_INT, TYPE_FLOAT] else 0
+		open_passes = maxi(maxi(0, opened), _summits_of(parsed))
+		var pick_v = data.get("pickaxe", false)
+		has_pickaxe = (typeof(pick_v) == TYPE_BOOL and pick_v) or open_passes > 0
 	else:
 		# Ancienne partie : tous les cols déjà franchis sont ouverts.
-		open_passes = int(parsed.get("summit_count", 0))
+		open_passes = _summits_of(parsed)
 		has_pickaxe = open_passes > 0
+
+# Sommets de la partie chargée : la valeur déjà restaurée par save_io (anciennes saves
+# sans summit_count comprises), sinon celle du fichier.
+func _summits_of(parsed: Dictionary) -> int:
+	var v = parsed.get("summit_count", 0)
+	var from_file := maxi(0, int(v)) if typeof(v) in [TYPE_INT, TYPE_FLOAT] else 0
+	if game != null:
+		return maxi(from_file, int(game.summit_count))
+	return from_file

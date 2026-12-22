@@ -26,6 +26,14 @@ const KINDS := {
 	"edge_right": {"spacing": 15.0, "phase": 2.0, "pool": 14},
 	"stair_shrine": {"spacing": 74.0, "phase": 41.0, "pool": 4},
 	"valley_temple": {"spacing": 112.0, "phase": 52.0, "pool": 3},
+	# V16.24 (cadrage) : grands rochers au premier plan, comme les masses de calcaire
+	# qui encadrent le bas de l'image de référence. Côté montagne, sur le talus qui
+	# monte (x ≈ 7-9 m) ; côté vallée, sur la lèvre du talus.
+	# Le rocher avance lentement (1 unité monde ≈ 12,6 m affichés) : pour qu'un groupe
+	# encadre souvent le bas de l'image, ils sont rapprochés, mais ne sont posés que
+	# jusqu'à 90 unités devant (« ahead »), au-delà la brume les noie.
+	"foreground_right": {"spacing": 17.0, "phase": 1.0, "pool": 8, "ahead": 90.0},
+	"foreground_left": {"spacing": 29.0, "phase": 9.0, "pool": 5, "ahead": 90.0},
 }
 
 var zone: Node3D
@@ -54,6 +62,8 @@ func rebuild() -> void:
 				"edge_right": _build_edge_right(piece, i)
 				"stair_shrine": _build_stair_shrine(piece, i)
 				"valley_temple": _build_valley_temple(piece, i)
+				"foreground_right": _build_foreground_right(piece, i)
+				"foreground_left": _build_foreground_left(piece, i)
 			# Pièces posées par d'autres aides (braseros, lampes) : même tri par taille ;
 			# les flammes restent visibles de loin.
 			for node in piece.find_children("*", "MeshInstance3D", true, false):
@@ -74,7 +84,7 @@ func update(player_z: float) -> void:
 		var nodes: Array = pool.nodes
 		var slots: Array = pool.slots
 		var k_min := maxi(0, int(ceil((-(player_z + BEHIND) - phase) / spacing)))
-		var k_max := int(floor((-(player_z - AHEAD) - phase) / spacing))
+		var k_max := int(floor((-(player_z - float(spec.get("ahead", AHEAD))) - phase) / spacing))
 		var used := {}
 		for k in range(k_min, k_max + 1):
 			var index := k % nodes.size()
@@ -101,10 +111,16 @@ func _place(kind: String, piece: Node3D, k: int, spacing: float, phase: float) -
 		"stair_shrine": x = PATH_EDGE + 0.35
 		# V15.98 : sur la terrasse sous le chemin (mountain_zone, SHELF_DEPTH).
 		"valley_temple": x = -25.0 - _hash(k, 2.0) * 4.0
+		"foreground_right": x = PATH_EDGE + 3.4 + _hash(k, 2.0) * 1.6
+		"foreground_left": x = -PATH_EDGE - 2.0 - _hash(k, 2.0) * 0.8
 	piece.position = Vector3(x, zone._terrain_height_at(x, z), z)
 	# L'escalier monte en biais vers l'avant : on voit ses marches depuis la caméra.
 	if kind == "stair_shrine":
 		piece.rotation.y = 0.72
+	# V16.26 : rien ne se pose sur une statue de gardien (l'emplacement reste vide).
+	if kind != "valley_temple" and zone.guardian_gap(signf(x), z) < (6.5 if kind.begins_with("edge") else 9.5):
+		piece.visible = false
+		return
 	piece.visible = true
 	_settle(piece)
 	if kind == "stair_shrine":
@@ -317,6 +333,43 @@ func _build_edge_right(piece: Node3D, variant: int) -> void:
 			_rock(piece, "namaqualand_boulder_04", Vector3(2.0, 0.0, 0.6), 2.4, 1.2 + float(variant))
 			_block(piece, Vector3(1.1, 0.5, 0.7), Vector3(0.7, 0.0, -1.6), 0.4, variant)
 			_shrub(piece, Vector3(0.6, 0.0, 1.9), 1.3)
+
+# V16.24 : masse de rochers au premier plan, côté montagne (cadrage). Trois blocs
+# scannés de tailles décroissantes, serrés, avec buissons et parfois un olivier.
+func _build_foreground_right(piece: Node3D, variant: int) -> void:
+	var yaw := float(variant) * 1.37
+	match variant % 3:
+		0:
+			_rock(piece, "namaqualand_boulder_04", Vector3(1.2, 0.0, 0.0), 3.6, yaw, 0.22)
+			_rock(piece, "namaqualand_boulder_02", Vector3(3.6, 0.0, 2.4), 2.6, yaw + 1.9, 0.2)
+			_rock(piece, "namaqualand_boulder_02", Vector3(-0.4, 0.0, 2.9), 1.5, yaw + 0.8)
+			_shrub(piece, Vector3(-0.9, 0.0, 1.1), 1.4)
+			_shrub(piece, Vector3(2.6, 0.0, -1.9), 1.2)
+		1:
+			_rock(piece, "namaqualand_boulder_02", Vector3(1.6, 0.0, 0.6), 3.9, yaw, 0.24)
+			_rock(piece, "namaqualand_boulder_04", Vector3(-0.3, 0.0, -1.8), 1.8, yaw + 2.4)
+			_tree(piece, Vector3(4.4, 0.0, -2.6), 1.25, false)
+			_shrub(piece, Vector3(-0.6, 0.0, 1.9), 1.3)
+		2:
+			_rock(piece, "namaqualand_boulder_04", Vector3(2.2, 0.0, -0.4), 3.2, yaw, 0.2)
+			_rock(piece, "namaqualand_boulder_04", Vector3(0.2, 0.0, 1.8), 2.1, yaw + 1.1)
+			_rock(piece, "namaqualand_boulder_02", Vector3(3.9, 0.0, 2.6), 2.4, yaw + 2.7)
+			_shrub(piece, Vector3(-0.5, 0.0, -0.9), 1.2)
+
+# V16.24 : côté vallée, rochers et colonne couchée sur la lèvre du talus, assez bas
+# pour laisser voir la vallée par-dessus.
+func _build_foreground_left(piece: Node3D, variant: int) -> void:
+	var yaw := float(variant) * 0.91
+	match variant % 2:
+		0:
+			_rock(piece, "namaqualand_boulder_02", Vector3(-0.8, 0.0, 0.0), 1.9, yaw, 0.22)
+			_rock(piece, "namaqualand_boulder_04", Vector3(0.6, 0.0, 1.9), 1.3, yaw + 1.4)
+			_fallen_column(piece, Vector3(0.4, 0.0, -2.0), 0.35 + yaw, 2.2, variant)
+			_shrub(piece, Vector3(-0.2, 0.0, 1.0), 1.3)
+		1:
+			_rock(piece, "namaqualand_boulder_04", Vector3(-1.0, 0.0, 0.4), 2.1, yaw, 0.22)
+			_rock(piece, "namaqualand_boulder_02", Vector3(0.5, 0.0, -1.5), 1.2, yaw + 2.0)
+			_shrub(piece, Vector3(0.4, 0.0, 1.3), 1.4)
 
 # Escalier taillé qui monte vers un petit sanctuaire, côté montagne.
 const STAIR_STEPS := 11

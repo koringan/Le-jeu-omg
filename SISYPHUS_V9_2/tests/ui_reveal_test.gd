@@ -61,7 +61,8 @@ func _process(_delta: float) -> bool:
 			var bar = game.find_child("ToolBar", true, false)
 			bar._refresh = 0.0
 			bar._process(0.0)
-			_expect(bar.visible and _visible_slots(bar) == ["pieds"], "un seul outil forgé : une seule case (%s)" % str(_visible_slots(bar)))
+			# Chantier libre : les outils se prennent en main au chantier, plus de case 1-4 en montée.
+			_expect(_visible_slots(bar).is_empty(), "outil forgé : aucune case de geste 1-4 (%s)" % str(_visible_slots(bar)))
 		60:
 			_finish()
 			return true

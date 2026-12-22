@@ -168,7 +168,7 @@ func _route_existing_sfx() -> void:
 # --- Chargement ------------------------------------------------------------
 
 func _load_streams() -> void:
-	var names := ["owl", "aulos_drone", "aulos_note", "drum_dum", "drum_tek", "bird_1", "bird_2", "bird_3", "bird_4", "fall_thud", "rock_crash", "revolt_cry", "chorus_swell"]
+	var names := ["owl", "aulos_drone", "aulos_note", "drum_dum", "drum_tek", "bird_1", "bird_2", "bird_3", "bird_4", "fall_thud", "rock_crash", "revolt_cry", "chorus_swell", "ending_theme", "breath"]
 	names.append_array(AMBIENCE_KEYS.keys())
 	names.append_array(LYRE_SAMPLES.keys())
 	for stream_name in names:
@@ -314,6 +314,47 @@ func _play_oneshot(stream_name: String, gain: float, pitch: float) -> void:
 func play_chorus() -> void:
 	_event("chorus_swell", 1.0, 1.0, false, event_player_3)
 
+# --- Cinématique de fin (ending_scene.gd) ------------------------------------
+# La musique s'arrête net ; il ne reste que l'ambiance de l'heure, la lyre seule
+# et le thème de fin (ending_theme, calé sur le début du plan 6).
+
+var in_scene := false
+var scene_player: AudioStreamPlayer
+
+func begin_scene() -> void:
+	in_scene = true
+	music_gain = 0.0
+	dawn_steps = []
+	state_override["ascent_phase"] = "climb"
+	for i in drone_players.size():
+		drone_gains[i] = 0.0
+
+func end_scene() -> void:
+	in_scene = false
+	state_override.erase("ascent_phase")
+	last_phase = "climb"
+
+func scene_sound(stream_name: String, gain_db: float, pitch: float, second := false) -> void:
+	_event(stream_name, gain_db, pitch, second, null, true)
+
+func scene_pluck(freq: float, velocity: float) -> void:
+	music_gain = 1.0
+	_pluck_freq(freq, velocity)
+	music_gain = 0.0
+
+func play_scene_theme(stream_name: String) -> void:
+	if not streams.has(stream_name):
+		return
+	if not is_instance_valid(scene_player):
+		scene_player = _make_player(BUS_MUSIC)
+	scene_player.stream = streams[stream_name]
+	scene_player.volume_db = 0.0
+	_start(scene_player)
+
+func pause_scene(paused: bool) -> void:
+	if is_instance_valid(scene_player):
+		scene_player.stream_paused = paused
+
 func _on_phase_changed(previous: String, phase: String) -> void:
 	if previous == "fall":
 		# Chute parfaite : tous les cris ont porté.
@@ -343,7 +384,7 @@ func _update_dawn(delta: float) -> void:
 		_pluck(MOODS[clampi(dawn_mood, 0, MOODS.size() - 1)], step, 0.75)
 
 func _update_music(delta: float, phase: String, time_position: float) -> void:
-	var target_gain := 1.0
+	var target_gain := 0.0 if in_scene else 1.0
 	if phase == "fall":
 		target_gain = 0.0
 	elif phase == "descent":
@@ -530,7 +571,9 @@ func _connect_game_signals() -> void:
 func _sfx_db() -> float:
 	return [-80.0, -18.0, -10.0, -4.0][maxi(current_volume_step, 0)]
 
-func _event(stream_name: String, gain_db: float, pitch: float, second := false, player_override: AudioStreamPlayer = null) -> void:
+func _event(stream_name: String, gain_db: float, pitch: float, second := false, player_override: AudioStreamPlayer = null, from_scene := false) -> void:
+	if in_scene and not from_scene:
+		return
 	if not streams.has(stream_name) or current_volume_step <= 0:
 		return
 	var player := event_player_2 if second else event_player

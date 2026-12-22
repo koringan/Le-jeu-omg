@@ -599,23 +599,52 @@ func _add_omni_glow(parent: Node3D, local_position: Vector3, color: Color, energ
 	parent.add_child(glow)
 	decorative_lights.append(glow)
 
+## Écart des statues au milieu du chemin (socle compris, elles laissent le bord libre).
+const GUARDIAN_X := 5.4
+
+## Côté de chaque gardien : -1 vallée, 1 montagne.
+const GUARDIAN_SIDES := {"atlas": -1.0, "cerberus": 1.0, "athena": -1.0, "hades": 1.0}
+
+## Distance (en m, le long du chemin) au gardien le plus proche du même côté.
+static func guardian_gap(side: float, world_z: float) -> float:
+	var gap := INF
+	for key in GUARDIAN_SIDES:
+		if float(GUARDIAN_SIDES[key]) * side > 0.0:
+			gap = minf(gap, absf(world_z + GuardianSpecs.gate_of(key) * WORLD_Z_PER_METER))
+	return gap
+
+## V16.26 : une clairière autour de chaque statue. Les rochers proches ne sont pas posés,
+## la paroi derrière recule ; le tirage des autres rochers ne change pas.
+static func clear_guardian_ground(list: Array, wall: bool) -> Array:
+	var out := []
+	for xf in list:
+		var t := xf as Transform3D
+		var gap := guardian_gap(signf(t.origin.x), t.origin.z)
+		if wall:
+			if gap < 8.0 and absf(t.origin.x) < 14.0:
+				t.origin.x += signf(t.origin.x) * 2.6 * (1.0 - smoothstep(4.0, 8.0, gap))
+		elif gap < 2.6 + 1.5 * t.basis.get_scale().x and absf(t.origin.x) < 9.5 + t.basis.get_scale().x:
+			continue
+		out.append(t)
+	return out
+
 func _build_guardians() -> void:
 	guardian_animated_parts.clear()
 	guardian_root = Node3D.new()
 	guardian_root.name = "MountainGuardians"
 	add_child(guardian_root)
 	var guardian_data := [
-		{"id":"Atlas", "distance":GuardianSpecs.gate_of("atlas"), "side":-1.0},
-		{"id":"Cerberus", "distance":GuardianSpecs.gate_of("cerberus"), "side":1.0},
-		{"id":"AthenaSentinel", "distance":GuardianSpecs.gate_of("athena"), "side":-1.0},
-		{"id":"TartarusWarden", "distance":GuardianSpecs.gate_of("hades"), "side":1.0}
+		{"id":"Atlas", "distance":GuardianSpecs.gate_of("atlas"), "side":GUARDIAN_SIDES.atlas},
+		{"id":"Cerberus", "distance":GuardianSpecs.gate_of("cerberus"), "side":GUARDIAN_SIDES.cerberus},
+		{"id":"AthenaSentinel", "distance":GuardianSpecs.gate_of("athena"), "side":GUARDIAN_SIDES.athena},
+		{"id":"TartarusWarden", "distance":GuardianSpecs.gate_of("hades"), "side":GUARDIAN_SIDES.hades}
 	]
 	for data in guardian_data:
 		var distance := float(data.distance)
 		var world_z := -distance * WORLD_Z_PER_METER
 		var statue := Node3D.new()
 		statue.name = str(data.id)
-		statue.position = Vector3(float(data.side) * 5.2, _terrain_height_at(float(data.side) * 5.2, world_z) + 0.65, world_z)
+		statue.position = Vector3(float(data.side) * GUARDIAN_X, _terrain_height_at(float(data.side) * GUARDIAN_X, world_z) + 0.65, world_z)
 		statue.rotation.y = deg_to_rad(90.0 if float(data.side) < 0.0 else -90.0)
 		guardian_root.add_child(statue)
 		guardian_nodes[str(data.id)] = statue
@@ -645,7 +674,8 @@ func _build_guardians() -> void:
 		nameplate.outline_size = 8
 		nameplate.outline_modulate = Color(0.02, 0.02, 0.025, 0.92)
 		statue.add_child(nameplate)
-		_add_omni_glow(statue, Vector3(0.0, 3.0, 0.0), sigil_color, 0.34, 6.0)
+		# Devant la statue : au centre, la lampe brûlait le marbre de l'intérieur.
+		_add_omni_glow(statue, Vector3(0.0, 2.2, 2.6), sigil_color, 0.34, 6.0)
 
 func set_guardian_defeated(guardian_id: String) -> void:
 	if not guardian_nodes.has(guardian_id):
@@ -1217,7 +1247,7 @@ const ROCK_BIN_M := 100.0
 func _emit_rock_bins(lists: Dictionary, prefix: String, chunk: int, chunk_start: float, visible_range: float, shadows: bool) -> void:
 	for model in lists.keys():
 		var bins := {}
-		for xf in lists[model]:
+		for xf in clear_guardian_ground(lists[model], prefix != "ScannedRocks"):
 			var b := int(floor((chunk_start - (xf as Transform3D).origin.z) / ROCK_BIN_M))
 			if not bins.has(b):
 				bins[b] = []
