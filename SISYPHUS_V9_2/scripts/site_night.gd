@@ -13,7 +13,7 @@ const HALO_SHADER := preload("res://shaders/night_halo.gdshader")
 
 const MOON_ENERGY := 4.5
 const TORCH_HEIGHT := 1.8 # sommet des poteaux du chantier
-const STONE_HALO := 0.9
+const STONE_HALO := 1.1
 const BLOCK_HALO := 2.6
 
 var site: Node
@@ -34,14 +34,15 @@ func _init() -> void:
 	moon.shadow_enabled = false
 	moon.visible = false
 	add_child(moon)
-	_stone_halo = _halo(Color("f1b95a"))
-	_block_halo = _halo(Color("9fb4f0"))
+	_stone_halo = _halo(Color("f1b95a"), 1.0)
+	_block_halo = _halo(Color("9fb4f0"), 2.6)
 
-func _halo(color: Color) -> ShaderMaterial:
+func _halo(color: Color, pull: float) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = HALO_SHADER
 	material.set_shader_parameter("halo_color", color)
 	material.set_shader_parameter("strength", 0.0)
+	material.set_shader_parameter("pull", pull)
 	return material
 
 # `night` : 0 le jour, 1 en pleine nuit.
@@ -86,5 +87,7 @@ func _mark(node, size: float, material: ShaderMaterial) -> void:
 	card.mesh = quad
 	card.material_override = material
 	card.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	card.scale = Vector3.ONE * size
 	node.add_child(card)
+	# Taille en mètres à l'écran, quelle que soit l'échelle du modèle de pierre.
+	var scale_now: Vector3 = node.global_basis.get_scale()
+	card.scale = Vector3.ONE * size / scale_now.max(Vector3.ONE * 0.01)
