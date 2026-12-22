@@ -1,3 +1,7 @@
+# V15.87 — main.gd allégé (2) : l'arbre de compétences se construit dans ui_builder.gd
+- Suite du chantier main.gd (partie 1 sur 2 pour l'interface) : `_build_skill_tree`, `_make_tree_node_button`, `_add_revolt_branch` et `_add_skill_branch` passent dans `scripts/ui_builder.gd` (369 lignes). main.gd garde des relais aux mêmes noms. main.gd : 4 720 → 4385 lignes.
+- Aucun changement d'interface : textes, tailles, couleurs identiques. Vérifié en comparant l'arbre complet des nœuds d'interface (2 767 nœuds : type, visibilité, taille minimale, textes) avant et après : identique. Tous les tests verts.
+
 # V15.86 — main.gd allégé : la sauvegarde vit dans save_io.gd
 - Chantier du superviseur technique (main.gd, source principale des conflits entre fils) : la sauvegarde, le chargement, les lectures tolérantes, la fonte du savoir et la conversion de l'ancien arbre passent dans `scripts/save_io.gd` (334 lignes). main.gd garde des fonctions relais aux mêmes noms (`_save_game`, `_load_game`, `_migrate_legacy_nodes`, `_melt_knowledge`, `_save_bool`, `_save_dict`) : appels, clés et ordre d'écriture inchangés. main.gd : 5 009 → 4720 lignes.
 - Aucun changement de comportement : legacy_saves_test, corrupt_save_test et tous les tests verts ; joueur simulé identique au mètre près sur 10 sommets (journal SUMMIT identique à V15.85).
