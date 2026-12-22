@@ -1,3 +1,10 @@
+# V16.27 — Plus de disque noir en l'air ni sous le rocher
+- Corrigé pour de bon : un disque noir pouvait flotter au-dessus du chemin pendant les premières secondes, et un ovale noir apparaître sous le rocher en poussant. La V16.09 l'attribuait à l'ancien nuage de poussières ; la vraie cause est que Godot dessine en noir, à l'origine de l'émetteur, les particules qui ne sont pas encore nées.
+- Les nuages continus démarrent avec une vie d'avance ; les bouffées lâchent tout à la même image.
+- La poussière du rocher ne repart plus de zéro à chaque changement d'élan : l'élan joue sur son opacité, et la qualité graphique règle enfin son nombre de volutes.
+- `world_effects_test` vérifie chaque émetteur. Aucun effet sur le jeu ni sur la sauvegarde.
+- CI : quand le test du coût par image échoue, son relevé s'affiche dans le journal (il restait caché).
+
 # V16.26 — Quatre vraies statues pour les gardiens (DA)
 - Demande de mARIUS (« ils sont moches ») : les mannequins posés de la V15.96 laissent la place à de vraies sculptures.
 - Atlas : bronze patiné, un genou sur la roche, tête d'un philosophe barbu antique, pagne aux plis simulés. Il porte la sphère céleste aux constellations d'or (Orion, la Grande Ourse, le Scorpion… à peu près à leur place dans le ciel).

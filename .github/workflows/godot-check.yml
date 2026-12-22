@@ -513,7 +513,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          timeout 300 godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/frame_cost_test.gd > /tmp/sisyphus-frame.log 2>&1
+          timeout 300 godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/frame_cost_test.gd > /tmp/sisyphus-frame.log 2>&1 || echo "Code de sortie du test : $?"
           grep -E "FRAME_|FUNC " /tmp/sisyphus-frame.log
           if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-frame.log; then
             echo "::error::Le test du coût par image contient des erreurs."

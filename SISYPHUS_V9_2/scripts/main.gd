@@ -319,7 +319,6 @@ var camera_base_ready := false
 var camera_cut_pending := false
 var fall_shot_lamp: OmniLight3D
 var descent_steles_prepared := false
-var last_dust_amount := -1
 var last_dust_color := Color(-1.0, -1.0, -1.0)
 var last_dust_emitting := false
 var game_paused := false
@@ -476,13 +475,13 @@ func _physics_process(delta: float) -> void:
 		particle_refresh_timer += delta
 		if particle_refresh_timer >= 0.1:
 			particle_refresh_timer = 0.0
-			var target_amount := 24 + int(push_momentum * 0.16) + (18 if heroic_burst_timer > 0.0 else 0)
-			if target_amount != last_dust_amount:
-				last_dust_amount = target_amount
-				dust_particles.amount = target_amount
+			# Le nombre de volutes ne change qu'avec la qualité : le modifier en pleine
+			# poussée efface le nuage et laisse un disque noir sous le rocher. L'élan
+			# joue sur l'opacité.
 			var target_color := Color("b69a7c").lerp(Color("f1c47b"), push_momentum / 100.0)
 			if heroic_burst_timer > 0.0:
 				target_color = target_color.lerp(Color("fff0b0"), 0.7)
+			target_color.a = 1.0 if heroic_burst_timer > 0.0 else 0.6 + 0.4 * push_momentum / 100.0
 			if target_color != last_dust_color:
 				last_dust_color = target_color
 				dust_particles.color = target_color

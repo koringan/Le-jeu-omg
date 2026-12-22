@@ -158,6 +158,13 @@ static func _style_dust(particles: CPUParticles3D, size: float, alpha: float, fr
 	particles.local_coords = false
 	particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
+# Godot dessine une particule qui n'est pas encore née à l'origine de l'émetteur, en
+# noir opaque : un disque noir flottait en l'air ou sous le rocher pendant toute la
+# première durée de vie. Un émetteur continu démarre donc avec une vie d'avance ;
+# une bouffée (one_shot) lâche tout à la même image (explosiveness = 1).
+static func no_unborn(particles: CPUParticles3D) -> void:
+	particles.preprocess = particles.lifetime
+
 func _style_chips(particles: CPUParticles3D, size: float) -> void:
 	particles.mesh = _stone_mesh
 	particles.material_override = _stone_material
@@ -177,6 +184,7 @@ func _tune_push_dust() -> void:
 		return
 	_style_dust(dust, 1.0, 0.75, 0.4, 1.6)
 	dust.lifetime = 1.5
+	no_unborn(dust)
 	dust.position = Vector3(0.0, -0.62, 0.7)
 	dust.emission_box_extents = Vector3(0.85, 0.04, 0.45)
 	dust.direction = Vector3(0.0, 0.6, 1.0)
@@ -195,6 +203,7 @@ func _build_pebbles() -> void:
 	_style_chips(pebbles, 0.07)
 	pebbles.amount = 9
 	pebbles.lifetime = 0.55
+	no_unborn(pebbles)
 	pebbles.emitting = false
 	pebbles.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	pebbles.emission_box_extents = Vector3(0.7, 0.02, 0.5)
@@ -215,7 +224,7 @@ func _build_bursts() -> void:
 		dust.amount = 26
 		dust.lifetime = 2.2
 		dust.one_shot = true
-		dust.explosiveness = 0.94
+		dust.explosiveness = 1.0
 		dust.emitting = false
 		dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
 		dust.emission_ring_axis = Vector3.UP
@@ -290,7 +299,7 @@ func _build_drift() -> void:
 	drift.material_override = material
 	drift.amount = 26
 	drift.lifetime = 7.0
-	drift.preprocess = 5.0
+	no_unborn(drift)
 	drift.local_coords = false
 	drift.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	drift.emission_box_extents = Vector3(9.0, 2.6, 11.0)
@@ -313,6 +322,7 @@ func _build_motes() -> void:
 	motes.color_ramp = PushFeedback.fade_ramp(Color.WHITE, 0.6)
 	motes.amount = 30
 	motes.lifetime = 7.5
+	no_unborn(motes)
 	motes.local_coords = false
 	motes.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	motes.emission_box_extents = Vector3(7.0, 2.6, 9.0)
@@ -389,6 +399,9 @@ func _process(delta: float) -> void:
 	if quality != _quality:
 		_quality = quality
 		var budget: Dictionary = LEVELS[clampi(quality, 0, 2)]
+		# main.gd vient de changer le nombre de volutes : repartir sans grain en attente.
+		if host.dust_particles.emitting:
+			host.dust_particles.restart()
 		drift.visible = budget.air
 		motes.visible = budget.air
 		for i in range(mists.size()):

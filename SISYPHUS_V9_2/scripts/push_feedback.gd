@@ -168,6 +168,7 @@ func _build_particles() -> void:
 	sweat_particles.amount = 6
 	sweat_particles.lifetime = 0.55
 	sweat_particles.emitting = false
+	WorldEffects.no_unborn(sweat_particles)
 	sweat_particles.mesh = drop_mesh
 	sweat_particles.color_ramp = fade_ramp(Color.WHITE, 0.5)
 	sweat_particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -186,7 +187,7 @@ func _build_particles() -> void:
 	step_dust.amount = 7
 	step_dust.lifetime = 0.9
 	step_dust.one_shot = true
-	step_dust.explosiveness = 0.95
+	step_dust.explosiveness = 1.0
 	step_dust.emitting = false
 	WorldEffects._style_dust(step_dust, 0.45, 0.7, 0.4, 1.5)
 	step_dust.color = Color("c8ab84")

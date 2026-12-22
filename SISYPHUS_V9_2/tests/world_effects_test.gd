@@ -25,6 +25,7 @@ func _process(_delta: float) -> bool:
 		_expect(is_instance_valid(effects), "les effets sont dans la scène")
 		if is_instance_valid(effects):
 			_check_dust()
+			_check_unborn()
 			_check_impacts()
 			_check_air()
 			_check_quality()
@@ -43,6 +44,26 @@ func _check_dust() -> void:
 		_expect(material.shading_mode == BaseMaterial3D.SHADING_MODE_PER_PIXEL, "%s : éclairée par le soleil" % dust.name)
 		_expect(dust.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "%s : sans ombre portée" % dust.name)
 	_expect(game.find_child("BiomeAtmosphere", true, false) == null and effects.motes.visible, "un seul nuage de grains dans l'air")
+
+# Une particule pas encore née est dessinée en noir à l'origine de son émetteur.
+func _check_unborn() -> void:
+	var seen := 0
+	for particles: CPUParticles3D in game.find_children("*", "CPUParticles3D", true, false):
+		seen += 1
+		if particles.one_shot:
+			_expect(is_equal_approx(particles.explosiveness, 1.0), "%s : tout naît à la même image" % particles.name)
+		else:
+			_expect(particles.preprocess >= particles.lifetime, "%s : démarre avec une vie d'avance" % particles.name)
+	_expect(seen >= 8, "émetteurs trouvés (%d)" % seen)
+	# L'élan ne touche plus au nombre de volutes.
+	var amount: int = game.dust_particles.amount
+	game.active_push = true
+	for momentum in [0.0, 50.0, 100.0]:
+		game.push_momentum = momentum
+		game._physics_process(0.11)
+		_expect(game.dust_particles.amount == amount, "le nuage du rocher garde son nombre de volutes")
+	game.active_push = false
+	game.push_momentum = 0.0
 
 func _check_impacts() -> void:
 	var before: int = effects.next_burst
