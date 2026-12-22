@@ -429,6 +429,7 @@ func _ready() -> void:
 	_load_game()
 	_sync_guardian_visuals()
 	if is_instance_valid(pass_site):
+		pass_site.quick_start_if_new()
 		pass_site.on_climb_start()
 	if last_zone > 0 and is_instance_valid(events):
 		events.try_trigger(last_zone, self)

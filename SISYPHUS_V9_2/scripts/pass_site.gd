@@ -53,6 +53,10 @@ var _rock_material: StandardMaterial3D
 var _stone_material: StandardMaterial3D
 var strikes := 0
 var autopilot := false
+# Gestes de Sisyphe (sisyphus_worker.gd, fil Sisyphe) : coups, pierre soulevée et posée.
+var _worker: RefCounted
+var _lifting: Node3D
+var _laid: Array[Node3D] = []
 
 func setup(main_node: Node) -> void:
 	game = main_node
@@ -102,6 +106,23 @@ func blocks_left() -> int:
 
 func is_complete() -> bool:
 	return blocks_left() == 0 and deposited >= STONES_NEEDED
+
+# PROTOTYPE : une partie neuve, lancée à l'écran (pas en test headless), démarre à
+# QUICK_START_M, à quelques dizaines de mètres du premier col, pour juger vite.
+const QUICK_START_M := 540.0
+
+func quick_start_if_new() -> void:
+	if DisplayServer.get_name() == "headless" or int(game.summit_count) > 0:
+		return
+	var start_z: float = float(game.BOULDER_START_Z)
+	if float(game.boulder.global_position.z) < start_z - 5.0:
+		return
+	var z: float = start_z - QUICK_START_M * float(game.WORLD_Z_PER_METER)
+	game.boulder.global_position = Vector3(0.15, float(game._surface_y(z)) + 0.95, z)
+	game.boulder.linear_velocity = Vector3.ZERO
+	game.last_boulder_z = z
+	game.boulder_peak_z = z
+	game.cycle_peak_z = z
 
 # --- Col éboulé visible pendant la montée ------------------------------------------------
 
@@ -158,8 +179,19 @@ func begin(summit_number: int) -> void:
 	game.phase_timer = 0.0
 	game.camera_cut_pending = true
 	_label.visible = true
+	_worker = _get_worker()
+	_lifting = null
 	_banner("LE COL EST ÉBOULÉ — casse les blocs (clic ou E), porte les pierres au chantier", 5.0)
 	_update_label()
+
+func _get_worker() -> RefCounted:
+	var body = game.sisyphus if game != null else null
+	if body == null or not is_instance_valid(body) or not body.has_method("worker"):
+		return null
+	var w = body.worker()
+	if not w.hit.is_connected(_on_hit):
+		w.hit.connect(_on_hit)
+	return w
 
 func _build_depot() -> void:
 	if is_instance_valid(_depot):
@@ -208,11 +240,14 @@ func _process(delta: float) -> void:
 	walker.x = clampf(walker.x, -LANE, LANE)
 	walker.z = clampf(walker.z, col_z - 4.0, col_z + 9.0)
 	walker.y = float(game._surface_y(walker.z)) + 0.95
-	if autopilot and _strike_cooldown <= 0.0 and _nearest_block(REACH) >= 0:
+	if _worker != null:
+		_worker.has_pickaxe = has_pickaxe
+		_worker.stand(Vector3(walker.x, float(game._surface_y(walker.z)), walker.z), heading)
+	if autopilot and _strike_cooldown <= 0.0 and carried == 0 and _lifting == null and _nearest_block(REACH) >= 0:
 		strike()
 	_pick_and_drop()
 	_animate_blocks(delta)
-	if is_instance_valid(_carry_node):
+	if _worker == null and is_instance_valid(_carry_node):
 		_carry_node.visible = carried > 0
 		_carry_node.global_position = walker + Vector3(0.0, 0.75, 0.0) + Vector3(-sin(heading), 0.0, -cos(heading)) * 0.35
 	if done_timer >= 0.0:
@@ -308,19 +343,54 @@ func strike() -> bool:
 	var i := _nearest_block(REACH)
 	if i < 0:
 		return false
+	var target_point: Vector3 = blocks[i].base
+	heading = atan2(-(target_point.x - walker.x), -(target_point.z - walker.z))
+	if _worker != null:
+		# Le coup part avec le geste ; le bloc encaisse à l'instant du contact (_on_hit).
+		var toward := Vector3(walker.x - target_point.x, 0.0, walker.z - target_point.z).normalized()
+		var point := target_point + toward * 0.3 + Vector3(0.0, 0.3, 0.0)
+		return _worker.act("pick" if has_pickaxe else "fists", point)
+	_damage_block(i)
+	return true
+
+func _on_hit(kind: String, point: Vector3) -> void:
+	if not active:
+		return
+	match kind:
+		"fists", "pick":
+			var best := -1
+			var best_d := REACH + 0.6
+			for j in range(blocks.size()):
+				if bool(blocks[j].broken):
+					continue
+				var d := (blocks[j].base as Vector3).distance_to(point)
+				if d < best_d:
+					best_d = d
+					best = j
+			if best >= 0:
+				_damage_block(best)
+		"lift":
+			if _lifting != null:
+				carried = 1
+				_laid.append(_lifting)
+				_lifting = null
+		"drop":
+			if carried > 0:
+				carried = 0
+				_deposit_one(false)
+
+func _damage_block(i: int) -> void:
 	strikes += 1
 	var b: Dictionary = blocks[i]
 	b.hp = int(b.hp) - 1
 	b["shake"] = 0.18
 	var target: Vector3 = b.base
-	heading = atan2(-(target.x - walker.x), -(target.z - walker.z))
 	if int(b.hp) <= 0:
 		b.broken = true
 		(b.node as Node3D).queue_free()
 		for k in range(STONES_PER_BLOCK):
 			_spawn_stone(target + Vector3(0.45 * (float(k) - 0.5), 0.0, 0.35))
 		game.guardian_impact_timer = maxf(float(game.guardian_impact_timer), 0.25)
-	return true
 
 # Roche scannée du biome (même maillage que les éboulis du décor), ramenée à `size` mètres.
 func _rock_node(size: float, variant: int) -> MeshInstance3D:
@@ -346,32 +416,50 @@ func _spawn_stone(at: Vector3) -> void:
 	stones.append({"node": node})
 
 func _pick_and_drop() -> void:
-	if carried < CARRY_CAPACITY:
+	if carried < CARRY_CAPACITY and _lifting == null:
 		for i in range(stones.size() - 1, -1, -1):
 			var node: Node3D = stones[i].node
 			var p := node.global_position
 			if Vector2(p.x - walker.x, p.z - walker.z).length() <= PICK_RADIUS:
-				node.queue_free()
-				stones.remove_at(i)
-				carried += 1
-				_ensure_carry_node()
+				if _worker != null:
+					# Sisyphe se penche et la prend (en marchant aussi) ; portée dès le contact.
+					if _worker.act("lift", p, node):
+						stones.remove_at(i)
+						_lifting = node
+				else:
+					node.queue_free()
+					stones.remove_at(i)
+					carried += 1
+					_ensure_carry_node()
 				break
-	if carried > 0 and is_instance_valid(_depot):
+	if carried > 0 and is_instance_valid(_depot) and (_worker == null or not _worker.busy()):
 		var dp := _depot.global_position
 		if Vector2(dp.x - walker.x, dp.z - walker.z).length() <= DEPOT_RADIUS:
-			for k in range(carried):
-				_lay_stone(deposited)
-				deposited += 1
-			carried = 0
-			if not has_pickaxe and deposited >= PICKAXE_AT:
-				has_pickaxe = true
-				for b in blocks:
-					if not bool(b.broken):
-						b.hp = mini(int(b.hp), PICKAXE_HITS)
-				_banner("LES FIDÈLES TE REMETTENT UNE PIOCHE — un coup suffit", 4.0)
-			if is_complete() and done_timer < 0.0:
-				done_timer = 2.5
-				_banner("LE COL EST OUVERT — la prochaine montée ira plus haut", 3.0)
+			if _worker != null:
+				_worker.act("drop", _wall_slot(deposited))
+			else:
+				carried = 0
+				_deposit_one(true)
+
+func _deposit_one(build_mesh: bool) -> void:
+	if build_mesh:
+		_lay_stone(deposited)
+	deposited += 1
+	if not has_pickaxe and deposited >= PICKAXE_AT:
+		has_pickaxe = true
+		for b in blocks:
+			if not bool(b.broken):
+				b.hp = mini(int(b.hp), PICKAXE_HITS)
+		_banner("LES FIDÈLES TE REMETTENT UNE PIOCHE — un coup suffit", 4.0)
+	if is_complete() and done_timer < 0.0:
+		done_timer = 2.5
+		_banner("LE COL EST OUVERT — la prochaine montée ira plus haut", 3.0)
+
+# Place de la n-ième pierre sur le muret du chantier (monde).
+func _wall_slot(n: int) -> Vector3:
+	var row := n / 3
+	var col := n % 3
+	return _wall.global_position + Vector3(-0.45 + 0.45 * float(col), 0.2 + 0.27 * float(row), 0.0)
 
 func _lay_stone(n: int) -> void:
 	var node := _rock_node(0.42, n)
@@ -401,6 +489,8 @@ func _animate_blocks(delta: float) -> void:
 
 func _finish() -> void:
 	active = false
+	if _worker != null:
+		_worker.stop()
 	open_passes = maxi(open_passes, pass_index)
 	_label.visible = false
 	_clear()
@@ -423,6 +513,13 @@ func _clear() -> void:
 		_depot.queue_free()
 	if is_instance_valid(_carry_node):
 		_carry_node.queue_free()
+	for node in _laid:
+		if is_instance_valid(node):
+			node.queue_free()
+	_laid.clear()
+	if is_instance_valid(_lifting):
+		_lifting.queue_free()
+	_lifting = null
 	carried = 0
 
 func _update_label() -> void:

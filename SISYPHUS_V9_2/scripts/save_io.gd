@@ -129,7 +129,9 @@ func _load_game() -> void:
 	# V15.40 : user:// ne dépend plus de la version ; au premier lancement, on reprend
 	# la partie restée dans un ancien dossier versionné (copie, rien n'est effacé).
 	# Pas pendant les tests headless (-s), qui ne doivent pas lire la vraie partie.
-	if game.get_tree() != null and game.get_tree().get_script() == null:
+	# PROTOTYPE chantier libre : dossier de sauvegarde à part (Sisyphus_Chantier), jamais d'import.
+	var separate_proto := str(ProjectSettings.get_setting("application/config/custom_user_dir_name", "Sisyphus")) != "Sisyphus"
+	if not separate_proto and game.get_tree() != null and game.get_tree().get_script() == null:
 		var imported = SaveMigration.import_legacy(game.SAVE_PATH)
 		if imported != "":
 			print("Sauvegarde reprise depuis l'ancien dossier : " + imported)

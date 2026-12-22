@@ -16,6 +16,7 @@ var step := 0
 var timer := 0.0
 var saw_chantier := false
 var saw_pickaxe_before_end := false
+var saw_worker := false
 
 func _initialize() -> void:
 	for path in SAVE_FILES:
@@ -54,9 +55,13 @@ func _process(delta: float) -> bool:
 		2:
 			if game.pass_site.has_pickaxe and game.pass_site.active:
 				saw_pickaxe_before_end = true
+			if game.pass_site._worker != null and game.pass_site._worker.active:
+				saw_worker = true
 			if str(game.ascent_phase) == "climb":
 				var ps = game.pass_site
 				_expect(ps.open_passes == 1, "le col n°1 doit être ouvert (%d)" % ps.open_passes)
+				_expect(saw_worker, "les gestes de Sisyphe (sisyphus_worker) mènent le chantier")
+				_expect(ps._worker == null or not ps._worker.active, "la montée reprend le corps après le chantier")
 				_expect(saw_pickaxe_before_end, "la pioche arrive pendant le chantier")
 				_expect(ps.deposited >= PassSite.STONES_NEEDED, "les pierres sont posées au chantier (%d)" % ps.deposited)
 				_expect(ps.strikes >= PassSite.BLOCKS_PER_PASS, "chaque bloc a été frappé (%d coups)" % ps.strikes)
