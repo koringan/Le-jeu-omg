@@ -60,7 +60,7 @@ func _process(delta: float) -> bool:
 					_expect(t == 0 or PassPlan.tool_col_required(slot, t) <= col, "col %d : %s palier %d trop tôt" % [col, slot, t])
 				_expect(ps.blocks.size() == PassPlan.blocks(col), "col %d : %d blocs (%d)" % [col, PassPlan.blocks(col), ps.blocks.size()])
 				_expect(ps.boulders.rocks.size() == PassPlan.boulders(col), "col %d : gros rochers" % col)
-				_expect(ps.crew.workers.size() == PassPlan.crew_size(col, int(game.upgrade_levels.get("temoins", 0))), "col %d : Fidèles au chantier" % col)
+				_expect(ps.crew.workers.size() == PassPlan.crew_size(col, Progression().fideles_count(game.upgrade_levels)), "col %d : Fidèles au chantier" % col)
 				if col == 5:
 					_expect(ps.crew.prework_done > 0, "col 5 : les Fidèles ont préparé le col pendant la montée")
 			elif timer > 90.0:

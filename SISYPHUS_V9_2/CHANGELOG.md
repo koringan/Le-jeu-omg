@@ -1,3 +1,10 @@
+# V16.31 — Un seul groupe de Fidèles
+- Idée validée par mARIUS (« Ok pour les 3 », 22/12) : les Fidèles qui te suivent en montée sont ceux qui travaillent au chantier, et ce sont ceux de l'arbre.
+- Nombre : un Fidèle au 1er rang de Témoins, un de plus tous les 5 rangs, plus un par rang de Procession (10 au plus en montée, 6 au chantier). Dès le col 3, Corinthe en envoie au moins un.
+- Cadence : l'Atelier des Fidèles les fait frapper et porter 2 % plus vite par rang, jusqu'à deux fois plus vite.
+- Les descriptions des Témoins, de la Procession et de l'Atelier le disent. Aucune clé de sauvegarde nouvelle : une ancienne partie voit simplement ses Fidèles suivre selon ses rangs.
+- `fideles_unified_test` vérifie le nombre et la cadence ; `chantier_cols_test` garde ses temps (49 / 71 / 65 / 156 / 265 / 345 s). Rien n'a été regardé à l'écran ici.
+
 # V16.30 — Le muret devient la route
 - Idée validée par mARIUS (« Ok pour les 3 », 22/12) : les pierres posées au chantier d'un col pavent la route qui part de ce col vers le suivant, 20 m par pierre.
 - Sur le pavé, le raidillon ne garde que 40 % de sa résistance et le rocher roule 1,6 fois plus vite au-delà du record. Mesure headless : les 200 premiers mètres après le col 1 en 29,8 s au lieu de 35,2 s.

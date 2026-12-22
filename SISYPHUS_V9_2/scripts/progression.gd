@@ -58,7 +58,7 @@ const NODES := {
 	"martyr": {"branch":"will", "tier":3, "name":"Martyr", "icon":"✝", "max":20, "currency":"foi", "base":300.0, "growth":1.5,
 		"detail":"Quand le rocher te reprend du terrain, gagne de la Foi", "requires":{"ferveur":1}},
 	"temoins": {"branch":"will", "tier":3, "name":"Témoins", "icon":"☗", "max":60, "currency":"foi", "base":500.0, "growth":1.35,
-		"detail":"+1 Fidèle : 0,4 Foi / s, plus en altitude · dès le rang 5, ils rachètent l’Obstination pour toi", "requires":{"ferveur":2}},
+		"detail":"+0,4 Foi / s, plus en altitude · au rang 1 puis tous les 5 rangs, un Fidèle de plus te suit et travaille au chantier · dès le rang 5, ils rachètent l’Obstination pour toi", "requires":{"ferveur":2}},
 	"clameur": {"branch":"will", "tier":2, "name":"Clameur", "icon":"!", "max":4, "currency":"foi", "base":800.0, "growth":1.8,
 		"detail":"Cri de Révolte : la fenêtre de chaque rebond s’élargit de 0,02 s", "requires":{"priere":1}, "summits":1},
 	"colere": {"branch":"will", "tier":4, "name":"Colère des damnés", "icon":"✊", "max":3, "currency":"foi", "base":6000.0, "growth":2.2,
@@ -69,12 +69,12 @@ const NODES := {
 		"detail":"+5 % de Foi pour chaque mètre regagné sous ton record", "requires":{"temoins":3, "martyr":1}},
 
 	"procession": {"branch":"will", "tier":5, "name":"La Procession", "icon":"♟", "max":10, "currency":"foi", "base":40000.0, "growth":1.8,
-		"detail":"Un Fidèle de plus marche derrière toi · +10 % de toute la Foi", "requires":{"temoins":10}, "summits":15},
+		"detail":"Un Fidèle de plus te suit et travaille au chantier · +10 % de toute la Foi", "requires":{"temoins":10}, "summits":15},
 	"hymne": {"branch":"will", "tier":6, "name":"Hymne de défi", "icon":"♫", "max":5, "currency":"foi", "base":600000.0, "growth":2.2,
 		"detail":"Quand la foudre de Zeus frappe : élan au maximum et 60 s de Foi passive", "requires":{"procession":3}, "summits":21},
 
 	"atelier": {"branch":"craft", "tier":1, "name":"Atelier des Fidèles", "icon":"⚙", "max":300, "currency":"foi", "base":35.0, "growth":1.4,
-		"detail":"+0,3 force automatique et +4 % de force automatique", "requires":{"obstination":1}},
+		"detail":"+0,3 force automatique et +4 % de force automatique · les Fidèles du chantier frappent et portent 2 % plus vite (jusqu’à ×2)", "requires":{"obstination":1}},
 	"machinerie": {"branch":"craft", "tier":1, "name":"Treuil et contrepoids", "icon":"⛓", "max":200, "currency":"eclats", "base":3.0, "growth":1.45,
 		"detail":"+0,6 force automatique", "requires":{}},
 	"orniere": {"branch":"craft", "tier":2, "name":"Ornière large", "icon":"≋", "max":3, "currency":"foi", "base":1500.0, "growth":2.0,
@@ -135,6 +135,18 @@ static func node_keys_for(branch: String) -> Array:
 			keys.append(key)
 	keys.sort_custom(func(a, b): return int(NODES[a].tier) < int(NODES[b].tier))
 	return keys
+
+# V16.31 — Un seul groupe de Fidèles : les mêmes marchent derrière Sisyphe et
+# travaillent au chantier. Un Fidèle au 1er rang de Témoins puis un tous les 5 rangs, plus un par rang
+# de Procession ; l'Atelier les fait frapper et porter plus vite.
+const FIDELES_MAX := 10
+static func fideles_count(levels: Dictionary) -> int:
+	var temoins := level_of(levels, "temoins")
+	var from_temoins := (1 + temoins / 5) if temoins > 0 else 0
+	return clampi(from_temoins + level_of(levels, "procession"), 0, FIDELES_MAX)
+
+static func fideles_pace(levels: Dictionary) -> float:
+	return 1.0 + 0.02 * float(mini(level_of(levels, "atelier"), 50))
 
 static func level_of(levels: Dictionary, key: String) -> int:
 	return int(levels.get(key, 0))

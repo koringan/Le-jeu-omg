@@ -90,13 +90,14 @@ static func tool_col_required(slot: String, tier: int) -> int:
 	var table: Array = TOOL_COL[slot]
 	return int(table[clampi(tier, 0, table.size() - 1)])
 
-## Fidèles au chantier : à partir du 3e col (deux cols ouverts à la main), 1 + 1 par 5 rangs de Témoins.
+## Fidèles au chantier : à partir du 3e col (deux cols ouverts à la main). Ce sont les
+## Fidèles de l'arbre (Progression.fideles_count) ; Corinthe en envoie au moins un.
 const CREW_FROM := 3
-const CREW_MAX := 4
-static func crew_size(col: int, temoins_rank: int) -> int:
+const CREW_MAX := 6
+static func crew_size(col: int, fideles: int) -> int:
 	if col < CREW_FROM:
 		return 0
-	return clampi(1 + temoins_rank / 5, 1, CREW_MAX)
+	return clampi(fideles, 1, CREW_MAX)
 
 ## Pendant la montée, les Fidèles dégagent déjà le col suivant : au plus la moitié des blocs.
 const PREWORK_SECONDS_PER_BLOCK := 90.0

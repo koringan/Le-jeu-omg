@@ -2596,7 +2596,8 @@ func _process_builders() -> void:
 
 # La Procession : les Fidèles suivent Sisyphe dans la montée.
 func _update_followers(delta: float) -> void:
-	var wanted := mini(Progression.level_of(upgrade_levels, "procession"), 10)
+	# V16.31 : les mêmes Fidèles que ceux du chantier (Progression.fideles_count).
+	var wanted := Progression.fideles_count(upgrade_levels)
 	while followers.size() > wanted:
 		var gone: Node3D = followers.pop_back()
 		if is_instance_valid(gone):

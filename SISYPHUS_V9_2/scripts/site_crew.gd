@@ -7,6 +7,7 @@ extends Node3D
 ## le chantier s'ouvre avec ces blocs cassés et leurs pierres posées au muret.
 
 const PassPlan = preload("res://scripts/pass_plan.gd")
+const Progression = preload("res://scripts/progression.gd")
 const FollowerFigure = preload("res://scripts/follower_figure.gd")
 
 const HIT_SECONDS := 1.5
@@ -27,10 +28,17 @@ func setup(pass_site: Node) -> void:
 
 func crew_size(col: int) -> int:
 	var game = site.game
-	var rank := 0
+	var count := 0
 	if game != null and "upgrade_levels" in game:
-		rank = int(game.upgrade_levels.get("temoins", 0))
-	return PassPlan.crew_size(col, rank)
+		count = Progression.fideles_count(game.upgrade_levels)
+	return PassPlan.crew_size(col, count)
+
+## Cadence des Fidèles : l'Atelier les fait frapper plus vite.
+func hit_seconds() -> float:
+	var game = site.game
+	if game != null and "upgrade_levels" in game:
+		return HIT_SECONDS / Progression.fideles_pace(game.upgrade_levels)
+	return HIT_SECONDS
 
 ## Appelé pendant la montée (pass_site.tick_climb) : le travail s'accumule.
 func tick_climb(delta: float) -> void:
@@ -101,7 +109,7 @@ func _process(delta: float) -> void:
 					_face(fig, site.blocks[i].base)
 					w.cool = float(w.cool) - delta
 					if float(w.cool) <= 0.0:
-						w.cool = HIT_SECONDS
+						w.cool = hit_seconds()
 						crew_hits += 1
 						# Le Fidèle frappe à la masse : mêmes éclats qu'un coup de pioche, côté Fidèle.
 						site._damage_block(i, "pick", (site.blocks[i].base as Vector3).lerp(fig.global_position, 0.3) + Vector3(0.0, 0.3, 0.0))
@@ -126,7 +134,7 @@ func _process(delta: float) -> void:
 		if target != Vector3.INF:
 			var d := Vector2(target.x - fig.global_position.x, target.z - fig.global_position.z)
 			if d.length() > 0.05:
-				var step := d.normalized() * minf(d.length(), WALK * delta)
+				var step := d.normalized() * minf(d.length(), WALK * delta * hit_pace())
 				var p := fig.global_position + Vector3(step.x, 0.0, step.y)
 				p.y = float(site.game._surface_y(p.z))
 				fig.global_position = p
@@ -173,3 +181,7 @@ func status_text() -> String:
 	if workers.is_empty():
 		return ""
 	return " · Fidèles : %d" % workers.size()
+
+## Allure des Fidèles qui portent : la même que leur cadence de frappe.
+func hit_pace() -> float:
+	return HIT_SECONDS / hit_seconds()
