@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # V15.88 — main.gd allégé (3) : toute la construction de l'interface vit dans ui_builder.gd
 - Partie 2 sur 2 : `_build_ui` (467 lignes : HUD, panneaux, onglets, branchement des modules d'interface) passe dans `scripts/ui_builder.gd`. main.gd garde un relais au même nom. main.gd : 4 385 → 3921 lignes.
 - Aucun changement d'interface : textes, tailles, couleurs identiques. Arbre complet des nœuds d'interface (2 767 nœuds) comparé avant/après : identique.
@@ -373,6 +374,9 @@ Suite de la review d'ensemble : moins de systèmes, plus de jeu.
 - Joueur simulé, 40 min : 20 sommets, 136 offrandes, 170 esquives. Sauvegardes : aucune clé retirée.
 
 # V15.35 — Cohérence : un seul recommencement, la Révolte partout, Hermès et Thanatos qui comptent
+=======
+# V15.34 — Cohérence : un seul recommencement, la Révolte partout, Hermès et Thanatos qui comptent
+>>>>>>> 4e473d0 (V15.34 — Cohérence : un seul recommencement, Révolte partout, Hermès et Thanatos)
 Review d'ensemble (avec les fils de supervision), correctifs sans risque :
 - Le bouton « Offrande — tout recommencer » n'est plus proposé. Il effaçait l'arbre, les outils, les constructions et la Foi pour une Faveur divine qui ne s'achetait plus nulle part. Le cycle sommet / chute est la seule remise à zéro. La fonction et les clés de sauvegarde restent en place.
 - Les gardiens vaincus rapportent de la Révolte, autant qu'un sommet à leur hauteur (10, 15, 18, 21), au lieu de Faveurs divines. Les épreuves de la montagne rapportent 2 Révolte par ancienne faveur. Les choix d'événements qui donnaient des faveurs donnent autant de Révolte (textes corrigés). Le panneau de l'arbre affiche « Révolte disponible ».
@@ -380,6 +384,7 @@ Review d'ensemble (avec les fils de supervision), correctifs sans risque :
 - Thanatos (La Chute) : le rocher s'arrête 6 % du record plus haut par rang, au lieu de 150 m fixes, soit 30 % du record quand elle est brisée.
 - Joueur simulé, 40 min : 20 sommets (19 avant), Révolte totale 1 064 (821 avant).
 - Sauvegardes inchangées (divine_favor et les anciennes clés sont toujours lues).
+<<<<<<< HEAD
 # V15.34 — Prairie sèche, sentier jouable, Sillon prêt (DA « Une journée d'Hellade », lot 5)
 - L'herbe pousse en touffes groupées et évasées (lisibles vue de haut), serrées le long du sentier ; une touffe sur trois est vert olive, les autres dorées. Les talus jusqu'à 45° restent couverts de terre et d'herbe sèche : la roche nue ne commence qu'au-dessus (avant : dès 35°, d'où des talus « sable »).
 - Oliviers gris-vert argenté, buissons (lentisques) vert sombre en bosquets de 2 à 4.
@@ -388,6 +393,8 @@ Review d'ensemble (avec les fils de supervision), correctifs sans risque :
 - Nouveau shader du sentier `shaders/path_ground.gdshader` avec le « Sillon » : MountainZone.set_rut_map(texture RG8 256×1, origin_m, lane_max) assombrit et polit une bande d'environ 1,5 m, avec un léger creux visuel. Neutre tant que le gameplay ne fournit pas la texture.
 - Roches scannées : même luminosité en Forward+ et en Compatibility (elles sortaient blanches en Compatibility).
 - Sauvegardes inchangées.
+=======
+>>>>>>> 4e473d0 (V15.34 — Cohérence : un seul recommencement, Révolte partout, Hermès et Thanatos)
 
 # V15.33 — Diriger le rocher : éboulis à éviter, offrandes à ramasser
 Idée de mARIUS : pouvoir diriger Sisyphe rendrait la poussée plus active. On joue désormais à deux mains : le rythme (ESPACE) et la trajectoire (Q/D).

@@ -870,6 +870,7 @@ func _push_own_fall() -> void:
 func _fall_floor_z() -> float:
 	return BOULDER_START_Z - minf(Fates.fall_floor(fate_ranks, distance_m), distance_m) * WORLD_Z_PER_METER
 
+<<<<<<< HEAD
 # Mémoire du chemin sous le record (V15.37) : jusqu'à ×3 dans le sillon, ×1 hors du sillon ;
 # Vœu de hâte en plus. Seule fonction à lire pour la mémoire (le hors-ligne compte « dans le sillon »).
 func _memory_force_multiplier() -> float:
@@ -893,6 +894,12 @@ func _erode_furrow() -> void:
 	furrow.erode(Fates.severity(fate_ranks, "hermes"), floor_depth)
 	furrow.reset_pass()
 	furrow_dirty = true
+=======
+# Mémoire du chemin sous le record : ×3 de base, voilée par Hermès (V15.34), Vœu de hâte.
+func _memory_force_multiplier() -> float:
+	var vow: float = rites.memory_multiplier() if is_instance_valid(rites) else 1.0
+	return AscentCycle.MEMORY_FORCE_MULTIPLIER * Fates.memory_multiplier(fate_ranks) / 3.0 * vow
+>>>>>>> 4e473d0 (V15.34 — Cohérence : un seul recommencement, Révolte partout, Hermès et Thanatos)
 
 # Foi des mètres regagnés : moitié de base, plus Mémoire du rocher et Obole (V15.34 :
 # ces bonus « Foi gardée à l'Offrande » ne servaient plus depuis le retrait du prestige).
@@ -2007,7 +2014,427 @@ func _build_ui_theme() -> Theme:
 	return HelladeUI.build_theme()
 
 func _build_ui() -> void:
+<<<<<<< HEAD
 	_ui_builder()._build_ui()
+=======
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	var ui_root := Control.new()
+	ui_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ui_root.theme = _build_ui_theme()
+	layer.add_child(ui_root)
+	var panel := PanelContainer.new()
+	panel.position = Vector2(18, 18)
+	panel.custom_minimum_size = Vector2(326, 395)
+	ui_root.add_child(panel)
+	var milestone_panel := PanelContainer.new()
+	milestone_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	milestone_panel.position = Vector2(-360, 68)
+	milestone_panel.custom_minimum_size = Vector2(340, 166)
+	ui_root.add_child(milestone_panel)
+	var milestone_box := VBoxContainer.new()
+	milestone_panel.add_child(milestone_box)
+	milestone_label = Label.new()
+	milestone_label.add_theme_font_size_override("font_size", 12)
+	milestone_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	milestone_box.add_child(milestone_label)
+	milestone_bar = ProgressBar.new()
+	milestone_bar.min_value = 0.0
+	milestone_bar.max_value = 100.0
+	milestone_bar.show_percentage = false
+	milestone_bar.custom_minimum_size = Vector2(310, 10)
+	milestone_box.add_child(milestone_bar)
+	guardian_status_label = Label.new()
+	guardian_status_label.add_theme_font_size_override("font_size", 11)
+	guardian_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	milestone_box.add_child(guardian_status_label)
+	guardian_progress_bar = ProgressBar.new()
+	guardian_progress_bar.min_value = 0.0
+	guardian_progress_bar.max_value = 100.0
+	guardian_progress_bar.show_percentage = false
+	guardian_progress_bar.custom_minimum_size = Vector2(310, 8)
+	milestone_box.add_child(guardian_progress_bar)
+	guardian_banner_label = Label.new()
+	guardian_banner_label.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	guardian_banner_label.position = Vector2(0.0, 112.0)
+	guardian_banner_label.custom_minimum_size = Vector2(0.0, 44.0)
+	# Bandeau centré entre les panneaux latéraux, sur plusieurs lignes si besoin.
+	guardian_banner_label.offset_left = 430.0
+	guardian_banner_label.offset_right = -430.0
+	guardian_banner_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	guardian_banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	guardian_banner_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	guardian_banner_label.add_theme_font_size_override("font_size", 24)
+	guardian_banner_label.add_theme_color_override("font_color", Color("f3d49a"))
+	guardian_banner_label.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.9))
+	guardian_banner_label.visible = false
+	ui_root.add_child(guardian_banner_label)
+	var stats := VBoxContainer.new()
+	stats.add_theme_constant_override("separation", 8)
+	panel.add_child(stats)
+	ui_label = Label.new()
+	ui_label.add_theme_font_size_override("font_size", 17)
+	stats.add_child(ui_label)
+	stamina_bar = ProgressBar.new()
+	stamina_bar.min_value = 0
+	stamina_bar.max_value = 100
+	stamina_bar.show_percentage = true
+	stamina_bar.custom_minimum_size = Vector2(280, 18)
+	stats.add_child(stamina_bar)
+	momentum_label = Label.new()
+	momentum_label.add_theme_font_size_override("font_size", 12)
+	stats.add_child(momentum_label)
+	momentum_bar = ProgressBar.new()
+	momentum_bar.min_value = 0.0
+	momentum_bar.max_value = 100.0
+	momentum_bar.show_percentage = false
+	momentum_bar.custom_minimum_size = Vector2(280, 10)
+	stats.add_child(momentum_bar)
+	push_status_label = Label.new()
+	push_status_label.text = "AU REPOS"
+	push_status_label.add_theme_font_size_override("font_size", 13)
+	stats.add_child(push_status_label)
+	# Jauge de cadence, au centre bas de l'écran : la fenêtre dorée est le bon moment.
+	cadence_gauge = Control.new()
+	cadence_gauge.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	cadence_gauge.position = Vector2(-cadence_gauge_width * 0.5, -122.0)
+	cadence_gauge.size = Vector2(cadence_gauge_width, 40.0)
+	cadence_gauge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui_root.add_child(cadence_gauge)
+	cadence_label = Label.new()
+	cadence_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cadence_label.position = Vector2(-90.0, -2.0)
+	cadence_label.size = Vector2(cadence_gauge_width + 180.0, 20.0)
+	cadence_label.add_theme_font_size_override("font_size", 15)
+	cadence_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	cadence_label.add_theme_constant_override("outline_size", 4)
+	cadence_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cadence_gauge.add_child(cadence_label)
+	var cadence_back := ColorRect.new()
+	cadence_back.color = Color(0.04, 0.05, 0.06, 0.72)
+	cadence_back.position = Vector2(0.0, 24.0)
+	cadence_back.size = Vector2(cadence_gauge_width, 10.0)
+	cadence_back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cadence_gauge.add_child(cadence_back)
+	cadence_window_rect = ColorRect.new()
+	cadence_window_rect.position = Vector2(0.0, 24.0)
+	cadence_window_rect.size = Vector2(10.0, 10.0)
+	cadence_window_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cadence_gauge.add_child(cadence_window_rect)
+	cadence_needle = ColorRect.new()
+	cadence_needle.color = Color(1, 1, 1, 0.95)
+	cadence_needle.position = Vector2(0.0, 20.0)
+	cadence_needle.size = Vector2(4.0, 18.0)
+	cadence_needle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cadence_gauge.add_child(cadence_needle)
+	heroic_burst_button = Button.new()
+	heroic_burst_button.custom_minimum_size = Vector2(280, 38)
+	heroic_burst_button.pressed.connect(_activate_heroic_burst)
+	stats.add_child(heroic_burst_button)
+	var fragment_label := Label.new()
+	fragment_label.text = "Progression vers le prochain éclat"
+	fragment_label.add_theme_font_size_override("font_size", 12)
+	stats.add_child(fragment_label)
+	fragment_bar = ProgressBar.new()
+	fragment_bar.min_value = 0.0
+	fragment_bar.max_value = 100.0
+	fragment_bar.show_percentage = false
+	fragment_bar.custom_minimum_size = Vector2(280, 12)
+	stats.add_child(fragment_bar)
+	biome_label = Label.new()
+	biome_label.add_theme_font_size_override("font_size", 12)
+	stats.add_child(biome_label)
+	biome_effect_label = Label.new()
+	biome_effect_label.add_theme_font_size_override("font_size", 11)
+	biome_effect_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	biome_effect_label.custom_minimum_size = Vector2(280, 28)
+	stats.add_child(biome_effect_label)
+	biome_bar = ProgressBar.new()
+	biome_bar.min_value = 0.0
+	biome_bar.max_value = 100.0
+	biome_bar.show_percentage = false
+	biome_bar.custom_minimum_size = Vector2(280, 9)
+	stats.add_child(biome_bar)
+	var hint_panel := PanelContainer.new()
+	hint_panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	hint_panel.offset_left = 18.0
+	hint_panel.offset_top = -42.0
+	hint_panel.offset_right = -18.0
+	hint_panel.offset_bottom = -10.0
+	hint_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui_root.add_child(hint_panel)
+	var hint := Label.new()
+	hint.text = "ESPACE / CLIC EN RYTHME : POUSSER   ·   Q/D : DIRIGER   ·   C : CALER   ·   MAJ : HÉROÏQUE   ·   K : COMPÉTENCES   ·   I : REGISTRE   ·   CLIC DROIT : ORBITE   ·   Z/S : EXPLORER   ·   MOLETTE : ZOOM   ·   R : RECENTRER   ·   F3 : FPS   ·   ÉCHAP : PAUSE"
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	hint.add_theme_font_size_override("font_size", 10)
+	hint.add_theme_color_override("font_color", Color("f0dfc2"))
+	hint_panel.add_child(hint)
+	performance_label = Label.new()
+	performance_label.position = Vector2(18, 18)
+	performance_label.add_theme_font_size_override("font_size", 12)
+	performance_label.add_theme_color_override("font_color", Color("d6e0e9"))
+	performance_label.visible = false
+	ui_root.add_child(performance_label)
+	pause_button = Button.new()
+	pause_button.text = "PAUSE"
+	pause_button.position = Vector2(-118, 18)
+	pause_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	pause_button.custom_minimum_size = Vector2(100, 38)
+	pause_button.pressed.connect(_toggle_pause)
+	ui_root.add_child(pause_button)
+	var upgrades := PanelContainer.new()
+	# Colonne de droite, sous le panneau des serments : le panneau de gauche
+	# (statistiques) grandit avec le HUD qui se dévoile et ne doit plus être recouvert.
+	upgrades.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	upgrades.offset_left = -342.0
+	upgrades.offset_right = -18.0
+	upgrades.offset_top = 250.0
+	upgrades.offset_bottom = 840.0
+	upgrades.custom_minimum_size = Vector2(310, 350)
+	ui_root.add_child(upgrades)
+	var upgrade_scroll := ScrollContainer.new()
+	upgrade_scroll.custom_minimum_size = Vector2(300, 560)
+	upgrade_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	upgrades.add_child(upgrade_scroll)
+	upgrade_panel = VBoxContainer.new()
+	upgrade_panel.add_theme_constant_override("separation", 7)
+	upgrade_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	upgrade_scroll.add_child(upgrade_panel)
+	var heading := Label.new()
+	heading.text = "PROGRESSION"
+	heading.add_theme_font_size_override("font_size", 17)
+	heading.add_theme_color_override("font_color", Color("f2d5a0"))
+	upgrade_panel.add_child(heading)
+	var open_tree_button := Button.new()
+	open_tree_button.text = "OUVRIR L’ARBRE DE COMPÉTENCES"
+	open_tree_button.custom_minimum_size = Vector2(292, 52)
+	open_tree_button.add_theme_font_size_override("font_size", 13)
+	open_tree_button.pressed.connect(_toggle_skill_tree)
+	upgrade_panel.add_child(open_tree_button)
+	var tree_hint := Label.new()
+	tree_hint.text = "Arbre de la Révolte (%d compétences) et Forge · touche K" % Progression.NODES.size()
+	tree_hint.add_theme_font_size_override("font_size", 11)
+	upgrade_panel.add_child(tree_hint)
+	var purchase_mode_row := HBoxContainer.new()
+	purchase_mode_row.add_theme_constant_override("separation", 6)
+	var purchase_mode_title := Label.new()
+	purchase_mode_title.text = "ACHAT"
+	purchase_mode_title.add_theme_font_size_override("font_size", 11)
+	purchase_mode_row.add_child(purchase_mode_title)
+	purchase_mode_buttons.clear()
+	for mode_data in [{"key":"one", "label":"x1"}, {"key":"five", "label":"x5"}, {"key":"max", "label":"MAX"}]:
+		var mode_button := Button.new()
+		mode_button.text = str(mode_data.label)
+		mode_button.toggle_mode = true
+		mode_button.custom_minimum_size = Vector2(64, 32)
+		mode_button.pressed.connect(_set_upgrade_purchase_mode.bind(str(mode_data.key)))
+		purchase_mode_buttons[str(mode_data.key)] = mode_button
+		purchase_mode_row.add_child(mode_button)
+	upgrade_panel.add_child(purchase_mode_row)
+	for quick_key in ["obstination", "arms", "rest", "priere", "method", "stonework"]:
+		_add_upgrade_button(quick_key, "")
+	for quick_construction in ["quick_cale", "quick_altar"]:
+		var quick_button := Button.new()
+		quick_button.custom_minimum_size = Vector2(280, 52)
+		quick_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		quick_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		quick_button.add_theme_font_size_override("font_size", 11)
+		quick_button.pressed.connect(_construction_action.bind(quick_construction))
+		upgrade_panel.add_child(quick_button)
+		construction_button_refs[quick_construction] = quick_button
+	var exchange_heading := Label.new()
+	exchange_heading.text = "AUTEL D’ÉCHANGE — débloqué à 3 000 m"
+	exchange_heading.add_theme_font_size_override("font_size", 14)
+	upgrade_panel.add_child(exchange_heading)
+	conversion_status_label = Label.new()
+	conversion_status_label.add_theme_font_size_override("font_size", 11)
+	conversion_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	upgrade_panel.add_child(conversion_status_label)
+	conversion_effort_button = Button.new()
+	conversion_effort_button.text = "300 Foi → 20 savoir"
+	conversion_effort_button.pressed.connect(_exchange_effort_to_knowledge)
+	upgrade_panel.add_child(conversion_effort_button)
+	conversion_knowledge_button = Button.new()
+	conversion_knowledge_button.text = "60 savoir → 15 éclats"
+	conversion_knowledge_button.pressed.connect(_exchange_knowledge_to_fragments)
+	upgrade_panel.add_child(conversion_knowledge_button)
+	conversion_fragments_button = Button.new()
+	conversion_fragments_button.text = "30 éclats → 250 Foi"
+	conversion_fragments_button.pressed.connect(_exchange_fragments_to_effort)
+	upgrade_panel.add_child(conversion_fragments_button)
+	_build_skill_tree(ui_root)
+	prestige_button = Button.new()
+	prestige_button.text = "Offrande"
+	prestige_button.pressed.connect(_perform_prestige)
+	prestige_button.visible = false
+	upgrade_panel.add_child(prestige_button)
+	event_panel = PanelContainer.new()
+	event_panel.visible = false
+	event_panel.set_anchors_preset(Control.PRESET_CENTER)
+	event_panel.position = Vector2(-260, -125)
+	event_panel.custom_minimum_size = Vector2(560, 300)
+	ui_root.add_child(event_panel)
+	var event_box := VBoxContainer.new()
+	event_panel.add_child(event_box)
+	event_title = Label.new()
+	event_title.add_theme_font_size_override("font_size", 21)
+	event_box.add_child(event_title)
+	event_text = Label.new()
+	event_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	event_box.add_child(event_text)
+	event_buttons = HBoxContainer.new()
+	event_box.add_child(event_buttons)
+	pause_panel = PanelContainer.new()
+	pause_panel.visible = false
+	pause_panel.set_anchors_preset(Control.PRESET_CENTER)
+	pause_panel.position = Vector2(-190, -125)
+	pause_panel.custom_minimum_size = Vector2(380, 250)
+	pause_panel.z_index = 20
+	ui_root.add_child(pause_panel)
+	var pause_box := VBoxContainer.new()
+	pause_panel.add_child(pause_box)
+	var pause_title := Label.new()
+	pause_title.text = "PAUSE — LE ROCHER ATTEND"
+	pause_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pause_title.add_theme_font_size_override("font_size", 20)
+	pause_box.add_child(pause_title)
+	pause_status_label = Label.new()
+	pause_status_label.text = "La progression est suspendue."
+	pause_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pause_box.add_child(pause_status_label)
+	var resume_button := Button.new()
+	resume_button.text = "Reprendre la montée"
+	resume_button.pressed.connect(_toggle_pause)
+	pause_box.add_child(resume_button)
+	var save_button := Button.new()
+	save_button.text = "Sauvegarder maintenant"
+	save_button.pressed.connect(_save_from_pause)
+	pause_box.add_child(save_button)
+	var settings_button := Button.new()
+	settings_button.text = "Paramètres"
+	settings_button.pressed.connect(_toggle_settings)
+	pause_box.add_child(settings_button)
+
+	settings_panel = PanelContainer.new()
+	settings_panel.visible = false
+	settings_panel.set_anchors_preset(Control.PRESET_CENTER)
+	settings_panel.position = Vector2(-210, -155)
+	settings_panel.custom_minimum_size = Vector2(420, 360)
+	settings_panel.z_index = 25
+	ui_root.add_child(settings_panel)
+	var settings_box := VBoxContainer.new()
+	settings_panel.add_child(settings_box)
+	var settings_heading := Label.new()
+	settings_heading.text = "PARAMÈTRES"
+	settings_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	settings_heading.add_theme_font_size_override("font_size", 21)
+	settings_box.add_child(settings_heading)
+	settings_status_label = Label.new()
+	settings_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	settings_box.add_child(settings_status_label)
+	var quality_label := Label.new()
+	quality_label.text = "Qualité graphique"
+	settings_box.add_child(quality_label)
+	settings_quality_option = OptionButton.new()
+	settings_quality_option.add_item("Faible — performances", 0)
+	settings_quality_option.add_item("Équilibrée", 1)
+	settings_quality_option.add_item("Élevée — détails", 2)
+	settings_quality_option.item_selected.connect(_set_quality_preset)
+	settings_box.add_child(settings_quality_option)
+	settings_shadows_button = Button.new()
+	settings_shadows_button.pressed.connect(_toggle_shadows)
+	settings_box.add_child(settings_shadows_button)
+	settings_fullscreen_button = Button.new()
+	settings_fullscreen_button.pressed.connect(_toggle_fullscreen)
+	settings_box.add_child(settings_fullscreen_button)
+	settings_audio_button = Button.new()
+	settings_audio_button.pressed.connect(_cycle_audio_volume)
+	settings_box.add_child(settings_audio_button)
+	var close_settings_button := Button.new()
+	close_settings_button.text = "Retour à la pause"
+	close_settings_button.pressed.connect(_toggle_settings)
+	settings_box.add_child(close_settings_button)
+	_refresh_settings_ui()
+
+	tutorial_panel = PanelContainer.new()
+	tutorial_panel.visible = false
+	# Centré quelle que soit la hauteur du texte : le bouton reste toujours à l'écran.
+	tutorial_panel.set_anchors_preset(Control.PRESET_CENTER)
+	tutorial_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	tutorial_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	tutorial_panel.custom_minimum_size = Vector2(720, 0)
+	tutorial_panel.z_index = 40
+	ui_root.add_child(tutorial_panel)
+	var tutorial_box := VBoxContainer.new()
+	tutorial_panel.add_child(tutorial_box)
+	var tutorial_title := Label.new()
+	tutorial_title.text = "SISYPHE — PREMIERS PAS"
+	tutorial_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tutorial_title.add_theme_font_size_override("font_size", 22)
+	tutorial_box.add_child(tutorial_title)
+	var tutorial_copy := Label.new()
+	tutorial_copy.text = "POUSSER : frappe ESPACE (ou clic) EN RYTHME, un coup d’épaule par pas, quand l’aiguille de la jauge est dans l’or. La série monte jusqu’à ×10 ; trop tôt, elle retombe. Maintenir ne fait que tenir le rocher. MAJ : poussée héroïque.\nDIRIGER : Q/D (ou ←/→) déplacent le rocher sur le chemin. Évite les ÉBOULIS (ils brisent la série, une poussée héroïque les pulvérise) et va chercher les OFFRANDES (souffle et Foi).\nCALER : maintiens C sur les RAIDILLONS, sinon la fatalité reprend le rocher. Les REPLATS laissent souffler.\n\nAu SOMMET, les dieux font choir le rocher : il dévale jusqu’au pied, tout est à refaire. Redescends le chercher (Q/D ramassent les éclats, Z presse le pas), puis remonte : jusqu’à ton ancien record, la mémoire du chemin accélère ta remontée (×2, jusqu’à ×3 quand Hermès est brisé). Chaque chute nourrit ta RÉVOLTE contre les Fatalités des dieux. Au pied, prononce un VŒU pour la montée suivante ; en montant, saisis les PRÉSAGES en frappant les coups demandés avant la fin du sablier.\n\nLa FOI paie les améliorations de Progression ; l’arbre et la Forge s’ouvrent avec K.\n\nCaméra : clic droit + glisser, Z/S, molette, R pour recentrer. F3 : FPS · Échap : pause."
+	tutorial_copy.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tutorial_copy.custom_minimum_size = Vector2(680, 0)
+	tutorial_box.add_child(tutorial_copy)
+	var tutorial_button := Button.new()
+	tutorial_button.text = "Compris — commencer l’ascension"
+	tutorial_button.custom_minimum_size = Vector2(0, 42)
+	tutorial_button.pressed.connect(_dismiss_tutorial)
+	tutorial_box.add_child(tutorial_button)
+
+	chronicle_button = Button.new()
+	chronicle_button.text = "CHRONIQUES"
+	chronicle_button.position = Vector2(-230, 18)
+	chronicle_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	chronicle_button.custom_minimum_size = Vector2(100, 38)
+	chronicle_button.pressed.connect(_toggle_chronicle)
+	ui_root.add_child(chronicle_button)
+
+	chronicle_panel = PanelContainer.new()
+	chronicle_panel.visible = false
+	chronicle_panel.set_anchors_preset(Control.PRESET_CENTER)
+	chronicle_panel.position = Vector2(-330, -230)
+	chronicle_panel.custom_minimum_size = Vector2(660, 460)
+	chronicle_panel.z_index = 30
+	ui_root.add_child(chronicle_panel)
+	var chronicle_box := VBoxContainer.new()
+	chronicle_panel.add_child(chronicle_box)
+	var chronicle_heading := Label.new()
+	chronicle_heading.text = "CHRONIQUES DE L’ASCENSION"
+	chronicle_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	chronicle_heading.add_theme_font_size_override("font_size", 21)
+	chronicle_box.add_child(chronicle_heading)
+	chronicle_text = Label.new()
+	chronicle_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	chronicle_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	chronicle_text.text = "Aucune chronique pour le moment. Les choix des dieux apparaîtront ici."
+	var chronicle_scroll := ScrollContainer.new()
+	chronicle_scroll.custom_minimum_size = Vector2(630, 350)
+	chronicle_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	chronicle_scroll.add_child(chronicle_text)
+	chronicle_box.add_child(chronicle_scroll)
+	var close_chronicle := Button.new()
+	close_chronicle.text = "Fermer les chroniques"
+	close_chronicle.pressed.connect(_toggle_chronicle)
+	chronicle_box.add_child(close_chronicle)
+	# Interface qui se dévoile, chiffres de Foi, Registre et Chronique (hud_reveal.gd).
+	hud_reveal = HudReveal.new()
+	hud_reveal.name = "HudReveal"
+	add_child(hud_reveal)
+	hud_reveal.setup(self, ui_root)
+	# Présages, vœux, exploits et course contre l'ombre (ascent_rites.gd, V15.32).
+	rites = AscentRites.new()
+	rites.name = "AscentRites"
+	add_child(rites)
+	rites.setup(self, ui_root)
+	# Direction du rocher, éboulis et offrandes (path_hazards.gd, V15.33).
+	hazards = PathHazards.new()
+	hazards.name = "PathHazards"
+	add_child(hazards)
+	hazards.setup(self)
+>>>>>>> 4e473d0 (V15.34 — Cohérence : un seul recommencement, Révolte partout, Hermès et Thanatos)
 
 func _specialization_name() -> String:
 	var names := {"": "Aucune — choix disponible à 500 m", "champion":"Champion", "engineer":"Ingénieur", "chronicler":"Chroniqueur", "oracle":"Élu des dieux"}
@@ -3918,4 +4345,189 @@ func _save_dict(parsed: Dictionary, key: String) -> Dictionary:
 	return _save_io()._save_dict(parsed, key)
 
 func _load_game() -> void:
+<<<<<<< HEAD
 	_save_io()._load_game()
+=======
+	var parsed: Dictionary = {}
+	var loaded_backup := false
+	for candidate_path in [SAVE_PATH, SAVE_PATH + ".bak"]:
+		if not FileAccess.file_exists(candidate_path):
+			continue
+		var candidate_file := FileAccess.open(candidate_path, FileAccess.READ)
+		if candidate_file == null:
+			continue
+		var candidate_data = JSON.parse_string(candidate_file.get_as_text())
+		candidate_file.close()
+		if typeof(candidate_data) == TYPE_DICTIONARY:
+			parsed = candidate_data
+			loaded_backup = candidate_path != SAVE_PATH
+			break
+	if parsed.is_empty():
+		last_boulder_z = boulder.global_position.z
+		boulder_peak_z = last_boulder_z
+		cycle_peak_z = last_boulder_z
+		return
+	if loaded_backup:
+		print("Sauvegarde principale invalide : restauration depuis le backup.")
+	quality_preset = clampi(int(parsed.get("quality_preset", 1)), 0, 2)
+	fps_cap = int(parsed.get("fps_cap", 120))
+	if not [0, 60, 120, 240].has(fps_cap):
+		fps_cap = 120
+	tutorial_seen = bool(parsed.get("tutorial_seen", false))
+	if is_instance_valid(rites):
+		rites.load_from(parsed.get("rites", {}))
+	if is_instance_valid(hazards):
+		hazards.load_from(parsed.get("path", {}))
+	shadows_enabled = bool(parsed.get("shadows_enabled", true))
+	fullscreen_enabled = bool(parsed.get("fullscreen_enabled", false))
+	audio_volume_step = clampi(int(parsed.get("audio_volume_step", 2)), 0, 3)
+	heroic_burst_cooldown = clampf(float(parsed.get("heroic_burst_cooldown", 0.0)), 0.0, 35.0)
+	divine_pact = str(parsed.get("divine_pact", ""))
+	if divine_pact not in ["", "zeus", "athena", "hephaestus"]:
+		divine_pact = ""
+	specialization = str(parsed.get("specialization", ""))
+	specialization_mastery = bool(parsed.get("specialization_mastery", false))
+	automation_doctrine = str(parsed.get("automation_doctrine", ""))
+	if automation_doctrine not in ["", "traction", "archive", "cooperative"]:
+		automation_doctrine = ""
+	distance_m = float(parsed.get("distance_m", 0.0))
+	# V15.9 : position dans le cycle (anciennes sauvegardes : au record, sommets déjà dépassés comptés).
+	var loaded_position := clampf(float(parsed.get("climb_position_m", distance_m)), 0.0, distance_m)
+	summit_count = maxi(0, int(parsed.get("summit_count", AscentCycle.summits_below(distance_m))))
+	ascent_phase = "climb"
+	effort = float(parsed.get("effort", 0.0))
+	knowledge = float(parsed.get("knowledge", 0.0))
+	divine_favor = int(parsed.get("divine_favor", 0))
+	divine_favor_spent = int(parsed.get("divine_favor_spent", 0))
+	ascension_count = maxi(0, int(parsed.get("ascension_count", 0)))
+	ascension_records.clear()
+	for record_variant in parsed.get("ascension_records", []):
+		if typeof(record_variant) == TYPE_DICTIONARY:
+			ascension_records.append(record_variant)
+	while ascension_records.size() > 12:
+		ascension_records.pop_back()
+	var saved_legacy: Dictionary = parsed.get("ascension_legacy", {})
+	for legacy_key in ascension_legacy.keys():
+		ascension_legacy[legacy_key] = clampi(int(saved_legacy.get(legacy_key, 0)), 0, 10)
+	var saved_relics: Dictionary = parsed.get("divine_relics", {})
+	for relic_key in divine_relics.keys():
+		divine_relics[relic_key] = clampi(int(saved_relics.get(relic_key, 0)), 0, 5)
+	divine_trials_claimed.clear()
+	for trial_key in parsed.get("divine_trials_claimed", []):
+		if str(trial_key) in ["titans", "athena", "hephaestus"]:
+			divine_trials_claimed.append(str(trial_key))
+	mountain_trials_claimed.clear()
+	for trial_key in parsed.get("mountain_trials_claimed", []):
+		if str(trial_key) in ["arms", "breath", "ember", "craft"]:
+			mountain_trials_claimed.append(str(trial_key))
+	guardian_trials_claimed.clear()
+	for guardian_key in parsed.get("guardian_trials_claimed", []):
+		if str(guardian_key) in ["atlas", "cerberus", "athena", "hades"]:
+			guardian_trials_claimed.append(str(guardian_key))
+	apotheosis_claimed = bool(parsed.get("apotheosis_claimed", false))
+	var saved_pantheon_devotion: Dictionary = parsed.get("pantheon_devotion", {})
+	for god_key in ["zeus", "athena", "hephaestus"]:
+		pantheon_devotion[god_key] = clampi(int(saved_pantheon_devotion.get(god_key, 0)), 0, 20)
+	lifetime_knowledge_generated = maxf(0.0, float(parsed.get("lifetime_knowledge_generated", 0.0)))
+	upgrade_purchase_mode = str(parsed.get("upgrade_purchase_mode", "one"))
+	if not ["one", "five", "max"].has(upgrade_purchase_mode):
+		upgrade_purchase_mode = "one"
+	guardian_trial_baselines.clear()
+	var saved_guardian_baselines: Dictionary = parsed.get("guardian_trial_baselines", {})
+	for baseline_key in ["atlas", "cerberus", "athena", "hades"]:
+		var baseline_value = saved_guardian_baselines.get(baseline_key, {})
+		if typeof(baseline_value) == TYPE_DICTIONARY:
+			guardian_trial_baselines[baseline_key] = baseline_value
+	lifetime_active_push_seconds = maxf(0.0, float(parsed.get("lifetime_active_push_seconds", 0.0)))
+	lifetime_stamina_recovered = maxf(0.0, float(parsed.get("lifetime_stamina_recovered", 0.0)))
+	lifetime_high_momentum_seconds = maxf(0.0, float(parsed.get("lifetime_high_momentum_seconds", 0.0)))
+	var saved_blessings: Dictionary = parsed.get("divine_blessings", {})
+	for god in divine_blessings.keys():
+		divine_blessings[god] = int(saved_blessings.get(god, 0))
+	stone_fragments = int(parsed.get("stone_fragments", 0))
+	chronicle_entries.clear()
+	for entry in parsed.get("chronicle_entries", []):
+		chronicle_entries.append(str(entry))
+	next_fragment_distance = (floor(distance_m / 100.0) + 1.0) * 100.0
+	stamina = maxf(0.0, float(parsed.get("stamina", 100.0)))
+	push_momentum = clampf(float(parsed.get("push_momentum", 0.0)), 0.0, 100.0)
+	var saved_levels: Dictionary = parsed.get("upgrade_levels", {})
+	for key in upgrade_levels.keys():
+		upgrade_levels[key] = clampi(int(saved_levels.get(key, 0)), 0, int(Progression.NODES[key].max))
+	stamina = clampf(stamina, 0.0, _max_stamina())
+	var saved_tools: Dictionary = parsed.get("tools", {})
+	for slot in tools.keys():
+		tools[slot] = clampi(int(saved_tools.get(slot, 0)), 0, Forge.MAX_TIER)
+	amulet = str(parsed.get("amulet", ""))
+	var saved_fates: Dictionary = parsed.get("fate_ranks", {})
+	for god in fate_ranks.keys():
+		fate_ranks[god] = clampi(int(saved_fates.get(god, 0)), 0, Fates.MAX_RANK)
+	gods_bored = bool(parsed.get("gods_bored", false))
+	construction_state = Constructions.sanitize(parsed.get("constructions", {}))
+	var construction_saved_at := int(parsed.get("saved_at", 0))
+	if construction_saved_at > 0:
+		_advance_construction_clocks(clampf(float(Time.get_unix_time_from_system() - construction_saved_at), 0.0, 86400.0))
+	if parsed.has("revolt"):
+		revolt = maxi(0, int(parsed.get("revolt", 0)))
+		revolt_spent = clampi(int(parsed.get("revolt_spent", 0)), 0, revolt)
+	else:
+		# Migration V15.9 : chaque ascension passée vaut 5 Révolte (pactes, reliques,
+		# spécialisations et doctrines ne sont plus proposés).
+		revolt = maxi(0, int(parsed.get("ascension_count", 0))) * 5
+		revolt_spent = 0
+	if not Forge.AMULETS.has(amulet):
+		amulet = ""
+	if parsed.has("push_power") and parsed.has("passive_power") and parsed.has("stamina_recovery"):
+		push_power = float(parsed.get("push_power", 2.4))
+		passive_power = float(parsed.get("passive_power", 0.18))
+		passive_knowledge = float(parsed.get("passive_knowledge", 0.04 + float(divine_favor) * 0.01))
+		stamina_recovery = float(parsed.get("stamina_recovery", 7.0))
+	else:
+		push_power = 2.4 + float(divine_favor) * 0.08 + float(upgrade_levels["arms"]) * 0.75 + float(divine_blessings["zeus"]) * 0.45
+		passive_power = 0.18 + float(divine_favor) * 0.12 + float(upgrade_levels["method"]) * 0.12 + float(upgrade_levels["stonework"]) * 0.18 + float(upgrade_levels["assistant"]) * 0.22 + float(upgrade_levels["winch"]) * 0.42 + float(divine_blessings["hephaestus"]) * 0.20
+		passive_knowledge = 0.04 + float(divine_favor) * 0.01 + float(upgrade_levels["scribe"]) * 0.12 + float(divine_blessings["athena"]) * 0.05
+		stamina_recovery = 7.0 + float(upgrade_levels["rest"]) * 2.5
+	milestone_claimed.clear()
+	for milestone_value in parsed.get("milestones_claimed", []):
+		milestone_claimed.append(int(milestone_value))
+	var saved_at := int(parsed.get("saved_at", 0))
+	if saved_at > 0:
+		var elapsed := clampf(float(Time.get_unix_time_from_system() - saved_at), 0.0, 28800.0)
+		heroic_burst_cooldown = maxf(0.0, heroic_burst_cooldown - elapsed)
+		if elapsed >= 60.0:
+			var previous_distance := distance_m
+			# V15.5 : même règle qu'en jeu (vitesse mesurée, raidillons infranchissables sans force suffisante).
+			# V15.9 : moitié du rythme en ligne, arrêt sous le sommet du cycle, Foi passive et savoir à 50 %.
+			var climbed := SlopeProfile.offline_distance(loaded_position, passive_power * _passive_force_multiplier(), elapsed, _offline_cap_m(loaded_position))
+			loaded_position += climbed
+			var offline_gain := maxf(0.0, loaded_position - distance_m)
+			var memory_meters := climbed - offline_gain
+			var offline_knowledge := passive_knowledge * _knowledge_multiplier() * elapsed * SlopeProfile.OFFLINE_RATE
+			distance_m += offline_gain
+			knowledge += offline_knowledge
+			var offline_faith := (offline_gain + memory_meters * _memory_faith_rate()) * _faith_per_meter(0.0, false) + _passive_faith() * elapsed * SlopeProfile.OFFLINE_RATE
+			effort += offline_faith
+			lifetime_knowledge_generated += offline_knowledge
+			stone_fragments += maxi(0, int(floor(distance_m / 100.0)) - int(floor(previous_distance / 100.0)))
+			# Le palier suivant doit tenir compte des mètres déjà gagnés hors ligne,
+			# sinon le premier traitement en jeu attribue une seconde fois les mêmes éclats.
+			next_fragment_distance = (floor(distance_m / 100.0) + 1.0) * 100.0
+			offline_summary = "Hors ligne : +%.1f m gravis / +%.1f Foi / +%.1f savoir" % [climbed, offline_faith, offline_knowledge]
+	_process_milestones()
+	_process_divine_trials()
+	_process_mountain_trials()
+	last_zone = int(distance_m / 500.0)
+	if is_instance_valid(events):
+		events.seen = parsed.get("seen_events", {})
+	if is_instance_valid(zone):
+		zone.set_zone(last_zone)
+	var restored_z := -1.15 - distance_m * WORLD_Z_PER_METER
+	var position_z := -1.15 - clampf(loaded_position, 0.0, distance_m) * WORLD_Z_PER_METER
+	var restored_surface := 0.6 + (1.0 - position_z) * CLIMB_SLOPE
+	boulder.global_position = Vector3(0.15, restored_surface + 0.95, position_z)
+	boulder.linear_velocity = Vector3.ZERO
+	boulder.angular_velocity = Vector3.ZERO
+	last_boulder_z = position_z
+	cycle_peak_z = position_z
+	boulder_peak_z = restored_z
+>>>>>>> 4e473d0 (V15.34 — Cohérence : un seul recommencement, Révolte partout, Hermès et Thanatos)

@@ -20,8 +20,13 @@ const GODS := {
 		"curse":"Ton endurance maximale est réduite de 25 %.",
 		"broken":"Chaque rang rend 5 % d’endurance maximale."},
 	"hermes": {"god":"Hermès", "name":"L’Oubli", "icon":"☿",
+<<<<<<< HEAD
 		"curse":"À chaque chute, le sillon de tes montées s’efface en partie (jamais sous 40 %).",
 		"broken":"Chaque rang réduit l’effacement d’un cinquième. Brisée : le sillon ne s’efface plus."},
+=======
+		"curse":"La mémoire du chemin est voilée : sous ton record, la remontée ne va que ×2 au lieu de ×3.",
+		"broken":"Chaque rang rend un cinquième de la mémoire (×2,2, ×2,4… jusqu’à ×3)."},
+>>>>>>> 4e473d0 (V15.34 — Cohérence : un seul recommencement, Révolte partout, Hermès et Thanatos)
 	"thanatos": {"god":"Thanatos", "name":"La Chute", "icon":"✝",
 		"curse":"Le rocher retombe toujours tout en bas.",
 		"broken":"Chaque rang : le rocher s’arrête 6 % plus haut dans sa chute (30 % de ton record une fois brisée)."},
