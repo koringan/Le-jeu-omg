@@ -258,6 +258,7 @@ func set_zone(index: int, spread: bool = false) -> void:
 	terrain_material.set_shader_parameter("tint", PATH_TINTS[clampi(current_zone, 0, PATH_TINTS.size() - 1)])
 	# V15.58 : le bord du chemin se fond dans la poussière du talus de la zone.
 	terrain_material.set_shader_parameter("edge_color", (TerrainSurface.BIOME_SURFACES[clampi(current_zone, 0, TerrainSurface.BIOME_SURFACES.size() - 1)].dust as Color) * 1.05)
+	terrain_material.set_shader_parameter("spill_color", path_spill_color(current_zone))
 	terrain_material.set_shader_parameter("albedo_tex", PATH_ALBEDO)
 	terrain_material.set_shader_parameter("normal_tex", PATH_NORMAL)
 	terrain_material.set_shader_parameter("roughness_tex", PATH_ROUGHNESS)
@@ -880,6 +881,9 @@ func _rebuild_cliff_faces(sliced := false) -> void:
 	for child in cliff_root.get_children():
 		child.queue_free()
 	var terrain_surface_material := TerrainSurface.create_material(current_zone, 0.0, true)
+	# V16.16 : la terre du chemin déborde sur le talus (bord moins rectiligne).
+	terrain_surface_material.set_shader_parameter("path_spill", 1.0)
+	terrain_surface_material.set_shader_parameter("path_spill_color", path_spill_color(current_zone))
 	var terrain_mesh := MeshInstance3D.new()
 	terrain_mesh.name = "ContinuousSmoothedMountainTerrain"
 	var mesh := ArrayMesh.new()
@@ -1285,6 +1289,13 @@ func hazard_rock_material(model: String) -> ShaderMaterial:
 	return shared_materials[key]
 
 # Disque d'ombre douce couché sur le sentier (pente de 8°), sans primitive.
+# V16.16 : teinte de la terre du chemin qui déborde sur le talus, partagée par le
+# terrain (path_spill_color) et le bord du chemin (spill_color). Mesurée à l'image :
+# le sentier rend environ (0,76 ; 0,68 ; 0,52) fois la poussière du talus.
+static func path_spill_color(zone_index: int) -> Color:
+	var dust := TerrainSurface.BIOME_SURFACES[clampi(zone_index, 0, TerrainSurface.BIOME_SURFACES.size() - 1)].dust as Color
+	return Color(dust.r * 0.8, dust.g * 0.7, dust.b * 0.55)
+
 func add_contact_shadow(parent: Node3D, radius: float, strength: float = 0.78) -> MeshInstance3D:
 	if _contact_shadow_mesh == null:
 		var st := SurfaceTool.new()
@@ -1878,6 +1889,17 @@ func _add_brazier(parent: Node3D, local_position: Vector3) -> void:
 	ember_mesh.height = 0.06
 	ember_mesh.radial_segments = 6
 	ember_mesh.rings = 3
+	# V16.16 : sans matériau, les étincelles sortaient en points noirs dans la
+	# flamme ; elles prennent maintenant la couleur des particules, sans ombre.
+	if not shared_materials.has("brazier_ember"):
+		var ember_material := StandardMaterial3D.new()
+		ember_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		ember_material.vertex_color_use_as_albedo = true
+		ember_material.vertex_color_is_srgb = true
+		ember_material.albedo_color = Color(1.0, 0.86, 0.62)
+		ember_material.disable_receive_shadows = true
+		shared_materials["brazier_ember"] = ember_material
+	ember_mesh.material = shared_materials["brazier_ember"]
 	ember.draw_pass_1 = ember_mesh
 	var fire_card := RuinsKit.flame(0.5, 0.72, local_position.x * 0.37 + local_position.z * 0.11, 1.4)
 	fire_card.position = local_position + Vector3(0.0, 0.76, 0.0)

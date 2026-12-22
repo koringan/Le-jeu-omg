@@ -1,6 +1,6 @@
 extends SceneTree
 
-# Test headless (V16.02) : le sentier (shaders/path_ground.gdshader) porte une trace de
+# Test headless (V16.05) : le sentier (shaders/path_ground.gdshader) porte une trace de
 # pas claire qui serpente, du gravier hors de la trace, des taches de poussière et, par
 # plaques, des restes de dallage antique. Le rendu se juge à l'image ; ici on vérifie
 # les réglages, et que les plaques de dallage couvrent une part raisonnable du sentier

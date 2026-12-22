@@ -1,3 +1,10 @@
+# V16.16 — Le bord du chemin ne trace plus une ligne droite (DA)
+- Côté montagne, le bord du terrain dessinait une ligne droite franche tout le long du sentier : terre sombre et gravier d'un côté, talus clair et lisse de l'autre, avec une coupure nette (signalé par le fil végétation et effets).
+- La terre du chemin déborde maintenant sur le talus en langues irrégulières, de 0,2 à 2,6 m, à deux échelles le long du chemin et effrangées par le grain du sol (`shaders/mountain_terrain.gdshader`, réglages `path_spill` et `path_spill_color`).
+- Le bord du sentier prend la même teinte que ces langues de terre au lieu d'un liseré clair, et le relief du gravier s'efface avec lui (`shaders/path_ground.gdshader`, `spill_color`, `NORMAL_MAP_DEPTH`). Les deux shaders calculent la même portée, pour que les bords se raccordent. La teinte est partagée par `MountainZone.path_spill_color()`.
+- Les étincelles des braseros n'avaient pas de matériau et sortaient en points noirs dans la flamme : elles sont maintenant non éclairées, à la couleur des particules.
+- Aucun effet sur le jeu ni sur la sauvegarde.
+- `tests/path_edge_test.gd` (en CI) vérifie les réglages du terrain et du sentier, la même teinte et la même portée dans les deux shaders, et le matériau des étincelles.
 # V16.15 — Dix Fidèles, dix visages (DA)
 - La procession n'avait que deux visages, répétés dix fois. Chaque Fidèle est maintenant une personne : traits (nez, mâchoire, joues, menton, arcade), âge, teint, cheveux et barbe. On y croise un vieux sage chauve à barbe blanche, un berger sous son chapeau de paille, une femme âgée sous son voile, un jeune homme sans barbe, des femmes au bandeau de laine.
 - Les macarons et les mèches de dessin animé disparaissent au profit d'un chignon sur la nuque.

@@ -40,8 +40,11 @@ uniform vec3 edge_color : source_color = vec3(0.58, 0.51, 0.44);
 uniform float edge_start = 3.0;
 uniform float edge_end = 3.95;
 uniform float edge_strength = 0.85;
+// 1 = le bord suit les langues de terre du talus (terrain avec path_spill).
+uniform float spill_match = 1.0;
+uniform vec3 spill_color : source_color = vec3(0.46, 0.36, 0.25);
 
-// V16.02 : sentier lisible comme sur l'image de référence. Une trace de pas plus
+// V16.05 : sentier lisible comme sur l'image de référence. Une trace de pas plus
 // claire et plus lisse serpente au milieu ; hors de la trace, terre plus grossière et
 // gravier ; grandes taches de poussière ; par endroits, restes d'un dallage antique
 // (dalles de calcaire à demi enfouies, joints de terre, dalles manquantes).
@@ -97,6 +100,12 @@ float edge_noise(float x) {
 	float f = fract(x);
 	f = f * f * (3.0 - 2.0 * f);
 	return mix(edge_hash(i), edge_hash(i + 1.0), f);
+}
+
+// V16.16 : même portée que les langues de terre du talus
+// (shaders/mountain_terrain.gdshader, path_spill) ; garder les deux identiques.
+float spill_reach(float z, float side_seed) {
+	return 0.2 + 1.9 * edge_noise(z * 0.09 + side_seed) + 0.5 * edge_noise(z * 0.43 + side_seed + 11.0);
 }
 
 // Gravier lavé : taches claires tirées de la photo du sol, à une autre échelle.
@@ -195,7 +204,12 @@ void fragment() {
 		+ (edge_noise(world_pos.z * 1.4 + side_seed * 2.0) - 0.5) * 0.5;
 	float lum = dot(texture(albedo_tex, uv * 0.37 + vec2(0.31, 0.17)).rgb, vec3(0.2126, 0.7152, 0.0722));
 	float edge_mask = smoothstep(edge_start + wobble, edge_end, abs(world_pos.x)) * edge_strength;
-	albedo = mix(albedo, edge_color * (0.65 + 1.1 * lum), edge_mask);
+	// Là où la terre du chemin déborde sur le talus, le bord prend la teinte de ces
+	// langues de terre (sans le gravier de la photo) au lieu d'un liseré clair : la
+	// limite visible passe sur le talus, irrégulière, et plus au bord du terrain.
+	float spill_here = smoothstep(0.25, 0.6, spill_reach(world_pos.z, world_pos.x > 0.0 ? 0.0 : 37.0)) * spill_match;
+	vec3 edge_target = mix(edge_color, spill_color, spill_here);
+	albedo = mix(albedo, edge_target * (0.65 + 1.1 * lum), edge_mask);
 	ALBEDO = albedo;
 	ROUGHNESS = rough;
 	SPECULAR = specular_amount + 0.12 * core;
@@ -206,4 +220,7 @@ void fragment() {
 	tilt_world.z += rill * rill_w * 0.35;
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(tilt_world, 0.0)).xyz);
 	NORMAL_MAP = texture(normal_tex, uv).rgb;
+	// V16.16 : le relief du gravier s'efface avec le bord, comme sa couleur ; sinon
+	// il s'arrête net au bord du terrain et trace une ligne droite.
+	NORMAL_MAP_DEPTH = 1.0 - 0.85 * edge_mask;
 }

@@ -40,10 +40,26 @@ uniform float rock_bias = 0.0;
 uniform float normal_strength = 0.65;
 // 1 = multiplie l'albédo par la couleur de sommet / d'instance (occlusion, variations de blocs).
 uniform float use_vertex_tint = 1.0;
+// V16.16 : la terre du chemin déborde sur le talus en langues irrégulières, pour
+// que le bord du terrain ne trace plus une ligne droite le long du sentier.
+// 0 = désactivé (falaises, masse rocheuse) ; 1 = terrain qui borde le chemin.
+uniform float path_spill = 0.0;
+uniform vec3 path_spill_color : source_color = vec3(0.58, 0.51, 0.44);
 // Pente de la route (tan 8°) : sert à mesurer l'élévation locale pour les strates.
 uniform float slope_tan = 0.140541;
 
 varying vec3 world_pos;
+
+float spill_hash(float n) {
+	return fract(sin(n * 127.1) * 43758.5453);
+}
+
+float spill_noise(float x) {
+	float i = floor(x);
+	float f = fract(x);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(spill_hash(i), spill_hash(i + 1.0), f);
+}
 varying vec3 world_nrm;
 
 // Espace objet : la texture suit l'objet (rocher qui roule) au lieu du monde.
@@ -110,6 +126,16 @@ void fragment() {
 		* vegetation_amount;
 	vec3 veg_color = mix(vegetation_color.rgb, vegetation_color.rgb * vec3(1.3, 1.15, 0.82), smoothstep(0.35, 0.65, g_macro.g));
 	soil = mix(soil, veg_color * (0.7 + 0.55 * g_fine.r), clamp(veg * 1.7, 0.0, 1.0));
+	// V16.16 : langues de terre du sentier sur le talus (0,2 à 2,6 m), à deux
+	// échelles le long du chemin, effrangées par le grain du sol.
+	float spill_side = world_pos.x > 0.0 ? 0.0 : 37.0;
+	// Même portée que spill_reach() dans shaders/path_ground.gdshader.
+	float reach = 0.2 + 1.9 * spill_noise(world_pos.z * 0.09 + spill_side)
+		+ 0.5 * spill_noise(world_pos.z * 0.43 + spill_side + 11.0);
+	float spill_dx = abs(world_pos.x) - 3.9 + (g_fine.r - 0.5) * 0.7 + (macro - 0.5) * 0.5;
+	float spill = (1.0 - smoothstep(reach - 0.3, reach + 0.3, spill_dx)) * path_spill;
+	vec3 spill_soil = path_spill_color * (0.62 + 1.1 * soil_photo_lum) * (0.92 + 0.16 * g_fine.b);
+	soil = mix(soil, spill_soil, spill);
 
 	// Calcaire : grandes plaques claires, fissures fines et sombres, strates.
 	float cracks = rock_s.g;

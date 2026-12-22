@@ -429,6 +429,16 @@ jobs:
             exit 1
           fi
           grep -q "PATH_PAVING_TEST_OK" /tmp/sisyphus-path-paving.log
+      - name: Bord du chemin sans ligne droite (langues de terre, étincelles)
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/path_edge_test.gd 2>&1 | tee /tmp/sisyphus-path-edge.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-path-edge.log; then
+            echo "::error::Le test du bord du chemin contient des erreurs."
+            exit 1
+          fi
+          grep -q "PATH_EDGE_TEST_OK" /tmp/sisyphus-path-edge.log
       - name: Langage des dieux (nuit, aube, éclair, rayon d'or)
         shell: bash
         run: |
