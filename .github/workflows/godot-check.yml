@@ -399,6 +399,16 @@ jobs:
             exit 1
           fi
           grep -q "WORKED_STONE_TEST_OK" /tmp/sisyphus-worked-stone.log
+      - name: Sentier antique (trace de pas, gravier, dallage)
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/path_paving_test.gd 2>&1 | tee /tmp/sisyphus-path-paving.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-path-paving.log; then
+            echo "::error::Le test du sentier antique contient des erreurs."
+            exit 1
+          fi
+          grep -q "PATH_PAVING_TEST_OK" /tmp/sisyphus-path-paving.log
       - name: Langage des dieux (nuit, aube, éclair, rayon d'or)
         shell: bash
         run: |

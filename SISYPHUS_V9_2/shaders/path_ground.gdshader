@@ -41,7 +41,52 @@ uniform float edge_start = 3.0;
 uniform float edge_end = 3.95;
 uniform float edge_strength = 0.85;
 
+// V16.02 : sentier lisible comme sur l'image de référence. Une trace de pas plus
+// claire et plus lisse serpente au milieu ; hors de la trace, terre plus grossière et
+// gravier ; grandes taches de poussière ; par endroits, restes d'un dallage antique
+// (dalles de calcaire à demi enfouies, joints de terre, dalles manquantes).
+uniform float worn_strength = 1.0;
+uniform float paving_strength = 1.0;
+uniform vec3 paving_color : source_color = vec3(0.72, 0.66, 0.57);
+
 varying vec3 world_pos;
+
+float hash2(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+float value_noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash2(i), hash2(i + vec2(1.0, 0.0)), f.x),
+		mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+// Dalles : distance au germe le plus proche, au second, et tirage de la dalle.
+vec3 slabs(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	float d1 = 8.0;
+	float d2 = 8.0;
+	float id = 0.0;
+	for (int y = -1; y <= 1; y++) {
+		for (int x = -1; x <= 1; x++) {
+			vec2 g = vec2(float(x), float(y));
+			vec2 o = vec2(hash2(i + g), hash2(i + g + 17.3)) * 0.7 + 0.15;
+			vec2 r = g + o - f;
+			float d = dot(r, r);
+			if (d < d1) {
+				d2 = d1;
+				d1 = d;
+				id = hash2(i + g + 3.7);
+			} else if (d < d2) {
+				d2 = d;
+			}
+		}
+	}
+	return vec3(sqrt(d1), sqrt(d2), id);
+}
 
 float edge_hash(float n) {
 	return fract(sin(n * 127.1) * 43758.5453);
@@ -67,6 +112,32 @@ void fragment() {
 	vec2 uv = world_pos.xz * uv_scale;
 	vec3 albedo = texture(albedo_tex, uv).rgb * tint.rgb;
 	float rough = texture(roughness_tex, uv).r * roughness_base;
+
+	// Trace de pas : bande claire et tassée qui serpente au milieu du sentier.
+	float track_x = (edge_noise(world_pos.z * 0.07 + 3.0) - 0.5) * 1.8;
+	float worn = (1.0 - smoothstep(0.6, 1.5, abs(world_pos.x - track_x))) * worn_strength;
+	float macro = value_noise(world_pos.xz * vec2(0.3, 0.1) + 5.0);
+	float coarse = smoothstep(0.6, 0.85, lum_pebbles(uv * 0.7)) * (1.0 - worn);
+	albedo *= (0.9 + 0.18 * macro) * (1.0 + 0.13 * worn - 0.05 * (1.0 - worn) + 0.22 * coarse);
+	rough = mix(rough, rough * 0.85, worn);
+
+	// Restes de dallage, par plaques, effacés au loin pour ne pas fourmiller.
+	vec2 slab_p = world_pos.xz * vec2(1.05, 0.8);
+	vec3 slab = slabs(slab_p);
+	float slab_aa = length(fwidth(slab_p));
+	float patch = smoothstep(0.58, 0.68, value_noise(world_pos.xz * vec2(0.11, 0.045) + 12.5));
+	float present = step(0.3, slab.z) * patch * (1.0 - smoothstep(2.9, 3.6, abs(world_pos.x)));
+	float gap = slab.y - slab.x;
+	float stone = smoothstep(0.05, 0.11 + slab_aa, gap) * present * (1.0 - smoothstep(0.25, 0.6, slab_aa)) * paving_strength;
+	float joint = (1.0 - smoothstep(0.02, 0.09 + slab_aa, gap)) * present * (1.0 - smoothstep(0.25, 0.6, slab_aa)) * paving_strength;
+	float slab_lum = dot(texture(albedo_tex, uv * 1.7 + vec2(slab.z * 3.0)).rgb, vec3(0.2126, 0.7152, 0.0722));
+	// Dalles usées : plus claires au milieu de la trace, salies de terre au bord.
+	vec3 slab_color = paving_color * (0.55 + 0.75 * slab_lum) * (0.84 + 0.16 * slab.z) * (0.92 + 0.12 * worn);
+	// Terre tassée sur les bords des dalles, plus propre au milieu.
+	float slab_core = smoothstep(0.08, 0.22, gap);
+	albedo = mix(albedo, slab_color, stone * (0.4 + 0.38 * slab_core));
+	albedo *= 1.0 - 0.3 * joint - 0.1 * stone * (1.0 - slab_core);
+	rough = mix(rough, 0.72, stone * 0.6);
 
 	// Sillon.
 	float d_m = (rut_start_z - world_pos.z) / rut_z_per_m;
