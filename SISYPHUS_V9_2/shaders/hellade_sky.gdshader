@@ -3,7 +3,7 @@ shader_type sky;
 // V15.28 — Ciel « Une journée d'Hellade » (DA style A).
 // Dégradé zénith/horizon, halo du soleil, chaînes de montagnes lointaines
 // étagées dans la brume (perspective aérienne de l'image de référence),
-// nuages peints éclairés par le soleil (V15.80) et étoiles pour la nuit. Aucun TIME : la radiance
+// nuages peints éclairés par le soleil (V15.80), lune et étoiles. Aucun TIME : la radiance
 // n'est recalculée que quand l'heure change (scripts/time_of_day.gd).
 
 uniform vec3 zenith_color : source_color = vec3(0.42, 0.6, 0.78);
@@ -20,6 +20,11 @@ uniform float cloud_amount = 0.35;
 uniform float stars = 0.0;
 uniform float energy = 1.0;
 uniform float ranges = 1.0;
+// V16.07 : cycle jour-nuit. La nuit, LIGHT0 est la lune ; son disque est peint à part.
+uniform vec3 moon_direction = vec3(0.0, 0.4, -0.9);
+uniform float moon = 0.0;
+uniform float star_turn = 0.0;
+uniform float cloud_drift = 0.0;
 
 float hash11(float p) {
 	p = fract(p * 0.1031);
@@ -100,7 +105,7 @@ void sky() {
 		// éclairés par le soleil (face dorée, ventre gris mauve, liseré d'argent
 		// en contre-jour), puis voile de cirrus étirés en altitude.
 		if (dir.y > 0.0 && cloud_amount > 0.0) {
-			vec2 uv = dir.xz / (dir.y + 0.09) * 0.55;
+			vec2 uv = dir.xz / (dir.y + 0.09) * 0.55 + vec2(cloud_drift, cloud_drift * 0.3);
 			vec2 warp = vec2(fbm2(uv * 0.8 + vec2(5.2, 1.3)), fbm2(uv * 0.8 + vec2(8.3, 2.8)));
 			vec2 p = uv + warp * 0.9;
 			float d = fbm2(p * vec2(1.0, 1.6));
@@ -120,21 +125,50 @@ void sky() {
 			ccol += glow_color * edge * pow(sun_dot, 6.0) * 1.6;
 			cloud_alpha = shape * 0.92;
 			col = mix(col, ccol, cloud_alpha);
-			vec2 uv2 = dir.xz / (dir.y + 0.25) * 1.4;
+			vec2 uv2 = dir.xz / (dir.y + 0.25) * 1.4 + vec2(cloud_drift * 0.6, 0.0);
 			float c = fbm2(uv2 * vec2(0.5, 3.0) + vec2(3.1, 0.0));
 			c = smoothstep(1.0 - cloud_amount * 0.8, 1.1 - cloud_amount * 0.3, c) * smoothstep(0.08, 0.3, dir.y);
 			col = mix(col, cloud_color * (0.85 + 0.4 * pow(sun_dot, 4.0)), c * 0.45);
 		}
-		// Étoiles (nuit de la chute, heure bleue).
+		// Étoiles : la voûte tourne autour du pôle, au nord, devant le joueur.
 		if (stars > 0.0 && dir.y > 0.02) {
-			vec2 grid = vec2(azimuth * 160.0, elevation * 160.0);
-			float s = hash21(floor(grid));
-			float star = step(0.9965, s) * smoothstep(0.02, 0.25, dir.y);
-			col += vec3(star) * stars * (0.6 + 0.4 * hash21(floor(grid) + 3.0));
+			vec3 pole = normalize(vec3(0.0, 0.62, -0.78));
+			float ct = cos(star_turn);
+			float st = sin(star_turn);
+			vec3 sd = dir * ct + cross(pole, dir) * st + pole * dot(pole, dir) * (1.0 - ct);
+			// Grille sur la face du cube la plus proche : pas de pincement aux pôles.
+			vec3 ad = abs(sd);
+			vec2 face = ad.x > ad.y && ad.x > ad.z ? sd.yz / sd.x : (ad.y > ad.z ? sd.xz / sd.y : sd.xy / sd.z);
+			float side = ad.x > ad.y && ad.x > ad.z ? 1.0 + step(0.0, sd.x) : (ad.y > ad.z ? 3.0 + step(0.0, sd.y) : 5.0 + step(0.0, sd.z));
+			vec2 grid = face * 90.0;
+			vec2 cell = floor(grid) + side * 211.0;
+			float bright = hash21(cell);
+			if (bright > 0.93) {
+				float rank = (bright - 0.93) / 0.07;
+				vec2 centre = 0.25 + 0.5 * vec2(hash21(cell + 3.0), hash21(cell + 7.0));
+				float d_star = length(fract(grid) - centre);
+				float star = 1.0 - smoothstep(0.03, 0.08 + 0.07 * rank * rank, d_star);
+				vec3 tint = mix(vec3(1.0, 0.86, 0.72), vec3(0.78, 0.87, 1.0), hash21(cell + 11.0));
+				col += tint * star * stars * (0.35 + 1.1 * rank * rank) * smoothstep(0.02, 0.2, dir.y) * (1.0 - cloud_alpha);
+			}
+		}
+		// Lune : disque pâle, mers grises, halo court.
+		if (moon > 0.0) {
+			float md = dot(dir, moon_direction);
+			vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), moon_direction));
+			vec2 mp = vec2(dot(dir, right), dot(dir, cross(moon_direction, right))) / 0.026;
+			float disk = 1.0 - smoothstep(0.93, 1.0, length(mp));
+			float seas = smoothstep(0.42, 0.62, fbm2(mp * 1.6 + 4.0));
+			vec3 moon_col = vec3(0.95, 0.96, 1.0) * mix(1.5, 1.0, seas);
+			if (md > 0.0) {
+				col += glow_color * pow(md, 900.0) * 0.35 * moon * (1.0 - cloud_alpha * 0.5);
+				col = mix(col, moon_col, disk * moon * (1.0 - cloud_alpha));
+			}
 		}
 	}
 
 	// Chaînes de montagnes lointaines, de la plus lointaine à la plus proche.
+	float open_sky = step(0.0, dir.y);
 	if (ranges > 0.0) {
 		for (int i = 0; i < 3; i++) {
 			float fi = float(i);
@@ -154,6 +188,7 @@ void sky() {
 				range_col = mix(range_col, glow_color * 0.85 + haze_color * 0.25, rim * pow(sun_dot, 3.0) * 0.6 * (1.0 - 0.85 * clamp(stars, 0.0, 1.0)));
 				range_col = mix(range_col, haze_color, smoothstep(height - 0.03, height - 0.07, elevation) * 0.35);
 				col = mix(col, range_col, ranges);
+				open_sky = 0.0;
 			}
 		}
 	}
@@ -165,10 +200,10 @@ void sky() {
 		col = mix(mix(haze_color, range_color, 0.55), ground_color, smoothstep(0.0, 0.08, -dir.y));
 	}
 
-	// Disque solaire.
+	// Disque solaire, caché par les montagnes quand il se couche.
 	if (LIGHT0_ENABLED && sun_disk > 0.0) {
 		float disk = smoothstep(0.9993, 0.99965, dot(dir, sun_dir));
-		col += LIGHT0_COLOR * disk * sun_disk * 3.0 * (1.0 - cloud_alpha);
+		col += LIGHT0_COLOR * disk * sun_disk * 3.0 * (1.0 - cloud_alpha) * open_sky;
 	}
 	COLOR = col * energy;
 }

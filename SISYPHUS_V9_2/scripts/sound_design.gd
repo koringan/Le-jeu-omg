@@ -28,6 +28,7 @@ extends Node
 #
 # Les échantillons sont synthétisés par tools/generate_sound_design.py (CC0).
 
+const TimeOfDay = preload("res://scripts/time_of_day.gd")
 const PushCadence = preload("res://scripts/push_cadence.gd")
 const AUDIO_DIR := "res://assets/audio/"
 const BUS_SFX := "SFX"
@@ -240,10 +241,11 @@ func _read(key: String):
 	return main.get(key)
 
 func _time_position() -> float:
-	var position = _read("time_of_day_from_distance")
-	if position == null or float(position) < 0.0:
-		return 0.0
-	return clampf(float(position), 0.0, 3.0)
+	# V16.07 : l'heure vient de l'horloge du monde.
+	var hour = _read("world_hour")
+	if hour is Callable:
+		hour = hour.call()
+	return TimeOfDay.day_position(float(hour)) if hour != null else 0.0
 
 func _apply_volume(paused: bool) -> void:
 	var step = _read("audio_volume_step")

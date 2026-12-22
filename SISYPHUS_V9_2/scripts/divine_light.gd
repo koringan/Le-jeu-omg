@@ -2,10 +2,9 @@ extends Node
 
 # Langage des dieux et cycle jour/nuit (DA « Une journée d'Hellade », lot 9).
 # Les dieux parlent par la lumière, jamais par du texte :
-# - la chute tombe dans la nuit : plus de soleil, des étoiles, une lune froide,
-#   et le rocher reçoit seul un rai de lune ;
-# - la redescente avance vers l'aube, et la reprise part d'une aube rose et or
-#   qui rend la main à l'heure de la zone au fil des premiers mètres ;
+# - V16.07 : l'heure vient de l'horloge du monde (day_cycle.gd), qui coule en
+#   continu ; ici, la chute l'emporte jusqu'à minuit, la redescente la mène à
+#   l'aube, et la nuit le rocher reçoit en plus un rai de lune ;
 # - éclair froid (#C9D4FF) : une Fatalité frappe. Au sommet, quand les dieux font
 #   choir le rocher, et dans le ciel quand le joueur brise une Fatalité ;
 # - rayon d'or (#F2C14E) : une faveur, quand une offrande est prise ;
@@ -20,6 +19,7 @@ signal divine_sign(kind: String)
 
 const TimeOfDay = preload("res://scripts/time_of_day.gd")
 const AscentCycle = preload("res://scripts/ascent_cycle.gd")
+const DayCycle = preload("res://scripts/day_cycle.gd")
 const Fates = preload("res://scripts/fates.gd")
 
 const COLD := Color("c9d4ff")
@@ -31,6 +31,8 @@ const BOUNCE_ENERGY := 1.6
 const RAY_LIFE := 1.9
 
 var game: Node
+var clock := DayCycle.new()
+# Parts de nuit et d'aube, tirées de l'heure.
 var night_w := 0.0
 var dawn_w := 0.0
 var cloud_w := 0.0
@@ -40,11 +42,13 @@ var ray_glow := 0.0
 # de jour, dans l'or de 18 h ; même lumière quand le rocher attend au sommet.
 var day_w := 0.0
 var _own_cycle := false
-# Pour les captures et les tests : fige les poids de phase.
+# Pour les captures et les tests : fige l'heure et les poids.
 var hold_weights := false
 
 var _calm := 0.0
 var _was_active := false
+var _applied_hour := -1.0
+var _cloud_drift := 0.0
 var _bolts: Array = []
 var _rays: Array = []
 var _moon_spot: SpotLight3D
@@ -126,32 +130,42 @@ func setup(main_node: Node, ui_root: Control) -> void:
 	_bolt_material.albedo_color = Color(1, 1, 1, 1)
 	_halo_material = _bolt_material.duplicate()
 
-# --- Phases : nuit, aube ------------------------------------------------------
+# --- L'heure du monde -----------------------------------------------------------
 
-func _phase_targets() -> Vector2:
+# Écart d'heure (en heures) au-delà duquel la lumière est recalculée : environ dix
+# fois par seconde à l'allure normale, assez fin pour que les ombres glissent.
+const HOUR_STEP := 0.004
+# L'or du soir où le rocher attend au sommet (V15.60).
+const GOLDEN_HOUR := 18.0
+# Après une chute poussée par Sisyphe, la reprise se fait au matin (ni nuit, ni aube).
+const OWN_MORNING := 8.0
+
+func _update_clock(delta: float) -> void:
 	var phase := str(game.get("ascent_phase"))
-	var night := 0.0
-	var dawn := 0.0
-	# V15.60 : plus de dieux, plus de nuit. La chute poussée par Sisyphe, sa
-	# redescente et la reprise qui suit restent de jour (ni nuit, ni aube).
+	# V15.60 : plus de dieux, plus de nuit. La chute poussée par Sisyphe et sa
+	# redescente restent dans l'or de 18 h.
 	if phase == "fall" or phase == "descent":
 		_own_cycle = bool(game.get("player_fall"))
-	if _own_cycle and phase != "summit_wait":
-		return Vector2.ZERO
+	else:
+		_own_cycle = false
+	if phase == "summit_wait" or _own_cycle:
+		# L'or couvre tout l'écran : l'horloge s'y recale sans que rien ne saute.
+		if day_w > 0.999 and not clock.held:
+			clock.set_hour(OWN_MORNING if _own_cycle else GOLDEN_HOUR)
+		return
 	match phase:
 		"fall":
 			var roll := float(game.get("fall_roll_time"))
-			night = smoothstep(AscentCycle.FALL_TEETER * 0.4, AscentCycle.FALL_TEETER + roll * 0.6, float(game.get("phase_timer")))
+			clock.travel("fall", DayCycle.MIDNIGHT, smoothstep(AscentCycle.FALL_TEETER * 0.4, AscentCycle.FALL_TEETER + roll * 0.6, float(game.get("phase_timer"))))
 		"descent":
 			var from_z := float(game.get("descent_from_z"))
 			var span := float(game.get("descent_to_z")) - from_z
-			var progress := clampf((float(game.get("descent_z")) - from_z) / maxf(span, 0.001), 0.0, 1.0)
-			dawn = smoothstep(0.45, 1.0, progress)
-			night = 1.0 - dawn
-		"climb":
-			if int(game.get("summit_count")) > 0 and game.has_method("climb_position_m"):
-				dawn = 1.0 - smoothstep(6.0, 110.0, float(game.climb_position_m()))
-	return Vector2(night, dawn)
+			clock.travel("descent", DayCycle.DAWN_HOUR, (float(game.get("descent_z")) - from_z) / maxf(span, 0.001))
+		_:
+			var fraction := 0.0
+			if game.has_method("climb_position_m") and game.has_method("current_summit_m"):
+				fraction = clampf(float(game.climb_position_m()) / maxf(float(game.current_summit_m()), 1.0), 0.0, 1.0)
+			clock.climb(delta, fraction)
 
 func _ennui() -> float:
 	if game == null:
@@ -168,15 +182,16 @@ func _process(delta: float) -> void:
 	if game == null or bool(game.get("game_paused")):
 		return
 	if not hold_weights:
-		var targets := _phase_targets()
-		night_w = move_toward(night_w, targets.x, delta * 1.4)
-		dawn_w = move_toward(dawn_w, targets.y, delta * 0.9)
+		_update_clock(delta)
+		night_w = TimeOfDay.night_weight(clock.hour) * (1.0 - day_w)
+		dawn_w = TimeOfDay.dawn_weight(clock.hour) * (1.0 - day_w)
 		var watched := game.get("encounter") != null
 		var event_panel = game.get("event_panel")
 		if is_instance_valid(event_panel) and event_panel.visible:
 			watched = true
 		cloud_w = move_toward(cloud_w, 1.0 if watched else 0.0, delta * 0.7)
 		day_w = move_toward(day_w, _day_target(), delta * 0.5)
+	_cloud_drift += delta * 0.004
 	_calm = move_toward(_calm, _ennui(), delta * 0.2)
 	flash = maxf(0.0, flash - delta * 4.5)
 	ray_glow = maxf(0.0, ray_glow - delta * 0.9)
@@ -185,8 +200,9 @@ func _process(delta: float) -> void:
 	_update_lights()
 	_update_rock_glow()
 	_update_night_marks()
-	var active := night_w > 0.001 or dawn_w > 0.001 or cloud_w > 0.001 or flash > 0.001 or ray_glow > 0.001 or day_w > 0.001
-	if active or _was_active or absf(_calm - _ennui()) > 0.0005:
+	var active := cloud_w > 0.001 or flash > 0.001 or ray_glow > 0.001 or day_w > 0.001
+	var moved := absf(clock.hour - _applied_hour) > HOUR_STEP
+	if active or _was_active or moved or absf(_calm - _ennui()) > 0.0005:
 		_reapply()
 	_was_active = active
 
@@ -202,17 +218,16 @@ func _day_target() -> float:
 
 func _reapply() -> void:
 	if game.has_method("_apply_time_of_day"):
-		game._apply_time_of_day(maxf(float(game.get("time_of_day_from_distance")), 0.0))
+		game._apply_time_of_day()
+	_applied_hour = clock.hour
 
-# Appelé par main._apply_time_of_day : l'heure de la zone, retouchée par les dieux.
+# Appelé par main._apply_time_of_day : l'heure du monde, retouchée par les dieux.
 func shape(state: Dictionary) -> Dictionary:
 	var s := state
+	s.star_turn = (float(clock.day) + clock.hour / 24.0) * TAU
+	s.cloud_drift = _cloud_drift
 	if day_w > 0.001:
 		s = TimeOfDay.blend(s, TimeOfDay.sample(1.0), day_w)
-	if night_w > 0.001:
-		s = TimeOfDay.blend(s, TimeOfDay.NIGHT, night_w)
-	if dawn_w > 0.001:
-		s = TimeOfDay.blend(s, TimeOfDay.DAWN, dawn_w)
 	# Le ciel se calme : moins de voiles, un halo plus doux.
 	s.cloud_amount = float(s.cloud_amount) * (1.0 - 0.6 * _calm)
 	s.glow_strength = float(s.glow_strength) * (1.0 - 0.2 * _calm)

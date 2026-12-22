@@ -1,14 +1,13 @@
 extends RefCounted
 
-# V15.28 — DA « Une journée d'Hellade » : l'heure avance avec l'altitude.
-# Une seule table pilote le soleil, le ciel, la brume et l'exposition.
-# Les zones durent 500 m ; la lumière glisse vers la zone suivante sur les
-# 50 derniers mètres (BLEND_M) pour éviter les sauts de couleur.
+# V15.28 — DA « Une journée d'Hellade ». Une seule table pilote le soleil, le
+# ciel, la brume et l'exposition. V16.07 : l'heure vient de l'horloge du monde
+# (day_cycle.gd) ; HOURS place ces lumières sur le cadran, SUN_PATH et MOON_PATH
+# donnent la course du soleil et de la lune.
 
-const ZONE_LENGTH := 500.0
-const BLEND_M := 50.0
+const START_HOUR := 16.0 # une partie s'ouvre dans la lumière de l'image de référence
 
-# Une entrée par zone. Angles en degrés : sun_elevation au-dessus de
+# Les quatre heures de la fin du jour (16 h, 18 h, coucher, heure bleue). Angles en degrés : sun_elevation au-dessus de
 # l'horizon, sun_yaw = rotation Y du soleil (-118 : à gauche, côté vallée, en
 # lumière rasante ; il passe devant le joueur en montant vers le coucher).
 const KEYS := [
@@ -60,15 +59,12 @@ const KEYS := [
 	},
 ]
 
-# V15.47 — Lot 9 : la nuit de la chute et l'aube du recommencement. Ces deux
-# heures ne dépendent pas de l'altitude : divine_light.gd les mélange par-dessus
-# l'heure de la zone selon la phase (chute, redescente, reprise).
-# Nuit : aucun soleil. La lumière directionnelle devient une lune froide et
-# basse, le ciel se remplit d'étoiles ; le rocher reçoit seul un rai de lune.
+# V15.47 : la nuit, sans soleil ; la lumière directionnelle devient une lune
+# froide. V16.07 : la lune est plus claire, le chemin reste lisible en montant.
 const NIGHT := {
-	"sun_elevation": 32.0, "sun_yaw": -150.0, "sun_color": Color("a9b8e0"), "sun_energy": 0.32,
+	"sun_elevation": 32.0, "sun_yaw": -150.0, "sun_color": Color("a9b8e0"), "sun_energy": 0.75,
 	"fill_color": Color("5a6a96"), "fill_energy": 0.18,
-	"ambient_color": Color("5a6688"), "ambient_energy": 0.42, "sky_contribution": 0.35,
+	"ambient_color": Color("5a6688"), "ambient_energy": 0.62, "sky_contribution": 0.35,
 	"fog_color": Color("2c3552"), "fog_density": 0.0024, "fog_depth_end": 200.0, "fog_sun_scatter": 0.05,
 	"volumetric_density": 0.0008, "exposure": 1.05,
 	"zenith": Color("070c1c"), "horizon": Color("26304e"), "glow": Color("aab8e8"), "haze": Color("2a3150"),
@@ -87,6 +83,124 @@ const DAWN := {
 	"glow_size": 4.0, "glow_strength": 1.0, "cloud_amount": 0.34, "stars": 0.06, "sky_energy": 1.0, "saturation": 0.84,
 }
 
+# Matin : lumière claire et fraîche, soleil derrière l'épaule gauche.
+const MORNING := {
+	"sun_elevation": 27.0, "sun_yaw": -84.0, "sun_color": Color("ffe9c8"), "sun_energy": 1.9,
+	"fill_color": Color("aec4de"), "fill_energy": 0.3,
+	"ambient_color": Color("ccc8bc"), "ambient_energy": 0.42, "sky_contribution": 0.45,
+	"fog_color": Color("d6ccb8"), "fog_density": 0.0014, "fog_depth_end": 260.0, "fog_sun_scatter": 0.14,
+	"volumetric_density": 0.001, "exposure": 0.9,
+	"zenith": Color("5f98cc"), "horizon": Color("dcd8c8"), "glow": Color("ffe2b4"), "haze": Color("c8c4b8"),
+	"range": Color("68707e"), "cloud": Color("fff6ea"), "ground": Color("857058"),
+	"glow_size": 8.0, "glow_strength": 0.5, "cloud_amount": 0.3, "stars": 0.0, "sky_energy": 0.8, "saturation": 0.72,
+}
+# Midi : soleil haut, ombres courtes, ciel d'Attique profond.
+const NOON := {
+	"sun_elevation": 54.0, "sun_yaw": -100.0, "sun_color": Color("fff3dc"), "sun_energy": 1.75,
+	"fill_color": Color("b2c8e2"), "fill_energy": 0.32,
+	"ambient_color": Color("d2ccbc"), "ambient_energy": 0.42, "sky_contribution": 0.45,
+	"fog_color": Color("d2ccbe"), "fog_density": 0.0009, "fog_depth_end": 290.0, "fog_sun_scatter": 0.1,
+	"volumetric_density": 0.0006, "exposure": 0.86,
+	"zenith": Color("4c8ac8"), "horizon": Color("d2d8d6"), "glow": Color("fff0cc"), "haze": Color("bfc4c2"),
+	"range": Color("687486"), "cloud": Color("fffaf2"), "ground": Color("8a7458"),
+	"glow_size": 12.0, "glow_strength": 0.4, "cloud_amount": 0.28, "stars": 0.0, "sky_energy": 0.8, "saturation": 0.7,
+}
+
+# Le cadran : [heure, lumière]. Entre deux entrées, tout se fond en continu.
+static func _dial() -> Array:
+	return [
+		[4.2, NIGHT], [6.2, DAWN], [8.6, MORNING], [12.5, NOON],
+		[16.0, KEYS[0]], [18.0, KEYS[1]], [19.5, KEYS[2]], [20.5, KEYS[3]], [22.0, NIGHT],
+	]
+
+# Course des astres : (heure, hauteur, rotation Y), angles en degrés. Le soleil et
+# la lune restent côté vallée (à gauche) : à droite, la falaise mettrait le chemin
+# à l'ombre (essayé et écarté en V15.60). La lune continue après 24 h.
+const SUN_PATH: Array[Vector3] = [
+	Vector3(5.2, -7.0, -64.0), Vector3(6.2, 5.0, -70.0), Vector3(8.6, 27.0, -84.0), Vector3(12.5, 54.0, -100.0),
+	Vector3(16.0, 28.0, -118.0), Vector3(18.0, 18.0, -134.0), Vector3(19.5, 7.0, -152.0), Vector3(20.6, -5.0, -163.0),
+]
+const MOON_PATH: Array[Vector3] = [
+	Vector3(19.4, -3.0, -108.0), Vector3(20.6, 10.0, -118.0), Vector3(24.5, 28.0, -146.0), Vector3(27.5, 17.0, -164.0),
+	Vector3(29.8, -2.0, -176.0),
+]
+
+static func _on_path(path: Array[Vector3], hour: float) -> Vector2:
+	if hour <= path[0].x:
+		return Vector2(path[0].y, path[0].z)
+	for i in range(path.size() - 1):
+		if hour <= path[i + 1].x:
+			var t := inverse_lerp(path[i].x, path[i + 1].x, hour)
+			return Vector2(lerpf(path[i].y, path[i + 1].y, t), lerpf(path[i].z, path[i + 1].z, t))
+	return Vector2(path[-1].y, path[-1].z)
+
+# Hauteur et rotation Y, en degrés.
+static func sun_angles(hour: float) -> Vector2:
+	return _on_path(SUN_PATH, fposmod(hour, 24.0))
+
+static func moon_angles(hour: float) -> Vector2:
+	var h := fposmod(hour, 24.0)
+	return _on_path(MOON_PATH, h + 24.0 if h < 12.0 else h)
+
+# Un astre éclaire peu à peu en se levant : la lumière directionnelle passe du
+# soleil à la lune pendant que les deux sont éteints, sans saut d'ombre.
+static func _risen(elevation: float) -> float:
+	return smoothstep(0.0, 5.0, elevation)
+
+# L'état complet du ciel et de la lumière à une heure donnée (0 à 24).
+static func at_hour(hour: float) -> Dictionary:
+	var h := fposmod(hour, 24.0)
+	var dial := _dial()
+	var state: Dictionary = NIGHT.duplicate()
+	for i in range(dial.size() - 1):
+		if h >= float(dial[i][0]) and h < float(dial[i + 1][0]):
+			state = blend(dial[i][1], dial[i + 1][1], inverse_lerp(float(dial[i][0]), float(dial[i + 1][0]), h))
+			break
+	var sun := sun_angles(h)
+	var moon := moon_angles(h)
+	var sun_up := sun.x > 0.0
+	var light := sun if sun_up else moon
+	state.sun_elevation = maxf(light.x, 0.5)
+	state.sun_yaw = light.y
+	if not sun_up:
+		state.sun_color = NIGHT.sun_color
+		state.sun_energy = NIGHT.sun_energy
+	state.sun_energy = float(state.sun_energy) * _risen(light.x)
+	if not sun_up: # la lune ne prend le relais qu'une fois le soleil bien couché
+		state.sun_energy = float(state.sun_energy) * _risen(-sun.x)
+	state.sun_disk = 1.0 if sun_up else 0.0
+	state.moon_elevation = moon.x
+	state.moon_yaw = moon.y
+	state.moon = night_weight(h)
+	return state
+
+# Part de nuit (0 le jour, 1 en pleine nuit) et part d'aube.
+static func night_weight(hour: float) -> float:
+	var h := fposmod(hour, 24.0)
+	if h >= 12.0:
+		return smoothstep(19.9, 21.8, h)
+	return 1.0 - smoothstep(4.2, 5.8, h)
+
+static func dawn_weight(hour: float) -> float:
+	var h := fposmod(hour, 24.0)
+	return smoothstep(4.6, 6.0, h) * (1.0 - smoothstep(6.4, 8.2, h))
+
+# Repère 0 à 3 des heures du jour pour le son (0 plein jour, 1 : 18 h, 2 : coucher,
+# 3 : heure bleue) ; la nuit garde les grillons et la chouette.
+static func day_position(hour: float) -> float:
+	var h := fposmod(hour, 24.0)
+	if h < 7.0:
+		return 2.7 * (1.0 - smoothstep(5.0, 7.0, h))
+	if h < 16.0:
+		return 0.0
+	if h < 18.0:
+		return (h - 16.0) / 2.0
+	if h < 19.5:
+		return 1.0 + (h - 18.0) / 1.5
+	if h < 20.5:
+		return 2.0 + (h - 19.5)
+	return lerpf(3.0, 2.7, smoothstep(20.5, 22.0, h))
+
 # Mélange de deux états (même clés que KEYS).
 static func blend(a: Dictionary, b: Dictionary, t: float) -> Dictionary:
 	var out := {}
@@ -103,49 +217,11 @@ static func blend(a: Dictionary, b: Dictionary, t: float) -> Dictionary:
 			out[key] = lerpf(float(va), float(vb), w)
 	return out
 
-# Position dans la table (0 = zone 0 pure, 1,5 = mi-chemin entre zones 1 et 2).
-static func position_for_distance(distance_m: float) -> float:
-	var d := maxf(distance_m, 0.0)
-	var zone := floorf(d / ZONE_LENGTH)
-	if zone >= float(KEYS.size() - 1):
-		return float(KEYS.size() - 1)
-	var into := d - zone * ZONE_LENGTH
-	var blend := smoothstep(ZONE_LENGTH - BLEND_M, ZONE_LENGTH, into)
-	return zone + blend
-
-# V15.54 — L'heure de la montée en cours (DA : « après-midi doré en bas,
-# crépuscule au sommet »). Chaque montée traverse la journée : 16 h au pied,
-# 18 h, coucher, puis l'heure bleue en approchant du sommet. Les quatre heures
-# occupent chacune un quart de la montée et se fondent sur les derniers
-# CLIMB_BLEND de chaque quart. Le décor (biome) suit toujours le record.
-const CLIMB_BLEND := 0.08
-
-static func position_for_climb(climb_m: float, summit_m: float) -> float:
-	if summit_m <= 0.0:
-		return 0.0
-	var hours := float(KEYS.size())
-	var f := clampf(climb_m / summit_m, 0.0, 1.0) * hours
-	var hour := floorf(f)
-	if hour >= hours - 1.0:
-		return hours - 1.0
-	return hour + smoothstep(1.0 - CLIMB_BLEND * hours, 1.0, f - hour)
-
+# Une des quatre heures de KEYS (0 à 3), ou un mélange de deux voisines.
 static func sample(position: float) -> Dictionary:
 	var p := clampf(position, 0.0, float(KEYS.size() - 1))
 	var i := int(floorf(p))
-	var j := mini(i + 1, KEYS.size() - 1)
-	var t := p - float(i)
-	var a: Dictionary = KEYS[i]
-	var b: Dictionary = KEYS[j]
-	var out := {}
-	for key in a.keys():
-		var va = a[key]
-		var vb = b[key]
-		if va is Color:
-			out[key] = (va as Color).lerp(vb, t)
-		else:
-			out[key] = lerpf(float(va), float(vb), t)
-	return out
+	return blend(KEYS[i], KEYS[mini(i + 1, KEYS.size() - 1)], p - float(i))
 
 static func create_sky_material() -> ShaderMaterial:
 	var material := ShaderMaterial.new()
@@ -212,3 +288,12 @@ static func apply(state: Dictionary, env: Environment, sun: DirectionalLight3D, 
 		sky_material.set_shader_parameter("cloud_amount", state.cloud_amount)
 		sky_material.set_shader_parameter("stars", state.stars)
 		sky_material.set_shader_parameter("energy", state.sky_energy)
+		sky_material.set_shader_parameter("sun_disk", state.get("sun_disk", 1.0))
+		sky_material.set_shader_parameter("moon", state.get("moon", 0.0))
+		sky_material.set_shader_parameter("moon_direction", toward(float(state.get("moon_elevation", 20.0)), float(state.get("moon_yaw", -150.0))))
+		sky_material.set_shader_parameter("star_turn", state.get("star_turn", 0.0))
+		sky_material.set_shader_parameter("cloud_drift", state.get("cloud_drift", 0.0))
+
+# Direction de la caméra vers un astre.
+static func toward(elevation: float, yaw: float) -> Vector3:
+	return Basis.from_euler(Vector3(deg_to_rad(-elevation), deg_to_rad(yaw), 0.0)).z

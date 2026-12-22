@@ -3,8 +3,8 @@ extends SceneTree
 # Test headless du langage des dieux (V15.47, divine_light.gd) : nuit pendant la
 # chute, aube à la reprise qui s'efface en montant, éclair froid au sommet et quand
 # une Fatalité se brise, rayon d'or pour une offrande, nuage sur le soleil pendant
-# un événement, plus d'éclair quand les dieux se sont lassés. V15.54 : l'heure suit
-# la montée en cours (16 h au pied, heure bleue près du sommet).
+# un événement, plus d'éclair quand les dieux se sont lassés. V16.07 : l'heure vient
+# de l'horloge du monde (day_cycle_test.gd la teste seule).
 # Lancement : godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/divine_light_test.gd
 
 const SAVE_PATH := "user://sisyphus_save.json"
@@ -43,8 +43,7 @@ func _process(delta: float) -> bool:
 				game.event_panel.visible = false
 			game.active_push = true
 			if timer > 0.3 and timer < 0.4:
-				# V15.54 : près du sommet, c'est l'heure bleue (et non l'heure du record).
-				_expect(float(game.time_of_day_from_distance) > 2.9, "près du sommet, l'heure doit être l'heure bleue (%.2f)" % float(game.time_of_day_from_distance))
+				_expect(game.world_hour() > 16.0 and game.world_hour() < 18.6, "en montée, il fait jour (%.2f h)" % game.world_hour())
 			if game.ascent_phase == "fall":
 				bolts_at_summit = dl._bolts.size()
 				_expect(bolts_at_summit >= 1, "le sommet doit faire tomber un éclair froid sur le rocher")
@@ -80,19 +79,16 @@ func _process(delta: float) -> bool:
 				failures.append("la redescente ne s'est pas terminée")
 				step = 9
 		4:
-			# V15.54 : la nouvelle montée repart de 16 h, même avec un record à 600 m.
 			if timer == 0.0:
-				_expect(float(game.time_of_day_from_distance) < 0.05, "la reprise doit repartir de 16 h (%.2f)" % float(game.time_of_day_from_distance))
-			# Laisser l'aube se poser, puis monter de 150 m : l'heure de la zone revient.
+				_expect(absf(game.world_hour() - 5.9) < 0.3, "la reprise doit partir du lever du soleil (%.2f h)" % game.world_hour())
+			# Laisser l'aube se poser, puis avancer l'horloge : le matin la remplace.
 			timer += delta
-			if timer > 1.5 and timer < 1.6:
-				var state: Dictionary = dl.shape(TimeOfDay.sample(0.0))
+			if timer > 1.5 and dl.clock.hour < 8.0:
+				var state: Dictionary = dl.shape(TimeOfDay.at_hour(game.world_hour()))
 				_expect(float(state.sun_elevation) < 12.0, "à l'aube le soleil est bas (%.1f°)" % float(state.sun_elevation))
-				var start_z: float = game.boulder.global_position.z
-				game.boulder.global_position.z = start_z - 150.0 * game.WORLD_Z_PER_METER
-				game.boulder.linear_velocity = Vector3.ZERO
+				dl.clock.set_hour(9.0)
 			if timer > 4.0:
-				_expect(dl.dawn_w < 0.15, "l'aube doit s'effacer en montant (%.2f)" % dl.dawn_w)
+				_expect(dl.dawn_w < 0.15, "l'aube doit s'effacer au matin (%.2f)" % dl.dawn_w)
 				timer = 0.0
 				step = 5
 		5:
@@ -113,7 +109,9 @@ func _process(delta: float) -> bool:
 			var saved_phase: String = game.ascent_phase
 			game.player_fall = true
 			game.ascent_phase = "fall"
-			_expect(dl._phase_targets() == Vector2.ZERO, "la chute poussée par Sisyphe ne tombe pas dans la nuit")
+			var before_fall: float = dl.clock.hour
+			dl._update_clock(5.0)
+			_expect(dl.clock.hour == before_fall, "la chute poussée par Sisyphe ne file pas vers la nuit")
 			_expect(dl._day_target() == 1.0, "la chute poussée par Sisyphe baigne dans l'or de 18 h")
 			game.ascent_phase = "summit_wait"
 			_expect(dl._day_target() == 1.0, "le rocher qui attend au sommet baigne dans l'or de 18 h")
@@ -158,23 +156,13 @@ func _process(delta: float) -> bool:
 	return false
 
 func _check_shape_rules() -> void:
-	var night := TimeOfDay.blend(TimeOfDay.sample(0.0), TimeOfDay.NIGHT, 1.0)
+	var night := TimeOfDay.at_hour(0.5)
 	_expect(float(night.stars) > 0.99, "la nuit a des étoiles")
-	_expect(float(night.sun_energy) < 0.5, "la nuit n'a pas de soleil")
-	var dawn := TimeOfDay.blend(TimeOfDay.sample(0.0), TimeOfDay.DAWN, 1.0)
+	_expect(float(night.sun_energy) < 1.0, "la nuit n'a que la lune")
+	var dawn := TimeOfDay.at_hour(6.2)
 	_expect(absf(float(dawn.sun_elevation) - 5.0) < 0.01, "l'aube a un soleil à 5°")
 	var half := TimeOfDay.blend(TimeOfDay.sample(0.0), TimeOfDay.NIGHT, 0.5)
 	_expect(float(half.stars) > 0.4 and float(half.stars) < 0.6, "le mélange est progressif")
-	# V15.54 : chaque montée traverse la journée, du pied (16 h) au sommet (heure bleue).
-	_expect(TimeOfDay.position_for_climb(0.0, 600.0) == 0.0, "au pied de la montée, il est 16 h")
-	_expect(absf(TimeOfDay.position_for_climb(225.0, 600.0) - 1.0) < 0.001, "au deuxième quart, il est 18 h")
-	_expect(TimeOfDay.position_for_climb(590.0, 600.0) == 3.0, "près du sommet, c'est l'heure bleue")
-	_expect(absf(TimeOfDay.position_for_climb(6000.0, 24000.0) - TimeOfDay.position_for_climb(150.0, 600.0)) < 0.001, "l'heure dépend de la part de la montée, pas des mètres")
-	var previous := -1.0
-	for i in range(0, 101):
-		var position := TimeOfDay.position_for_climb(float(i) * 6.0, 600.0)
-		_expect(position >= previous, "l'heure n'avance qu'en montant")
-		previous = position
 
 func _place(distance: float) -> void:
 	game.distance_m = distance

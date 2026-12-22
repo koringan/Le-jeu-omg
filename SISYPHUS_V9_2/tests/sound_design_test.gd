@@ -54,14 +54,14 @@ func _process(delta: float) -> bool:
 				_expect(sound.ambience_gains["amb_cicadas"] > 0.4, "les cigales devraient chanter à 16 h (%.2f)" % sound.ambience_gains["amb_cicadas"])
 				_expect(sound.ambience_gains["amb_high_wind"] < 0.2, "pas de vent froid au pied")
 				# Heure bleue.
-				sound.state_override["time_of_day_from_distance"] = 3.0
+				sound.state_override["world_hour"] = 20.5
 				step = 1
 				t = 0.0
 		1:
 			if t > 5.0:
 				_expect(sound.mood_index == 3, "humeur de l'heure bleue attendue (%d)" % sound.mood_index)
 				_expect(sound.ambience_gains["amb_high_wind"] > sound.ambience_gains["amb_cicadas"], "le vent des cimes devrait couvrir les cigales")
-				sound.state_override.erase("time_of_day_from_distance")
+				sound.state_override.erase("world_hour")
 				sound.state_override["ascent_phase"] = "fall"
 				step = 2
 				t = 0.0

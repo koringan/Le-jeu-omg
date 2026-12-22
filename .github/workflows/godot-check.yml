@@ -490,6 +490,16 @@ jobs:
             exit 1
           fi
           grep -q "PRIMITIVE_AUDIT_TEST_OK" /tmp/sisyphus-primitives.log
+      - name: Day-night cycle (world clock, sun, moon, continuity)
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path SISYPHUS_V9_2 -s res://tests/day_cycle_test.gd 2>&1 | tee /tmp/sisyphus-day-cycle.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-day-cycle.log; then
+            echo "::error::Le test du cycle jour-nuit contient des erreurs."
+            exit 1
+          fi
+          grep -q "DAY_CYCLE_TEST_OK" /tmp/sisyphus-day-cycle.log
       - name: Chants de Corinthe (lore)
         shell: bash
         run: |

@@ -286,7 +286,6 @@ var follow_camera: Camera3D
 var world_environment: Environment
 # V15.28 : ciel peint « Une journée d'Hellade » piloté par l'heure (time_of_day.gd).
 var hellade_sky_material: ShaderMaterial
-var time_of_day_from_distance := -1.0
 const TimeOfDay = preload("res://scripts/time_of_day.gd")
 var sun_light: DirectionalLight3D
 var fill_light: DirectionalLight3D
@@ -763,13 +762,9 @@ func _offline_cap_m(from_m: float) -> float:
 		cap = minf(cap, float(gate_info.gate) - 0.5)
 	return cap
 
-# V15.54 (DA) : heure de la montée en cours (16 h au pied, heure bleue au
-# sommet). Pendant la chute et la redescente, l'heure reste figée : la nuit puis
-# l'aube de divine_light.gd la recouvrent, et la reprise repart de 16 h.
-func _climb_time_position() -> float:
-	if ascent_phase == "climb":
-		return TimeOfDay.position_for_climb(climb_position_m(), current_summit_m())
-	return maxf(time_of_day_from_distance, 0.0)
+# V16.07 : l'heure du monde coule en continu (day_cycle.gd, tenue par divine_light.gd).
+func world_hour() -> float:
+	return divine_light.clock.hour if is_instance_valid(divine_light) else TimeOfDay.START_HOUR
 
 func current_summit_m() -> float:
 	return AscentCycle.summit_height(summit_count)
@@ -1240,10 +1235,6 @@ func _process(delta: float) -> void:
 	_update_cadence_gauge()
 	if is_instance_valid(push_feedback):
 		push_feedback.update(delta, effective_push and stamina > 0.0, stamina, push_momentum, physical_speed, heroic_burst_timer > 0.0, climb_cycle)
-	var time_position := _climb_time_position()
-	if absf(time_position - time_of_day_from_distance) > 0.004:
-		time_of_day_from_distance = time_position
-		_apply_time_of_day(time_position)
 	var zone_index := int(distance_m / 500.0)
 	if zone_index != last_zone:
 		last_zone = zone_index
@@ -1448,8 +1439,7 @@ func _apply_zone_atmosphere(zone_index: int) -> void:
 	if not is_instance_valid(world_environment) or not is_instance_valid(sun_light) or not is_instance_valid(fill_light):
 		return
 	# V15.28 : soleil, ciel et brume viennent de la table des heures (DA style A).
-	# V15.54 : l'heure est celle de la montée en cours, plus celle de la zone.
-	_apply_time_of_day(_climb_time_position())
+	_apply_time_of_day()
 	if is_instance_valid(atmosphere_particles):
 		match clampi(zone_index, 0, 3):
 			1:
@@ -2379,8 +2369,8 @@ func _set_quality_preset(index: int) -> void:
 	_apply_display_settings()
 	_save_game()
 
-func _apply_time_of_day(position: float) -> void:
-	var state := TimeOfDay.sample(position)
+func _apply_time_of_day() -> void:
+	var state := TimeOfDay.at_hour(world_hour())
 	if is_instance_valid(divine_light):
 		state = divine_light.shape(state)
 	# Le préréglage graphique module la brume sans changer l'heure.
@@ -2398,7 +2388,7 @@ func _apply_display_settings() -> void:
 	if is_instance_valid(atmosphere_particles):
 		atmosphere_particles.amount = atmosphere_amounts[quality_preset]
 	if is_instance_valid(world_environment):
-		_apply_time_of_day(_climb_time_position())
+		_apply_time_of_day()
 		# Faible : aucun effet coûteux.
 		# Équilibrée : occlusion et halo. Élevée : brume volumétrique, ombres plus lointaines.
 		# V15.80 : la brume volumétrique (déjà réduite à 25 % en V15.66) ne sert plus

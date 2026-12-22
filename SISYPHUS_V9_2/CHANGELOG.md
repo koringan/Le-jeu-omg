@@ -1,3 +1,14 @@
+# V16.07 — Le cycle jour-nuit : le temps coule en continu
+- Le monde a maintenant une horloge (`scripts/day_cycle.gd`). Le soleil, la lune, les ombres, les nuages et les étoiles avancent sans arrêt, même quand Sisyphe ne pousse pas. Avant, l'heure ne changeait qu'avec l'altitude.
+- Une montée est une journée : lever du soleil au départ, matin, midi, après-midi, or du soir au sommet. L'allure du temps se règle sur la vitesse de Sisyphe pour arriver au sommet vers 18 h 20. Tant que le sommet n'est pas atteint, le soleil ralentit sans dépasser 18 h 30.
+- À la chute, le soleil se couche et la lune se lève pendant que le rocher roule, jusqu'à minuit. La redescente mène à l'aube. La chute poussée par Sisyphe reste dans l'or de 18 h, et sa reprise se fait au matin.
+- Deux nouvelles lumières : le matin et midi. 16 h ne change pas : une partie s'ouvre toujours dans la lumière de l'image de référence.
+- La lune a un disque et une course dans le ciel ; les étoiles tournent autour du pôle ; le soleil passe derrière les montagnes en se couchant. La nuit est plus claire, pour que le chemin reste lisible.
+- L'heure bleue ne se voit plus en fin de montée : elle passe pendant la chute.
+- Les cigales, les grillons, la chouette et la musique suivent la même horloge.
+- Aucun effet sur la progression ni sur la sauvegarde.
+- `tests/day_cycle_test.gd` (en CI) vérifie que des montées de 90 s à 30 min finissent dans l'or, que le temps coule à l'arrêt sans tomber dans la nuit, que la chute et la redescente mènent à minuit puis à l'aube, et que la lumière n'a aucun saut sur 24 h.
+
 # V16.06 — Interface PC, étape 1 : bandeau des ressources et tablette à droite
 - Maquette validée par mARIUS (« c'est déjà mieux »). Nouveau `scripts/tablet.gd`, construit par ui_builder.gd.
 - En haut, un bandeau fin : Foi et Foi/s, éclats, Révolte, record, sommet, prochain gardien, PAUSE. Chaque chiffre apparaît quand le HUD le dévoile. Le panneau des gardiens en haut à droite et le bouton REGISTRE disparaissent.

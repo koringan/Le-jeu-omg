@@ -20,6 +20,8 @@ func _process(_delta: float) -> bool:
 		var states: Array = TimeOfDay.KEYS.duplicate()
 		states.append(TimeOfDay.NIGHT)
 		states.append(TimeOfDay.DAWN)
+		states.append(TimeOfDay.MORNING)
+		states.append(TimeOfDay.NOON)
 		for i in states.size():
 			var s: Dictionary = states[i]
 			_expect(s.has("saturation"), "état %d : saturation donnée" % i)
