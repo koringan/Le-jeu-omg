@@ -22,7 +22,7 @@ const KEYS := [
 		"volumetric_density": 0.0008, "exposure": 0.92,
 		"zenith": Color("6a9cc9"), "horizon": Color("e2d0b0"), "glow": Color("ffd08c"), "haze": Color("d2bf9e"),
 		"range": Color("6c6c74"), "cloud": Color("fff4e2"), "ground": Color("8a6a4a"),
-		"glow_size": 8.0, "glow_strength": 0.6, "cloud_amount": 0.32, "stars": 0.0, "sky_energy": 0.8,
+		"glow_size": 8.0, "glow_strength": 0.6, "cloud_amount": 0.32, "stars": 0.0, "sky_energy": 0.8, "saturation": 0.7,
 	},
 	{ # Bois de l'Oubli — 18 h, lumière rasante et chaude entre les cyprès.
 		"sun_elevation": 18.0, "sun_yaw": -134.0, "sun_color": Color("ffc88a"), "sun_energy": 1.95,
@@ -32,7 +32,7 @@ const KEYS := [
 		"volumetric_density": 0.0011, "exposure": 0.95,
 		"zenith": Color("5a8cbc"), "horizon": Color("e8c896"), "glow": Color("ffc47e"), "haze": Color("d6b88e"),
 		"range": Color("66616a"), "cloud": Color("ffe6c4"), "ground": Color("7a5e44"),
-		"glow_size": 6.0, "glow_strength": 0.8, "cloud_amount": 0.36, "stars": 0.0, "sky_energy": 0.86,
+		"glow_size": 6.0, "glow_strength": 0.8, "cloud_amount": 0.36, "stars": 0.0, "sky_energy": 0.86, "saturation": 0.76,
 	},
 	{ # Marches de Cendre — coucher, ciel orange et violet, fumées.
 		"sun_elevation": 7.0, "sun_yaw": -152.0, "sun_color": Color("ff9a5c"), "sun_energy": 1.85,
@@ -44,7 +44,7 @@ const KEYS := [
 		"volumetric_density": 0.0011, "exposure": 0.96,
 		"zenith": Color("443f78"), "horizon": Color("f2a070"), "glow": Color("ff8a4c"), "haze": Color("b8908c"),
 		"range": Color("5e4c58"), "cloud": Color("ffb487"), "ground": Color("4a3430"),
-		"glow_size": 3.0, "glow_strength": 1.25, "cloud_amount": 0.42, "stars": 0.0, "sky_energy": 1.0,
+		"glow_size": 3.0, "glow_strength": 1.25, "cloud_amount": 0.42, "stars": 0.0, "sky_energy": 1.0, "saturation": 0.84,
 	},
 	{ # Seuil des Dieux — heure bleue, marbre clair, dernier reflet froid.
 		"sun_elevation": 9.0, "sun_yaw": -165.0, "sun_color": Color("dfe4ff"), "sun_energy": 1.35,
@@ -56,7 +56,7 @@ const KEYS := [
 		"volumetric_density": 0.0008, "exposure": 0.94,
 		"zenith": Color("1e2f5e"), "horizon": Color("aab3cf"), "glow": Color("e6d8ff"), "haze": Color("97a3c2"),
 		"range": Color("56607e"), "cloud": Color("d8dcf0"), "ground": Color("3c4256"),
-		"glow_size": 4.0, "glow_strength": 0.6, "cloud_amount": 0.28, "stars": 0.35, "sky_energy": 1.0,
+		"glow_size": 4.0, "glow_strength": 0.6, "cloud_amount": 0.28, "stars": 0.35, "sky_energy": 1.0, "saturation": 0.8,
 	},
 ]
 
@@ -73,7 +73,7 @@ const NIGHT := {
 	"volumetric_density": 0.0008, "exposure": 1.05,
 	"zenith": Color("070c1c"), "horizon": Color("26304e"), "glow": Color("aab8e8"), "haze": Color("2a3150"),
 	"range": Color("121828"), "cloud": Color("323c5c"), "ground": Color("10141e"),
-	"glow_size": 60.0, "glow_strength": 0.55, "cloud_amount": 0.22, "stars": 1.0, "sky_energy": 1.0,
+	"glow_size": 60.0, "glow_strength": 0.55, "cloud_amount": 0.22, "stars": 1.0, "sky_energy": 1.0, "saturation": 0.8,
 }
 # Aube : soleil à 5°, rose et or, brume basse (DA : #FFB98A).
 const DAWN := {
@@ -84,7 +84,7 @@ const DAWN := {
 	"volumetric_density": 0.0024, "exposure": 1.0,
 	"zenith": Color("6578aa"), "horizon": Color("f3bba2"), "glow": Color("ffb98a"), "haze": Color("e2b2a2"),
 	"range": Color("6a5a6c"), "cloud": Color("ffd2be"), "ground": Color("5a4a44"),
-	"glow_size": 4.0, "glow_strength": 1.0, "cloud_amount": 0.34, "stars": 0.06, "sky_energy": 1.0,
+	"glow_size": 4.0, "glow_strength": 1.0, "cloud_amount": 0.34, "stars": 0.06, "sky_energy": 1.0, "saturation": 0.84,
 }
 
 # Mélange de deux états (même clés que KEYS).
@@ -195,6 +195,10 @@ static func apply(state: Dictionary, env: Environment, sun: DirectionalLight3D, 
 		env.ssao_power = SSAO_POWER
 		env.volumetric_fog_albedo = (state.fog_color as Color).lightened(0.2)
 		env.tonemap_exposure = float(state.exposure) * renderer_exposure_scale()
+		# V15.99 : couleurs plus sourdes, comme l'image de référence (saturation
+		# moyenne mesurée 0,2 contre 0,34 en jeu) ; le soleil chaud et les photos de
+		# terre poussaient le sol vers l'orange.
+		env.adjustment_saturation = float(state.get("saturation", 1.0))
 	if sky_material != null:
 		sky_material.set_shader_parameter("zenith_color", state.zenith)
 		sky_material.set_shader_parameter("horizon_color", state.horizon)

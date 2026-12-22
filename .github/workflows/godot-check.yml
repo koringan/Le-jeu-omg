@@ -369,6 +369,16 @@ jobs:
             exit 1
           fi
           grep -q "VALLEY_SHAPE_TEST_OK" /tmp/sisyphus-valley.log
+      - name: Couleurs sourdes par heure du jour
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/color_grade_test.gd 2>&1 | tee /tmp/sisyphus-color-grade.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-color-grade.log; then
+            echo "::error::Le test des couleurs contient des erreurs."
+            exit 1
+          fi
+          grep -q "COLOR_GRADE_TEST_OK" /tmp/sisyphus-color-grade.log
       - name: Langage des dieux (nuit, aube, éclair, rayon d'or)
         shell: bash
         run: |

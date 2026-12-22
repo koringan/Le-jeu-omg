@@ -1,3 +1,10 @@
+# V15.99 — Des couleurs plus sourdes, comme l'image de référence (DA)
+- Mesure sur des captures logicielles : saturation moyenne de l'image de référence 0,20 (chemin 0,25), en jeu 0,34 (chemin 0,47). Le soleil chaud, multiplié par les photos de terre, poussait le sol vers l'orange.
+- Chaque heure de la journée porte maintenant sa saturation : 0,70 à 16 h, 0,76 à 18 h, 0,84 au couchant, 0,80 à l'heure bleue, 0,80 la nuit de la chute, 0,84 à l'aube. Le couchant et l'aube gardent leurs couleurs ; le plein jour devient plus calme et plus « peint ». La saturation suit les fondus entre heures comme le reste de la lumière (`TimeOfDay.apply`).
+- Après réglage : saturation moyenne de la capture 0,24 (chemin 0,33).
+- Aucun effet sur le jeu ni sur la sauvegarde.
+- `tests/color_grade_test.gd` (en CI) vérifie que chaque heure donne une saturation sourde, que le mélange des heures l'interpole, et qu'en jeu l'environnement est bien réglé.
+
 # V15.98 — La vallée s'ouvre à gauche du chemin (DA)
 - À gauche du chemin, le terrain descendait en pente douce sur près de 80 m et le fond de la vallée montait avec le chemin. Vu de la caméra, il formait une grande colline rousse qui bouchait la vue, et le versant d'en face remontait presque au niveau du chemin. Sur l'image de référence, au contraire, le chemin longe le flanc et la vallée s'ouvre en contrebas.
 - Le flanc est maintenant en trois temps : le talus au bord du chemin (inchangé), puis un ressaut jusqu'à une terrasse 12 m plus bas, où se dressent les temples de vallée et des oliviers, puis une falaise jusqu'au fond (46 m sous le chemin au départ).
