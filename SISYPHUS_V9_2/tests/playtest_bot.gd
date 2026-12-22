@@ -6,6 +6,8 @@ extends SceneTree
 # La sauvegarde locale est mise de côté puis restaurée à la fin.
 const Fates = preload("res://scripts/fates.gd")
 const Progression = preload("res://scripts/progression.gd")
+# Prototype chantier libre : true = cols ouverts, montée seule (coût par image).
+var skip_chantier := false
 var game
 var t := 0.0
 var shop_t := 0.0
@@ -61,6 +63,8 @@ func _process(delta: float) -> bool:
 		root.add_child(game)
 		game.tutorial_panel.visible = false
 		game.cadence_autoplay = true
+		if skip_chantier and game.get("pass_site") != null:
+			game.pass_site.open_passes = 99
 		game.gestures.autopilot = gestures_on
 		if game.cry != null:
 			game.cry.autoplay_rate = cry_rate

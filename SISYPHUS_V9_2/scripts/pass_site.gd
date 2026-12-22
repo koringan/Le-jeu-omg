@@ -64,12 +64,28 @@ var _holding := false
 var _lifting: Node3D
 var _laid: Array[Node3D] = []
 
+# Fil gameplay : contenu des cols 1 à 6 (pass_plan.gd), gros rochers au levier
+# (site_boulder.gd), Fidèles au travail (site_crew.gd), Forge liée aux cols.
+const PassPlan = preload("res://scripts/pass_plan.gd")
+const SiteBoulder = preload("res://scripts/site_boulder.gd")
+const SiteCrew = preload("res://scripts/site_crew.gd")
+const Forge = preload("res://scripts/forge.gd")
+var boulders: Node3D
+var crew: Node3D
+var boulders_toppled := 0
+
 func setup(main_node: Node) -> void:
 	game = main_node
 	name = "PassSite"
 	strike_effects = StrikeEffects.new()
 	add_child(strike_effects)
 	strike_effects.setup(game)
+	boulders = SiteBoulder.new()
+	boulders.setup(self)
+	add_child(boulders)
+	crew = SiteCrew.new()
+	crew.setup(self)
+	add_child(crew)
 	_block_mesh = BoxMesh.new()
 	_block_mesh.size = Vector3(1.0, 0.85, 0.9)
 	_stone_mesh = BoxMesh.new()
@@ -101,10 +117,24 @@ func setup(main_node: Node) -> void:
 
 # Sommet n°n atteint (summit_count après la chute) : son col est-il encore fermé ?
 func needs_work(summit_number: int) -> bool:
-	return summit_number > open_passes and summit_number <= PROTO_PASSES
+	return summit_number > open_passes and PassPlan.playable(summit_number)
+
+func _tier(slot: String) -> int:
+	return int(game.tools.get(slot, 0)) if game != null and "tools" in game else 0
+
+# Col en cours (chantier) ou prochain col (montée) ; au-delà des cols jouables, le sommet atteint.
+func current_col() -> int:
+	if active:
+		return pass_index
+	if open_passes < PassPlan.PLAYABLE:
+		return open_passes + 1
+	return int(game.summit_count) + 1 if game != null else open_passes + 1
 
 func hits_needed() -> int:
-	return PICKAXE_HITS if has_pickaxe else HAND_HITS
+	return PassPlan.block_hits(current_col(), has_pickaxe, _tier("mains"))
+
+func carry_capacity() -> int:
+	return PassPlan.carry_capacity(_tier("harnais"))
 
 func blocks_left() -> int:
 	var n := 0
@@ -114,7 +144,7 @@ func blocks_left() -> int:
 	return n
 
 func is_complete() -> bool:
-	return blocks_left() == 0 and deposited >= STONES_NEEDED
+	return blocks_left() == 0 and boulders.left() == 0 and deposited >= PassPlan.stones_needed(pass_index)
 
 # PROTOTYPE : une partie neuve, lancée à l'écran (pas en test headless), démarre à
 # QUICK_START_M, à quelques dizaines de mètres du premier col, pour juger vite.
@@ -145,19 +175,21 @@ func on_climb_start() -> void:
 		if _preview_index != next_summit:
 			_clear()
 			var z: float = float(game.BOULDER_START_Z) - float(game.current_summit_m()) * float(game.WORLD_Z_PER_METER)
-			_build_blocks(z)
+			_build_blocks(z, next_summit)
 			_preview_index = next_summit
 	elif _preview_index >= 0:
 		_clear()
 		_preview_index = -1
 
-func _build_blocks(z0: float) -> void:
+func _build_blocks(z0: float, col: int) -> void:
 	col_z = z0
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4243 + int(game.summit_count) * 97
-	for i in range(BLOCKS_PER_PASS):
-		var x := lerpf(-LANE + 0.6, LANE - 0.6, float(i) / float(BLOCKS_PER_PASS - 1)) + rng.randf_range(-0.25, 0.25)
-		var z := z0 - 1.6 - rng.randf_range(0.0, 1.6)
+	# Rangées de 5 blocs en travers du chemin, de plus en plus profondes avec les cols.
+	var count := PassPlan.blocks(col)
+	for i in range(count):
+		var x := lerpf(-LANE + 0.6, LANE - 0.6, float(i % 5) / 4.0) + rng.randf_range(-0.25, 0.25)
+		var z := z0 - 1.6 - 1.5 * float(i / 5) - rng.randf_range(0.0, 1.0)
 		# Variante 1 seulement : l'autre scan est un tas de petites pierres, pas un bloc.
 		var node := _rock_node(1.15, 1)
 		var s := rng.randf_range(0.85, 1.25)
@@ -168,7 +200,8 @@ func _build_blocks(z0: float) -> void:
 		# Posé au sol, un peu enfoncé, quel que soit le centre du scan.
 		var foot := (node.global_transform * node.get_aabb()).position.y
 		node.global_position.y += float(game._surface_y(z)) - 0.12 - foot
-		blocks.append({"node": node, "hp": HAND_HITS, "broken": false, "base": node.global_position})
+		blocks.append({"node": node, "hp": PassPlan.block_hits(col, false, 0), "broken": false, "base": node.global_position})
+	boulders.build(col, z0, LANE)
 
 # --- Chantier -----------------------------------------------------------------------------
 
@@ -181,7 +214,7 @@ func begin(summit_number: int) -> void:
 	if _preview_index != summit_number or blocks.is_empty():
 		_clear()
 		var z: float = float(game.summit_z)
-		_build_blocks(z)
+		_build_blocks(z, summit_number)
 	_preview_index = summit_number
 	for b in blocks:
 		b.hp = hits_needed()
@@ -194,7 +227,10 @@ func begin(summit_number: int) -> void:
 	_label.visible = true
 	_worker = _get_worker()
 	_lifting = null
+	boulders_toppled = 0
+	boulders.auto_hold = autopilot
 	_banner("LE COL EST ÉBOULÉ — casse les blocs (clic ou E), porte les pierres au chantier", 5.0)
+	crew.begin(summit_number)
 	_update_label()
 
 func _get_worker() -> RefCounted:
@@ -214,7 +250,7 @@ func _build_depot() -> void:
 	# Palette et poteaux en bois : maquette du prototype (le fil graphismes habillera le chantier).
 	_depot.set_meta("primitive_ok", true)
 	add_child(_depot)
-	var dz := col_z + 6.5
+	var dz := col_z + PassPlan.depot_offset(pass_index)
 	_depot.global_position = Vector3(2.4, float(game._surface_y(dz)), dz)
 	var pallet := MeshInstance3D.new()
 	var pm := BoxMesh.new()
@@ -239,7 +275,13 @@ func _build_depot() -> void:
 	_depot.add_child(_wall)
 
 func _process(delta: float) -> void:
-	if not active or game == null:
+	if game == null:
+		return
+	Forge.col_gate = current_col()
+	Forge.gate_tools = game.tools
+	if not active:
+		if str(game.ascent_phase) == "climb" and not bool(game.game_paused):
+			crew.tick_climb(delta)
 		return
 	if bool(game.game_paused):
 		return
@@ -251,11 +293,12 @@ func _process(delta: float) -> void:
 		moving = false
 	if moving:
 		var speed := WALK_SPEED * (RUN_FACTOR if Input.is_key_pressed(KEY_SHIFT) else 1.0)
+		speed *= PassPlan.walk_multiplier(_tier("pieds")) * PassPlan.carry_speed(_tier("harnais"), carried)
 		walker += Vector3(move.x, 0.0, move.y) * speed * delta
 		heading = atan2(-move.x, -move.y)
 		_walk_around_blocks()
 	walker.x = clampf(walker.x, -LANE, LANE)
-	walker.z = clampf(walker.z, col_z - 4.0, col_z + 9.0)
+	walker.z = clampf(walker.z, col_z - 4.0 - 1.5 * float(PassPlan.blocks(pass_index) / 5), col_z + PassPlan.depot_offset(pass_index) + 2.5)
 	walker.y = float(game._surface_y(walker.z)) + 0.95
 	if _worker != null:
 		_worker.has_pickaxe = has_pickaxe
@@ -301,7 +344,8 @@ func _input_move() -> Vector2:
 # sinon bloc le plus proche → s'en approcher et frapper.
 func _autopilot_move() -> Vector2:
 	var target := Vector3.INF
-	if carried >= CARRY_CAPACITY or (carried > 0 and _free_stone() < 0 and blocks_left() == 0):
+	# Mains pleines, il ne peut plus frapper : il va poser dès qu'il n'y a plus de pierre à ramasser.
+	if carried >= carry_capacity() or (carried > 0 and _free_stone() < 0):
 		target = _depot.global_position
 	else:
 		var s := _free_stone()
@@ -323,6 +367,11 @@ func _autopilot_move() -> Vector2:
 					return Vector2.ZERO
 			elif carried > 0:
 				target = _depot.global_position
+			else:
+				# Plus de bloc ni de pierre : le gros rocher restant, levier tenu (site_boulder.gd).
+				target = boulders.target(walker)
+				if target != Vector3.INF and Vector2(target.x - walker.x, target.z - walker.z).length() < SiteBoulder.REACH * 0.8:
+					return Vector2.ZERO
 	if target == Vector3.INF:
 		return Vector2.ZERO
 	var d2 := Vector2(target.x - walker.x, target.z - walker.z)
@@ -405,14 +454,15 @@ func _on_hit(kind: String, point: Vector3) -> void:
 				_damage_block(best, kind, point)
 		"lift":
 			if _lifting != null:
-				carried = 1
+				carried += 1
 				_laid.append(_lifting)
 				_lifting = null
 		"drop":
 			if carried > 0:
+				for k in range(carried):
+					_deposit_one(false)
 				carried = 0
 				strike_effects.settle(point)
-				_deposit_one(false)
 
 # Le poing ou le fer touche la pierre : le bloc s'use, puis cède (effets de strike_effects.gd).
 func _damage_block(i: int, kind: String, point: Vector3) -> void:
@@ -458,7 +508,7 @@ func _spawn_stone(at: Vector3) -> void:
 	stones.append({"node": node})
 
 func _pick_and_drop() -> void:
-	if carried < CARRY_CAPACITY and _lifting == null:
+	if carried < carry_capacity() and _lifting == null:
 		for i in range(stones.size() - 1, -1, -1):
 			var node: Node3D = stones[i].node
 			var p := node.global_position
@@ -480,9 +530,10 @@ func _pick_and_drop() -> void:
 			if _worker != null:
 				_worker.act("drop", _wall_slot(deposited))
 			else:
+				for k in range(carried):
+					_deposit_one(true)
 				carried = 0
 				strike_effects.settle(dp + Vector3(0.0, 0.3, 0.0))
-				_deposit_one(true)
 
 func _deposit_one(build_mesh: bool) -> void:
 	if build_mesh:
@@ -492,7 +543,7 @@ func _deposit_one(build_mesh: bool) -> void:
 		has_pickaxe = true
 		for b in blocks:
 			if not bool(b.broken):
-				b.hp = mini(int(b.hp), PICKAXE_HITS)
+				b.hp = mini(int(b.hp), hits_needed())
 		_banner("LES FIDÈLES TE REMETTENT UNE PIOCHE — un coup suffit", 4.0)
 	if is_complete() and done_timer < 0.0:
 		done_timer = 2.5
@@ -561,6 +612,8 @@ func _clear() -> void:
 		if is_instance_valid(node):
 			node.queue_free()
 	_laid.clear()
+	boulders.clear()
+	crew.clear()
 	if is_instance_valid(_lifting):
 		_lifting.queue_free()
 	_lifting = null
@@ -569,9 +622,15 @@ func _clear() -> void:
 func _update_label() -> void:
 	if not active:
 		return
-	var tool := "Pioche : 1 coup" if has_pickaxe else "Mains nues : %d coups" % HAND_HITS
-	var carry := " · tu portes une pierre" if carried > 0 else ""
-	_label.text = "COL N°%d — Blocs : %d/%d · Pierres au chantier : %d/%d · %s%s" % [pass_index, BLOCKS_PER_PASS - blocks_left(), BLOCKS_PER_PASS, mini(deposited, STONES_NEEDED), STONES_NEEDED, tool, carry]
+	var hits := hits_needed()
+	var tool := ("Pioche" if has_pickaxe else "Mains nues") + (" : 1 coup" if hits == 1 else " : %d coups" % hits)
+	var cap := carry_capacity()
+	var carry := ""
+	if carried > 0:
+		carry = " · tu portes %d/%d pierre%s" % [carried, cap, "s" if cap > 1 else ""]
+	var total := PassPlan.blocks(pass_index)
+	var need := PassPlan.stones_needed(pass_index)
+	_label.text = "COL N°%d — Blocs : %d/%d%s · Pierres au chantier : %d/%d · %s%s%s" % [pass_index, total - blocks_left(), total, boulders.status_text(), mini(deposited, need), need, tool, carry, crew.status_text()]
 
 func _banner(text: String, seconds: float) -> void:
 	if game.has_method("_show_banner"):

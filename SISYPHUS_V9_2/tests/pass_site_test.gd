@@ -86,7 +86,7 @@ func _process(delta: float) -> bool:
 				_expect(ps.deposited >= PassSite.STONES_NEEDED, "les pierres sont posées au chantier (%d)" % ps.deposited)
 				_expect(ps.strikes >= PassSite.BLOCKS_PER_PASS, "chaque bloc a été frappé (%d coups)" % ps.strikes)
 				_expect(ps.strikes < PassSite.BLOCKS_PER_PASS * PassSite.HAND_HITS, "la pioche raccourcit le travail (%d coups)" % ps.strikes)
-				_expect(ps.blocks.size() == PassSite.BLOCKS_PER_PASS, "le col n°2 est éboulé pour la montée suivante")
+				_expect(ps.blocks.size() == PassSite.PassPlan.blocks(2), "le col n°2 est éboulé pour la montée suivante")
 				_expect(int(game.summit_count) == 1, "un seul sommet compté (%d)" % game.summit_count)
 				print("PASS_SITE chantier en %.1f s, %d coups, %d pierres" % [timer, ps.strikes, ps.deposited])
 				step = 9
@@ -106,7 +106,7 @@ func _check_legacy() -> void:
 	_expect(ps.open_passes == 1, "chantier quitté en cours : le col est compté ouvert")
 	ps.load_from({"summit_count": 0, "pass_state": "abîmé"})
 	_expect(ps.open_passes == 0, "clé abîmée : rien d'ouvert")
-	_expect(not ps.needs_work(3), "hors du prototype, les cols s'ouvrent seuls")
+	_expect(ps.needs_work(PassSite.PassPlan.PLAYABLE) and not ps.needs_work(PassSite.PassPlan.PLAYABLE + 1), "hors du prototype, les cols s'ouvrent seuls")
 	ps.free()
 
 func _place(distance: float) -> void:

@@ -37,6 +37,7 @@ var max_bot_ms := 0.0
 var prev_bot_ms := 0.0
 
 func _initialize() -> void:
+	skip_chantier = true # mesure la montée et la chute, pas le chantier du prototype
 	super._initialize()
 	max_t = 1e9
 
