@@ -1,3 +1,14 @@
+# V16.10 — Le Registre (I) devient une vraie page de statistiques
+- Nouveau `scripts/stats_book.gd`, porté par la tablette. En tête du Registre :
+  - la Foi par seconde détaillée par source, sur les 10 dernières secondes (estimation) : poussée et ascension, reprise du chemin sous le record (sillon), bonus du bord du ravin, Fidèles, Prière muette, autres revenus passifs, et sommets, chutes et dons ; puis les multiplicateurs (Obstination, paliers de rang, Forge, Ferveur) ;
+  - le dernier sommet (temps, Foi gagnée, Foi/s), le sommet en cours, et les 10 derniers ;
+  - les totaux de la partie : Foi gagnée, sommets, chutes, temps joué ;
+  - un bouton d'affichage des nombres, 1.17 M ou 1.17e6 (`Progression.scientific_numbers`, utilisé par `format_amount`).
+- L'ancien détail (Foi par mètre, force, endurance, Révolte, ascension) suit, et la Chronique reste en bas.
+- Sauvegarde : nouvelle clé OPTIONNELLE `stats_book`. Absente sur une ancienne partie, les compteurs partent de zéro. Aucune conversion.
+- Correctif (stèles des vœux, V15.93) : si la redescente commençait sans que les stèles aient été taillées pendant la chute (chute et redescente dans la même image), un tableau non typé levait une erreur de script. vow_steles_test couvre maintenant ce cas.
+- Nouveau test `tests/stats_book_test.gd`, en CI : sources, historique plafonné à 10, aller-retour de la clé, format des nombres, Chronique en bas.
+
 # V16.09 — Poussière, golfe de Corinthe, brume et rayons de soleil (DA)
 - La poussière du rocher et des pas était faite de disques pâles coupés net par le sol. Ce sont maintenant des volutes éclairées par le soleil, qui gonflent, tournent et se fondent au contact du chemin. De petits éclats de pierre sautent sous le rocher.
 - Chaque rebond de la chute, et l'écrasement au pied de la montagne, lève une couronne de poussière et des éclats.

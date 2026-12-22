@@ -27,6 +27,10 @@ func _process(delta: float) -> bool:
 			root.add_child(game)
 			game.tutorial_panel.visible = false
 			game.cadence_autoplay = false
+			# V16.10 : begin() sans préparation pendant la chute (même image) : pas d'erreur, stèles dressées.
+			var direct: bool = game.steles.begin(["fardeau", "silence", "sueur"], 0.0, 60.0, -1.5, 1.5)
+			_expect(direct and game.steles.steles.size() == 3, "stèles dressées sans préparation")
+			game.steles.clear()
 			_climb_to(595.0)
 			step = 1
 		1:

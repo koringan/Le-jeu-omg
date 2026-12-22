@@ -86,7 +86,10 @@ func _discard_prepared() -> void:
 func begin(keys: Array, from_z: float, to_z: float, lane_min: float, lane_max: float) -> bool:
 	# Stèles taillées pendant la chute pour exactement cette redescente : on les garde.
 	var reuse: bool = _prep_args == [keys, from_z, to_z, lane_min, lane_max]
-	var ready_nodes: Array[Dictionary] = _prep_nodes.duplicate() if reuse else []
+	# Tableau typé dans les deux cas (un [] nu, non typé, levait une erreur de script).
+	var ready_nodes: Array[Dictionary] = []
+	if reuse:
+		ready_nodes = _prep_nodes.duplicate()
 	if reuse:
 		_prep_nodes.clear()
 		_prep_args = []
