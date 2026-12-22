@@ -1,3 +1,12 @@
+# V16.08 — Interface PC : un seul cartouche à la fois, tablette plus lisible, achats ×10 et ×100
+- Bandeaux : un seul cartouche à la fois, centré sous le bandeau des ressources (police 21, une ou deux lignes, 720 px). Le bandeau des dieux a la priorité ; les bandeaux du HUD (paliers, records…) attendent dans une file (hud_reveal). Les Chants passent sous le cartouche.
+- Tablette : « Tab : replier la tablette » a sa propre ligne sous le titre, qui peut passer à la ligne. Les onglets passent en police 13 (78 px de large), avec la touche entre crochets.
+- Bloc du bas : la jauge d'éclats tient sur une ligne avec sa légende, et le biome comme son effet passent en police 11.
+- Bandeau des ressources : « SISYPHUS » sans frise, pour que le bandeau garde ses 44 px.
+- Achats ×1, ×10, ×100 et Max dans la tablette (main._buy_upgrade). ×5 reste reconnu pour les anciennes sauvegardes, et save_io accepte les nouveaux modes. progression_test vérifie l'achat ×10.
+- Point d'accroche pour les outils actifs (fil idées) : `hud_reveal.tablet.pages["forge"]`, un VBoxContainer qui accueille la case « confier aux Fidèles ». Le bas de l'écran, au centre, reste libre.
+
+# V16.06 — Interface PC, étape 1 : bandeau des ressources et tablette à droite
 # V16.07 — Le cycle jour-nuit : le temps coule en continu
 - Le monde a maintenant une horloge (`scripts/day_cycle.gd`). Le soleil, la lune, les ombres, les nuages et les étoiles avancent sans arrêt, même quand Sisyphe ne pousse pas. Avant, l'heure ne changeait qu'avec l'altitude.
 - Une montée est une journée : lever du soleil au départ, matin, midi, après-midi, or du soir au sommet. L'allure du temps se règle sur la vitesse de Sisyphe pour arriver au sommet vers 18 h 20. Tant que le sommet n'est pas atteint, le soleil ralentit sans dépasser 18 h 30.

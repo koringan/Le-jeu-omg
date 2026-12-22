@@ -260,10 +260,18 @@ func _process(delta: float) -> void:
 		_last_slope_kind = slope_kind
 	if _terrain_timer > 0.0:
 		_terrain_timer -= delta
-	if _banner_timer > 0.0:
+	# V16.08 : un seul cartouche à la fois. Le bandeau des dieux (main._show_banner) a la priorité :
+	# le nôtre attend, puis la file se vide dans l'ordre.
+	var god_banner = game.get("guardian_banner_label")
+	var god_busy: bool = god_banner is Label and is_instance_valid(god_banner) and god_banner.visible
+	if god_busy:
+		_banner_label.visible = false
+	elif _banner_timer > 0.0:
 		_banner_timer -= delta
 		_banner_label.modulate.a = clampf(_banner_timer / 0.8, 0.0, 1.0)
 		_banner_label.visible = _banner_timer > 0.0
+	elif not _banner_queue.is_empty():
+		_display_banner(str(_banner_queue.pop_front()))
 	if _chant_timer > 0.0:
 		_chant_timer -= delta
 		_chant_label.modulate.a = clampf(_chant_timer / 1.2, 0.0, 1.0)
@@ -576,7 +584,18 @@ func show_chant(text: String, duration: float = 7.0) -> void:
 func chant_visible() -> bool:
 	return is_instance_valid(_chant_label) and _chant_label.visible
 
+var _banner_queue: Array[String] = []
+
 func show_banner(text: String) -> void:
+	var god_banner = game.get("guardian_banner_label") if game != null else null
+	var god_busy: bool = god_banner is Label and is_instance_valid(god_banner) and god_banner.visible
+	if _banner_timer > 0.0 or god_busy:
+		if not _banner_queue.has(text) and _banner_label.text != text and _banner_queue.size() < 4:
+			_banner_queue.append(text)
+		return
+	_display_banner(text)
+
+func _display_banner(text: String) -> void:
 	_banner_label.text = text
 	_banner_label.visible = true
 	_banner_label.modulate.a = 1.0

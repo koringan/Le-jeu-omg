@@ -2945,7 +2945,7 @@ func _refresh_tree_button(button: Button, key: String, compact: bool) -> void:
 		button.self_modulate = Color(0.82, 0.76, 0.68)
 
 func _set_upgrade_purchase_mode(mode: String) -> void:
-	if not ["one", "five", "max"].has(mode):
+	if not ["one", "five", "ten", "hundred", "max"].has(mode):
 		return
 	upgrade_purchase_mode = mode
 	_update_ui()
@@ -3006,7 +3006,8 @@ func _buy_upgrade(key: String) -> void:
 		return
 	if not Progression.NODES.has(key) or game_paused:
 		return
-	var purchase_limit := 1 if upgrade_purchase_mode == "one" else 5 if upgrade_purchase_mode == "five" else 1000
+	# V16.08 : ×1, ×10, ×100 et Max (tablette) ; ×5 reste reconnu pour les anciennes sauvegardes.
+	var purchase_limit: int = {"one": 1, "five": 5, "ten": 10, "hundred": 100}.get(upgrade_purchase_mode, 1000)
 	var currency := str(Progression.NODES[key].currency)
 	var purchased := 0
 	while purchased < purchase_limit:

@@ -207,7 +207,7 @@ func _load_game() -> void:
 		game.pantheon_devotion[god_key] = clampi(int(saved_pantheon_devotion.get(god_key, 0)), 0, 20)
 	game.lifetime_knowledge_generated = maxf(0.0, float(parsed.get("lifetime_knowledge_generated", 0.0)))
 	game.upgrade_purchase_mode = str(parsed.get("upgrade_purchase_mode", "one"))
-	if not ["one", "five", "max"].has(game.upgrade_purchase_mode):
+	if not ["one", "five", "ten", "hundred", "max"].has(game.upgrade_purchase_mode):
 		game.upgrade_purchase_mode = "one"
 	game.guardian_trial_baselines.clear()
 	var saved_guardian_baselines: Dictionary = _save_dict(parsed, "guardian_trial_baselines")

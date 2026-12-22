@@ -95,6 +95,13 @@ func _check_scene() -> void:
 	Progression.summits_reached = 3
 	game._buy_upgrade("priere")
 	_expect(int(game.upgrade_levels["priere"]) > 1, "achat MAX de Prière muette")
+	# V16.08 : ×10 achète au plus 10 rangs d'un coup.
+	game.effort = 1.0e12
+	var rest_before := int(game.upgrade_levels["rest"])
+	game.upgrade_purchase_mode = "ten"
+	game._buy_upgrade("rest")
+	_expect(int(game.upgrade_levels["rest"]) == rest_before + 10, "achat ×10 : %d rangs" % (int(game.upgrade_levels["rest"]) - rest_before))
+	game.upgrade_purchase_mode = "max"
 	var faith_before: float = game.effort
 	game._process(1.0)
 	_expect(game.effort > faith_before, "la Prière doit produire de la Foi passive")
