@@ -1,3 +1,8 @@
+# V15.84 — Une sauvegarde abîmée ne plante plus le jeu
+- Seize clés de sauvegarde provoquaient une erreur de script au chargement quand leur type était faux (édition à la main, fichier abîmé) : réglages (tutoriel, ombres, plein écran), spécialisation, Apothéose, panthéon, reliques, héritage, bénédictions, épreuves des gardiens, arbre, outils, Fatalités, Ennui des dieux, événements vus.
+- `_load_game` lit ces clés par `_save_bool` et `_save_dict` : une valeur au mauvais type retombe sur sa valeur par défaut, le reste de la partie est gardé. Une sauvegarde saine se lit exactement comme avant (legacy_saves_test vert, fixtures V15.25 à V15.75).
+- `tests/corrupt_save_test.gd` en CI : chacune des 60 clés de la sauvegarde V15.75 est abîmée tour à tour, aucune ligne d'erreur tolérée.
+
 # V15.83 — Joueur simulé « humain » et sauvegarde V15.75 figée
 - Le joueur simulé a deux profils : expert (achète tout dès que possible, cales, héroïque sur les raidillons) et `human` (4e argument) qui tient Z jusqu'à l'épuisement, achète 2 fois toutes les 20 s, Cri à 50 %, ne pose pas de cales, ne lâche l'héroïque que face aux gardiens. Journaux ECON (attente avant le nœud de Foi le moins cher, et lequel) et CYCLE.
 - Mesures (main V15.78) — expert : sommets 1/3/6/10/20 à 109/251/460/756/1972 s, Ennui des dieux à 54 min ; humain : 195/466/987/1706/4464 s, Ennui au-delà de 1 h 55.
