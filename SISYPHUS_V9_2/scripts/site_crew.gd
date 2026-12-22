@@ -103,7 +103,7 @@ func _process(delta: float) -> void:
 					if float(w.cool) <= 0.0:
 						w.cool = HIT_SECONDS
 						crew_hits += 1
-						site._damage_block(i)
+						site._damage_block(i, "pick", site.StrikeEffects.contact_point(site.blocks[i].node, fig.global_position + Vector3(0.0, 0.9, 0.0)))
 		else:
 			if int(w.carry) > 0:
 				target = site._depot.global_position
