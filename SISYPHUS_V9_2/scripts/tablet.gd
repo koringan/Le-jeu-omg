@@ -1,0 +1,454 @@
+extends Control
+# V16.04 — Interface PC, étape 1 (maquette validée par mARIUS : « c'est déjà mieux ») :
+# - un bandeau fin des ressources en haut (Foi et Foi/s, éclats, Révolte, record, sommet, prochain gardien) ;
+# - une tablette fixe à droite (~26 % de la largeur) qui remplace la colonne PROGRESSION et la fenêtre
+#   plein écran de l'arbre. Tab la replie ; onglets Arbre K, Forge F, Fidèles et constructions C,
+#   Fatalités T, Registre I ;
+# - le HUD de montée (3 lignes + but) passe en bas à gauche.
+# Les boutons, libellés et rafraîchissements existants sont DÉPLACÉS tels quels (main.gd continue de les
+# mettre à jour par leurs références) ; seuls leurs conteneurs changent. Style : hellade_ui.gd (inchangé).
+
+const HelladeUI = preload("res://scripts/hellade_ui.gd")
+const Progression = preload("res://scripts/progression.gd")
+
+const BAR_HEIGHT := 44.0
+const TABLET_SHARE := 0.26
+const NAV_WIDTH := 64.0
+const TABS := [
+	{"id": "arbre", "glyph": "Ψ", "label": "Arbre", "key": KEY_K, "key_label": "K", "title": "ARBRE DE LA RÉVOLTE"},
+	{"id": "forge", "glyph": "Δ", "label": "Forge", "key": KEY_F, "key_label": "F", "title": "LA FORGE"},
+	{"id": "fideles", "glyph": "Φ", "label": "Fidèles", "key": KEY_C, "key_label": "C", "title": "FIDÈLES ET CONSTRUCTIONS"},
+	{"id": "fates", "glyph": "Θ", "label": "Fatalités", "key": KEY_T, "key_label": "T", "title": "LES FATALITÉS"},
+	{"id": "registre", "glyph": "Ρ", "label": "Registre", "key": KEY_I, "key_label": "I", "title": "REGISTRE DE LA RÉVOLTE"},
+]
+# Modes d'achat proposés (clé de main.upgrade_purchase_mode, libellé).
+# ×10 et ×100 arrivent avec leur prise en charge dans main._buy_upgrade (version suivante).
+const PURCHASE_MODES := [["one", "×1"], ["five", "×5"], ["max", "Max"]]
+
+var game: Node
+var current := "arbre"
+var bar: PanelContainer
+var panel: PanelContainer
+var pages := {}
+var tab_buttons := {}
+var title_label: Label
+var _bar_labels := {}
+var _refresh := 0.0
+var _registre_text: Label
+var _registre_refresh := 0.0
+
+func setup(main_node: Node, ui_root: Control) -> void:
+	game = main_node
+	name = "Tablet"
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Sur PC, la tablette est ouverte par défaut (Tab la replie).
+	game.progression_collapsed = false
+	_build_bar()
+	_build_panel()
+	_move_existing(ui_root)
+	_show_tab(current)
+
+# --- Bandeau des ressources -------------------------------------------------
+
+func _build_bar() -> void:
+	bar = PanelContainer.new()
+	bar.name = "ResourceBar"
+	bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	bar.offset_bottom = BAR_HEIGHT
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style := HelladeUI.panel_style(HelladeUI.INK_DEEP, Color(HelladeUI.RESERVE, 0.9))
+	style.set_border_width_all(0)
+	style.border_width_bottom = 2
+	style.set_corner_radius_all(0)
+	style.content_margin_left = 20.0
+	style.content_margin_right = 12.0
+	style.set_meta("hellade", true)
+	bar.add_theme_stylebox_override("panel", style)
+	add_child(bar)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 26)
+	row.alignment = BoxContainer.ALIGNMENT_BEGIN
+	bar.add_child(row)
+	var brand := Label.new()
+	brand.text = "SISYPHUS"
+	brand.theme_type_variation = &"HelladeTitle"
+	brand.add_theme_font_size_override("font_size", 15)
+	brand.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(brand)
+	for key in ["faith", "fragments", "revolt", "record", "summit"]:
+		var label := Label.new()
+		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		label.add_theme_font_size_override("font_size", 15)
+		label.mouse_filter = Control.MOUSE_FILTER_PASS
+		row.add_child(label)
+		_bar_labels[key] = label
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(spacer)
+	var next := Label.new()
+	next.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	next.add_theme_font_size_override("font_size", 13)
+	next.add_theme_color_override("font_color", HelladeUI.LINEN_DIM)
+	next.mouse_filter = Control.MOUSE_FILTER_PASS
+	row.add_child(next)
+	_bar_labels["next"] = next
+
+func bar_text(key: String) -> String:
+	var hud = game.get("hud_reveal")
+	match key:
+		"faith":
+			var shown: float = float(hud._displayed_faith) if hud != null and bool(hud._baseline_ready) else float(game.effort)
+			var rate: float = maxf(hud.measured_faith_rate(), hud._passive_faith()) if hud != null else 0.0
+			return "FOI  %s   +%s/s" % [_fmt(shown), _fmt(rate)]
+		"fragments":
+			return "ÉCLATS  %d" % int(game.stone_fragments)
+		"revolt":
+			return "RÉVOLTE  %d" % (int(hud._available_revolt()) if hud != null else 0)
+		"record":
+			return "RECORD  %s m" % _fmt(float(game.distance_m))
+		"summit":
+			return "SOMMET  %d" % int(game.summit_count)
+		"next":
+			var g = game.get("guardian_status_label")
+			if g is Label and str(g.text) != "":
+				var line := str(g.text).split("\n")[0]
+				for prefix in ["PROCHAIN GARDIEN : ", "PROCHAIN GARDIEN — "]:
+					line = line.trim_prefix(prefix)
+				return "Prochain : " + line
+			return ""
+	return ""
+
+static func _fmt(value: float) -> String:
+	if value >= 10000.0:
+		return Progression.format_amount(value)
+	if value >= 100.0:
+		return "%.0f" % value
+	return "%.1f" % value
+
+func _bar_visible(key: String) -> bool:
+	var hud = game.get("hud_reveal")
+	if hud == null:
+		return true
+	match key:
+		"faith": return hud.is_revealed("faith")
+		"fragments": return hud.is_revealed("fragments")
+		"revolt": return hud.is_revealed("revolt")
+		"record": return float(game.distance_m) >= 1.0
+		"summit": return int(game.summit_count) > 0
+		"next": return hud.is_revealed("milestones")
+	return true
+
+# --- Tablette ---------------------------------------------------------------
+
+func _build_panel() -> void:
+	panel = PanelContainer.new()
+	panel.name = "TabletPanel"
+	panel.anchor_left = 1.0 - TABLET_SHARE
+	panel.anchor_right = 1.0
+	panel.anchor_top = 0.0
+	panel.anchor_bottom = 1.0
+	panel.offset_top = BAR_HEIGHT
+	var style := HelladeUI.panel_style(Color(HelladeUI.INK_DEEP, 0.94), Color(HelladeUI.RESERVE, 0.9))
+	style.set_border_width_all(0)
+	style.border_width_left = 2
+	style.set_corner_radius_all(0)
+	style.set_meta("hellade", true)
+	panel.add_theme_stylebox_override("panel", style)
+	add_child(panel)
+	var split := HBoxContainer.new()
+	split.add_theme_constant_override("separation", 0)
+	panel.add_child(split)
+	var nav := VBoxContainer.new()
+	nav.name = "TabletNav"
+	nav.custom_minimum_size = Vector2(NAV_WIDTH, 0)
+	nav.add_theme_constant_override("separation", 2)
+	split.add_child(nav)
+	for tab in TABS:
+		var b := Button.new()
+		b.name = "Tab_" + str(tab.id)
+		b.text = "%s\n%s\n%s" % [tab.glyph, tab.label, tab.key_label]
+		b.custom_minimum_size = Vector2(NAV_WIDTH, 64)
+		b.add_theme_font_size_override("font_size", 11)
+		b.toggle_mode = true
+		b.tooltip_text = "%s · touche %s" % [tab.label, tab.key_label]
+		b.pressed.connect(open_tab.bind(str(tab.id)))
+		nav.add_child(b)
+		tab_buttons[str(tab.id)] = b
+	var content := VBoxContainer.new()
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.add_theme_constant_override("separation", 8)
+	split.add_child(content)
+	var margin := MarginContainer.new()
+	margin.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	for side in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 10)
+	content.add_child(margin)
+	var inner := VBoxContainer.new()
+	inner.add_theme_constant_override("separation", 8)
+	margin.add_child(inner)
+	var header := HBoxContainer.new()
+	inner.add_child(header)
+	title_label = Label.new()
+	title_label.theme_type_variation = &"HelladeTitle"
+	title_label.add_theme_font_size_override("font_size", 17)
+	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_label.clip_text = true
+	header.add_child(title_label)
+	var fold := Label.new()
+	fold.text = "Tab : replier"
+	fold.add_theme_font_size_override("font_size", 11)
+	fold.add_theme_color_override("font_color", HelladeUI.LINEN_DIM)
+	header.add_child(fold)
+	var modes := HBoxContainer.new()
+	modes.name = "PurchaseModes"
+	modes.add_theme_constant_override("separation", 6)
+	inner.add_child(modes)
+	game.purchase_mode_buttons.clear()
+	for mode in PURCHASE_MODES:
+		var mb := Button.new()
+		mb.text = str(mode[1])
+		mb.toggle_mode = true
+		mb.custom_minimum_size = Vector2(0, 30)
+		mb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		mb.add_theme_font_size_override("font_size", 12)
+		mb.tooltip_text = "Quantité achetée à chaque clic"
+		mb.pressed.connect(game._set_upgrade_purchase_mode.bind(str(mode[0])))
+		modes.add_child(mb)
+		game.purchase_mode_buttons[str(mode[0])] = mb
+	var scroll := ScrollContainer.new()
+	scroll.name = "TabletScroll"
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	inner.add_child(scroll)
+	var stack := VBoxContainer.new()
+	stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(stack)
+	for tab in TABS:
+		var page := VBoxContainer.new()
+		page.name = "Page_" + str(tab.id)
+		page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		page.add_theme_constant_override("separation", 8)
+		stack.add_child(page)
+		pages[str(tab.id)] = page
+	_registre_text = Label.new()
+	_registre_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_registre_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_registre_text.add_theme_font_size_override("font_size", 13)
+	pages["registre"].add_child(_registre_text)
+
+# Déplace les contenus existants (colonne PROGRESSION, fenêtre de l'arbre, HUD de montée).
+func _move_existing(ui_root: Control) -> void:
+	# Colonne PROGRESSION : achats rapides et autel d'échange en tête de l'onglet Arbre.
+	var upgrade_panel = game.get("upgrade_panel")
+	if upgrade_panel is VBoxContainer:
+		var old_column: Node = upgrade_panel.get_parent().get_parent()
+		for i in range(mini(4, upgrade_panel.get_child_count())):
+			# Titre PROGRESSION, bouton « ouvrir l'arbre », rappel de la touche K, ancien choix x1/x5/MAX.
+			(upgrade_panel.get_child(i) as CanvasItem).visible = false
+			upgrade_panel.get_child(i).set_meta("tablet_hidden", true)
+		upgrade_panel.get_parent().remove_child(upgrade_panel)
+		pages["arbre"].add_child(upgrade_panel)
+		if old_column is CanvasItem:
+			(old_column as CanvasItem).visible = false
+	# Fenêtre plein écran de l'arbre : ses sections passent dans les onglets.
+	var tree_panel = game.get("skill_tree_panel")
+	if tree_panel is Control:
+		var root: Node = tree_panel.get_child(0).get_child(0)
+		var target := ""
+		for child in root.get_children():
+			if child.has_meta("tablet_page"):
+				target = str(child.get_meta("tablet_page"))
+			if target == "" or not pages.has(target):
+				continue
+			root.remove_child(child)
+			pages[target].add_child(_reflow(child, target))
+		tree_panel.visible = false
+	# HUD de montée en bas à gauche ; le but (objectif) devient sa dernière ligne.
+	var stats_label = game.get("ui_label")
+	if stats_label is Label:
+		var stats_panel = stats_label.get_parent().get_parent()
+		if stats_panel is Control:
+			stats_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+			stats_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+			stats_panel.offset_left = 18.0
+			stats_panel.offset_right = 18.0
+			stats_panel.offset_top = -56.0
+			stats_panel.offset_bottom = -56.0
+		var hud = game.get("hud_reveal")
+		if hud != null and hud._objective_label is Label:
+			var objective: Label = hud._objective_label
+			objective.get_parent().remove_child(objective)
+			objective.custom_minimum_size = Vector2(300, 0)
+			objective.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			objective.add_theme_font_size_override("font_size", 14)
+			stats_label.get_parent().add_child(objective)
+			stats_label.get_parent().move_child(objective, stats_label.get_index() + 1)
+	# Les éléments posés sous l'ancien coin haut ne doivent pas passer sous le bandeau.
+	var perf = game.get("performance_label")
+	if perf is Control:
+		perf.position.y = BAR_HEIGHT + 8.0
+	var pause_button = game.get("pause_button")
+	if pause_button is Control:
+		pause_button.get_parent().remove_child(pause_button)
+		pause_button.custom_minimum_size = Vector2(88, 32)
+		pause_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		bar.get_child(0).add_child(pause_button)
+	var tab = game.get("progression_tab")
+	if tab is Control:
+		tab.offset_top = BAR_HEIGHT + 8.0
+		tab.offset_bottom = BAR_HEIGHT + 40.0
+
+# Les rangées horizontales de l'ancienne fenêtre (1 120 px) se replient en grilles à la largeur
+# de la tablette ; les branches de l'arbre s'empilent.
+func _reflow(node: Node, page: String) -> Node:
+	if not (node is HBoxContainer):
+		if node is Label:
+			(node as Label).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			(node as Label).custom_minimum_size.x = 0.0
+		return node
+	var box := node as HBoxContainer
+	var replacement: Container
+	if page == "arbre" and box.get_child_count() > 2:
+		replacement = VBoxContainer.new()
+	else:
+		var grid := GridContainer.new()
+		grid.columns = 2
+		replacement = grid
+	replacement.name = box.name
+	replacement.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	replacement.add_theme_constant_override("separation", 8)
+	replacement.add_theme_constant_override("h_separation", 6)
+	replacement.add_theme_constant_override("v_separation", 6)
+	for child in box.get_children():
+		box.remove_child(child)
+		if child is Control:
+			(child as Control).custom_minimum_size.x = 0.0
+			(child as Control).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		replacement.add_child(child)
+	box.queue_free()
+	return replacement
+
+# Bandeaux et messages centrés : au centre de la scène visible (à gauche de la tablette ouverte).
+func _recenter(tablet_open: bool) -> void:
+	var center := (1.0 - TABLET_SHARE) * 0.5 if tablet_open else 0.5
+	var hud = game.get("hud_reveal")
+	var nodes: Array = [game.get("guardian_prompt_label"), game.get("cadence_gauge")]
+	if hud != null:
+		nodes.append(hud.get("_banner_label"))
+		nodes.append(hud.get("_chant_label"))
+	for node in nodes:
+		if node is Control and is_instance_valid(node) and absf(node.anchor_left - node.anchor_right) < 0.001:
+			node.anchor_left = center
+			node.anchor_right = center
+	# Bandeau des dieux (haut, large) : sa marge droite passe au bord de la tablette.
+	var banner = game.get("guardian_banner_label")
+	if banner is Control and is_instance_valid(banner):
+		if not banner.has_meta("tablet_offset_right"):
+			banner.set_meta("tablet_offset_right", banner.offset_right)
+			banner.set_meta("tablet_offset_left", banner.offset_left)
+		banner.anchor_right = 1.0 - TABLET_SHARE if tablet_open else 1.0
+		banner.offset_right = -24.0 if tablet_open else float(banner.get_meta("tablet_offset_right"))
+		banner.offset_left = minf(float(banner.get_meta("tablet_offset_left")), 360.0) if tablet_open else float(banner.get_meta("tablet_offset_left"))
+	# L'aide des touches (bas de l'écran) s'arrête au bord de la tablette.
+	var hint = game.get("controls_hint_panel")
+	if hint is Control and is_instance_valid(hint):
+		hint.anchor_right = 1.0 - TABLET_SHARE if tablet_open else 1.0
+
+# --- Onglets et touches -------------------------------------------------------
+
+func open_tab(id: String) -> void:
+	if not pages.has(id):
+		return
+	if not is_open():
+		game.progression_collapsed = false
+	_show_tab(id)
+	apply_reveal()
+
+func _show_tab(id: String) -> void:
+	current = id
+	for key in pages.keys():
+		(pages[key] as CanvasItem).visible = key == id
+	for key in tab_buttons.keys():
+		(tab_buttons[key] as Button).set_pressed_no_signal(key == id)
+	for tab in TABS:
+		if str(tab.id) == id:
+			title_label.text = str(tab.title)
+	var modes := panel.find_child("PurchaseModes", true, false)
+	if modes is CanvasItem:
+		(modes as CanvasItem).visible = id == "arbre"
+	if id == "registre":
+		_refresh_registre()
+	if game.has_method("_update_ui"):
+		game._update_ui()
+
+func toggle() -> void:
+	if game.has_method("_toggle_progression_panel"):
+		game._toggle_progression_panel()
+	else:
+		game.progression_collapsed = not game.progression_collapsed
+	apply_reveal()
+
+func is_open() -> bool:
+	return not bool(game.progression_collapsed)
+
+func _refresh_registre() -> void:
+	var hud = game.get("hud_reveal")
+	if hud != null and is_instance_valid(_registre_text):
+		_registre_text.text = hud.registre_text()
+
+func _input(event: InputEvent) -> void:
+	if game == null or not (event is InputEventKey) or not event.pressed or event.echo:
+		return
+	var tutorial = game.get("tutorial_panel")
+	if (is_instance_valid(tutorial) and tutorial.visible) or bool(game.game_paused):
+		return
+	var hud = game.get("hud_reveal")
+	if hud != null and not hud.is_revealed("progression"):
+		return
+	if event.keycode == KEY_TAB:
+		toggle()
+		get_viewport().set_input_as_handled()
+		return
+	for tab in TABS:
+		if event.keycode == int(tab.key):
+			if is_open() and current == str(tab.id):
+				toggle()
+			else:
+				open_tab(str(tab.id))
+			get_viewport().set_input_as_handled()
+			return
+
+# Appelé par hud_reveal._apply_reveal à la place de l'ancienne colonne.
+func apply_reveal() -> void:
+	var hud = game.get("hud_reveal")
+	var revealed: bool = hud == null or hud.is_revealed("progression")
+	panel.visible = revealed and is_open()
+	_recenter(panel.visible)
+	var tab = game.get("progression_tab")
+	if tab is CanvasItem:
+		(tab as CanvasItem).visible = revealed and not is_open()
+	var registre_button = tab_buttons.get("registre")
+	if registre_button is CanvasItem and hud != null:
+		(registre_button as CanvasItem).visible = hud.is_revealed("registre")
+	bar.visible = hud == null or hud.is_revealed("faith")
+	for key in _bar_labels.keys():
+		var label: Label = _bar_labels[key]
+		label.visible = _bar_visible(str(key))
+
+func _process(delta: float) -> void:
+	if game == null:
+		return
+	_refresh -= delta
+	if _refresh > 0.0:
+		return
+	_refresh = 0.25
+	for key in _bar_labels.keys():
+		var label: Label = _bar_labels[key]
+		if label.visible:
+			label.text = bar_text(str(key))
+	_registre_refresh -= 0.25
+	if is_open() and current == "registre" and _registre_refresh <= 0.0:
+		_registre_refresh = 1.0
+		_refresh_registre()

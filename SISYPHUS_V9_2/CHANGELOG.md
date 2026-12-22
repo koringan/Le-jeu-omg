@@ -1,3 +1,11 @@
+# V16.04 — Interface PC, étape 1 : bandeau des ressources et tablette à droite
+- Maquette validée par mARIUS (« c'est déjà mieux »). Nouveau `scripts/tablet.gd`, construit par ui_builder.gd.
+- En haut, un bandeau fin : Foi et Foi/s, éclats, Révolte, record, sommet, prochain gardien, PAUSE. Chaque chiffre apparaît quand le HUD le dévoile. Le panneau des gardiens en haut à droite et le bouton REGISTRE disparaissent.
+- À droite, une tablette fixe (26 % de la largeur, au bon ratio en 21:9) remplace la colonne PROGRESSION et la fenêtre plein écran de l'arbre. Onglets : Arbre (K), Forge (F), Fidèles et constructions (C), Fatalités (T), Registre (I). Tab la replie ; une touche d'onglet la rouvre ; la même touche, sur l'onglet ouvert, la replie. Elle est ouverte par défaut. Les boutons existants y sont déplacés tels quels, avec leurs infobulles ; les rangées trop larges passent en grilles.
+- Le HUD de montée passe en bas à gauche, avec le but en dernière ligne. Les bandeaux centrés se placent au centre de la scène visible.
+- C ne cale plus le rocher (S le fait depuis la V15.63) : C ouvre l'onglet Fidèles. Achats ×1, ×5 et Max pour l'instant ; ×10 et ×100 viendront avec la version suivante. Aucun texte de jeu ni aucune sauvegarde ne change.
+- hud_presence_test réécrit pour la tablette (ouverte au départ, touches, Tab, contenus déplacés, bandeau).
+
 # V16.03 — Les Jalons : du neuf jusqu'à la fin de la partie
 - Constat au joueur simulé « humain » : les quatre gardiens tombaient entre 10 et 19 % de la partie, les derniers nœuds scellés au 18e sommet (58 %). Les 13 sommets suivants (42 % de la partie) n'apportaient plus rien de neuf.
 - Les gardiens sont étalés sur toute la montagne : Atlas à 6 km (vers le 6e sommet), Cerbère à 25 km (10e), la Sentinelle d'Athéna à 56 km (14e), le Gardien du Tartare à 104 km (20e). Chacun rapporte la même Révolte qu'avant (celle de son ancienne porte, `revolt_height`) : aucune récompense nouvelle. Les statues suivent les portes.
