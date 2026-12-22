@@ -35,6 +35,7 @@ var faith_last := 0.0
 var bored_logged := false
 var own_fall_logged := false
 var bored_summits := 0
+var gestures_on := false
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.size() > 0: max_t = float(args[0])
@@ -48,6 +49,8 @@ func _initialize() -> void:
 	# Quatrième argument : profil « human » = tient Z jusqu'à l'épuisement, achète toutes les 20 s
 	# (2 achats au plus), ne pose pas de cales, ne lâche l'héroïque que face aux gardiens.
 	if args.size() > 3: human = args[3] == "human"
+	# Cinquième argument : « gestes » = se sert des outils actifs 1-4 sur leur terrain.
+	if args.size() > 4: gestures_on = args[4] == "gestes"
 func _process(delta: float) -> bool:
 	if game == null:
 		for p in SAVE_FILES:
@@ -58,6 +61,7 @@ func _process(delta: float) -> bool:
 		root.add_child(game)
 		game.tutorial_panel.visible = false
 		game.cadence_autoplay = true
+		game.gestures.autopilot = gestures_on
 		if game.cry != null:
 			game.cry.autoplay_rate = cry_rate
 		if game.hazards != null:
@@ -152,7 +156,7 @@ func _process(delta: float) -> bool:
 		var off_climb: float = float(cycle_phase_time.get("fall", 0.0)) + float(cycle_phase_time.get("descent", 0.0))
 		print("CYCLE %d climb=%.0f fall=%.0f descent=%.0f other=%.0f share_fall_descent=%.0f%%" % [last_summits, float(cycle_phase_time.get("climb", 0.0)), float(cycle_phase_time.get("fall", 0.0)), float(cycle_phase_time.get("descent", 0.0)), total_cycle - off_climb - float(cycle_phase_time.get("climb", 0.0)), 100.0 * off_climb / maxf(0.001, total_cycle)])
 		cycle_phase_time = {}
-		print("SUMMIT %d at t=%d (record %.0f, revolt %d/%d, fates %s, tools %s, cales %d, slips %d, foi %.0f, gagnee %.0f, eclats %d)" % [last_summits, t, game.distance_m, game.revolt - game.revolt_spent, game.revolt, str(game.fate_ranks), str(game.tools), game.construction_state.cales.size(), game.hazards.slips_total, game.effort, faith_earned, game.stone_fragments])
+		print("SUMMIT %d at t=%d (record %.0f, revolt %d/%d, fates %s, tools %s, cales %d, slips %d, foi %.0f, gagnee %.0f, eclats %d, gestes %s)" % [last_summits, t, game.distance_m, game.revolt - game.revolt_spent, game.revolt, str(game.fate_ranks), str(game.tools), game.construction_state.cales.size(), game.hazards.slips_total, game.effort, faith_earned, game.stone_fragments, str(game.gestures.used)])
 	# Économie : revenu de Foi (brut) et prix du nœud de Foi le moins cher encore achetable plus tard.
 	econ_t += delta
 	if econ_t >= 60.0:

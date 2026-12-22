@@ -185,6 +185,10 @@ func _slide_back(delta: float) -> void:
 	boulder.linear_velocity = -uphill * slip_slide_speed
 
 func heroic_holds_line() -> bool:
+	# Outils actifs : « Prendre appui » (Pieds) tient aussi la ligne.
+	var gestures = game.get("gestures")
+	if gestures != null and is_instance_valid(gestures) and gestures.anchored():
+		return true
 	return float(game.get("heroic_burst_timer")) > 0.0
 
 # Pour l'affichage (fil graphismes) : dérive signée du moment, en m/s.

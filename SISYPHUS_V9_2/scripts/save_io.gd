@@ -72,6 +72,9 @@ func _save_game() -> void:
 	data["furrow"] = game.furrow.to_save(game.distance_m)
 	if is_instance_valid(game.cry):
 		data["cry"] = game.cry.to_save()
+	# Outils actifs (tool_gestures.gd) : clés optionnelles tool_cooldowns et tool_auto.
+	if game.gestures != null and is_instance_valid(game.gestures):
+		data.merge(game.gestures.to_save(), true)
 	var temp_path = game.SAVE_PATH + ".tmp"
 	var temp_file = FileAccess.open(temp_path, FileAccess.WRITE)
 	if temp_file == null:
@@ -251,6 +254,8 @@ func _load_game() -> void:
 		game.tools[slot] = clampi(int(saved_tools.get(slot, 0)), 0, Forge.MAX_TIER)
 	var saved_variants = parsed.get("tool_variants", null)
 	game.tool_variants = Forge.empty_variants()
+	if game.gestures != null and is_instance_valid(game.gestures):
+		game.gestures.load_from(parsed)
 	if typeof(saved_variants) == TYPE_DICTIONARY:
 		for slot in game.tool_variants.keys():
 			game.tool_variants[slot] = Forge.variant_of(saved_variants, slot)

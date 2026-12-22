@@ -348,6 +348,8 @@ var chronicle_entries: Array[String] = []
 var hud_reveal: Node
 var rites: Node
 var hazards: Node
+# Outils actifs, touches 1 à 4 (tool_gestures.gd, créé par ui_builder.gd).
+var gestures: Node
 var cry: Node
 var steles: Node
 var absence: Node
@@ -2170,6 +2172,9 @@ func _active_force_multiplier() -> float:
 func _passive_force_multiplier() -> float:
 	var result := _biome_passive_multiplier()
 	result *= Progression.passive_force_multiplier(upgrade_levels)
+	# Atteler les Fidèles (outil actif du Harnais).
+	if gestures != null:
+		result *= gestures.passive_multiplier()
 	result *= Fates.weight_multiplier(fate_ranks, int(distance_m / 500.0))
 	result *= 1.0 + float(ascension_legacy["engineer"]) * 0.025 + float(ascension_legacy["oracle"]) * 0.01
 	if specialization == "engineer":
@@ -2801,6 +2806,9 @@ func _passive_faith() -> float:
 	return (Progression.passive_faith_per_second(upgrade_levels, distance_m) + _knowledge_faith_per_second()) * Forge.faith_multiplier(amulet) * (rites.passive_faith_multiplier() if is_instance_valid(rites) else 1.0)
 
 func _rollback_multiplier() -> float:
+	# Prendre appui (outil actif des Pieds) : le rocher ne recule plus.
+	if gestures != null and gestures.anchored():
+		return 0.0
 	# Grèves d'appui (Forge, V15.43) : pas de recul juste après un coup.
 	if cadence.since < Forge.no_rollback_seconds(tools, tool_variants):
 		return 0.0

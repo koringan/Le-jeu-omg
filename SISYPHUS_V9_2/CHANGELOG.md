@@ -1,3 +1,15 @@
+# V16.12 — Les outils actifs : un geste par outil, sur les touches 1 à 4
+- Demande de mARIUS (« ça fait plus jeu mobile que vrai incrémental PC, on n'utilise pas différents outils ») : chaque outil de la Forge gagne un geste à lancer quand on veut, avec une longue recharge. Pas de fenêtre de timing ni de pénalité : un geste prêt attend. Les passifs et variantes de la Forge ne changent pas, et un outil au palier 0 n'a pas de geste.
+- 1 MAINS « Briser » : les éboulis des 50 à 80 m devant volent en éclats et rapportent des éclats de pierre (recharge 90 s).
+- 2 PIEDS « Prendre appui » : de 8 à 14 s sans recul du rocher ni prise du Dévers (recharge 2 min).
+- 3 LEVIER « Pesée » : le rocher bondit, l'élan est au maximum, et face à un gardien son épreuve avance d'un coup, sans victoire offerte (recharge 3 min).
+- 4 HARNAIS « Atteler les Fidèles » : de 20 à 35 s de force automatique ×1,5 à ×3, et Sisyphe reprend son souffle en poussant (recharge 4 min).
+- Au palier 4, une case « Confier aux Fidèles » apparaît sous l'outil, dans l'onglet Forge : le geste part alors seul dès qu'il est prêt, sur son terrain (éboulis devant, raidillon ou Athéna, gardien, pente).
+- Barre d'outils en bas, au centre : cinq cases (1 à 4 et E pour la poussée héroïque). Le voile de recharge descend et la case s'éclaire quand le geste est prêt ; un clic vaut la touche. Elle n'apparaît qu'en montée, une fois un outil forgé ou une charge héroïque gagnée.
+- Logique dans `scripts/tool_gestures.gd`, barre dans `scripts/tool_bar.gd`. Sauvegarde : clés optionnelles `tool_cooldowns` et `tool_auto` ; une ancienne partie a ses gestes prêts et manuels.
+- Joueur simulé « humain » qui se sert des gestes (5e argument `gestes`) : Ennui des dieux à 7 499 s contre 7 819 s sans gestes (−4 %).
+- Tests : `tests/tool_gestures_test.gd` (en CI : effets, recharge, automate au palier 4, barre, cases, rechargement), cas ajouté à `legacy_saves_test`.
+
 # V16.14 — Le Registre (I) devient une vraie page de statistiques
 - Nouveau `scripts/stats_book.gd`, porté par la tablette. En tête du Registre :
   - la Foi par seconde détaillée par source, sur les 10 dernières secondes (estimation) : poussée et ascension, reprise du chemin sous le record (sillon), bonus du bord du ravin, Fidèles, Prière muette, autres revenus passifs, et sommets, chutes et dons ; puis les multiplicateurs (Obstination, paliers de rang, Forge, Ferveur) ;

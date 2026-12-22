@@ -112,6 +112,9 @@ func _check(name: String) -> void:
 	else:
 		_expect(int(game.upgrade_levels.frappe) == 2 * int(old.tools.get("mains", 0)), tag + "mains anciennes → Coup juste gratuit")
 	_expect(game.passive_power >= 0.18, tag + "force automatique invalide")
+	# Outils actifs : une sauvegarde sans tool_cooldowns ni tool_auto donne des gestes prêts et manuels.
+	for slot in ["mains", "pieds", "levier", "harnais"]:
+		_expect(is_zero_approx(float(game.gestures.cooldowns[slot])) and not bool(game.gestures.auto[slot]), tag + "geste %s : prêt et manuel" % slot)
 	# Les Jalons : la victoire est gardée par gardien, jamais recalculée par hauteur.
 	for key in old.get("guardian_trials_claimed", []):
 		_expect(game.guardian_trials_claimed.has(str(key)), tag + "gardien vaincu %s oublié" % str(key))

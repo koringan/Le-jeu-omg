@@ -151,6 +151,16 @@ jobs:
             exit 1
           fi
           grep -q "GUARDIANS_TEST_OK" /tmp/sisyphus-guardians.log
+      - name: Tool gestures
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/tool_gestures_test.gd 2>&1 | tee /tmp/sisyphus-gestures.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-gestures.log; then
+            echo "::error::Le test des outils actifs contient des erreurs."
+            exit 1
+          fi
+          grep -q "TOOL_GESTURES_TEST_OK" /tmp/sisyphus-gestures.log
       - name: Push cadence
         shell: bash
         run: |

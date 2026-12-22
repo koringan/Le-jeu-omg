@@ -15,6 +15,8 @@ const PathHazards = preload("res://scripts/path_hazards.gd")
 const RevoltCry = preload("res://scripts/revolt_cry.gd")
 const VowSteles = preload("res://scripts/vow_steles.gd")
 const Tablet = preload("res://scripts/tablet.gd")
+const ToolGestures = preload("res://scripts/tool_gestures.gd")
+const ToolBar = preload("res://scripts/tool_bar.gd")
 
 var game
 
@@ -833,6 +835,13 @@ func _build_ui() -> void:
 	game.hazards.name = "PathHazards"
 	game.add_child(game.hazards)
 	game.hazards.setup(game)
+	# Outils actifs, touches 1 à 4 (tool_gestures.gd).
+	game.gestures = ToolGestures.new()
+	game.add_child(game.gestures)
+	game.gestures.setup(game)
+	# Barre d'outils 1-4 + E, en bas au centre (tool_bar.gd), et cases « confier aux Fidèles » de la Forge.
+	var tool_bar = ToolBar.new()
+	tool_bar.setup(game, ui_root)
 	# Cri de Révolte pendant la chute (revolt_cry.gd, V15.40).
 	game.cry = RevoltCry.new()
 	game.cry.name = "RevoltCry"
