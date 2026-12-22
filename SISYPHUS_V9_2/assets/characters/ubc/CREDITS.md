@@ -11,3 +11,7 @@ Sisyphe (scripts/sisyphus_rig.gd) habille ce corps à l'exécution : exomis, jup
 V15.94 (Fidèles) : corps « Superhero_Female_FullBody », coiffures « Hair_Long », « Hair_Buns » et
 « Hair_Buzzed » du même kit (CC0). Peau des Fidèles (T_Fidele_Skin.png) tirée de la teinte claire du kit,
 réduite en 1024 px et désaturée. scripts/follower_figure.gd les habille d'un chiton à l'exécution.
+
+V16.04 : vêtements de ../vetements (tuniques, ceintures, sandales, brassards, pièces de la Forge) taillés sur ces
+corps par tools/couture (simulation de tissu dans Blender) ; créations du projet. T_Sisyphus_Skin.png : short noir
+du kit remplacé par un pagne de lin, hâle, grain et taches de soleil (tools/couture/peau.py).

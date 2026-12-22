@@ -140,6 +140,9 @@ static func _figure(holder: Node3D, index: int, pose: Callable) -> Array:
 	skeleton.reset_bone_poses()
 	var extras: Array = pose.call(skeleton)
 	skeleton.force_update_all_bone_transforms()
+	# V16.04 : la jupe des chitons retombe sur la pose (genou plié, jambe avancée).
+	fig.skirt.settle()
+	skeleton.force_update_all_bone_transforms()
 	var to_fig := fig.global_transform.affine_inverse()
 	var parts := []
 	var lowest := INF
@@ -154,6 +157,8 @@ static func _figure(holder: Node3D, index: int, pose: Callable) -> Array:
 			continue
 		var xf := to_fig * skeleton.global_transform
 		var role := "cloth" if String(mesh_node.name).begins_with("Chiton") else "stone"
+		if role == "cloth":
+			baked = _folds_to_grey(baked)
 		parts.append([baked, xf, role])
 		var box := xf * baked.get_aabb()
 		lowest = minf(lowest, box.position.y)
@@ -171,6 +176,21 @@ static func _figure(holder: Node3D, index: int, pose: Callable) -> Array:
 	for part in parts:
 		part[1] = settle * (part[1] as Transform3D)
 	return parts
+
+
+## Étoffe des Fidèles : le rouge de la couleur de sommet est le creux des plis ; la
+## statue le lit en gris (ombre au fond du pli), sans tissage ni galon.
+static func _folds_to_grey(mesh: ArrayMesh) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	for surface in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(surface)
+		var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+		for i in colors.size():
+			var grey := lerpf(0.5, 1.0, smoothstep(0.02, 0.85, colors[i].r))
+			colors[i] = Color(grey, grey, grey)
+		arrays[Mesh.ARRAY_COLOR] = colors
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return out
 
 
 ## Fige un maillage skinné dans la pose courante du squelette (espace du squelette).

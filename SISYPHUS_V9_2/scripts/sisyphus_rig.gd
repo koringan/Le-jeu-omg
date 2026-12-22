@@ -7,8 +7,9 @@ extends Node3D
 ## cheveux et barbe du kit. Les animations de l'Universal Animation Library
 ## (assets/characters/ual, même squelette) sont recalées une fois sur ses os au
 ## repos (rotations ramenées au repos du corps, seul le bassin garde ses
-## translations). Ce script l'habille à l'exécution (exomis taillée sur le corps,
-## jupe plissée, ceinture, sandales, brassards) et choisit l'animation selon la
+## translations). V16.04 : ce script l'habille des vêtements de tools/couture (étoffe
+## simulée, ceinture nouée, sandales, brassards), pose les pieds sur la pente et les
+## paumes sur le rocher (cinématique inverse), et choisit l'animation selon la
 ## phase lue sur main.gd, sans rien y changer : poussée, marche de la redescente,
 ## attente.
 ##
@@ -25,20 +26,32 @@ const HAIR_SCENES := {
 	"Hair": preload("res://assets/characters/ubc/Hair_SimpleParted.gltf"),
 	"Beard": preload("res://assets/characters/ubc/Hair_Beard.gltf"),
 }
+## V16.04 : vêtements taillés sur ce corps par tools/couture (voir son README).
+const GARMENT_SKIN := preload("res://assets/characters/vetements/sisyphe_skin.res")
+const GARMENTS := {
+	"Exomis": preload("res://assets/characters/vetements/sisyphe_exomis.res"),
+	"Sash": preload("res://assets/characters/vetements/sisyphe_sash.res"),
+	"Leather": preload("res://assets/characters/vetements/sisyphe_leather.res"),
+}
+const CLOTH_SHADER := preload("res://shaders/greek_cloth.gdshader")
+const LEATHER_SHADER := preload("res://shaders/leather.gdshader")
+const DrapeSkirt = preload("res://scripts/drape_skirt.gd")
 ## Animations recalées sur le corps (les autres restent dans le .glb).
 const USED_ANIMATIONS := ["Push", "Walk", "Jog_Fwd", "Sprint", "Idle", "Death01", "Hit_Chest"]
 ## Os du kit (noms Unreal) lus par ce script.
 const BONE_NAMES := ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "Head", "upperarm_l", "lowerarm_l",
-		"upperarm_r", "lowerarm_r", "thigh_l", "calf_l", "thigh_r", "calf_r"]
+		"upperarm_r", "lowerarm_r", "hand_l", "hand_r", "thigh_l", "calf_l", "foot_l", "thigh_r", "calf_r", "foot_r"]
 
 ## Teintes multipliées par la texture de peau (blanc = peau telle quelle).
 const SKIN_DUST := Color("e6d2bc")
-const STRAP := Color("8a6a52")
-const LINEN := Color("a38c68")
-const LINEN_SHADE := Color("7a6548")
-const LEATHER := Color("5b3d27")
-const SOLE := Color("4a3a2e")
-const HAIR := Color("4f3a29")
+const SKIN_ROUGHNESS := 0.88
+const LINEN := Color("c4ad84")
+const LINEN_SHADE := Color("5d4a33")
+const SASH := Color("8a4434")
+const LEATHER := Color("7a5236")
+const HAIR := Color("6a5242")
+## Barbe grisonnante : il pousse depuis longtemps.
+const BEARD := Color("8b7a6c")
 
 ## Taille du corps (le corps du kit mesure 1,82 m ; Sisyphe ~1,9 m).
 const BODY_SCALE := 1.04
@@ -50,10 +63,12 @@ const DEVERS_LEAN := 0.14
 const DEVERS_SHIFT := 0.07
 const DEVERS_FULL_DRIFT := 0.5
 const SLIP_LEAN := 0.12
-## Pose de poussée renforcée (radians, à plein effort) : bras abaissés vers la
-## poitrine, dos plus courbé, épaule dans le rocher.
-const PUSH_ARMS_DOWN := 0.24
-const PUSH_BACK_BEND := 0.1
+## V16.04 : les pieds au sol, le rocher (2,6 m) le domine : dos moins couché que dans
+## l'animation, paumes à hauteur d'épaule sur le ventre de la pierre.
+const PUSH_BACK_BEND := -0.16
+const PALM_HEIGHT := 1.4
+## Distance gardée entre la tête et la roche (mètres).
+const HEAD_ROOM := 0.2
 ## Vitesses de référence des cycles (m/s à vitesse d'animation 1).
 const WALK_REF := 1.35
 const JOG_REF := 3.1
@@ -63,6 +78,7 @@ var host: Node
 var body: Node3D
 var skeleton: Skeleton3D
 var player: AnimationPlayer
+var skirt: DrapeSkirt
 var current := ""
 var _bones := {}
 var _offsets := {}
@@ -76,6 +92,18 @@ var _side_lean := 0.0
 ## « Le corps parle » (V15.73, stamina_pose.gd) : pose de fatigue lissée.
 var _fatigue := {"lean": 0.0, "knee": 0.0, "breath_rate": 0.25, "breath_volume": 0.0}
 var _breath_phase := 0.0
+var _ground_y := 0.0
+## Avancée du corps vers le rocher réglée sur la longueur des bras (mètres).
+var _close_in := 0.0
+var _hold_back := 0.0
+var _sweat := 0.0
+var _shown_sweat := 0.0
+var _palms := {
+	"l": {"point": Vector3.ZERO, "normal": Vector3.BACK, "weight": 0.0},
+	"r": {"point": Vector3.ZERO, "normal": Vector3.BACK, "weight": 0.0},
+}
+var _rock_node: MeshInstance3D
+var _rock_faces: TriangleMesh
 var _base_pose := {}
 var _written := {}
 
@@ -105,6 +133,8 @@ func setup(main_node: Node) -> void:
 	for bone in BONE_NAMES:
 		_bones[bone] = skeleton.find_bone(bone)
 	SisyphusDress.dress(skeleton)
+	skirt = DrapeSkirt.new()
+	skirt.setup(skeleton, GARMENT_SKIN)
 	# Pivot du buste : au repos, il garde l'orientation du personnage (axes du nœud racine).
 	var hips_rest := skeleton.get_bone_global_rest(_bones["pelvis"]).basis.orthonormalized()
 	_offsets["torso"] = hips_rest.inverse() * Basis(Vector3.UP, PI)
@@ -223,25 +253,80 @@ func _process(delta: float) -> void:
 		_play("Idle", 0.4, 1.0)
 	_reach = lerpf(_reach, reach_target, clampf(delta * 4.0, 0.0, 1.0))
 
+	_update_side_lean(delta)
+	_update_fatigue(delta)
+	_push_weight = lerpf(_push_weight, 1.0 if current == "Push" else 0.0, 0.2)
 	# main.gd penche le pivot (jusqu'à -16°) et le fait rebondir pour l'ancien
 	# modèle ; la poussée animée se penche déjà : on en annule l'essentiel.
 	var lean := Basis(Vector3.RIGHT, -rotation.x * 0.75)
-	var bob := sin(cycle * 2.0) * 0.055 * effort
-	# Genoux pliés par la fatigue : le bassin descend d'autant, les pieds restent au sol.
-	var crouch := 0.9 * BODY_SCALE * (1.0 - cos(float(_fatigue["knee"]) * _push_weight * 0.5))
-	_update_side_lean(delta)
+	# V16.04 : le corps est posé sur le chemin (avant, il flottait à 40 cm du sol en
+	# poussée). Les genoux pliés par la fatigue abaissent le bassin.
+	_ground_y = _ground_at(global_position.z)
+	var crouch := 0.9 * BODY_SCALE * (1.0 - cos(float(_fatigue["knee"]) * _push_weight * 0.5)) + 0.035 * _push_weight
+	var drop := clampf(_ground_y - global_position.y, -1.5, 1.5)
 	var shift := DEVERS_SHIFT * clampf(_side_lean / DEVERS_LEAN, -2.0, 2.0) * _push_weight
-	body.transform = Transform3D(lean * Basis(Vector3.UP, PI).scaled(Vector3.ONE * BODY_SCALE), Vector3(shift, -bob - crouch, -_reach))
-	_update_fatigue(delta)
-	_apply_push_pose(1.0 if current == "Push" else 0.0)
+	var surge := sin(cycle * 2.0) * 0.025 * effort
+# Avancée à l'horizontale : le pivot est penché, son axe -Z plonge vers le sol.
+	var heading := Basis(Vector3.UP, global_rotation.y)
+	var offset := global_basis.inverse() * (heading * Vector3(shift, 0.0, -_reach - _close_in * _push_weight - surge) + Vector3(0.0, drop - crouch, 0.0))
+	body.transform = Transform3D(lean * Basis(Vector3.UP, PI).scaled(Vector3.ONE * BODY_SCALE), offset)
+	_begin_pose()
+	_apply_push_pose()
+	_apply_run_pose(phase == "descent", delta)
 	_apply_head()
+	_plant_feet(crouch)
+	_plant_hands(delta, cycle, effort)
+	_end_pose()
+	skirt.step(delta)
+	_update_sweat(delta)
 	_follow_pivots()
 
 
-## Rotation ajoutée à un os après l'animation, autour d'un axe de l'espace du
-## squelette (face +Z, X = gauche du personnage). Une piste constante n'est pas
-## réécrite par l'AnimationPlayer à chaque image : on repart alors de la pose
-## d'avant notre retouche, sinon la rotation s'accumulerait.
+## La sueur monte avec la fatigue et sèche lentement : peau luisante, étoffe foncée.
+func _update_sweat(delta: float) -> void:
+	var target := clampf(float(_fatigue["breath_volume"]) * 1.2, 0.0, 1.0)
+	_sweat = move_toward(_sweat, target, delta * (0.25 if target > _sweat else 0.05))
+	if absf(_sweat - _shown_sweat) < 0.02:
+		return
+	_shown_sweat = _sweat
+	var skin_node := skeleton.get_node_or_null("BodyMesh") as MeshInstance3D
+	var skin_material := skin_node.mesh.surface_get_material(0) as StandardMaterial3D if skin_node != null else null
+	if skin_material != null:
+		skin_material.roughness = lerpf(SKIN_ROUGHNESS, 0.5, _sweat)
+		skin_material.metallic_specular = lerpf(0.42, 0.62, _sweat)
+	var cloth := skeleton.get_node_or_null("Exomis") as MeshInstance3D
+	if cloth != null:
+		(cloth.material_override as ShaderMaterial).set_shader_parameter("wet", _sweat * 0.7)
+
+
+## Hauteur du chemin visible sous le personnage.
+func _ground_at(world_z: float) -> float:
+	if is_instance_valid(host) and host.has_method("_surface_y"):
+		return float(host.call("_surface_y", world_z))
+	return global_position.y
+
+
+## Une piste d'animation constante n'est pas réécrite par l'AnimationPlayer à chaque
+## image : on repart alors de la pose d'avant nos retouches, sinon elles s'accumuleraient.
+func _begin_pose() -> void:
+	for key in _bones:
+		var bone: int = _bones[key]
+		if bone < 0:
+			continue
+		var pose := skeleton.get_bone_pose_rotation(bone)
+		if _written.has(bone) and pose.is_equal_approx(_written[bone]):
+			skeleton.set_bone_pose_rotation(bone, _base_pose[bone])
+		else:
+			_base_pose[bone] = pose
+
+
+func _end_pose() -> void:
+	for key in _bones:
+		var bone: int = _bones[key]
+		if bone >= 0:
+			_written[bone] = skeleton.get_bone_pose_rotation(bone)
+
+
 ## Dévers lu sur path_hazards.gd (dérive du rocher, dérapage en cours), lissé.
 func _update_side_lean(delta: float) -> void:
 	var target := 0.0
@@ -259,22 +344,177 @@ func side_lean() -> float:
 	return _side_lean
 
 
+## Rotation ajoutée à un os après l'animation, autour d'un axe de l'espace du
+## squelette (face +Z, X = gauche du personnage).
 func _rotate_bone(bone: int, axis: Vector3, angle: float, roll := 0.0) -> void:
-	if bone < 0:
+	if bone < 0 or (absf(angle) < 0.0001 and absf(roll) < 0.0001):
 		return
-	var current_rot := skeleton.get_bone_pose_rotation(bone)
-	var base := current_rot
-	if _written.has(bone) and current_rot.is_equal_approx(_written[bone]):
-		base = _base_pose[bone]
-	var result := base
-	if absf(angle) > 0.0001 or absf(roll) > 0.0001:
-		var parent := skeleton.get_bone_parent(bone)
-		var parent_basis := skeleton.get_bone_global_pose(parent).basis.orthonormalized() if parent >= 0 else Basis()
-		var local := parent_basis.inverse() * Basis(Vector3.BACK, roll) * Basis(axis, angle) * parent_basis
-		result = (local * Basis(base)).get_rotation_quaternion()
-	skeleton.set_bone_pose_rotation(bone, result)
-	_base_pose[bone] = base
-	_written[bone] = result
+	_turn_bone(bone, Basis(Vector3.BACK, roll) * Basis(axis, angle))
+
+
+## Tourne un os (et ce qu'il porte) d'une rotation donnée dans l'espace du squelette.
+func _turn_bone(bone: int, turn: Basis) -> void:
+	var parent := skeleton.get_bone_parent(bone)
+	var parent_basis := skeleton.get_bone_global_pose(parent).basis.orthonormalized() if parent >= 0 else Basis()
+	var local := parent_basis.inverse() * turn * parent_basis
+	skeleton.set_bone_pose_rotation(bone, (local * Basis(skeleton.get_bone_pose_rotation(bone))).get_rotation_quaternion())
+
+
+## Cinématique inverse à deux os : amène le bout du membre sur target (espace du
+## squelette) en gardant le plan du coude ou du genou donné par l'animation.
+func _reach_for(upper: int, lower: int, tip: int, target: Vector3) -> void:
+	var a := skeleton.get_bone_global_pose(upper).origin
+	var b := skeleton.get_bone_global_pose(lower).origin
+	var c := skeleton.get_bone_global_pose(tip).origin
+	var la := a.distance_to(b)
+	var lb := b.distance_to(c)
+	var span := clampf(a.distance_to(target), absf(la - lb) + 0.02, (la + lb) * 0.998)
+	var dir := (target - a).normalized()
+	var pole := (b - a) - dir * (b - a).dot(dir)
+	if pole.length_squared() < 0.000001 or la < 0.001:
+		return
+	var cosine := clampf((la * la + span * span - lb * lb) / (2.0 * la * span), -1.0, 1.0)
+	var joint := a + dir * la * cosine + pole.normalized() * la * sqrt(1.0 - cosine * cosine)
+	_turn_bone(upper, Basis(Quaternion((b - a).normalized(), (joint - a).normalized())))
+	b = skeleton.get_bone_global_pose(lower).origin
+	c = skeleton.get_bone_global_pose(tip).origin
+	_turn_bone(lower, Basis(Quaternion((c - b).normalized(), (a + dir * span - b).normalized())))
+
+
+## Pieds sur la pente : l'animation marche à plat, chaque cheville suit le chemin et
+## la semelle en prend l'inclinaison.
+func _plant_feet(crouch: float) -> void:
+	var xf := skeleton.global_transform
+	var inverse := xf.affine_inverse()
+	# Dans l'animation de poussée, les semelles restent 5,5 cm au-dessus du sol.
+	var flat := _ground_y - crouch + 0.055 * _push_weight
+	for side in ["l", "r"]:
+		var foot: int = _bones["foot_" + side]
+		if foot < 0:
+			continue
+		var pose := skeleton.get_bone_global_pose(foot)
+		var ankle := xf * pose.origin
+		var ground := _ground_at(ankle.z)
+		var tilt := atan((_ground_at(ankle.z - 0.5) - ground) / 0.5)
+		var lift := maxf(ankle.y - flat, 0.07)
+		_reach_for(_bones["thigh_" + side], _bones["calf_" + side], foot, inverse * Vector3(ankle.x, ground + lift, ankle.z))
+		# Le pied garde l'orientation de l'animation, plus la pente.
+		var now := skeleton.get_bone_global_pose(foot).basis.orthonormalized()
+		var slope := inverse.basis.orthonormalized() * Basis(Vector3.RIGHT, tilt) * inverse.basis.orthonormalized().inverse()
+		_turn_bone(foot, slope * pose.basis.orthonormalized() * now.inverse())
+
+
+## Paumes sur le rocher : un rayon part de chaque épaule vers la pierre, la main se
+## pose sur le point touché, à plat sur la roche, et glisse un peu à chaque foulée.
+func _plant_hands(delta: float, cycle: float, effort: float) -> void:
+	var rock := _rock()
+	var found := 0
+	var gap := 0.0
+	var xf := skeleton.global_transform
+	var inverse := xf.affine_inverse()
+	var arm_ratio := lerpf(0.9, 0.7, clampf(float(_fatigue["knee"]) / 0.5, 0.0, 1.0))
+	for side in ["l", "r"]:
+		var sign_x := -1.0 if side == "l" else 1.0
+		var upper: int = _bones["upperarm_" + side]
+		var lower: int = _bones["lowerarm_" + side]
+		var hand: int = _bones["hand_" + side]
+		var hit := {}
+		if rock != null and _push_weight > 0.05 and upper >= 0 and hand >= 0:
+			var shoulder := xf * skeleton.get_bone_global_pose(upper).origin
+			var toward := rock.global_transform * rock.get_aabb().get_center() - shoulder
+			toward.y = 0.0
+			toward = (toward.normalized() - global_basis.z.normalized() * 1.6).normalized()
+			var across := toward.cross(Vector3.UP).normalized()
+			var slide := sin(cycle + (0.0 if side == "l" else PI)) * 0.045 * effort
+			var from_point := shoulder + across * sign_x * 0.04 - toward * 0.25
+			from_point.y = _ground_y + PALM_HEIGHT - 0.35 * float(_fatigue["lean"]) + slide
+			hit = _touch(rock, from_point, toward)
+		var state: Dictionary = _palms[side]
+		if hit.is_empty() or (hit.position as Vector3).distance_to(global_position) > 3.0:
+			state.weight = move_toward(float(state.weight), 0.0, delta * 4.0)
+		else:
+			var local_p := to_local(hit.position)
+			var local_n: Vector3 = global_basis.inverse() * (hit.normal as Vector3)
+			var k := 1.0 if float(state.weight) <= 0.0 else clampf(delta * 9.0, 0.0, 1.0)
+			state.point = (state.point as Vector3).lerp(local_p, k)
+			state.normal = (state.normal as Vector3).lerp(local_n, k).normalized()
+			state.weight = move_toward(float(state.weight), 1.0, delta * 3.0)
+		var weight := float(state.weight) * _push_weight
+		if weight < 0.01 or upper < 0 or hand < 0:
+			continue
+		var point := inverse * to_global(state.point)
+		var normal: Vector3 = (inverse.basis * (global_basis * (state.normal as Vector3))).normalized()
+		# Doigts vers le haut, un peu vers l'extérieur, couchés sur la roche.
+		var up := (inverse.basis * Vector3.UP).normalized() + Vector3(-sign_x * 0.35, 0.0, 0.0)
+		var fingers := (up - normal * up.dot(normal)).normalized()
+		var wrist := point + normal * 0.045 - fingers * 0.085
+		var from := skeleton.get_bone_global_pose(hand)
+		_reach_for(upper, lower, hand, from.origin.lerp(wrist, weight))
+		# Main au repos (pose en T) : doigts le long de X, paume vers le bas.
+		var rest := skeleton.get_bone_global_rest(hand).basis.orthonormalized()
+		var rest_fingers := Vector3(-sign_x, 0.0, 0.0)
+		var rest_frame := Basis(rest_fingers, Vector3.UP, rest_fingers.cross(Vector3.UP))
+		var wanted_frame := Basis(fingers, normal, fingers.cross(normal))
+		var wanted := (wanted_frame * rest_frame.inverse() * rest).orthonormalized()
+		var now := skeleton.get_bone_global_pose(hand).basis.orthonormalized()
+		var turned := Basis(from.basis.orthonormalized().get_rotation_quaternion().slerp(wanted.get_rotation_quaternion(), weight))
+		_turn_bone(hand, turned * now.inverse())
+		var shoulder_now := skeleton.get_bone_global_pose(upper).origin
+		var reach := skeleton.get_bone_global_pose(lower).origin
+		var arm := shoulder_now.distance_to(reach) + reach.distance_to(skeleton.get_bone_global_pose(hand).origin)
+		gap += shoulder_now.distance_to(wrist) - arm * arm_ratio
+		found += 1
+	# Bras trop tendus ou trop pliés : tout le corps se rapproche ou recule.
+	if found > 0:
+		gap /= float(found)
+		var ahead := -global_basis.z.normalized()
+		var head := xf * (skeleton.get_bone_global_pose(_bones["Head"]) * Vector3(0.0, 0.1, 0.0))
+		var face := _touch(rock, head - ahead * 0.6, ahead)
+		if not face.is_empty():
+			gap = minf(gap, (face.position as Vector3).distance_to(head - ahead * 0.6) - 0.6 - HEAD_ROOM)
+		_close_in = clampf(_close_in + gap * clampf(delta * 4.0, 0.0, 1.0), -0.5, 0.6)
+	else:
+		_close_in = lerpf(_close_in, 0.0, clampf(delta * 2.0, 0.0, 1.0))
+
+
+## Maillage visible du rocher (sous le pivot de push_feedback.gd).
+func _rock() -> MeshInstance3D:
+	if is_instance_valid(_rock_node):
+		return _rock_node
+	var boulder := host.get("boulder") as Node3D if is_instance_valid(host) else null
+	if boulder == null:
+		return null
+	for node in boulder.find_children("*", "MeshInstance3D", true, false):
+		var mesh := (node as MeshInstance3D).mesh
+		if mesh is ArrayMesh and mesh.get_aabb().size.length() > 2.0:
+			_rock_node = node
+			_rock_faces = mesh.generate_triangle_mesh()
+			return _rock_node
+	return null
+
+
+func _touch(rock: MeshInstance3D, from: Vector3, toward: Vector3) -> Dictionary:
+	if _rock_faces == null:
+		return {}
+	var inverse := rock.global_transform.affine_inverse()
+	var hit := _rock_faces.intersect_ray(inverse * from, (inverse.basis * toward).normalized())
+	if hit.is_empty():
+		return {}
+	var normal := (inverse.basis.transposed() * (hit.normal as Vector3)).normalized()
+	if normal.dot(toward) > 0.0:
+		normal = -normal
+	return {"position": rock.global_transform * (hit.position as Vector3), "normal": normal}
+
+
+## Redescente : en courant dans la pente, le buste se retient en arrière.
+func _apply_run_pose(descending: bool, delta: float) -> void:
+	var target := 0.0
+	if descending:
+		target = {"Sprint": 0.3, "Jog_Fwd": 0.16, "Walk": 0.05}.get(current, 0.0)
+	_hold_back = lerpf(_hold_back, target, clampf(delta * 4.0, 0.0, 1.0))
+	_rotate_bone(_bones.get("spine_01", -1), Vector3.RIGHT, -_hold_back * 0.6)
+	_rotate_bone(_bones.get("spine_03", -1), Vector3.RIGHT, -_hold_back * 0.4)
+	_rotate_bone(_bones.get("neck_01", -1), Vector3.RIGHT, _hold_back * 0.5)
 
 
 ## Fatigue lue sur main.gd (endurance, épuisement), lissée pour que la pose
@@ -289,13 +529,10 @@ func _update_fatigue(delta: float) -> void:
 	_breath_phase = fposmod(_breath_phase + delta * TAU * float(_fatigue["breath_rate"]), TAU)
 
 
-## La poussée de l'animation garde les bras à l'horizontale, mains au-dessus de
-## la tête vue de dos : on les ramène vers la poitrine et on courbe le dos.
-## Par-dessus, la fatigue penche le buste, plie les genoux et fait souffler.
-func _apply_push_pose(weight: float) -> void:
-	_push_weight = lerpf(_push_weight, clampf(weight, 0.0, 1.0), 0.2)
+## Buste de la poussée : redressé face au rocher, penché par la fatigue et le Dévers,
+## soulevé par le souffle.
+func _apply_push_pose() -> void:
 	var lean := float(_fatigue["lean"]) * _push_weight
-	var knee := float(_fatigue["knee"]) * _push_weight
 	# Souffle : la poitrine se soulève, plus fort quand il est à bout.
 	var breath := sin(_breath_phase) * (0.012 + 0.05 * float(_fatigue["breath_volume"]))
 	# Dévers : roulis autour de l'avant du squelette (+Z), positif vers x > 0 du monde.
@@ -303,13 +540,6 @@ func _apply_push_pose(weight: float) -> void:
 	_rotate_bone(_bones.get("spine_01", -1), Vector3.RIGHT, PUSH_BACK_BEND * _push_weight + lean * 0.55, roll * 0.55)
 	_rotate_bone(_bones.get("spine_02", -1), Vector3.RIGHT, lean * 0.45, roll * 0.45)
 	_rotate_bone(_bones.get("spine_03", -1), Vector3.RIGHT, -breath)
-	for side in ["l", "r"]:
-		_rotate_bone(_bones.get("upperarm_" + side, -1), Vector3.RIGHT, PUSH_ARMS_DOWN * _push_weight)
-		# L'avant-bras remonte un peu : les paumes restent sur le rocher.
-		_rotate_bone(_bones.get("lowerarm_" + side, -1), Vector3.RIGHT, -PUSH_ARMS_DOWN * 0.45 * _push_weight)
-		# Genoux : la cuisse avance, le tibia recule, le pied reste sous lui.
-		_rotate_bone(_bones.get("thigh_" + side, -1), Vector3.RIGHT, -knee * 0.5)
-		_rotate_bone(_bones.get("calf_" + side, -1), Vector3.RIGHT, knee)
 
 
 func _apply_head() -> void:
@@ -359,8 +589,7 @@ func _follow_pivots() -> void:
 				knee.global_transform = _bone_xform("calf_" + side.to_lower(), leg_axis)
 
 
-## Habillage du corps, construit une fois à partir de ses propres sommets
-## (position de repos en T, face +Z) : rien n'est une primitive.
+## Habillage du corps : vêtements taillés hors ligne, matières, cheveux.
 class SisyphusDress:
 	static func dress(skeleton: Skeleton3D) -> void:
 		var body_node: MeshInstance3D = null
@@ -372,19 +601,14 @@ class SisyphusDress:
 		if body_node == null:
 			return
 		body_node.name = "BodyMesh"
-		var skin := body_node.skin
-		var binds := {}
-		for i in skin.get_bind_count():
-			var bind_name := String(skin.get_bind_name(i))
-			if bind_name.is_empty():
-				bind_name = skeleton.get_bone_name(skin.get_bind_bone(i))
-			binds[bind_name] = i
 		var source := body_node.mesh
 		# Sommets du corps, toutes surfaces confondues.
 		var all := []
 		for s in source.get_surface_count():
 			all.append(source.surface_get_arrays(s))
 
+		var garment: Skin = GARMENT_SKIN
+		var covered: PackedByteArray = garment.get_meta("covered", PackedByteArray())
 		var body_mesh := ArrayMesh.new()
 		for s in all.size():
 			var arrays: Array = all[s]
@@ -394,27 +618,69 @@ class SisyphusDress:
 			for i in verts.size():
 				colors[i] = _skin_tint(verts[i])
 			arrays[Mesh.ARRAY_COLOR] = colors
+			tuck(arrays, covered, true)
 			var flags: int = source.surface_get_format(s) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
 			body_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, flags)
 			body_mesh.surface_set_material(s, _skin_material(source.surface_get_material(s)))
 		body_node.mesh = body_mesh
-
-		var cloth := _shell(all, 0.009, func(v: Vector3, _n: Vector3) -> bool: return _exomis_region(v), func(v: Vector3, _n: Vector3) -> Color: return _linen(v), 0.0, func(v: Vector3) -> float: return _exomis_cut(v))
-		var skirt := _skirt(all, binds)
-		var belt := _belt(all, binds)
-		var parts := [[cloth, "Exomis", 0.92], [skirt, "Skirt", 0.92], [belt, "Belt", 0.7]]
-		for part in parts:
-			var mesh: ArrayMesh = part[0]
-			if mesh == null or mesh.get_surface_count() == 0:
-				continue
+		# V16.04 : vêtements taillés hors ligne (tools/couture) : étoffe simulée sur ce
+		# corps, ceinture nouée, sandales lacées, brassards de cuir.
+		for part_name in GARMENTS:
 			var node := MeshInstance3D.new()
-			node.name = part[1]
-			node.mesh = mesh
-			node.material_override = _material(part[2], true)
+			node.name = part_name
+			node.mesh = GARMENTS[part_name]
+			node.material_override = garment_material(part_name)
 			skeleton.add_child(node)
-			node.skin = skin
+			node.skin = garment
 			node.skeleton = NodePath("..")
 		_hair(skeleton)
+
+	## Peau cachée par l'étoffe : rentrée (1,5 cm au buste, 4,5 cm aux cuisses que la
+	## foulée soulève), ou retirée sous un chiton long (drop) : elle ne perce jamais.
+	static func tuck(arrays: Array, covered: PackedByteArray, drop := false) -> void:
+		# Couleurs et UV supplémentaires du kit : inutiles, et leur format ne se recopie pas.
+		for extra in [Mesh.ARRAY_CUSTOM0, Mesh.ARRAY_CUSTOM1, Mesh.ARRAY_CUSTOM2, Mesh.ARRAY_CUSTOM3]:
+			arrays[extra] = null
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		if covered.size() != verts.size():
+			return
+		for i in verts.size():
+			if covered[i] == 1:
+				verts[i] -= normals[i] * (0.015 + 0.03 * smoothstep(0.55, 0.72, verts[i].y) * (1.0 - smoothstep(0.9, 1.0, verts[i].y)))
+		arrays[Mesh.ARRAY_VERTEX] = verts
+		if not drop:
+			return
+		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var kept := PackedInt32Array()
+		for t in range(0, indices.size(), 3):
+			if covered[indices[t]] + covered[indices[t + 1]] + covered[indices[t + 2]] < 3:
+				kept.append_array(indices.slice(t, t + 3))
+		arrays[Mesh.ARRAY_INDEX] = kept
+
+	static func garment_material(part_name: String) -> Material:
+		if part_name == "Leather":
+			return leather_material(LEATHER)
+		var cloth := ShaderMaterial.new()
+		cloth.shader = CLOTH_SHADER
+		if part_name == "Sash":
+			cloth.set_shader_parameter("tint", SASH)
+			cloth.set_shader_parameter("shade", SASH.darkened(0.6))
+			cloth.set_shader_parameter("band_amount", 0.0)
+			cloth.set_shader_parameter("dust_amount", 0.25)
+			cloth.set_shader_parameter("thread", 300.0)
+		else:
+			cloth.set_shader_parameter("tint", LINEN)
+			cloth.set_shader_parameter("shade", LINEN_SHADE)
+			cloth.set_shader_parameter("band", SASH.darkened(0.1))
+		return cloth
+
+	## Cuir : la couleur de sommet (rouge) donne la valeur de chaque pièce.
+	static func leather_material(color: Color) -> ShaderMaterial:
+		var leather := ShaderMaterial.new()
+		leather.shader = LEATHER_SHADER
+		leather.set_shader_parameter("tint", color)
+		return leather
 
 	## Peau du kit (texture, relief, rugosité) : teinte multipliée par les
 	## couleurs de sommet, diffusion sous la peau en Forward+, liseré doré.
@@ -429,259 +695,28 @@ class SisyphusDress:
 		material.albedo_color = Color.WHITE
 		material.metallic = 0.0
 		material.metallic_specular = 0.42
-		material.roughness = 0.9
+		material.roughness = SKIN_ROUGHNESS
 		material.subsurf_scatter_enabled = true
 		material.subsurf_scatter_strength = 0.3
 		material.subsurf_scatter_skin_mode = true
 		material.rim_enabled = true
-		material.rim = 0.22
+		material.rim = 0.14
 		material.rim_tint = 0.55
 		material.cull_mode = BaseMaterial3D.CULL_BACK
 		return material
 
-	static func _material(roughness: float, double_sided: bool) -> StandardMaterial3D:
-		var material := StandardMaterial3D.new()
-		material.vertex_color_use_as_albedo = true
-		material.vertex_color_is_srgb = true
-		material.roughness = roughness
-		material.metallic_specular = 0.35
-		if double_sided:
-			material.cull_mode = BaseMaterial3D.CULL_DISABLED
-		return material
-
-	## Teinte multipliée par la texture de peau : poussière des chemins sur les
-	## mollets, sandales (semelle, lanières croisées), brassards de cuir.
+	## Teinte multipliée par la texture de peau : poussière des chemins sur les mollets.
 	static func _skin_tint(v: Vector3) -> Color:
 		var color := Color.WHITE
 		if v.y < 0.45:
 			color = color.lerp(SKIN_DUST, clampf((0.45 - v.y) / 0.35, 0.0, 1.0))
-		if v.y < 0.035:
-			return SOLE
-		if v.y < 0.3 and absf(v.x) < 0.24:
-			var leg_x := 0.114 * signf(v.x)
-			var angle := atan2(v.x - leg_x, v.z + 0.04)
-			var band := fposmod(v.y + angle * 0.012, 0.075)
-			if band < 0.017 or (v.y < 0.09 and v.z > 0.0 and absf(fposmod(v.x * 40.0 + v.z * 25.0, 1.0) - 0.5) < 0.16):
-				return STRAP
-		# Brassards de cuir (bras en T au repos : avant-bras le long de X).
-		var ax := absf(v.x)
-		if ax > 0.55 and ax < 0.68 and v.y > 1.36:
-			return LEATHER.lightened(0.35)
+		# Mains et avant-bras poudrés de calcaire (bras en T au repos).
+		color = color.lerp(SKIN_DUST, smoothstep(0.66, 0.8, absf(v.x)) * 0.6)
 		return color
-
-	static func _in_exomis(v: Vector3) -> bool:
-		return _exomis_region(v) and _exomis_cut(v) >= 0.0
-
-	## Zone portée par l'exomis, hors coupe diagonale.
-	static func _exomis_region(v: Vector3) -> bool:
-		if v.y < 0.8 or v.y > 1.56:
-			return false
-		var ax := absf(v.x)
-		# Bras en T : rien au-delà de l'épaule.
-		if v.y > 1.3 and ax > 0.23:
-			return false
-		# Cou.
-		if v.y > 1.47 and ax < 0.085:
-			return false
-		return true
-
-	## Distance signée à la coupe de l'exomis (positive dans le tissu) :
-	## l'épaule droite (x < 0) et le côté droit de la poitrine restent nus.
-	static func _exomis_cut(v: Vector3) -> float:
-		return lerpf(1.24, 1.54, clampf((v.x + 0.14) / 0.3, 0.0, 1.0)) - v.y
-
-	static func _linen(v: Vector3) -> Color:
-		# Plis verticaux et ceinture de cuir à la taille.
-		if v.y > 0.985 and v.y < 1.035:
-			return LEATHER
-		var angle := atan2(v.x, v.z)
-		var fold := 0.5 + 0.5 * sin(angle * 9.0 + v.y * 3.0)
-		var color := LINEN.lerp(LINEN_SHADE, fold * 0.55)
-		# Lisière du drapé, plus sombre.
-		if _exomis_cut(v) < 0.022:
-			color = color.darkened(0.18)
-		# Poussière vers l'ourlet.
-		return color.lerp(LINEN_SHADE.darkened(0.2), clampf((1.0 - v.y) / 0.25, 0.0, 1.0) * 0.35)
-
-	## Coque décalée le long des normales sur les triangles retenus ;
-	## mêmes os, mêmes poids : elle se déforme avec le corps. Avec field, les
-	## triangles à cheval sur field = 0 sont découpés : bord net, pas crénelé.
-	static func _shell(all: Array, offset: float, keep: Callable, paint: Callable, curls: float = 0.0, field: Callable = Callable()) -> ArrayMesh:
-		var out := {"v": PackedVector3Array(), "n": PackedVector3Array(), "c": PackedColorArray(),
-				"b": PackedInt32Array(), "w": PackedFloat32Array(), "i": PackedInt32Array()}
-		for arrays in all:
-			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-			var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-			var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
-			var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
-			var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-			var per := bones.size() / maxi(verts.size(), 1)
-			var remap := {}
-			var cuts := {}
-			var emit := func(src: int, pos: Vector3, normal: Vector3) -> int:
-				var push := offset
-				if curls > 0.0:
-					push += curls * absf(sin(pos.x * 71.0) * sin(pos.y * 83.0 + 1.3) * sin(pos.z * 67.0 + 0.7))
-				out["v"].append(pos + normal * push)
-				out["n"].append(normal)
-				out["c"].append(paint.call(pos, normal))
-				for j in 4:
-					out["b"].append(bones[src * per + j] if j < per else 0)
-					out["w"].append(weights[src * per + j] if j < per else 0.0)
-				return out["v"].size() - 1
-			for t in range(0, indices.size(), 3):
-				var tri := [indices[t], indices[t + 1], indices[t + 2]]
-				if not (keep.call(verts[tri[0]], normals[tri[0]]) and keep.call(verts[tri[1]], normals[tri[1]]) and keep.call(verts[tri[2]], normals[tri[2]])):
-					continue
-				var d := [1.0, 1.0, 1.0]
-				if field.is_valid():
-					d = [field.call(verts[tri[0]]), field.call(verts[tri[1]]), field.call(verts[tri[2]])]
-				if d[0] < 0.0 and d[1] < 0.0 and d[2] < 0.0:
-					continue
-				# Polygone découpé (Sutherland-Hodgman sur un seul plan).
-				var poly: Array[int] = []
-				for k in 3:
-					var a: int = tri[k]
-					var b: int = tri[(k + 1) % 3]
-					var da: float = d[k]
-					var db: float = d[(k + 1) % 3]
-					if da >= 0.0:
-						if not remap.has(a):
-							remap[a] = emit.call(a, verts[a], normals[a])
-						poly.append(remap[a])
-					if (da >= 0.0) != (db >= 0.0):
-						var key := Vector2i(mini(a, b), maxi(a, b))
-						if not cuts.has(key):
-							var f := da / (da - db)
-							var inside := a if da >= 0.0 else b
-							cuts[key] = emit.call(inside, verts[a].lerp(verts[b], f), normals[a].lerp(normals[b], f).normalized())
-						poly.append(cuts[key])
-				for k in range(1, poly.size() - 1):
-					out["i"].append_array(PackedInt32Array([poly[0], poly[k], poly[k + 1]]))
-		if out["i"].is_empty():
-			return null
-		return _array_mesh(out["v"], out["n"], out["c"], out["b"], out["w"], out["i"])
-
-	## Ceinture de cuir roulée au-dessus de la jupe.
-	static func _belt(all: Array, binds: Dictionary) -> ArrayMesh:
-		var hips: int = binds.get("pelvis", 0)
-		var y := 1.03
-		var ext := _extent_at(all, y)
-		var sides := 40
-		var round_steps := 6
-		var thick := 0.013
-		var verts := PackedVector3Array()
-		var normals := PackedVector3Array()
-		var colors := PackedColorArray()
-		var bones := PackedInt32Array()
-		var weights := PackedFloat32Array()
-		var indices := PackedInt32Array()
-		for s in sides + 1:
-			var a := TAU * float(s) / float(sides)
-			var rx: float = ext.rx + 0.026
-			var rz: float = ext.rz + 0.022
-			var center := Vector3(sin(a) * rx, y, ext.cz + cos(a) * rz)
-			var out_dir := Vector3(sin(a) / rx, 0.0, cos(a) / rz).normalized()
-			for r in round_steps + 1:
-				var b := TAU * float(r) / float(round_steps)
-				var n := (out_dir * cos(b) + Vector3.UP * sin(b)).normalized()
-				verts.append(center + n * thick * Vector3(1.0, 1.25, 1.0))
-				normals.append(n)
-				# Lanière tressée : bandes obliques plus sombres.
-				var braid := 0.5 + 0.5 * sin(a * 30.0 + b)
-				colors.append(LEATHER.lerp(LEATHER.darkened(0.35), braid * 0.6))
-				bones.append_array(PackedInt32Array([hips, hips, hips, hips]))
-				weights.append_array(PackedFloat32Array([1.0, 0.0, 0.0, 0.0]))
-		var ring := round_steps + 1
-		for s in sides:
-			for r in round_steps:
-				var a := s * ring + r
-				var b := a + ring
-				indices.append_array(PackedInt32Array([a, b, a + 1, a + 1, b, b + 1]))
-		return _array_mesh(verts, normals, colors, bones, weights, indices)
-
-	static func _array_mesh(verts: PackedVector3Array, normals: PackedVector3Array, colors: PackedColorArray, bones: PackedInt32Array, weights: PackedFloat32Array, indices: PackedInt32Array) -> ArrayMesh:
-		var arrays := []
-		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX] = verts
-		arrays[Mesh.ARRAY_NORMAL] = normals
-		arrays[Mesh.ARRAY_COLOR] = colors
-		arrays[Mesh.ARRAY_BONES] = bones
-		arrays[Mesh.ARRAY_WEIGHTS] = weights
-		arrays[Mesh.ARRAY_INDEX] = indices
-		var mesh := ArrayMesh.new()
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		return mesh
-
-	## Jupe du chiton : anneaux ajustés à la largeur réelle du bassin et des
-	## cuisses, portés par le bassin en haut et par les cuisses vers l'ourlet.
-	static func _skirt(all: Array, binds: Dictionary) -> ArrayMesh:
-		var hips: int = binds.get("pelvis", 0)
-		var thigh_l: int = binds.get("thigh_l", hips)
-		var thigh_r: int = binds.get("thigh_r", hips)
-		var rings := 7
-		var sides := 32
-		var y_top := 1.02
-		var y_bottom := 0.6
-		var verts := PackedVector3Array()
-		var normals := PackedVector3Array()
-		var colors := PackedColorArray()
-		var bones := PackedInt32Array()
-		var weights := PackedFloat32Array()
-		var indices := PackedInt32Array()
-		for k in rings:
-			var t := float(k) / float(rings - 1)
-			var y := lerpf(y_top, y_bottom, t)
-			var ext := _extent_at(all, y)
-			var margin := lerpf(0.018, 0.075, t)
-			var rx: float = ext.rx + margin
-			var rz: float = ext.rz + margin * 0.8
-			for s in sides + 1:
-				var a := TAU * float(s) / float(sides)
-				# Plis : rayon légèrement ondulé, plus marqué vers l'ourlet.
-				var pleat := 1.0 + sin(a * 12.0) * 0.035 * t
-				var x := sin(a) * rx * pleat
-				var z: float = ext.cz + cos(a) * rz * pleat
-				var hem := 0.0
-				if k == rings - 1:
-					hem = sin(a * 5.0) * 0.012
-				verts.append(Vector3(x, y + hem, z))
-				normals.append(Vector3(sin(a) / rx, 0.0, cos(a) / rz).normalized())
-				var shade := 0.5 + 0.5 * sin(a * 12.0)
-				colors.append(LINEN.lerp(LINEN_SHADE, shade * (0.25 + 0.45 * t)))
-				var w_hips := 1.0 - 0.7 * pow(t, 1.3)
-				var lean := clampf(x / maxf(rx, 0.01) * 1.6, -1.0, 1.0)
-				var w_l := (1.0 - w_hips) * (0.5 + 0.5 * lean)
-				var w_r := (1.0 - w_hips) * (0.5 - 0.5 * lean)
-				bones.append_array(PackedInt32Array([hips, thigh_l, thigh_r, hips]))
-				weights.append_array(PackedFloat32Array([w_hips, w_l, w_r, 0.0]))
-		for k in rings - 1:
-			for s in sides:
-				var a := k * (sides + 1) + s
-				var b := a + sides + 1
-				indices.append_array(PackedInt32Array([a, a + 1, b, a + 1, b + 1, b]))
-		return _array_mesh(verts, normals, colors, bones, weights, indices)
-
-	static func _extent_at(all: Array, y: float) -> Dictionary:
-		var max_x := 0.12
-		var min_z := INF
-		var max_z := -INF
-		for arrays in all:
-			for v in arrays[Mesh.ARRAY_VERTEX]:
-				if absf(v.y - y) < 0.03 and absf(v.x) < 0.32:
-					max_x = maxf(max_x, absf(v.x))
-					min_z = minf(min_z, v.z)
-					max_z = maxf(max_z, v.z)
-		if min_z == INF:
-			min_z = -0.1
-			max_z = 0.1
-		return {"rx": max_x, "rz": (max_z - min_z) * 0.5, "cz": (max_z + min_z) * 0.5}
 
 	## Cheveux et barbe du kit (portés par l'os de la tête), teints en brun
 	## sombre comme les sourcils.
 	static func _hair(skeleton: Skeleton3D) -> void:
-		var hair_material := StandardMaterial3D.new()
-		var tinted := {}
 		for part_name in HAIR_SCENES:
 			var scene: Node = (HAIR_SCENES[part_name] as PackedScene).instantiate()
 			var found := scene.find_children("*", "MeshInstance3D", true, false)
@@ -694,23 +729,20 @@ class SisyphusDress:
 			mesh_node.name = part_name
 			skeleton.add_child(mesh_node)
 			mesh_node.skeleton = NodePath("..")
-			mesh_node.material_override = _hair_material(mesh_node.get_active_material(0), tinted)
+			mesh_node.material_override = _hair_material(mesh_node.get_active_material(0), BEARD if part_name == "Beard" else HAIR)
 		var brows := skeleton.find_child("Eyebrows", false, false) as MeshInstance3D
 		if brows:
-			brows.material_override = _hair_material(brows.get_active_material(0), tinted)
+			brows.material_override = _hair_material(brows.get_active_material(0), HAIR)
 
-	static func _hair_material(imported: Material, cache: Dictionary) -> StandardMaterial3D:
-		if cache.has("material"):
-			return cache["material"]
+	static func _hair_material(imported: Material, color: Color) -> StandardMaterial3D:
 		var material: StandardMaterial3D
 		if imported is StandardMaterial3D:
 			material = (imported as StandardMaterial3D).duplicate() as StandardMaterial3D
 		else:
 			material = StandardMaterial3D.new()
-		material.albedo_color = HAIR
+		material.albedo_color = color
 		material.roughness = 0.78
 		material.metallic = 0.0
 		material.metallic_specular = 0.3
 		material.cull_mode = BaseMaterial3D.CULL_DISABLED
-		cache["material"] = material
 		return material

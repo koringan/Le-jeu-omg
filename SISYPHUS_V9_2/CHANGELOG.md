@@ -1,3 +1,15 @@
+# V16.04 — Sisyphe habillé pour de vrai, les pieds sur le chemin et les mains sur le rocher (DA)
+- **Il flottait.** Pendant la poussée, tout le corps était à environ 40 cm au-dessus du chemin (10 cm à la redescente), et les mains s'arrêtaient devant la pierre. Les pieds se posent maintenant sur la pente et en prennent l'inclinaison ; les paumes touchent la roche visible, bosses comprises, et glissent un peu à chaque foulée ; le corps se rapproche ou recule selon la longueur des bras, sans que la tête entre dans la pierre. Fatigué, il plie les coudes et s'écrase contre le rocher.
+- **Vêtements.** L'ancienne tunique était une copie du corps gonflée d'un centimètre : on voyait les abdominaux au travers. L'exomis est maintenant une étoffe simulée hors ligne sur son corps (`tools/couture`), avec de vrais plis, un galon tissé et la trame visible de près. La ceinture nouée dans le dos remplace le cerceau, la boule et la boîte rouges ; les sandales lacées et les brassards de cuir remplacent des taches peintes sur la peau.
+- **La jupe vit** (`scripts/drape_skirt.gd`) : elle tombe sous son poids, suit les cuisses, traîne derrière la course.
+- **Peau et cheveux** : hâle, grain, mains poudrées de calcaire, barbe grisonnante. La sueur monte avec la fatigue : la peau luit, l'étoffe fonce, puis tout sèche.
+- **Redescente** : en courant dans la pente, le buste se retient en arrière.
+- **Forge** : gantelets et cnémides à bords roulés, harnais en deux sangles croisées par-dessus l'étoffe (avant : des morceaux de coque crénelés). Levier plus fin.
+- **Fidèles et gardiens** : chitons longs simulés sur le corps de chacun, cordelière, sandales, galon assorti. Les statues des gardiens portent les mêmes drapés.
+- Coût mesuré sans rendu, sur la machine de test : 0,5 ms par image pour Sisyphe, 0,4 ms pour dix Fidèles. Images par seconde réelles non mesurées.
+- Aucun effet sur le jeu ni sur la sauvegarde ; main.gd n'est pas modifié.
+- `tests/sisyphus_rig_test.gd` vérifie le pied d'appui sur le chemin visible, les paumes sur la roche, la tête hors de la pierre et la jupe autour du bassin.
+
 # V16.03 — Les Jalons : du neuf jusqu'à la fin de la partie
 - Constat au joueur simulé « humain » : les quatre gardiens tombaient entre 10 et 19 % de la partie, les derniers nœuds scellés au 18e sommet (58 %). Les 13 sommets suivants (42 % de la partie) n'apportaient plus rien de neuf.
 - Les gardiens sont étalés sur toute la montagne : Atlas à 6 km (vers le 6e sommet), Cerbère à 25 km (10e), la Sentinelle d'Athéna à 56 km (14e), le Gardien du Tartare à 104 km (20e). Chacun rapporte la même Révolte qu'avant (celle de son ancienne porte, `revolt_height`) : aucune récompense nouvelle. Les statues suivent les portes.

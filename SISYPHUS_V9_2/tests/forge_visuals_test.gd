@@ -60,7 +60,7 @@ func _process(_delta: float) -> bool:
 					"ForgeGreave":
 						_expect(box.position.y > marks.foot_l.y and box.end.y < marks.calf_l.y + 0.01, "jambière sur le tibia (%.2f → %.2f)" % [box.position.y, box.end.y])
 					"ForgeHarness":
-						_expect(box.position.y > marks.pelvis.y and box.end.y < marks.neck_01.y, "harnais sur le buste")
+						_expect(box.position.y > marks.pelvis.y and box.end.y < marks.neck_01.y + 0.12, "harnais sur le buste, sangles par-dessus les épaules")
 			var mount := skeleton.get_node_or_null("ForgeLeverMount") as BoneAttachment3D
 			_expect(mount != null and mount.bone_name == "spine_03", "levier porté par le haut du dos")
 			var lever := mount.get_node_or_null("ForgeLever") as MeshInstance3D if mount != null else null

@@ -55,6 +55,8 @@ func _process(delta: float) -> bool:
 				_expect(String(rig.current) == "Push", "en montée, Sisyphe joue la poussée (vu : %s)" % rig.current)
 				_check_pivots()
 				_check_feet()
+				_check_palms()
+				_check_skirt()
 				fresh_head = _head_height()
 				timer = 0.0
 				step = 10
@@ -97,6 +99,7 @@ func _process(delta: float) -> bool:
 				_expect(seen.has("walk_Walk"), "à 1,2 m/s, Sisyphe marche (vu : %s)" % str(seen.keys()))
 				_expect(seen.has("run_Sprint") or seen.has("run_Jog_Fwd"), "à 6 m/s, Sisyphe court (vu : %s)" % str(seen.keys()))
 				_check_pivots()
+				_check_skirt()
 				_restore_player_saves()
 				if failures.is_empty():
 					print("SISYPHUS_RIG_TEST_OK")
@@ -109,7 +112,7 @@ func _process(delta: float) -> bool:
 
 func _check_body() -> void:
 	var skeleton: Skeleton3D = rig.skeleton
-	for part in ["BodyMesh", "Exomis", "Skirt", "Hair", "Beard", "Eyes", "Eyebrows"]:
+	for part in ["BodyMesh", "Exomis", "Sash", "Leather", "Hair", "Beard", "Eyes", "Eyebrows"]:
 		var node := skeleton.find_child(part, true, false) as MeshInstance3D
 		_expect(node != null and node.mesh != null and node.mesh.get_surface_count() > 0, "le corps a sa pièce %s" % part)
 		if node:
@@ -152,14 +155,44 @@ func _head_height() -> float:
 	var p := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("Head")).origin
 	return p.y - rig.global_position.y
 
+## V16.04 : le pied d'appui touche le chemin visible (avant, tout le corps flottait à
+## 40 cm du sol en poussée ; la mesure se faisait depuis la racine, pas depuis le sol).
 func _check_feet() -> void:
 	var skeleton: Skeleton3D = rig.skeleton
-	var lowest := INF
-	for bone_name in ["ball_l", "ball_r", "foot_l", "foot_r"]:
+	var gap := INF
+	for bone_name in ["ball_l", "ball_r"]:
 		var p := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(bone_name)).origin
-		lowest = minf(lowest, p.y)
-	var ground: float = rig.global_position.y
-	_expect(absf(lowest - ground) < 0.3, "les pieds restent près du sol (écart %.2f)" % (lowest - ground))
+		gap = minf(gap, p.y - float(game._surface_y(p.z)))
+	_expect(gap > -0.05 and gap < 0.08, "le pied d'appui est posé sur le chemin (écart %.2f m)" % gap)
+
+## Les paumes touchent la roche visible, sans que la tête y entre.
+func _check_palms() -> void:
+	var skeleton: Skeleton3D = rig.skeleton
+	var rock: MeshInstance3D = rig._rock()
+	_expect(rock != null, "le rocher visible est trouvé")
+	if rock == null:
+		return
+	var ahead: Vector3 = -rig.global_basis.z.normalized()
+	for side in ["l", "r"]:
+		_expect(float(rig._palms[side].weight) > 0.9, "la main %s est posée sur le rocher" % side)
+		var hand := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("hand_" + side)).origin
+		var contact: Vector3 = rig.to_global(rig._palms[side].point)
+		_expect(hand.distance_to(contact) < 0.2, "le poignet %s est contre le point d'appui (%.2f m)" % [side, hand.distance_to(contact)])
+	var head := skeleton.global_transform * (skeleton.get_bone_global_pose(skeleton.find_bone("Head")) * Vector3(0.0, 0.1, 0.0))
+	var hit: Dictionary = rig._touch(rock, head - ahead * 0.6, ahead)
+	if not hit.is_empty():
+		var room := (hit.position as Vector3).distance_to(head - ahead * 0.6) - 0.6
+		_expect(room > 0.05, "la tête reste hors de la roche (%.2f m)" % room)
+
+## La jupe suit les jambes : aucun genou ne traverse les os de l'étoffe, rien ne s'envole.
+func _check_skirt() -> void:
+	var skeleton: Skeleton3D = rig.skeleton
+	var pelvis := skeleton.get_bone_global_pose(skeleton.find_bone("pelvis")).origin
+	for c in rig.skirt.columns:
+		var bone := skeleton.find_bone("skirt_%d_1" % c)
+		_expect(bone >= 0, "os de jupe %d" % c)
+		var p := skeleton.get_bone_global_pose(bone).origin
+		_expect(p.is_finite() and p.distance_to(pelvis) < 0.7, "la jupe reste autour du bassin (colonne %d, %.2f m)" % [c, p.distance_to(pelvis)])
 
 func _place(distance: float) -> void:
 	game.distance_m = distance

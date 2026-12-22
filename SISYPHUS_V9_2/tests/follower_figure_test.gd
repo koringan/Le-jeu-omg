@@ -27,7 +27,7 @@ func _process(delta: float) -> bool:
 			figures.append(fig)
 			var side := "-1" if i % 2 == 0 else "1"
 			sides[side][fig.female] = true
-			for part in ["BodyMesh", "Chiton", "ChitonSkirt", "Hair"]:
+			for part in ["BodyMesh", "Chiton", "ChitonBelt", "Sandals", "Hair"]:
 				_expect(fig.skeleton.find_child(part, false, false) != null, "Fidèle %d : %s" % [i, part])
 			_expect(fig.torch != null and fig.torch.find_child("Stick", false, false) != null, "Fidèle %d : torche de bois" % i)
 			_expect(_primitives(fig) == 0, "Fidèle %d : aucune primitive nue" % i)

@@ -194,14 +194,14 @@ static func _lever(root: Node3D, tools: Dictionary, metal_tiers: Array, skeleton
 	if spine >= 0:
 		# Corps du kit : en bandoulière dans le dos, de l'épaule droite à la hanche
 		# gauche, porté par l'os du haut du dos (suit la poussée).
-		lever.mesh = RuinsKit.drum(0.85 + 0.08 * levier, 0.024 + 0.004 * levier, 0.019 + 0.004 * levier, false)
+		lever.mesh = RuinsKit.drum(0.85 + 0.08 * levier, 0.017 + 0.002 * levier, 0.013 + 0.002 * levier, false)
 		var mount := BoneAttachment3D.new()
 		mount.name = "ForgeLeverMount"
 		mount.bone_name = "spine_03"
 		skeleton.add_child(mount)
 		var rest := skeleton.get_bone_global_rest(spine)
 		# Espace du squelette (face +Z) : derrière le dos, penché de 50°.
-		var wanted := Transform3D(Basis(Vector3.BACK, deg_to_rad(-50.0)), rest.origin + Vector3(0.0, -0.08, -0.17))
+		var wanted := Transform3D(Basis(Vector3.BACK, deg_to_rad(-50.0)), rest.origin + Vector3(0.0, -0.08, -0.2))
 		lever.transform = rest.affine_inverse() * wanted
 		mount.add_child(lever)
 	else:
@@ -218,75 +218,37 @@ static func _lever(root: Node3D, tools: Dictionary, metal_tiers: Array, skeleton
 		torso.add_child(lever)
 
 
-## V15.95 : coques moulées sur le corps, par pièce et par palier (géométrie en cache).
-static var _shells := {}
+## V16.04 : pièces taillées hors ligne sur le corps habillé (tools/couture), par palier :
+## bords roulés, arête du tibia, sangles par-dessus l'étoffe.
+const FITTED := {
+	"mains": ["ForgeGauntlet", "gauntlet"],
+	"pieds": ["ForgeGreave", "greave"],
+	"harnais": ["ForgeHarness", "harness"],
+}
+const FITTED_PATH := "res://assets/characters/vetements/sisyphe_%s_%d.res"
 
-static func _moulded_pieces(skeleton: Skeleton3D, body: MeshInstance3D, tools: Dictionary, metal_tiers: Array) -> void:
-	for piece in ["ForgeGauntlet", "ForgeGreave", "ForgeHarness"]:
+static func _moulded_pieces(skeleton: Skeleton3D, tools: Dictionary, metal_tiers: Array) -> void:
+	for slot in FITTED:
+		var piece: String = FITTED[slot][0]
 		_clear(skeleton, piece)
-	var marks := {}
-	for bone in ["pelvis", "neck_01", "lowerarm_l", "hand_l", "calf_l", "foot_l"]:
-		var i := skeleton.find_bone(bone)
-		marks[bone] = skeleton.get_bone_global_rest(i).origin if i >= 0 else Vector3.ZERO
-	var all := []
-	for specs in [["mains", "ForgeGauntlet", 0.013], ["pieds", "ForgeGreave", 0.013], ["harnais", "ForgeHarness", 0.02]]:
-		var slot: String = specs[0]
 		var tier := tier_of(tools, slot)
 		if tier <= 0:
 			continue
-		var key := "%s:%d:%d" % [slot, tier, body.mesh.get_instance_id()]
-		if not _shells.has(key):
-			if all.is_empty():
-				for surface in body.mesh.get_surface_count():
-					all.append(body.mesh.surface_get_arrays(surface))
-			var keep := _piece_region(slot, tier, marks)
-			_shells[key] = SisyphusRig.SisyphusDress._shell(all, float(specs[2]), keep,
-				func(_v: Vector3, _n: Vector3) -> Color: return Color.WHITE)
-		var mesh: ArrayMesh = _shells[key]
-		if mesh == null or mesh.get_surface_count() == 0:
-			continue
 		var node := MeshInstance3D.new()
-		node.name = specs[1]
-		node.mesh = mesh
-		var material := _mat(SLOTS[slot].colors[tier], metal_tiers[tier])
+		node.name = piece
+		node.mesh = load(FITTED_PATH % [FITTED[slot][1], mini(tier, MAX_TIER)])
 		if slot == "harnais":
 			# Sangles de cuir sombre : à la teinte du palier, elles se perdaient sur la peau.
-			material.albedo_color = material.albedo_color.darkened(0.45)
-		material.cull_mode = BaseMaterial3D.CULL_DISABLED
-		node.material_override = material
+			var strap := SisyphusRig.SisyphusDress.leather_material(Color(SLOTS[slot].colors[tier]).darkened(0.35))
+			strap.set_shader_parameter("metal", metal_tiers[tier] * 0.6)
+			node.material_override = strap
+		else:
+			var material := _mat(SLOTS[slot].colors[tier], metal_tiers[tier])
+			material.cull_mode = BaseMaterial3D.CULL_DISABLED
+			node.material_override = material
 		skeleton.add_child(node)
-		node.skin = body.skin
+		node.skin = SisyphusRig.GARMENT_SKIN
 		node.skeleton = NodePath("..")
-
-
-## Zone du corps (pose en T) couverte par une pièce ; elle grandit avec le palier.
-static func _piece_region(slot: String, tier: int, marks: Dictionary) -> Callable:
-	var elbow: Vector3 = marks.lowerarm_l
-	var wrist: Vector3 = marks.hand_l
-	var knee: Vector3 = marks.calf_l
-	var ankle: Vector3 = marks.foot_l
-	var waist: float = marks.pelvis.y + 0.06
-	var neck: float = marks.neck_01.y - 0.05
-	match slot:
-		"mains":
-			# Avant-bras, du poignet vers le coude : plus long à chaque palier.
-			var x_w := absf(wrist.x)
-			var x_e := absf(elbow.x)
-			var start := x_w - (x_w - x_e) * (0.4 + 0.12 * float(tier))
-			return func(v: Vector3, _n: Vector3) -> bool: return absf(v.x) > start and absf(v.x) < x_w - 0.005 and v.y > elbow.y - 0.2
-		"pieds":
-			# Tibia, de la cheville vers le genou.
-			var bottom := ankle.y + 0.05
-			var top := minf(knee.y - 0.02, bottom + 0.16 + 0.05 * float(tier))
-			return func(v: Vector3, _n: Vector3) -> bool: return v.y > bottom and v.y < top and absf(v.x) < 0.3
-		_:
-			# Harnais : deux sangles croisées sur la poitrine et le dos.
-			var centre := (waist + neck) * 0.5
-			var width := 0.032 + 0.007 * float(tier)
-			return func(v: Vector3, _n: Vector3) -> bool:
-				if v.y < waist + 0.04 or v.y > neck or absf(v.x) > 0.24:
-					return false
-				return minf(absf(v.y - (centre + 1.3 * v.x)), absf(v.y - (centre - 1.3 * v.x))) < width
 
 
 static func _mat(hex: String, metal: float) -> StandardMaterial3D:
@@ -323,7 +285,7 @@ static func apply_visuals(root: Node3D, arms: Array, legs: Array, tools: Diction
 			_clear(leg, "ForgeGreave")
 			if is_instance_valid(leg):
 				_clear(leg.get_node_or_null("Knee"), "ForgeGreave")
-		_moulded_pieces(skeleton, body, tools, metal_tiers)
+		_moulded_pieces(skeleton, tools, metal_tiers)
 		_lever(root, tools, metal_tiers, skeleton)
 		_clear(root, "ForgeHarness")
 		var torso_node := root.find_child("BodyCompensation", true, false)
