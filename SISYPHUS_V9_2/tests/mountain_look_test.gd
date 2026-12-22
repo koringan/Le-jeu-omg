@@ -25,6 +25,7 @@ func _process(_delta: float) -> bool:
 	if frames == 30:
 		_check_cliffs()
 		_check_air()
+		_check_texture_imports()
 		_check_perf()
 		_restore_player_saves()
 		if failures.is_empty():
@@ -84,6 +85,23 @@ func _check_air() -> void:
 
 # V15.67 (perf des zones hautes) : rochers en lots de 100 m, petites ruines sans
 # ombre ni dessin au-delà de 70 m.
+## V15.82 : les photos du décor (roches, falaises, chemin, écorce) sont importées
+## compressées avec mipmaps : les shaders les lisent en filter_linear_mipmap,
+## sans mipmaps le chemin et les falaises scintillaient au loin.
+func _check_texture_imports() -> void:
+	for folder in ["res://assets/textures", "res://assets/models/namaqualand_boulder_02", "res://assets/models/namaqualand_boulder_04", "res://assets/models/rock_face_01", "res://assets/models/rock_face_02", "res://assets/characters/ubc"]:
+		for file_name in DirAccess.get_files_at(folder):
+			if not file_name.ends_with(".jpg.import") and not file_name.ends_with(".png.import"):
+				continue
+			# Cartes découpées du feuillage : pas de mipmaps (elles s'amincissent au loin).
+			if file_name.begins_with("foliage_"):
+				continue
+			var config := ConfigFile.new()
+			if config.load(folder + "/" + file_name) != OK:
+				continue
+			_expect(int(config.get_value("params", "mipmaps/generate", false)) == 1, "%s : mipmaps générés" % file_name)
+			_expect(int(config.get_value("params", "compress/mode", 0)) == 2, "%s : compression VRAM" % file_name)
+
 func _check_perf() -> void:
 	var lots := 0
 	for node in game.zone.slope_rock_root.get_children():

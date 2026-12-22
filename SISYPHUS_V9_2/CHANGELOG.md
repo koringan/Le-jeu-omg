@@ -1,3 +1,10 @@
+# V15.82 — Le chemin et les falaises ne scintillent plus au loin (DA)
+- Les photos du décor (terre du chemin, roches scannées, faces de falaise, écorce : 23 textures) étaient importées sans mipmaps ni compression, alors que leurs shaders les lisent en `filter_linear_mipmap(_anisotropic)`. Au loin, le chemin et les falaises scintillaient, et chaque texture prenait sa taille pleine en mémoire vidéo.
+- Elles sont maintenant importées compressées (S3TC, environ 2,5 fois plus légères), avec mipmaps. Les cartes de relief sont en compression de normales. Les shaders ne lisent que les canaux xy : rien à changer.
+- Les cartes découpées du feuillage (herbes, olivier) gardent leur import : avec mipmaps, elles s'amincissent au loin.
+- `tests/mountain_look_test.gd` vérifie l'import (mipmaps et compression) de chaque photo du décor et du personnage.
+- Testé en headless et en capture logicielle (lavapipe), pas sur une vraie carte graphique.
+
 # V15.81 — Un HUD de montée en 3 lignes
 Suite de l'audit de surcharge (fil « Une idée », validé par le superviseur ; mARIUS : interface « moins présente »). Affichage seulement : aucune règle ni sauvegarde ne change.
 - **En montée**, le bloc de stats tient en deux lignes, position/record et Foi + Foi/s (plus l'invite de poussée héroïque quand elle est prête), et la ligne OBJECTIF donne le but stable. Vitesse, éclats et Révolte sortent de l'écran pendant la montée ; éclats et Révolte reviennent à la chute, à la redescente et au pied.
