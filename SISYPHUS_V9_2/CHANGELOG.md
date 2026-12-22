@@ -1,3 +1,9 @@
+# V15.84 — Amphores d'offrande peintes à figures noires (DA)
+- Retour du PC : les amphores d'offrande avaient « l'air en plastique orange uni » (terre cuite unie et lumineuse). Elles sont maintenant tournées (pied, panse ovoïde, épaule, col, lèvre évasée, deux anses au vernis) et peintes comme une céramique attique : terre cuite mate, vernis noir, rayons au pied, frise de méandres, languettes sur l'épaule et, deux fois sur la panse, Sisyphe qui pousse son rocher.
+- Le décor est calculé dans `shaders/pottery.gdshader` (contours lissés à toute distance, méandre adouci au loin), donc net de près comme de loin, sans texture à charger. `scripts/amphora.gd` construit le maillage une fois pour toutes les offrandes ; la coupe de bronze reste au pied.
+- Seul l'aspect change : ramassage, Foi et sauvegarde sont identiques.
+- `tests/amphora_test.gd` (en CI) vérifie le maillage (panse peinte par le shader, anses de part et d'autre, un u par colonne, normales sortantes) et qu'une offrande posée sur le chemin utilise cette amphore.
+
 # V15.83 — Joueur simulé « humain » et sauvegarde V15.75 figée
 - Le joueur simulé a deux profils : expert (achète tout dès que possible, cales, héroïque sur les raidillons) et `human` (4e argument) qui tient Z jusqu'à l'épuisement, achète 2 fois toutes les 20 s, Cri à 50 %, ne pose pas de cales, ne lâche l'héroïque que face aux gardiens. Journaux ECON (attente avant le nœud de Foi le moins cher, et lequel) et CYCLE.
 - Mesures (main V15.78) — expert : sommets 1/3/6/10/20 à 109/251/460/756/1972 s, Ennui des dieux à 54 min ; humain : 195/466/987/1706/4464 s, Ennui au-delà de 1 h 55.

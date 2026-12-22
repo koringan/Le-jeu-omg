@@ -71,6 +71,7 @@ var autopilot_passive := false
 var _rock_material: Material
 var _offering_mesh: Mesh
 var _offering_material: StandardMaterial3D
+const Amphora = preload("res://scripts/amphora.gd")
 
 func setup(main_node: Node) -> void:
 	game = main_node
@@ -424,27 +425,18 @@ func _build_rubble(node: Node3D) -> void:
 		zone.add_contact_shadow(node, 1.45)
 
 func _build_offering(node: Node3D) -> void:
+	# V15.84 : amphore attique à figures noires (scripts/amphora.gd) au lieu de la
+	# terre cuite orange unie et lumineuse (« plastique orange » vu sur le PC).
 	if _offering_mesh == null:
-		# Amphore en terre cuite : pied, panse, col, lèvre.
-		var rings := [[0.0, 0.1, 0.1], [0.08, 0.16, 0.16], [0.35, 0.3, 0.3], [0.6, 0.27, 0.27], [0.78, 0.13, 0.13], [0.95, 0.1, 0.1], [1.0, 0.14, 0.14], [1.04, 0.12, 0.12]]
-		var section := func(_a: float) -> float:
-			return 1.0
-		_offering_mesh = RuinsKit._loft(rings, 20, section, true, true)
-		_offering_material = StandardMaterial3D.new()
-		_offering_material.albedo_color = Color("b4643a")
-		_offering_material.roughness = 0.8
-		_offering_material.emission_enabled = true
-		_offering_material.emission = Color("f1b95a")
-		_offering_material.emission_energy_multiplier = 0.25
-		# V15.34 (DA) : bord clair qui détache l'amphore du sentier.
-		_offering_material.rim_enabled = true
-		_offering_material.rim = 0.7
-		_offering_material.rim_tint = 0.6
+		_offering_mesh = Amphora.mesh()
+		_offering_material = Amphora.bronze_material()
 	var amphora := MeshInstance3D.new()
+	amphora.name = "Amphora"
 	amphora.mesh = _offering_mesh
-	amphora.material_override = _offering_material
 	amphora.scale = Vector3.ONE * 1.1
+	amphora.rotation.y = rng.randf_range(0.0, TAU)
 	node.add_child(amphora)
+	# Coupe de bronze posée au pied.
 	var laurel := MeshInstance3D.new()
 	laurel.mesh = RuinsKit.bowl(0.42, 0.3, 0.14)
 	laurel.material_override = _offering_material

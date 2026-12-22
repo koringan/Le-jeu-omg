@@ -299,6 +299,16 @@ jobs:
             exit 1
           fi
           grep -q "ZONE_SPREAD_TEST_OK" /tmp/sisyphus-zone-spread.log
+      - name: Amphores d'offrande peintes (figures noires)
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/amphora_test.gd 2>&1 | tee /tmp/sisyphus-amphora.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-amphora.log; then
+            echo "::error::Le test des amphores contient des erreurs."
+            exit 1
+          fi
+          grep -q "AMPHORA_TEST_OK" /tmp/sisyphus-amphora.log
       - name: Langage des dieux (nuit, aube, éclair, rayon d'or)
         shell: bash
         run: |
