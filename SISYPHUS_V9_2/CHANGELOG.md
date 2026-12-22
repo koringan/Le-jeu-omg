@@ -1,3 +1,13 @@
+# V15.92 — Interface façon vase attique (DA)
+- L'interface (encre et liseré bronze) restait générique. Elle reprend maintenant le langage d'un vase à figures noires, sans aucun élément ajouté et sans toucher aux trois lignes de montée :
+  - les panneaux ont le cadre d'un panneau réservé de céramique : filet de vernis noir, bande de terre cuite, filet noir, ligne incisée et petits points de terre cuite dans les angles ;
+  - les titres sont en lettres de terre cuite au-dessus d'une frise de méandres noirs sur fond de terre cuite, comme l'épaule d'une amphore ;
+  - les bandeaux des dieux et des gardiens sont des cartouches de terre cuite écrits au vernis noir ;
+  - un bouton (ou une carte de l'arbre) survolé se « réserve » en terre cuite, texte noir ; l'onglet PROGRESSION, le Registre et l'arbre suivent ;
+  - les plaques (objectif) ont des montants de terre cuite, et les jauges une bordure de terre cuite et un remplissage terre cuite chaud.
+- Tout passe par `scripts/hellade_ui.gd` (thème et habillage), rien dans main.gd. Les polices restent Cinzel (titres) et Source Sans 3 (texte).
+- `tests/hellade_ui_test.gd` (en CI) vérifie le cadre (bande de terre cuite, filet noir, 9 tranches), la frise des titres, la lisibilité (contraste ≥ 4,5 pour les titres, ≥ 3 pour les cartouches et les boutons survolés, ≥ 7 pour le texte des boutons) et qu'en jeu la grande fenêtre prend le cadre.
+
 # V15.91 — Changement de zone sans à-coup (perf)
 - Le changement de zone en pleine montée coûtait une image de 280 à 550 ms de calcul (mesure de `tests/frame_cost_test.gd`) : c'était sans doute le creux à 13 FPS vu sur le PC à l'entrée de la zone 3.
 - Le terrain (70 000 sommets bruités et leurs normales), les jupes rocheuses et, à la première visite d'une zone, ses textures de biome sont maintenant calculés sur un fil de travail. Rochers scannés et habillage (végétation, ruines, temples, foyers) se construisent dans une racine cachée, par tranches de 4 ms au plus par image. L'ancien décor reste affiché jusqu'à l'échange, qui se fait d'un coup.
