@@ -21,6 +21,9 @@ var slots := {}
 # Cases « confier aux Fidèles » ajoutées sous chaque outil de l'onglet Forge.
 var auto_boxes := {}
 var _refresh := 0.0
+# La case E apparaît à la 1re charge héroïque et reste ensuite.
+var _heroic_seen := false
+var row_width := 0.0
 
 func setup(main_node: Node, ui_root: Control) -> void:
 	game = main_node
@@ -28,6 +31,7 @@ func setup(main_node: Node, ui_root: Control) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var count := ToolGestures.ORDER.size() + 1
 	var width := SLOT_SIZE.x * count + GAP * (count - 1)
+	row_width = width
 	anchor_left = CENTER_ANCHOR
 	anchor_right = CENTER_ANCHOR
 	anchor_top = 1.0
@@ -39,6 +43,7 @@ func setup(main_node: Node, ui_root: Control) -> void:
 	row = HBoxContainer.new()
 	row.name = "ToolRow"
 	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", int(GAP))
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(row)
@@ -136,6 +141,7 @@ func _add_slot(id: String, key_label: String, glyph: String) -> void:
 	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	caption.clip_text = true
 	button.add_child(caption)
+	button.visible = false
 	row.add_child(button)
 	slots[id] = button
 
@@ -153,8 +159,9 @@ func slot_state(id: String) -> Dictionary:
 	if id == "heroic":
 		var heroic = game.heroic
 		var charges := int(heroic.charges)
-		var shown := charges > 0 or int(heroic.max_charges) > 1
-		return {"shown": true, "unlocked": shown or charges > 0, "ready": charges > 0, "ratio": 0.0 if charges > 0 else 1.0,
+		if charges > 0:
+			_heroic_seen = true
+		return {"shown": _heroic_seen, "unlocked": _heroic_seen, "ready": charges > 0, "ratio": 0.0 if charges > 0 else 1.0,
 			"caption": "Héroïque ×%d" % charges, "tip": "E — Poussée héroïque (%d charge%s)" % [charges, "s" if charges > 1 else ""]}
 	var g = game.gestures
 	var spec: Dictionary = ToolGestures.GESTURES[id]
@@ -171,7 +178,7 @@ func slot_state(id: String) -> Dictionary:
 		tip += "\nConfié aux Fidèles : part seul sur son terrain."
 	if unlocked and ratio > 0.0:
 		tip += "\nDe retour dans %d s" % int(ceil(float(g.cooldowns[id])))
-	return {"shown": true, "unlocked": unlocked, "ready": unlocked and ratio <= 0.0, "ratio": ratio, "caption": caption, "tip": tip}
+	return {"shown": unlocked, "unlocked": unlocked, "ready": unlocked and ratio <= 0.0, "ratio": ratio, "caption": caption, "tip": tip}
 
 func should_show() -> bool:
 	if game == null or str(game.ascent_phase) != "climb":
@@ -197,9 +204,12 @@ func _process(delta: float) -> void:
 	for id in slots.keys():
 		var state := slot_state(str(id))
 		var button: Button = slots[id]
+		# Seulement les cases utilisables : pas de case vide ni grisée.
+		button.visible = bool(state.shown)
+		if not button.visible:
+			continue
 		button.tooltip_text = str(state.tip)
 		button.disabled = not bool(state.ready)
-		button.modulate = Color.WHITE if bool(state.unlocked) else Color(1, 1, 1, 0.38)
 		var veil := button.get_node("Veil") as ColorRect
 		veil.size = Vector2(button.size.x, button.size.y * float(state.ratio))
 		(button.get_node("Caption") as Label).text = str(state.caption)

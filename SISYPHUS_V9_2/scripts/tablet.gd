@@ -33,6 +33,10 @@ var bar: PanelContainer
 var panel: PanelContainer
 var pages := {}
 var tab_buttons := {}
+# Onglets déjà vus (au 1er affichage) et onglets apparus depuis, marqués jusqu'à leur ouverture.
+var _known_tabs := {}
+var _new_tabs := {}
+var _setup_frame := 0
 var title_label: Label
 var _bar_labels := {}
 var _refresh := 0.0
@@ -43,6 +47,7 @@ var _registre_refresh := 0.0
 
 func setup(main_node: Node, ui_root: Control) -> void:
 	game = main_node
+	_setup_frame = Engine.get_process_frames()
 	name = "Tablet"
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -142,11 +147,22 @@ func _bar_visible(key: String) -> bool:
 		return true
 	match key:
 		"faith": return hud.is_revealed("faith")
-		"fragments": return hud.is_revealed("fragments")
-		"revolt": return hud.is_revealed("revolt")
-		"record": return float(game.distance_m) >= 1.0
-		"summit": return int(game.summit_count) > 0
-		"next": return hud.is_revealed("milestones")
+		# Apparition progressive : la Foi seule pendant la 1re montée, le reste au 1er sommet,
+		# le prochain gardien deux sommets avant sa porte (hud_reveal.is_revealed).
+		"fragments", "revolt", "record", "summit": return hud.is_revealed("bar_summit")
+		"next": return hud.is_revealed("bar_next")
+	return true
+
+# Un onglet n'apparaît que lorsqu'il a quelque chose à faire (Arbre dès la tablette).
+func tab_revealed(id: String) -> bool:
+	var hud = game.get("hud_reveal")
+	if hud == null:
+		return true
+	match id:
+		"forge": return hud.is_revealed("tab_forge")
+		"fideles": return hud.is_revealed("tab_fideles")
+		"fates": return hud.is_revealed("tab_fates")
+		"registre": return hud.is_revealed("registre")
 	return true
 
 # --- Tablette ---------------------------------------------------------------
@@ -438,9 +454,10 @@ func _show_tab(id: String) -> void:
 	for tab in TABS:
 		if str(tab.id) == id:
 			title_label.text = str(tab.title)
-	var modes := panel.find_child("PurchaseModes", true, false)
-	if modes is CanvasItem:
-		(modes as CanvasItem).visible = id == "arbre"
+	_new_tabs.erase(id)
+	if tab_buttons.has(id):
+		(tab_buttons[id] as Button).modulate = Color.WHITE
+	_apply_purchase_modes()
 	if id == "registre":
 		_refresh_registre()
 	if game.has_method("_update_ui"):
@@ -487,7 +504,7 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	for tab in TABS:
-		if event.keycode == int(tab.key):
+		if event.keycode == int(tab.key) and tab_revealed(str(tab.id)):
 			if is_open() and current == str(tab.id):
 				toggle()
 			else:
@@ -504,13 +521,39 @@ func apply_reveal() -> void:
 	var tab = game.get("progression_tab")
 	if tab is CanvasItem:
 		(tab as CanvasItem).visible = revealed and not is_open()
-	var registre_button = tab_buttons.get("registre")
-	if registre_button is CanvasItem and hud != null:
-		(registre_button as CanvasItem).visible = hud.is_revealed("registre")
+	_apply_tab_reveal()
 	bar.visible = hud == null or hud.is_revealed("faith")
 	for key in _bar_labels.keys():
 		var label: Label = _bar_labels[key]
 		label.visible = _bar_visible(str(key))
+
+# Onglets visibles ; un onglet apparu en cours de partie porte une marque jusqu'à sa 1re ouverture.
+func _apply_tab_reveal() -> void:
+	# Au chargement (premières images), rien n'est « nouveau » : seuls les onglets apparus en jouant sont marqués.
+	var first := _known_tabs.is_empty() or Engine.get_process_frames() - _setup_frame < 30
+	for id in tab_buttons.keys():
+		var button := tab_buttons[id] as Button
+		var shown := tab_revealed(str(id))
+		button.visible = shown
+		if not shown:
+			continue
+		if not _known_tabs.has(id):
+			_known_tabs[id] = true
+			if not first:
+				_new_tabs[id] = true
+		button.modulate = HelladeUI.GOLD if _new_tabs.has(id) else Color.WHITE
+	if not tab_revealed(current):
+		_show_tab("arbre")
+	_apply_purchase_modes()
+
+func _apply_purchase_modes() -> void:
+	var modes := panel.find_child("PurchaseModes", true, false) if is_instance_valid(panel) else null
+	if modes is CanvasItem:
+		var hud = game.get("hud_reveal")
+		(modes as CanvasItem).visible = current == "arbre" and (hud == null or hud.is_revealed("purchase_bulk"))
+
+func is_new_tab(id: String) -> bool:
+	return _new_tabs.has(id)
 
 func _process(delta: float) -> void:
 	if game == null:

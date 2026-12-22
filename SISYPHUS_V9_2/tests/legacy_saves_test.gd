@@ -112,6 +112,20 @@ func _check(name: String) -> void:
 	else:
 		_expect(int(game.upgrade_levels.frappe) == 2 * int(old.tools.get("mains", 0)), tag + "mains anciennes → Coup juste gratuit")
 	_expect(game.passive_power >= 0.18, tag + "force automatique invalide")
+	# Apparition progressive de l'interface : une partie avancée (vétéran) voit tout.
+	game.hud_reveal._apply_reveal()
+	var tablet = game.hud_reveal.tablet
+	var hidden_ui := []
+	for id in tablet.tab_buttons.keys():
+		if not (tablet.tab_buttons[id] as Control).visible:
+			hidden_ui.append("onglet " + str(id))
+	for key in ["faith", "fragments", "revolt", "record", "summit"]:
+		if not (tablet._bar_labels[key] as Control).visible:
+			hidden_ui.append("bandeau " + key)
+	if not game.hud_reveal.is_revealed("purchase_bulk"):
+		hidden_ui.append("achats ×10")
+	print("LEGACY %s interface : sommets %d, cachés %s" % [name, game.summit_count, str(hidden_ui)])
+	_expect(hidden_ui.is_empty(), tag + "vétéran : tout doit être visible (%s)" % str(hidden_ui))
 	# Outils actifs : une sauvegarde sans tool_cooldowns ni tool_auto donne des gestes prêts et manuels.
 	for slot in ["mains", "pieds", "levier", "harnais"]:
 		_expect(is_zero_approx(float(game.gestures.cooldowns[slot])) and not bool(game.gestures.auto[slot]), tag + "geste %s : prêt et manuel" % slot)

@@ -161,6 +161,16 @@ jobs:
             exit 1
           fi
           grep -q "TOOL_GESTURES_TEST_OK" /tmp/sisyphus-gestures.log
+      - name: Progressive UI reveal
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/ui_reveal_test.gd 2>&1 | tee /tmp/sisyphus-ui-reveal.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-ui-reveal.log; then
+            echo "::error::Le test d'apparition de l'interface contient des erreurs."
+            exit 1
+          fi
+          grep -q "UI_REVEAL_TEST_OK" /tmp/sisyphus-ui-reveal.log
       - name: Push cadence
         shell: bash
         run: |

@@ -15,6 +15,9 @@ extends Node
 const Progression = preload("res://scripts/progression.gd")
 const Fates = preload("res://scripts/fates.gd")
 const StaminaPose = preload("res://scripts/stamina_pose.gd")
+const Guardians = preload("res://scripts/guardians.gd")
+const AscentCycle = preload("res://scripts/ascent_cycle.gd")
+const Forge = preload("res://scripts/forge.gd")
 
 const FLOAT_INTERVAL := 0.3
 const FLOAT_LIFETIME := 0.9 # DA : petits, en or, partis en moins d'une seconde
@@ -326,8 +329,49 @@ func is_revealed(element: String) -> bool:
 		"exchange": return veteran or distance >= 2500.0
 		# La Chronique est désormais une section du Registre (I) : plus de bouton à part.
 		"chronicle": return false
-		"registre": return veteran or _any_rank()
+		"registre": return veteran or int(game.summit_count) >= REGISTRE_SUMMIT
+		# V16.19 — Apparition progressive de l'interface PC (audit des 30 premières minutes) :
+		# le débutant ne voit que ce qui sert. Une partie avancée voit tout, comme avant.
+		"bar_summit": return veteran or int(game.summit_count) >= 1
+		"bar_next": return veteran or _guardian_near()
+		"tab_forge": return veteran or int(game.summit_count) >= Forge.FORGE_SUMMIT or _any_tool()
+		"tab_fates": return veteran or _available_revolt() > 0 or int(game.revolt) > 0 or _any_fate()
+		"tab_fideles": return veteran or Progression.level_of(game.upgrade_levels, "temoins") > 0 or _any_construction_shown()
+		"purchase_bulk": return veteran or int(game.summit_count) >= BULK_SUMMIT
 	return true
+
+# Registre au 2e sommet, achats ×10/×100/Max au 3e, prochain gardien deux sommets avant sa porte.
+const REGISTRE_SUMMIT := 2
+const BULK_SUMMIT := 3
+const GUARDIAN_NOTICE_SUMMITS := 2
+
+func _guardian_near() -> bool:
+	var gate_info: Dictionary = Guardians.next_gate(game.guardian_trials_claimed)
+	if gate_info.is_empty():
+		return false
+	return int(game.summit_count) >= AscentCycle.summits_below(float(gate_info.gate)) - GUARDIAN_NOTICE_SUMMITS
+
+func _any_tool() -> bool:
+	for slot in game.tools.keys():
+		if int(game.tools[slot]) > 0:
+			return true
+	return false
+
+func _any_fate() -> bool:
+	for god in game.fate_ranks.keys():
+		if int(game.fate_ranks[god]) > 0:
+			return true
+	return false
+
+func _any_construction_shown() -> bool:
+	var refs = game.get("construction_button_refs")
+	if typeof(refs) != TYPE_DICTIONARY:
+		return false
+	for key in refs.keys():
+		var button = refs[key]
+		if is_instance_valid(button) and _useful_seen.has(str(button.get_instance_id())):
+			return true
+	return false
 
 func _any_rank() -> bool:
 	for key in game.upgrade_levels.keys():

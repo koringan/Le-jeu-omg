@@ -1,3 +1,12 @@
+# V16.19 — L'interface apparaît quand elle sert
+- Audit des 30 premières minutes (réflexion n°3 du superviseur, mode « soustraire ») : à 10 de Foi, le débutant voyait déjà toute la tablette avec ses onglets Forge, Fidèles et Fatalités, qui ne servent qu'entre 4 et 17 minutes plus tard. Le bandeau montrait la Révolte dès 100 m (elle se gagne au sommet) et le prochain gardien dès 15 m (Atlas est au 6e sommet). La barre d'outils montrait 4 cases grisées.
+- Bandeau : la Foi seule pendant la première montée. Record, sommet, éclats et Révolte apparaissent au 1er sommet. Le prochain gardien apparaît deux sommets avant sa porte.
+- Tablette : un onglet n'apparaît que lorsqu'il a quelque chose à faire. Arbre dès la tablette ; Forge au 1er sommet ; Fatalités à la première Révolte ; Fidèles au premier rang de Témoins ou à la première construction possible ; Registre au 2e sommet. Un onglet apparu en jouant est doré jusqu'à sa première ouverture. La touche d'un onglet caché ne fait rien.
+- Achats ×10 / ×100 / Max : cachés avant le 3e sommet.
+- Barre d'outils : seulement les cases utilisables (outils forgés, E dès la première charge héroïque), centrées ; plus de case vide ni grisée.
+- Une partie avancée voit tout, comme avant. Règles d'affichage seulement : aucune clé de sauvegarde, rien dans main.gd.
+- Tests : `tests/ui_reveal_test.gd` (en CI : partie neuve à 10 de Foi = un onglet, la Foi seule, aucune case ; puis chaque apparition), cas « vétéran : tout visible » dans `legacy_saves_test`. `hud_presence_test` et `hud_reveal_test` adaptés.
+
 # V16.16 — Le bord du chemin ne trace plus une ligne droite (DA)
 - Côté montagne, le bord du terrain dessinait une ligne droite franche tout le long du sentier : terre sombre et gravier d'un côté, talus clair et lisse de l'autre, avec une coupure nette (signalé par le fil végétation et effets).
 - La terre du chemin déborde maintenant sur le talus en langues irrégulières, de 0,2 à 2,6 m, à deux échelles le long du chemin et effrangées par le grain du sol (`shaders/mountain_terrain.gdshader`, réglages `path_spill` et `path_spill_color`).

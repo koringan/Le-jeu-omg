@@ -27,6 +27,7 @@ func _process(_delta: float) -> bool:
 		game.effort = 50.0
 		game.stone_fragments = 2
 		game.upgrade_levels["obstination"] = 9
+		game.summit_count = 2
 	elif frame == 4:
 		game.upgrade_levels["obstination"] = 10
 	elif frame == 60:
@@ -48,7 +49,7 @@ func _check_revealed() -> void:
 	var hud = game.hud_reveal
 	_expect(hud.is_revealed("exchange"), "l'autel doit apparaître à 2 500 m")
 	_expect(game.conversion_status_label.visible, "le texte de l'autel doit être visible")
-	_expect(hud.is_revealed("registre"), "le Registre doit apparaître après le premier rang")
+	_expect(hud.is_revealed("registre"), "le Registre doit apparaître au 2e sommet")
 	# V15.36 : la poussée héroïque se déclenche par la série ×10, sans bouton.
 	_expect(not game.heroic_burst_button.visible, "la poussée héroïque n'a plus de bouton")
 	# HUD de montée en 3 lignes : en montée, position et Foi seulement ;

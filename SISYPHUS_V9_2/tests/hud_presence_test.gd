@@ -20,6 +20,10 @@ func _initialize() -> void:
 		await process_frame
 	game.tutorial_panel.visible = false
 	game.effort = 50.0
+	# Apparition progressive : partie assez avancée pour que tous les onglets aient servi.
+	game.summit_count = 4
+	game.revolt = 6
+	game.upgrade_levels["temoins"] = 1
 	await create_timer(0.6).timeout
 	var tablet = game.hud_reveal.tablet
 	if tablet == null:
