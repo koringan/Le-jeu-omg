@@ -1,3 +1,11 @@
+# V16.25 — La cinématique de fin : « Le rocher est à lui »
+- Demande de mARIUS (« faudra prévoir une cinématique de fin »), scénario validé par lui le 22/12. Au premier sommet sans les dieux, la fin se joue en dix plans, dans le moteur du jeu : Sisyphe se protège du coup des dieux, rien ne vient, et c'est le joueur qui pousse le rocher (Espace, Z ou clic, sans limite de temps). Le rocher dévale devant les Fidèles, Sisyphe redescend au crépuscule entre leurs torches, puis l'aube se lève sur le Chant XVII et le bilan de la partie.
+- `scripts/ending_scene.gd` tient la caméra, l'heure, le rocher, les Fidèles, les textes et les bandes noires. main.gd, divine_light.gd, sisyphus_rig.gd et sound_design.gd lui laissent la main par des appels courts. Les plans larges filment le vrai chemin de la partie.
+- Musique de fin composée et synthétisée pour la scène (`ending_theme.ogg`, calée sur les rebonds du rocher) et souffle de Sisyphe (`breath.ogg`), par `tools/generate_sound_design.py`.
+- Maintenir Échap passe la scène ; le coup du joueur lui reste toujours. Bouton « Revoir la fin » dans le Registre une fois la fin vue : la revoir ne rapporte rien et n'écrit rien dans la sauvegarde.
+- Aucun gain ni coût ne change : un seul sommet compté, les éclats de cette redescente sont acquis. Quitter au sommet où le rocher attend fait maintenant revenir au sommet (avant : au pied). Aucune clé de sauvegarde ajoutée ; une partie qui a déjà vu la fin ne la rejoue pas seule.
+- `tests/ending_scene_test.gd` (en CI) joue la scène en entier, la quitte et la recharge, la revoit et la passe.
+
 # V16.24 — De grands rochers au premier plan (DA)
 - Sur l'image de référence, de grosses masses de calcaire encadrent le bas de l'image, à droite comme à gauche. En jeu, le bas de l'image était souvent un talus nu.
 - De nouveaux groupes de rochers scannés (trois blocs serrés, jusqu'à 3,9 fois la taille d'un éboulis, avec buissons et parfois un olivier) sont posés sur le talus côté montagne, à 7-9 m du milieu du chemin, tous les 17 m environ : un groupe se trouve dans le coin bas-droit de l'image environ deux tiers du temps. Côté vallée, des rochers plus bas et une colonne couchée bordent la lèvre du talus, tous les 29 m, sans cacher la vallée.

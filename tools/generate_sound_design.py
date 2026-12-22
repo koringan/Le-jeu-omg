@@ -17,6 +17,9 @@ Tout est généré par calcul (graine fixe) : aucun échantillon tiers, donc CC0
   rock_crash (éboulis heurté).
 - Voix : revolt_cry (« HA ! » de quelques hommes, Cri de révolte),
   chorus_swell (chœur tenu de la chute parfaite).
+- Cinématique de fin (ending_scene.gd) : ending_theme (chœur, puis lyre et aulos,
+  stéréo, calé sur les plans 6 à 10), breath (Sisyphe souffle).
+  Pour ne régénérer qu'eux : ajouter leurs noms après le dossier de sortie.
 """
 import os, subprocess, sys, tempfile, wave
 import numpy as np
@@ -350,7 +353,98 @@ def chorus_swell(seconds=4.0):
     return out * np.maximum(env, 0.0)
 
 
-def main(out_dir):
+# --- Cinématique de fin -----------------------------------------------------
+
+# Instants (s) depuis le début du plan 6 où le rocher frappe la pente : ceux de
+# BOUNCES dans ending_scene.gd, moins les 3 s du plan 5.
+ENDING_BOUNCES = (0.6, 1.9, 3.0, 4.0, 4.9, 5.7, 6.4, 7.0, 7.5)
+ENDING_SECONDS = 47.0
+
+
+def note(semitones):
+    """Hauteur en demi-tons au-dessus de ré2 (73,42 Hz)."""
+    return 73.42 * 2 ** (semitones / 12.0)
+
+
+def choir_chord(notes, seconds, attack, release, seed):
+    n = int(SR * seconds)
+    t = np.arange(n) / SR
+    out = np.zeros((n, 2))
+    for k, semis in enumerate(notes):
+        for voice in range(3):
+            v = vowel_voice(note(semis) * (1 + 0.003 * (voice - 1)), n, VOWEL_O if semis < 12 else VOWEL_A, 0.006, seed=seed + k * 3 + voice)
+            out += stereo(v / (np.max(np.abs(v)) + 1e-9), -0.6 + 0.6 * voice)
+    env = np.minimum(1.0, t / attack) ** 1.3 * np.clip((seconds - t) / release, 0.0, 1.0)
+    return out / len(notes) / 3 * env[:, None]
+
+
+def ending_theme():
+    """La fin : le chœur porte la chute (0-13 s), la lyre le crépuscule (13-21 s), puis l'aube."""
+    n = int(SR * ENDING_SECONDS)
+    out = np.zeros((n, 2))
+
+    def add(event, at, gain, pan=0.0):
+        event = np.asarray(event)
+        if event.ndim == 1:
+            event = stereo(event / (np.max(np.abs(event)) + 1e-9), pan)
+        start = int(at * SR)
+        end = min(n, start + event.shape[0])
+        out[start:end] += event[:end - start] * gain
+
+    strings = {}
+
+    def pluck(at, semis, gain, pan=0.0):
+        if semis not in strings:
+            strings[semis] = lyre(note(semis), 3.6)
+        add(strings[semis], at, gain, pan)
+
+    def reed(at, semis, seconds, gain):
+        add(aulos_note(note(semis), seconds), at, gain, 0.25)
+
+    # Plans 6 et 7 : ré mineur, do, sol, puis ré majeur quand le rocher est à lui.
+    add(choir_chord((0, 7, 12), 4.0, 1.4, 1.0, 200), 0.0, 0.55)
+    add(choir_chord((0, 7, 12, 15), 3.0, 0.7, 0.9, 230), 3.0, 0.8)
+    add(choir_chord((-2, 10, 14, 17), 2.0, 0.4, 0.7, 260), 5.4, 0.95)
+    add(choir_chord((5, 12, 17, 21), 2.0, 0.4, 0.7, 290), 6.8, 1.1)
+    add(choir_chord((0, 7, 12, 16, 19, 24), 5.4, 0.5, 2.8, 320), 8.1, 1.45)
+    for k, at in enumerate(ENDING_BOUNCES):
+        add(drum_dum(1.4), at, 0.34 + 0.05 * k)
+    add(drum_dum(2.0), 8.1, 0.9)
+
+    # Plan 8 : la lyre seule, en dorien, au pas de Sisyphe.
+    for at, semis in ((13.6, 12), (14.5, 19), (15.2, 17), (15.9, 15), (17.0, 14), (17.7, 12), (18.4, 10), (19.3, 7), (20.2, 9)):
+        pluck(at, semis, 0.42, -0.2)
+    add(choir_chord((0, 7), 8.0, 2.5, 2.5, 380), 13.2, 0.28)
+
+    # Plans 9 et 10 : l'aube, ré majeur ; la lyre monte, l'aulos dit le thème.
+    bars = ((21.2, (0, 7, 12, 16)), (24.4, (5, 12, 17, 21)), (27.6, (-3, 9, 12, 16)), (30.8, (7, 14, 19, 23)), (34.0, (5, 12, 17, 21)))
+    for b, (start, chord) in enumerate(bars):
+        rise = 0.5 + 0.12 * b
+        add(choir_chord(chord, 3.9, 0.9, 1.1, 420 + 30 * b), start, rise)
+        for k, i in enumerate((0, 1, 2, 3, 2, 3, 2, 1)):
+            pluck(start + k * 0.4, chord[i] + 12, (0.34 if k else 0.44) + 0.02 * b, -0.35 + 0.1 * k)
+    for at, semis, seconds in ((22.8, 28, 1.5), (24.4, 29, 1.7), (26.0, 26, 1.5), (27.6, 28, 2.4), (30.8, 31, 1.6), (32.4, 26, 1.5), (34.0, 29, 1.6), (35.6, 28, 1.5)):
+        reed(at, semis, seconds, 0.17)
+    # La cadence, puis une seule note.
+    add(choir_chord((7, 14, 19, 23), 1.9, 0.4, 0.7, 600), 37.2, 0.9)
+    add(choir_chord((0, 7, 12, 16, 24), 4.4, 0.4, 3.0, 640), 38.8, 1.05)
+    add(drum_dum(2.0), 38.8, 0.4)
+    pluck(38.8, 12, 0.6)
+    pluck(42.6, 24, 0.5)
+
+    tail = np.clip((ENDING_SECONDS - np.arange(n) / SR) / 1.0, 0.0, 1.0)
+    return np.tanh(out * 0.9) * tail[:, None]
+
+
+def breath(seconds=1.7):
+    """Sisyphe souffle : une longue expiration, bouche ouverte."""
+    n = int(SR * seconds)
+    t = np.arange(n) / SR
+    air = fft_filter(rng.normal(size=n), lambda f: np.exp(-0.5 * ((f - 900) / 420) ** 2) + 0.5 * np.exp(-0.5 * ((f - 2100) / 700) ** 2))
+    return air * np.minimum(1.0, t / 0.18) * np.exp(-t * 1.9) * np.clip((seconds - t) / 0.3, 0.0, 1.0)
+
+
+def main(out_dir, only=()):
     os.makedirs(out_dir, exist_ok=True)
     jobs = {
         "amb_breeze": (amb_breeze, 3),
@@ -371,10 +465,14 @@ def main(out_dir):
         jobs[name] = ((lambda f=freq: lyre(f)), 4)
     jobs["revolt_cry"] = (revolt_cry, 4)
     jobs["chorus_swell"] = (chorus_swell, 4)
+    jobs["breath"] = (breath, 3)
+    jobs["ending_theme"] = (ending_theme, 4)
     for name, (fn, q) in jobs.items():
+        if only and name not in only:
+            continue
         write_ogg(os.path.join(out_dir, name + ".ogg"), fn(), q)
         print("écrit", name)
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "SISYPHUS_V9_2/assets/audio")
+    main(sys.argv[1] if len(sys.argv) > 1 else "SISYPHUS_V9_2/assets/audio", sys.argv[2:])

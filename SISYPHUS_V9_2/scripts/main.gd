@@ -113,6 +113,8 @@ var player_fall := false
 var summit_wait_reminded := false
 const SUMMIT_WAIT_REMINDER := 20.0
 var sound_node: Node
+# Cinématique de fin (ending_scene.gd) : jouée une fois au premier sommet sans les dieux, à revoir au Registre.
+var ending: Node
 var lightning_timer := 0.0
 var fate_button_refs: Dictionary = {}
 var fates_status_label: Label
@@ -424,6 +426,8 @@ func _ready() -> void:
 	add_child(events)
 	events.event_requested.connect(_show_event)
 	_build_ui()
+	ending = preload("res://scripts/ending_scene.gd").new()
+	ending.setup(self)
 	_load_game()
 	_sync_guardian_visuals()
 	if last_zone > 0 and is_instance_valid(events):
@@ -650,6 +654,8 @@ func _tune_cadence() -> void:
 
 # Un pas d'épaule : part seul à chaque temps tant que la poussée est tenue (V15.63).
 func _heave() -> void:
+	if is_instance_valid(ending) and ending.active:
+		return
 	if ascent_phase == "summit_wait":
 		if not game_paused:
 			_push_own_fall()
@@ -772,7 +778,8 @@ func current_summit_m() -> float:
 	return AscentCycle.summit_height(summit_count)
 
 func climb_position_m() -> float:
-	if not is_instance_valid(boulder) or ascent_phase != "climb":
+	# Au sommet où le rocher attend (summit_wait), la partie sauvegardée y revient.
+	if not is_instance_valid(boulder) or (ascent_phase != "climb" and ascent_phase != "summit_wait"):
 		return 0.0
 	return maxf(0.0, (BOULDER_START_Z - boulder.global_position.z) / WORLD_Z_PER_METER)
 
@@ -850,6 +857,9 @@ func _begin_summit_wait() -> void:
 		guardian_banner_label.modulate = Color("fff0b0")
 		guardian_banner_label.visible = true
 		guardian_banner_timer = 6.0
+	# Le joueur simulé (bots) garde la version courte.
+	if not own_fall and not cadence_autoplay and is_instance_valid(ending):
+		ending.begin()
 
 # Le coup qui reste : Sisyphe pousse lui-même le rocher dans la pente.
 func _push_own_fall() -> void:
@@ -862,7 +872,7 @@ func _push_own_fall() -> void:
 		chronicle_entries.append("%.0f m — Personne ne regardait. Sisyphe a posé l'épaule contre la pierre et l'a poussée lui-même. Le rocher est à lui." % distance_m)
 		if is_instance_valid(guardian_banner_label):
 			guardian_banner_label.text = "LE ROCHER EST À LUI"
-		if is_instance_valid(sound_node) and sound_node.has_method("play_chorus"):
+		if is_instance_valid(sound_node) and sound_node.has_method("play_chorus") and not (is_instance_valid(ending) and ending.active):
 			sound_node.play_chorus()
 		_save_game()
 
@@ -1060,6 +1070,9 @@ func _physics_ascent_phase(delta: float) -> void:
 	physical_speed = 0.0
 	rollback_speed = 0.0
 	phase_timer += delta
+	if is_instance_valid(ending) and ending.active:
+		ending.step(delta)
+		return
 	match ascent_phase:
 		"summit_wait":
 			# Personne ne pousse : le rocher reste au sommet, rien ne s'use, rien ne tombe.
@@ -1164,7 +1177,7 @@ func _process(delta: float) -> void:
 			cadence_window_opened.emit(maxf(0.0, (beat_window.x + beat_window.y) * 0.5 - cadence.since))
 	if cadence_autoplay and ascent_phase == "summit_wait" and phase_timer >= 1.0:
 		_heave()
-	if ascent_phase == "summit_wait" and phase_timer >= SUMMIT_WAIT_REMINDER and not summit_wait_reminded:
+	if ascent_phase == "summit_wait" and phase_timer >= SUMMIT_WAIT_REMINDER and not summit_wait_reminded and not (is_instance_valid(ending) and ending.active):
 		summit_wait_reminded = true
 		_show_banner("Z / ESPACE — le rocher attend. Personne d'autre ne le poussera.", 5.0)
 	# Tenir la poussée suffit : un pas d'épaule part à chaque temps (Justesse du pas l'accélère).
@@ -1978,7 +1991,7 @@ func _animate_climb(delta: float, speed: float) -> void:
 			follow_camera.global_position += follow_camera.global_transform.basis * push_feedback.get_camera_offset()
 			follow_camera.fov = 46.0 + push_feedback.get_fov_offset()
 	if is_instance_valid(zone):
-		zone.recycle_landmarks(focus_position.z)
+		zone.recycle_landmarks(ending.dress_z(focus_position.z) if is_instance_valid(ending) else focus_position.z)
 
 func _frame_fall_shot(progress: float) -> void:
 	if not is_instance_valid(sisyphus):
@@ -3873,6 +3886,9 @@ func _choose_event(event_id: int, choice_index: int) -> void:
 	_save_game()
 
 func _save_game() -> void:
+	# Revoir la fin n'écrit rien : la partie a été sauvegardée juste avant.
+	if is_instance_valid(ending) and ending.replaying:
+		return
 	_save_io()._save_game()
 
 func _save_bool(parsed: Dictionary, key: String, default_value: bool) -> bool:

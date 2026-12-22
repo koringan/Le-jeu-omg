@@ -41,6 +41,13 @@ const STAND_ASIDE := [
 	[2.3, {"hips": 1.0, "bend": -0.1}],
 ]
 
+## Cinématique de fin : le coup des dieux ne vient pas. Ses bras retombent, il regarde autour de lui.
+const DOUBT := [
+	[0.0, {"away": 1.0, "turn": 1.0, "push": 0.0, "guard": 0.85, "crouch": 0.1, "bend": -0.1, "lean": 0.1, "nod": 0.0, "lunge": 0.0, "reach": 0.0}],
+	[0.5, {"guard": 0.8, "nod": 0.0}],
+	[1.4, {"guard": 0.0, "crouch": 0.02, "bend": 0.0, "lean": 0.0, "nod": -0.12}],
+]
+
 ## L'attente au sommet : une fois passé sur le flanc du rocher, il souffle, mains sur
 ## les genoux, puis se redresse, une main sur la pierre, et regarde la vallée.
 const REST := [

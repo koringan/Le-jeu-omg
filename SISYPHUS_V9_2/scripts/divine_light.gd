@@ -162,6 +162,12 @@ const GOLDEN_HOUR := 18.0
 const OWN_MORNING := 8.0
 
 func _update_clock(delta: float) -> void:
+	# La cinématique de fin tient l'heure (ending_scene.gd).
+	var ending = game.get("ending")
+	if is_instance_valid(ending) and ending.active:
+		if not clock.held:
+			clock.set_hour(ending.hour)
+		return
 	var phase := str(game.get("ascent_phase"))
 	# V15.60 : plus de dieux, plus de nuit. La chute poussée par Sisyphe et sa
 	# redescente restent dans l'or de 18 h.
@@ -236,6 +242,9 @@ func _process(delta: float) -> void:
 # Or de 18 h : quand le rocher attend au sommet, et pendant la chute que
 # Sisyphe pousse lui-même et sa redescente.
 func _day_target() -> float:
+	var ending = game.get("ending")
+	if is_instance_valid(ending) and ending.active:
+		return 0.0
 	var phase := str(game.get("ascent_phase"))
 	if phase == "summit_wait":
 		return 1.0

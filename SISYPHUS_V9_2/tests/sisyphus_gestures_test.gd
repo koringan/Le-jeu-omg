@@ -78,6 +78,7 @@ func _process(delta: float) -> bool:
 			game.stamina = 1000.0
 			game.active_push = true
 			if timer > 1.0:
+				game.own_fall = true # la cinématique de fin a son propre test
 				game._begin_summit_wait()
 				last_spot = rig.body.global_position
 				nearest = INF

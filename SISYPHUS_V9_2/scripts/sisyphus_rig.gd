@@ -135,6 +135,9 @@ var _written := {}
 static var _library: AnimationLibrary
 
 
+## La cinématique de fin, quand elle joue (ending_scene.gd) : elle choisit le geste et l'allure.
+var _scene: Object = null
+
 func _init() -> void:
 	name = "Sisyphus"
 	# Après main.gd et push_feedback.gd (priorité 0) : on lit leurs pivots
@@ -243,6 +246,11 @@ func _process(delta: float) -> void:
 	if not is_instance_valid(skeleton) or delta <= 0.0:
 		return
 	var phase := String(_host_value("ascent_phase", "climb"))
+	_scene = _host_value("ending", null)
+	if _scene != null and (not is_instance_valid(_scene) or not _scene.active):
+		_scene = null
+	if _scene != null and _scene.body_phase != "":
+		phase = _scene.body_phase
 	var effort := float(_host_value("push_animation_blend", 0.0))
 	var cycle := float(_host_value("climb_cycle", 0.0))
 	var cycle_rate := wrapf(cycle - _last_cycle, -PI, PI) / delta
@@ -336,6 +344,8 @@ func _update_gesture(phase: String) -> bool:
 			wanted = "shove" if _rest_time > 0.0 else "aside"
 		else:
 			wanted = "ward"
+	if _scene != null and _scene.gesture != "":
+		wanted = _scene.gesture
 	if wanted == gesture:
 		return wanted != ""
 	if wanted != "":
@@ -359,7 +369,7 @@ func _update_gesture(phase: String) -> bool:
 
 ## Joue le geste : place le corps dans le monde, puis pose buste, tête, pieds et bras.
 func _perform(delta: float, cycle: float, effort: float) -> void:
-	var t := float(_host_value("phase_timer", 0.0))
+	var t: float = float(_host_value("phase_timer", 0.0)) if _scene == null else _scene.gesture_time
 	var rock := _rock()
 	var rock_now := rock.global_transform * rock.get_aabb().get_center() if rock != null else _rock_home
 	var start := _gesture_from.origin
@@ -397,6 +407,8 @@ func _perform(delta: float, cycle: float, effort: float) -> void:
 		"shove":
 			pose = Gestures.sample(Gestures.SHOVE, t)
 			spot = start.lerp(_rock_home + Gestures.FLANK, float(pose["away"]))
+		"doubt":
+			pose = Gestures.sample(Gestures.DOUBT, t)
 		"aside":
 			pose = Gestures.sample(Gestures.STAND_ASIDE, t)
 			spot = start.lerp(Vector3(_rock_home.x + Gestures.ASIDE_X, 0.0, start.z), float(pose["away"]))

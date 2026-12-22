@@ -201,6 +201,16 @@ jobs:
             exit 1
           fi
           grep -q "OWN_FALL_TEST_OK" /tmp/sisyphus-own-fall.log
+      - name: Ending scene (la cinématique de fin)
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/ending_scene_test.gd 2>&1 | tee /tmp/sisyphus-ending.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-ending.log; then
+            echo "::error::Le test de la cinématique de fin contient des erreurs."
+            exit 1
+          fi
+          grep -q "ENDING_SCENE_TEST_OK" /tmp/sisyphus-ending.log
       - name: Slope devers (Q/D hold the boulder on its line)
         shell: bash
         run: |

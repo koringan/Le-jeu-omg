@@ -9,7 +9,7 @@ extends SceneTree
 
 const SAVE_PATH := "user://sisyphus_save.json"
 const SAVE_FILES := [SAVE_PATH, SAVE_PATH + ".bak", SAVE_PATH + ".tmp"]
-const FIXTURES := ["save_v15_25", "save_v15_32", "save_v15_42", "save_v15_42_bored", "save_v15_75", "save_v15_75_gardiens"]
+const FIXTURES := ["save_v15_25", "save_v15_32", "save_v15_42", "save_v15_42_bored", "save_v15_42_finie_bored", "save_v15_75", "save_v15_75_gardiens"]
 const Progression = preload("res://scripts/progression.gd")
 const Guardians = preload("res://scripts/guardians.gd")
 
@@ -54,7 +54,7 @@ func _load_fixture(name: String) -> void:
 	for path in SAVE_FILES:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
-	var text := FileAccess.get_file_as_string("res://tests/fixtures/%s.json" % name.trim_suffix("_bored").trim_suffix("_gardiens"))
+	var text := FileAccess.get_file_as_string("res://tests/fixtures/%s.json" % name.trim_suffix("_bored").trim_suffix("_finie").trim_suffix("_gardiens"))
 	old = JSON.parse_string(text)
 	if name.ends_with("_bored"):
 		var ranks := {}
@@ -63,6 +63,9 @@ func _load_fixture(name: String) -> void:
 		old["fate_ranks"] = ranks
 		old["gods_bored"] = true
 		old.erase("own_fall")
+		# Partie qui a déjà poussé son rocher : la cinématique de fin ne se joue pas seule.
+		if name.contains("_finie"):
+			old["own_fall"] = true
 		text = JSON.stringify(old)
 	if name.ends_with("_gardiens"):
 		# Les Jalons : une partie à 10 km qui a battu Atlas, Cerbère et Athéna (anciennes portes
@@ -81,7 +84,10 @@ func _load_fixture(name: String) -> void:
 func _check(name: String) -> void:
 	var tag := name + " : "
 	if name.ends_with("_bored"):
-		_expect(game.gods_bored and not game.own_fall, tag + "partie terminée sans own_fall : la scène reste à voir")
+		if name.contains("_finie"):
+			_expect(game.gods_bored and game.own_fall and not game.ending.active, tag + "fin déjà vue : la cinématique ne rejoue pas")
+		else:
+			_expect(game.gods_bored and not game.own_fall and game.ending.active, tag + "partie terminée sans own_fall : la cinématique de fin joue")
 		_expect(game.ascent_phase == "summit_wait", tag + "au sommet suivant, le rocher attend Sisyphe (%s)" % game.ascent_phase)
 	_expect(absf(game.distance_m - float(old.distance_m)) < 0.5, tag + "record perdu (%.0f / %.0f)" % [game.distance_m, float(old.distance_m)])
 	_expect(int(game.summit_count) >= int(old.get("summit_count", 0)), tag + "sommets perdus")
