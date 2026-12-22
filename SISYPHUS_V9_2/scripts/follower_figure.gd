@@ -26,19 +26,35 @@ const WARDROBE := {
 		"Sandals": preload("res://assets/characters/vetements/fidele_f_leather.res"),
 	},
 }
+## Dix têtes modelées (tools/couture/visages.gd) sur deux corps communs.
+const Looks = preload("res://scripts/follower_looks.gd")
+const BODIES := {
+	"male": preload("res://assets/characters/visages/corps_m.res"),
+	"female": preload("res://assets/characters/visages/corps_f.res"),
+}
+const FACES := [
+	preload("res://assets/characters/visages/fidele_0.res"),
+	preload("res://assets/characters/visages/fidele_1.res"),
+	preload("res://assets/characters/visages/fidele_2.res"),
+	preload("res://assets/characters/visages/fidele_3.res"),
+	preload("res://assets/characters/visages/fidele_4.res"),
+	preload("res://assets/characters/visages/fidele_5.res"),
+	preload("res://assets/characters/visages/fidele_6.res"),
+	preload("res://assets/characters/visages/fidele_7.res"),
+	preload("res://assets/characters/visages/fidele_8.res"),
+	preload("res://assets/characters/visages/fidele_9.res"),
+]
+const HAIR_TEXTURES := {
+	"male": preload("res://assets/characters/ubc/T_Hair_1_BaseColor.png"),
+	"female": preload("res://assets/characters/ubc/T_Hair_2_BaseColor.png"),
+}
 const RuinsKit = preload("res://scripts/ruins_kit.gd")
 const MALE := preload("res://assets/characters/ubc/Superhero_Male_FullBody.gltf")
 const FEMALE := preload("res://assets/characters/ubc/Superhero_Female_FullBody.gltf")
-const HAIRS := {
-	"male": [preload("res://assets/characters/ubc/Hair_Buzzed.gltf"), preload("res://assets/characters/ubc/Hair_SimpleParted.gltf")],
-	"female": [preload("res://assets/characters/ubc/Hair_Long.gltf"), preload("res://assets/characters/ubc/Hair_Buns.gltf")],
-}
-const BEARD := preload("res://assets/characters/ubc/Hair_Beard.gltf")
 ## Couleurs de la procession (les mêmes qu'avant, en laine teinte).
 const ROBES := [Color("d9cfb8"), Color("b88a5a"), Color("8c4939"), Color("c9b27c"), Color("7a6a55")]
 ## Galon tissé à l'ourlet, d'une teinte qui répond à celle de la robe.
 const BANDS := [Color("7d3a2c"), Color("4a2f22"), Color("d2b070"), Color("6d3b2b"), Color("c9b58a")]
-const HAIR_TONES := [Color("3b2a1f"), Color("5a3f2a"), Color("2a1f18"), Color("6b5038")]
 ## main.gd pose la racine 0,42 m sous la surface du chemin (ancien gabarit).
 const FOOT_OFFSET := 0.42
 const ANIMS := ["Walk", "Idle"]
@@ -49,6 +65,8 @@ const CLEAR_RIGHT := 2.15
 
 var index := 0
 var female := false
+## Traits, couleurs et coiffe de cette personne (follower_looks.gd).
+var look := {}
 var skeleton: Skeleton3D
 var player: AnimationPlayer
 var torch: Node3D
@@ -65,7 +83,6 @@ var skirt: DrapeSkirt
 var _skirt_delta := 0.0
 
 static var _libraries := {}
-static var _bodies := {}
 static var _belt_material: ShaderMaterial
 static var _robe_materials := {}
 
@@ -77,6 +94,7 @@ func _init(i: int = 0, animated: bool = true) -> void:
 	name = "Fidele%d" % i
 	# Une femme sur deux, et des deux côtés du chemin (main.gd range les Fidèles par paires).
 	female = (i + i / 2) % 2 == 1
+	look = Looks.LOOKS[Looks.look_index(i)]
 	_build()
 
 
@@ -103,7 +121,6 @@ func _build() -> void:
 		# Pas tous au même pas.
 		player.seek(fmod(float(index) * 0.37, 1.0), true)
 	_dress()
-	_add_hair(kind)
 	_add_torch()
 
 
@@ -120,19 +137,9 @@ func _dress() -> void:
 	body_node.name = "BodyMesh"
 	var wardrobe: Dictionary = WARDROBE["female" if female else "male"]
 	var garment: Skin = wardrobe.skin
-	# Peau cachée par l'étoffe rentrée une fois par corps.
-	var key := "female" if female else "male"
-	if not _bodies.has(key):
-		var covered: PackedByteArray = garment.get_meta("covered", PackedByteArray())
-		var mesh := ArrayMesh.new()
-		for s in body_node.mesh.get_surface_count():
-			var arrays := body_node.mesh.surface_get_arrays(s)
-			SisyphusRig.SisyphusDress.tuck(arrays, covered, true)
-			var flags: int = body_node.mesh.surface_get_format(s) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
-			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, flags)
-			mesh.surface_set_material(s, body_node.mesh.surface_get_material(s))
-		_bodies[key] = mesh
-	body_node.mesh = _bodies[key]
+	var imported := body_node.mesh.surface_get_material(0)
+	body_node.mesh = BODIES["female" if female else "male"]
+	_add_face(body_node, imported)
 	var robe_index := index % ROBES.size()
 	if not _robe_materials.has(robe_index):
 		_robe_materials[robe_index] = _robe_material(ROBES[robe_index], BANDS[robe_index])
@@ -161,33 +168,44 @@ static func _robe_material(color: Color, band: Color) -> ShaderMaterial:
 	return cloth
 
 
-func _add_hair(kind: String) -> void:
-	var tone: Color = HAIR_TONES[(index * 3) % HAIR_TONES.size()]
+## Tête de cette personne : peau, sourcils, yeux, cheveux, barbe et coiffe.
+func _add_face(body_node: MeshInstance3D, imported: Material) -> void:
+	var kit_eyes := skeleton.find_child("Eyes", false, false) as MeshInstance3D
+	var eyes: Material = kit_eyes.get_active_material(0) if kit_eyes else null
+	for part_name in ["Eyes", "Eyebrows"]:
+		var part := skeleton.find_child(part_name, false, false)
+		if part:
+			skeleton.remove_child(part)
+			part.free()
+	var skin_material := imported.duplicate() as StandardMaterial3D
+	skin_material.albedo_color = look.skin
+	skin_material.roughness = minf(1.0, skin_material.roughness * float(look.rough))
+	skin_material.normal_scale = lerpf(0.8, 1.7, float(look.age))
+	body_node.material_override = skin_material
 	var hair := StandardMaterial3D.new()
-	hair.albedo_color = tone
+	hair.albedo_color = look.tone
+	hair.albedo_texture = HAIR_TEXTURES["female" if female else "male"]
 	hair.roughness = 0.8
 	hair.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var scenes: Array = [HAIRS[kind][(index / 2) % 2]]
-	if kind == "male" and index % 4 == 0:
-		scenes.append(BEARD)
-	for scene_res in scenes:
-		var scene: Node = (scene_res as PackedScene).instantiate()
-		var found := scene.find_children("*", "MeshInstance3D", true, false)
-		if found.is_empty():
-			scene.free()
-			continue
-		var mesh_node := found[0] as MeshInstance3D
-		mesh_node.get_parent().remove_child(mesh_node)
-		scene.free()
-		mesh_node.name = "Hair" if scene_res != BEARD else "Beard"
-		skeleton.add_child(mesh_node)
-		mesh_node.skeleton = NodePath("..")
-		if hair.albedo_texture == null and mesh_node.get_active_material(0) is StandardMaterial3D:
-			hair.albedo_texture = (mesh_node.get_active_material(0) as StandardMaterial3D).albedo_texture
-		mesh_node.material_override = hair
-	var brows := skeleton.find_child("Eyebrows", false, false) as MeshInstance3D
-	if brows:
-		brows.material_override = hair
+	var face := MeshInstance3D.new()
+	face.name = "Face"
+	face.mesh = FACES[Looks.look_index(index)]
+	skeleton.add_child(face)
+	face.skin = body_node.skin
+	face.skeleton = NodePath("..")
+	for s in face.mesh.get_surface_count():
+		match (face.mesh as ArrayMesh).surface_get_name(s):
+			"skin":
+				face.set_surface_override_material(s, skin_material)
+			"eyes":
+				face.set_surface_override_material(s, eyes)
+			"gear":
+				var cloth := _robe_material(look.gear, look.gear)
+				cloth.set_shader_parameter("band_amount", 0.0)
+				cloth.set_shader_parameter("thread", 150.0 if look.headgear == "petasos" else 420.0)
+				face.set_surface_override_material(s, cloth)
+			_:
+				face.set_surface_override_material(s, hair)
 
 
 ## Torche de bois tenue droite dans la main droite, flamme en carte animée.

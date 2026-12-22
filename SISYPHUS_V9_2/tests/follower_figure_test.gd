@@ -27,11 +27,27 @@ func _process(delta: float) -> bool:
 			figures.append(fig)
 			var side := "-1" if i % 2 == 0 else "1"
 			sides[side][fig.female] = true
-			for part in ["BodyMesh", "Chiton", "ChitonBelt", "Sandals", "Hair"]:
+			for part in ["BodyMesh", "Face", "Chiton", "ChitonBelt", "Sandals"]:
 				_expect(fig.skeleton.find_child(part, false, false) != null, "Fidèle %d : %s" % [i, part])
 			_expect(fig.torch != null and fig.torch.find_child("Stick", false, false) != null, "Fidèle %d : torche de bois" % i)
 			_expect(_primitives(fig) == 0, "Fidèle %d : aucune primitive nue" % i)
 			_expect(fig.player.has_animation("Walk") and fig.player.has_animation("Idle"), "Fidèle %d : marche et repos" % i)
+		# Dix personnes : dix têtes différentes, et aucune peau sous la robe.
+		var faces := {}
+		for i in 10:
+			var fig: Node3D = FollowerFigure.new(i, false)
+			var face := fig.skeleton.find_child("Face", false, false) as MeshInstance3D
+			faces[face.mesh.resource_path] = true
+			_expect(bool(fig.look.female) == fig.female, "Fidèle %d : la tête va avec le corps" % i)
+			_expect(face.skin != null, "Fidèle %d : la tête suit le squelette" % i)
+			var body := (fig.skeleton.find_child("BodyMesh", false, false) as MeshInstance3D).mesh
+			var thigh := 0
+			for p in body.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+				if absf(p.x) < 0.2 and p.y > 0.5 and p.y < 1.0:
+					thigh += 1
+			_expect(thigh == 0, "Fidèle %d : pas de cuisse à travers la robe (%d sommets)" % [i, thigh])
+			fig.free()
+		_expect(faces.size() == 10, "dix visages différents (%d)" % faces.size())
 		_expect(sides["-1"].size() == 2 and sides["1"].size() == 2, "femmes et hommes des deux côtés du chemin")
 	if f > 1 and f < 60:
 		# Le premier avance (comme derrière Sisyphe), les autres restent.

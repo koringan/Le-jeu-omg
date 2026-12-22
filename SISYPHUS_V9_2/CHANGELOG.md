@@ -1,3 +1,10 @@
+# V16.15 — Dix Fidèles, dix visages (DA)
+- La procession n'avait que deux visages, répétés dix fois. Chaque Fidèle est maintenant une personne : traits (nez, mâchoire, joues, menton, arcade), âge, teint, cheveux et barbe. On y croise un vieux sage chauve à barbe blanche, un berger sous son chapeau de paille, une femme âgée sous son voile, un jeune homme sans barbe, des femmes au bandeau de laine.
+- Les macarons et les mèches de dessin animé disparaissent au profit d'un chignon sur la nuque.
+- Les jambes et les épaules ne percent plus les robes : la peau toujours cachée par le chiton est retirée du corps.
+- Têtes modelées hors ligne à partir des corps CC0 (`tools/couture/visages.gd`, table dans `scripts/follower_looks.gd`) : aucun calcul de plus en jeu. Les statues des gardiens en profitent aussi.
+- Aucun effet sur la progression ni sur la sauvegarde. `tests/follower_figure_test.gd` vérifie que les dix visages sont différents, qu'ils vont avec leur corps et qu'aucune cuisse ne reste sous la robe.
+
 # V16.12 — Les outils actifs : un geste par outil, sur les touches 1 à 4
 - Demande de mARIUS (« ça fait plus jeu mobile que vrai incrémental PC, on n'utilise pas différents outils ») : chaque outil de la Forge gagne un geste à lancer quand on veut, avec une longue recharge. Pas de fenêtre de timing ni de pénalité : un geste prêt attend. Les passifs et variantes de la Forge ne changent pas, et un outil au palier 0 n'a pas de geste.
 - 1 MAINS « Briser » : les éboulis des 50 à 80 m devant volent en éclats et rapportent des éclats de pierre (recharge 90 s).

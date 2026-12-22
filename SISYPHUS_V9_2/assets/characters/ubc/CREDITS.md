@@ -15,3 +15,5 @@ réduite en 1024 px et désaturée. scripts/follower_figure.gd les habille d'un 
 V16.04 : vêtements de ../vetements (tuniques, ceintures, sandales, brassards, pièces de la Forge) taillés sur ces
 corps par tools/couture (simulation de tissu dans Blender) ; créations du projet. T_Sisyphus_Skin.png : short noir
 du kit remplacé par un pagne de lin, hâle, grain et taches de soleil (tools/couture/peau.py).
+
+`assets/characters/visages/` : têtes et corps des Fidèles dérivés de ces modèles CC0 par `tools/couture/visages.gd`.

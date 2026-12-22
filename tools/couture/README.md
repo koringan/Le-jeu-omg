@@ -11,3 +11,8 @@ Vêtements de Sisyphe et des Fidèles, taillés hors ligne sur les corps du kit,
 `couture.sh` enchaîne 1 à 3. Il faut Python 3.13 avec `bpy`, `scipy` et `pillow`, et Godot 4.8 :
 `PYTHON=python3 GODOT=godot tools/couture/couture.sh exomis`. `SANS_SIMULATION=1` réutilise le dernier drapé.
 En jeu, `scripts/drape_skirt.gd` anime les os de jupe et `shaders/greek_cloth.gdshader` dessine l'étoffe.
+
+## Visages des Fidèles
+`visages.sh` modèle dix têtes à partir des deux corps CC0 (traits, cheveux, barbes, coiffes) d'après la table
+`SISYPHUS_V9_2/scripts/follower_looks.gd`, et écrit `assets/characters/visages/`. À relancer après toute modification
+des traits ou des coiffes ; les couleurs (peau, cheveux, étoffe) se changent sans rien relancer. 5 secondes.
