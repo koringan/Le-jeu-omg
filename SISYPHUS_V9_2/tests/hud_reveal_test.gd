@@ -53,7 +53,24 @@ func _check_revealed() -> void:
 	_expect(not game.heroic_burst_button.visible, "la poussée héroïque n'a plus de bouton")
 	_expect(hud.stats_text().contains("Éclats"), "les éclats doivent s'afficher")
 	_expect(hud.objective_text().begins_with("OBJECTIF"), "une ligne d'objectif doit être affichée (%s)" % hud.objective_text())
-	_expect(hud.objective_text().contains("rang 25"), "l'objectif doit annoncer le prochain palier d'Obstination")
+	# V15.78 : un seul but, stable tant qu'il n'est pas atteint.
+	var first: String = hud.objective_text()
+	var changes: int = hud.goal_changes
+	for i in range(30):
+		game.effort += 1.0
+		hud.objective_text()
+	_expect(hud.goal_changes == changes, "le but ne change pas tant qu'il n'est pas atteint (%d changements)" % (hud.goal_changes - changes))
+	if str(hud._goal.kind) == "buy":
+		game.upgrade_levels[str(hud._goal.key)] = int(game.upgrade_levels[str(hud._goal.key)]) + 1
+		hud.objective_text()
+		_expect(hud.goal_changes == changes + 1 and str(hud._goal.kind) == "summit", "achat fait : le but passe au sommet (%s)" % first)
+	# V15.78 : la Forge et les constructions restent cachées tant qu'elles ne servent pas.
+	game.stone_fragments = 0
+	game.effort = 0.0
+	for ref_key in game.construction_button_refs.keys():
+		var button = game.construction_button_refs[ref_key]
+		if not hud._owned(str(ref_key)) and not hud._useful_seen.has(str(button.get_instance_id())):
+			_expect(not button.visible, "construction inutilisable cachée (%s)" % ref_key)
 	var registre: String = hud.registre_text()
 	_expect(registre.contains("Obstination") and registre.contains("FOI SANS POUSSER"), "le Registre doit détailler la Foi")
 	var joined := "\n".join(game.chronicle_entries)

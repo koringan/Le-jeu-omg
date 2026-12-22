@@ -10,6 +10,7 @@ var game
 var t := 0.0
 var shop_t := 0.0
 var cycle_phase_time := {}
+var goals_logged := false
 var econ_t := 0.0
 var econ_foi := 0.0
 var foi_spent := 0.0
@@ -150,6 +151,9 @@ func _process(delta: float) -> bool:
 			cheapest = minf(cheapest, Progression.cost(key, int(game.upgrade_levels[key])))
 		print("ECON t=%d income=%.1f/s cheapest=%.0f wait=%.1f min summits=%d" % [t, income, cheapest, cheapest / maxf(0.001, income) / 60.0, game.summit_count])
 		econ_t = 0.0; econ_foi = game.effort; foi_spent = 0.0
+	if not goals_logged and t >= 1800.0 and game.hud_reveal != null:
+		goals_logged = true
+		print("GOALS changes_in_30min=%d" % game.hud_reveal.goal_changes)
 	print_t += delta
 	if print_t >= 300.0:
 		print_t = 0.0

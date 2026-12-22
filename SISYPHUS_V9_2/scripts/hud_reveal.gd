@@ -333,6 +333,53 @@ func _apply_reveal() -> void:
 		_set_visible(game.conversion_fragments_button, exchange)
 	_set_visible(game.chronicle_button, is_revealed("chronicle"))
 	_set_visible(_registre_button, is_revealed("registre"))
+	_reveal_when_useful(game.get("forge_button_refs"))
+	_reveal_when_useful(game.get("construction_button_refs"))
+
+# V15.78 — la Forge et les constructions restent cachées tant qu'elles ne servent à rien :
+# un bouton paraît dès qu'il devient utilisable une première fois (achat possible) et ne
+# disparaît plus ; un titre de section paraît avec son premier bouton.
+var _useful_seen := {}
+
+func _reveal_when_useful(refs) -> void:
+	if typeof(refs) != TYPE_DICTIONARY:
+		return
+	var containers := {}
+	for ref_key in refs.keys():
+		var button = refs[ref_key]
+		if not is_instance_valid(button):
+			continue
+		var id := str(button.get_instance_id())
+		if not _useful_seen.has(id) and (not button.disabled or _owned(str(ref_key))):
+			_useful_seen[id] = true
+		var seen: bool = _useful_seen.has(id)
+		_set_visible(button, seen)
+		# Colonne d'outil (Forge) ou rangée : visible si l'un de ses boutons l'est.
+		var holder = button.get_parent()
+		if holder is VBoxContainer and holder.get_parent() is HBoxContainer:
+			containers[holder] = bool(containers.get(holder, false)) or seen
+			holder = holder.get_parent()
+		if holder is HBoxContainer:
+			containers[holder] = bool(containers.get(holder, false)) or seen
+	for holder in containers.keys():
+		_set_visible(holder, containers[holder])
+		# Le titre de section précède sa rangée.
+		if holder is HBoxContainer and holder.get_index() > 0:
+			var heading = holder.get_parent().get_child(holder.get_index() - 1)
+			if heading is Label:
+				_set_visible(heading, containers[holder])
+
+# Ce que le joueur possède déjà reste visible (outil forgé, cale posée, autel bâti).
+func _owned(ref_key: String) -> bool:
+	if ref_key.contains(":"):
+		return int(game.tools.get(ref_key.get_slice(":", 0), 0)) > 0
+	var state: Dictionary = game.construction_state
+	match ref_key:
+		"cale", "quick_cale": return not state.get("cales", []).is_empty()
+		"marches": return not state.get("marches", []).is_empty()
+		"altar", "quick_altar": return bool(state.get("altar", false))
+		"reserve": return bool(state.get("reserve", false))
+	return false
 
 # Texte du panneau principal (remplace l'ancien bloc fixe de main.gd).
 func stats_text() -> String:
@@ -360,42 +407,63 @@ func stats_text() -> String:
 
 # --- R11 : toujours un objectif ---------------------------------------------
 
+# V15.78 — un seul « prochain but », stable : il ne change de cible qu'une fois atteint.
+# Les buts alternent : un achat de l'arbre, puis le prochain sommet, puis un achat…
+# Pendant la chute et la redescente, une consigne de phase s'affiche à la place, sans
+# changer le but en cours.
+var _goal := {}
+var _goal_turn := "buy"
+var goal_changes := 0
+
 func objective_text() -> String:
-	var parts: Array[String] = []
 	var distance: float = game.distance_m
 	if distance < 3.0:
 		return "Pousse le rocher : tiens Z (ou ↑). Q/D pour diriger, S pour retenir."
 	var phase = game.get("ascent_phase")
 	if phase != null and str(phase) == "fall":
-		parts.append("Le rocher tombe : ESPACE à chaque rebond (Cri de Révolte)")
-	elif phase != null and str(phase) != "climb":
+		return "OBJECTIF · Le rocher tombe — ESPACE à un rebond si tu veux : bonus de Révolte"
+	if phase != null and str(phase) != "climb":
 		var steles = game.get("steles")
 		if steles != null and is_instance_valid(steles) and bool(steles.active) and str(steles.chosen) == "":
-			parts.append("Redescends : touche une stèle (Q/D) pour un vœu, le centre pour aucun")
-		else:
-			parts.append("Redescends chercher le rocher")
-	elif phase != null and game.has_method("current_summit_m") and game.has_method("climb_position_m"):
-		parts.append("Sommet dans %.0f m" % maxf(0.0, float(game.current_summit_m()) - float(game.climb_position_m())))
-	# Le prochain serment est déjà affiché en haut à droite.
-	if game.get("ascent_phase") == null:
-		for milestone in game.MILESTONES:
-			if not game.milestone_claimed.has(int(milestone.distance)):
-				parts.append("Serment « %s » dans %.0f m" % [milestone.name, float(milestone.distance) - distance])
-				break
-	var purchase := _next_purchase()
-	if purchase != "":
-		parts.append(purchase)
-	var levels: Dictionary = game.upgrade_levels
-	var rank := Progression.level_of(levels, "obstination")
-	var next_palier := Progression.next_obstination_milestone(levels)
-	if rank > 0 and next_palier > 0:
-		parts.append("Obstination ×2 au rang %d (encore %d)" % [next_palier, next_palier - rank])
-	if parts.is_empty():
-		return ""
-	return "OBJECTIF · " + "   ·   ".join(parts)
+			return "OBJECTIF · Redescends : traverse une stèle (Q/D) pour un vœu, le centre pour aucun"
+		return "OBJECTIF · Redescends chercher le rocher"
+	_update_goal()
+	return "OBJECTIF · " + _goal_text()
 
-# Le nœud le moins cher qu'on peut acheter ou presque : la « chose brillante ».
-func _next_purchase() -> String:
+func _update_goal() -> void:
+	if not _goal.is_empty() and not _goal_reached():
+		return
+	if not _goal.is_empty():
+		_goal_turn = "summit" if str(_goal.kind) == "buy" else "buy"
+	var key := _next_purchase_key()
+	if _goal_turn == "buy" and key != "":
+		_goal = {"kind": "buy", "key": key, "level": Progression.level_of(game.upgrade_levels, key)}
+	else:
+		_goal = {"kind": "summit", "count": int(game.summit_count)}
+	goal_changes += 1
+
+func _goal_reached() -> bool:
+	match str(_goal.kind):
+		"buy":
+			var key := str(_goal.key)
+			return Progression.level_of(game.upgrade_levels, key) > int(_goal.level) or Progression.is_maxed(game.upgrade_levels, key)
+		"summit":
+			return int(game.summit_count) > int(_goal.count)
+	return true
+
+func _goal_text() -> String:
+	if str(_goal.kind) == "buy":
+		var key := str(_goal.key)
+		var node_name := str(Progression.NODES[key].name)
+		var missing := Progression.cost(key, Progression.level_of(game.upgrade_levels, key)) - float(game.effort)
+		if missing <= 0.0:
+			return "%s : achetable maintenant (K)" % node_name
+		return "%s : encore %s Foi" % [node_name, Progression.format_amount(missing)]
+	if game.has_method("current_summit_m") and game.has_method("climb_position_m"):
+		return "Atteindre le sommet : encore %.0f m" % maxf(0.0, float(game.current_summit_m()) - float(game.climb_position_m()))
+	return "Atteindre le sommet"
+
+func _next_purchase_key() -> String:
 	var levels: Dictionary = game.upgrade_levels
 	var best_key := ""
 	var best_cost := INF
@@ -410,13 +478,7 @@ func _next_purchase() -> String:
 		if price < best_cost:
 			best_cost = price
 			best_key = key
-	if best_key == "":
-		return ""
-	var node_name := str(Progression.NODES[best_key].name)
-	var missing := best_cost - float(game.effort)
-	if missing <= 0.0:
-		return "%s achetable maintenant (K)" % node_name
-	return "%s dans %s Foi" % [node_name, Progression.format_amount(missing)]
+	return best_key
 
 # --- R12 : chiffres qui se sentent --------------------------------------------
 

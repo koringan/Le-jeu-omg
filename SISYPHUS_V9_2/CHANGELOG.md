@@ -1,3 +1,9 @@
+# V15.78 — Des 30 premières minutes plus calmes : un seul but, des menus qui attendent
+- Audit des 30 premières minutes : l'objectif changeait ~60 fois et la Forge comme les constructions s'affichaient bien avant d'être utilisables.
+- **Un seul « prochain but », stable** (hud_reveal.gd) : il alterne entre un achat de l'arbre (le moins cher au moment du choix) et le prochain sommet, et ne change de cible qu'une fois atteint. Plus de palier d'Obstination ni de serment dans la ligne. Pendant la chute et la redescente, une consigne de phase s'affiche à la place, sans changer le but. Joueur simulé (qui achète vite) : 38 changements en 30 min.
+- **La Forge et les constructions attendent** : chaque bouton (outil, cale, marches, autel, réserve, raccourcis du panneau) reste caché jusqu'à ce qu'il soit utilisable une première fois, ou déjà possédé ; un titre de section paraît avec son premier bouton. Rien ne disparaît ensuite.
+- Aucun changement de règle ni de sauvegarde. hud_reveal_test : but stable, passage au sommet après l'achat, constructions cachées.
+
 # V15.77 — Une redescente plus courte, un Cri qui ne punit plus
 - Mesure au joueur simulé (V15.75) : la chute et la redescente prenaient 29 % du temps au 5e sommet et jusqu'à 36-48 % entre les sommets 9 et 11 (redescente fixe de 20 s). Le pas de la redescente passe de 7,5 à 11 : 14 s au plus. Chute inchangée. Après la mesure : 26 % au 5e sommet, 29-36 % vers le 10e.
 - Cri de Révolte facultatif : l'aide dit « Si tu veux : ESPACE à un rebond = bonus de Révolte », le compteur n'affiche que les cris réussis (« CRIS : 3 », rien sinon). Marteler Espace ne marche toujours pas, mais sans échec affiché.
