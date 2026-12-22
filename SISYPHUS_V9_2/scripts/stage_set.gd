@@ -99,7 +99,8 @@ func _place(kind: String, piece: Node3D, k: int, spacing: float, phase: float) -
 		"edge_left": x = -PATH_EDGE - 0.6 - _hash(k, 2.0) * 0.5
 		"edge_right": x = PATH_EDGE + 0.6 + _hash(k, 2.0) * 0.6
 		"stair_shrine": x = PATH_EDGE + 0.35
-		"valley_temple": x = -29.0 - _hash(k, 2.0) * 8.0
+		# V15.98 : sur la terrasse sous le chemin (mountain_zone, SHELF_DEPTH).
+		"valley_temple": x = -25.0 - _hash(k, 2.0) * 4.0
 	piece.position = Vector3(x, zone._terrain_height_at(x, z), z)
 	# L'escalier monte en biais vers l'avant : on voit ses marches depuis la caméra.
 	if kind == "stair_shrine":

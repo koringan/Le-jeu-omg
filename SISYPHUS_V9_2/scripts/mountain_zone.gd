@@ -788,6 +788,10 @@ const VALLEY_WIDTH := 165.0
 # valeur dans scripts/stage_set.gd et dans shaders/mountain_terrain.gdshader.
 const PATH_EDGE := 3.9
 const VALLEY_DEPTH := 46.0
+# V15.98 : terrasse sous le chemin (temples, oliviers), puis falaise jusqu'au fond
+# de la vallée ; ce fond ne monte qu'à 30 % de la pente du chemin.
+const SHELF_DEPTH := 12.0
+const VALLEY_FLOOR_RISE := 0.3
 
 func _terrain_vertex_height(x: float, world_z: float, side: float, noise: FastNoiseLite, detail_noise: FastNoiseLite) -> float:
 	if side < 0.0:
@@ -823,14 +827,24 @@ func _valley_vertex_height(x: float, world_z: float, noise: FastNoiseLite, detai
 	var detail := detail_noise.get_noise_2d(x, world_z)
 	# Petit talus au bord du chemin (contact exact avec la rampe à d = 0).
 	var lip := 0.03 + 0.57 * smoothstep(0.0, 1.6, d) + 0.55 * smoothstep(0.0, 1.5, d) * (1.0 - smoothstep(2.5, 6.0, d))
-	var drop_t := smoothstep(3.0, 78.0, d + broad * 7.0)
-	var drop := -VALLEY_DEPTH * drop_t
-	# Terrasses douces sur la pente, où poussent les oliviers.
-	var terraces := sin(d * 0.32 + broad * 2.0) * 1.3 * drop_t * (1.0 - drop_t) * 4.0
+	# V15.98 : avant, une pente douce de 78 m dont le fond montait avec le chemin ;
+	# vue de la caméra, elle se lisait comme une colline rousse qui bouchait la vue.
+	# Maintenant : un ressaut jusqu'à une terrasse 12 m plus bas (d ≈ 6-13 m), la
+	# terrasse (temples de vallée, oliviers), puis une falaise jusqu'au fond, qui
+	# monte moins vite que le chemin : plus on grimpe, plus la vallée est profonde.
+	var path_y := _surface_height(world_z)
+	var shelf_t := smoothstep(6.0, 13.0, d + broad * 2.5)
+	var floor_depth := VALLEY_DEPTH + maxf(path_y - 0.6, 0.0) * (1.0 - VALLEY_FLOOR_RISE)
+	var drop_t := smoothstep(34.0, 58.0, d + broad * 6.0)
+	var drop := -SHELF_DEPTH * shelf_t - (floor_depth - SHELF_DEPTH) * drop_t
+	# Ondulations douces sur la terrasse, où poussent les oliviers.
+	var terraces := sin(d * 0.45 + broad * 2.0) * 0.7 * shelf_t * (1.0 - drop_t)
 	# Fond de vallée ondulé, puis l'autre versant qui remonte au loin.
-	var far_side := 34.0 * smoothstep(110.0, VALLEY_WIDTH, d) + broad * 6.0 * smoothstep(80.0, 140.0, d)
+	# V15.98 : versant d'en face plus bas (34 → 20 m) et plus découpé : il montait
+	# presque au niveau du chemin et se lisait comme une butte chauve.
+	var far_side := 20.0 * smoothstep(118.0, VALLEY_WIDTH, d) + broad * 9.0 * smoothstep(80.0, 140.0, d)
 	var rough := broad * (0.7 + d * 0.05) * smoothstep(0.0, 6.0, d) + detail * 0.35 * smoothstep(0.0, 4.0, d)
-	return _surface_height(world_z) + lip + drop + terraces + far_side + rough
+	return path_y + lip + drop + terraces + far_side + rough
 
 func _terrain_height_at(x: float, world_z: float) -> float:
 	if terrain_shape_noise == null or terrain_detail_noise == null:
@@ -1370,10 +1384,11 @@ func _add_chunked_vegetation(rng: RandomNumberGenerator, sliced := false) -> voi
 		for m in range(3):
 			_add_vegetation_multimesh(tree_meshes[m], per_mesh[m], "Trees_%02d_%d" % [chunk, m], 260.0, true)
 		# V15.29 : oliveraies sur les terrasses et au fond de la vallée.
+		# V15.98 : sur la terrasse et au fond, pas dans la falaise qui les sépare.
 		var grove: Array = [[], [], []]
 		for index in range(36):
 			var world_z := chunk_start - rng.randf() * chunk_length
-			var x := -rng.randf_range(14.0, 125.0)
+			var x := -rng.randf_range(16.0, 33.0) if index % 5 < 2 else -rng.randf_range(66.0, 125.0)
 			var scale := rng.randf_range(0.9, 1.4)
 			var basis := Basis.IDENTITY.rotated(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * scale)
 			grove[index % 3].append(Transform3D(basis, Vector3(x, _terrain_height_at(x, world_z) - 0.1, world_z)))

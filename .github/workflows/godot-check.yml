@@ -359,6 +359,16 @@ jobs:
             exit 1
           fi
           grep -q "GUARDIAN_STATUES_TEST_OK" /tmp/sisyphus-guardian-statues.log
+      - name: Vallée ouverte à gauche du chemin (terrasse, falaise, fond)
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/valley_shape_test.gd 2>&1 | tee /tmp/sisyphus-valley.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-valley.log; then
+            echo "::error::Le test de la vallée contient des erreurs."
+            exit 1
+          fi
+          grep -q "VALLEY_SHAPE_TEST_OK" /tmp/sisyphus-valley.log
       - name: Langage des dieux (nuit, aube, éclair, rayon d'or)
         shell: bash
         run: |
