@@ -379,6 +379,16 @@ jobs:
             exit 1
           fi
           grep -q "COLOR_GRADE_TEST_OK" /tmp/sisyphus-color-grade.log
+      - name: Éboulis et crêtes en blocs pleins
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/rock_shapes_test.gd 2>&1 | tee /tmp/sisyphus-rock-shapes.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-rock-shapes.log; then
+            echo "::error::Le test des formes de rochers contient des erreurs."
+            exit 1
+          fi
+          grep -q "ROCK_SHAPES_TEST_OK" /tmp/sisyphus-rock-shapes.log
       - name: Langage des dieux (nuit, aube, éclair, rayon d'or)
         shell: bash
         run: |

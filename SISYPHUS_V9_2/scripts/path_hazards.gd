@@ -429,7 +429,9 @@ func load_from(data) -> void:
 # --- Visuels (aucune primitive nue : roches scannées, amphore tournée) -------------
 
 func _build_rubble(node: Node3D) -> void:
-	var models := ["namaqualand_boulder_02", "namaqualand_boulder_04", "rock_face_01"]
+	# V16.00 : blocs ronds seulement ; le scan de paroi (rock_face_01), coque mince,
+	# se lisait posé sur le chemin comme un papier froissé.
+	var models := ["namaqualand_boulder_02", "namaqualand_boulder_04"]
 	var zone = game.zone
 	for i in range(3):
 		var model: String = models[rng.randi_range(0, models.size() - 1)]

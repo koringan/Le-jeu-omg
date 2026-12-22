@@ -1154,7 +1154,9 @@ func _rebuild_slope_rocks(sliced := false) -> void:
 				var crag_scale := rng.randf_range(0.95, 1.7)
 				var crag_yaw := -PI * 0.5 + rng.randf_range(-0.7, 0.7)
 				var crag_basis := Basis.IDENTITY.rotated(Vector3.UP, crag_yaw).scaled(Vector3(crag_scale, crag_scale * rng.randf_range(0.8, 1.3), crag_scale))
-				var crag_model := "rock_face_02" if rng.randf() < 0.6 else "namaqualand_boulder_04"
+				# V16.00 : blocs scannés pleins ; le scan de paroi, à moitié enterré au bord
+				# du chemin, montrait sa coque mince (« papier froissé »).
+				var crag_model := "namaqualand_boulder_02" if rng.randf() < 0.5 else "namaqualand_boulder_04"
 				transforms[crag_model].append(Transform3D(crag_basis, Vector3(crag_x, crag_y - 0.5 * crag_scale, crag_z)))
 			crag_z -= rng.randf_range(7.0, 15.0)
 		# V15.58 : pierres à demi enterrées à cheval sur le bord du chemin, des deux
@@ -1935,7 +1937,7 @@ func _add_landmark(index: int) -> void:
 
 	if current_zone == 2 and index % 4 != 3:
 		# V15.25 : blocs de roche scannés et brûlés au lieu de cônes.
-		var shard_models := ["rock_face_01", "rock_face_02", "namaqualand_boulder_04"]
+		var shard_models := ["namaqualand_boulder_02", "namaqualand_boulder_04", "namaqualand_boulder_02"]
 		for shard_index in range(3):
 			var model: String = shard_models[(shard_index + index) % 3]
 			var shard := MeshInstance3D.new()

@@ -1,3 +1,10 @@
+# V16.00 — Plus de « papier froissé » au bord du chemin (DA)
+- Après V15.99, la version suivante prend le numéro V16.00.
+- Les éboulis posés sur le chemin mêlaient un scan de paroi rocheuse (rock_face_01) à des blocs. Ce scan est une coque mince, faite pour habiller une falaise : posé seul sur le chemin, il se lisait comme un papier froissé blanc. Les crêtes à moitié enterrées au bord du chemin, côté montagne, avaient le même défaut. Ce sont maintenant des blocs scannés pleins (namaqualand_boulder_02/04). Les éclats brûlés de la zone 3 aussi.
+- Les parois des falaises gardent les scans de paroi, où ils sont à leur place.
+- Aucun effet sur le jeu ni sur la sauvegarde : les éboulis gênent le rocher comme avant.
+- `tests/rock_shapes_test.gd` (en CI) vérifie qu'aucun éboulis et aucune crête du bord du chemin n'utilise un scan de paroi, et que les falaises en gardent.
+
 # V15.99 — Des couleurs plus sourdes, comme l'image de référence (DA)
 - Mesure sur des captures logicielles : saturation moyenne de l'image de référence 0,20 (chemin 0,25), en jeu 0,34 (chemin 0,47). Le soleil chaud, multiplié par les photos de terre, poussait le sol vers l'orange.
 - Chaque heure de la journée porte maintenant sa saturation : 0,70 à 16 h, 0,76 à 18 h, 0,84 au couchant, 0,80 à l'heure bleue, 0,80 la nuit de la chute, 0,84 à l'aube. Le couchant et l'aube gardent leurs couleurs ; le plein jour devient plus calme et plus « peint ». La saturation suit les fondus entre heures comme le reste de la lumière (`TimeOfDay.apply`).
