@@ -1,3 +1,10 @@
+# V16.33 — Le bilan de la chute : ce que la montée a rapporté, et l'Arbre ouvert pour dépenser
+- Direction donnée par mARIUS (22/12) : un incrémental PC type Steam (Quadrillion Carrots, Moon Sweeper…), où chaque montée est une « run » suivie d'un moment d'achat. Jusqu'ici, la chute enchaînait sur la redescente sans dire ce que la montée avait rapporté, et l'achat se faisait n'importe quand, sans rendez-vous.
+- **Bilan de la montée** (`scripts/run_summary.gd`) : dès que la redescente commence, un cartouche au centre de l'écran donne la hauteur et le temps de la montée, la Foi gagnée et l'écart de Foi/s avec la montée précédente, la Révolte, les éclats et le record gagnés, puis le nombre d'achats de l'Arbre payables tout de suite. Les chiffres se mettent à jour pendant qu'on achète.
+- S'il y a des achats prêts, **l'Arbre s'ouvre** pendant la redescente : on dépense en marchant, sans pause, puis on relance. À la reprise, le cartouche disparaît et la tablette revient comme elle était (refermée, ou sur l'onglet d'avant). Sans achat possible, la tablette ne bouge pas et le bilan le dit.
+- Le bilan s'appuie sur le Registre (`stats_book.gd`, V16.14) pour le temps et la Foi de la montée. Aucune clé de sauvegarde, aucune règle de jeu changée, rien dans `main.gd`.
+- `tests/run_summary_test.gd` (en CI) : le bilan apparaît à la redescente avec ses chiffres, l'Arbre s'ouvre s'il y a des achats prêts, tout se referme à la reprise, et la tablette reste fermée quand rien n'est payable.
+
 # V16.32 — Le coup d'épaule frappé : tenir Z pousse, frapper quand le pied part pousse mieux
 - Revue de partie sur le PC (21/12), validée par mARIUS : en tenant Z, 526 pas sur 555 étaient parfaits sans rien faire. L'héroïque à la demande (V15.75) donne une décision ; ce lot rend une adresse au pas lui-même, sans barre ni rythme imposé.
 - **Coup d'épaule frappé** (`scripts/shoulder_strike.gd`, règles pures) : en plus de Z tenu, frapper ESPACE (ou clic) à ±0,15 s du départ du pied rend le coup 30 % plus fort, ajoute un cran de série et +2 d'élan. Facultatif : qui tient Z avance comme avant.

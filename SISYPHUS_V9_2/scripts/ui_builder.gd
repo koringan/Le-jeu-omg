@@ -18,6 +18,7 @@ const Tablet = preload("res://scripts/tablet.gd")
 const PassSite = preload("res://scripts/pass_site.gd")
 const ToolGestures = preload("res://scripts/tool_gestures.gd")
 const ToolBar = preload("res://scripts/tool_bar.gd")
+const RunSummary = preload("res://scripts/run_summary.gd")
 
 var game
 
@@ -847,6 +848,9 @@ func _build_ui() -> void:
 	# Barre d'outils 1-4 + E, en bas au centre (tool_bar.gd), et cases « confier aux Fidèles » de la Forge.
 	var tool_bar = ToolBar.new()
 	tool_bar.setup(game, ui_root)
+	# Bilan de la montée à la redescente, Arbre ouvert s'il y a des achats prêts (run_summary.gd, V16.33).
+	var run_summary = RunSummary.new()
+	run_summary.setup(game, ui_root)
 	# Cri de Révolte pendant la chute (revolt_cry.gd, V15.40).
 	game.cry = RevoltCry.new()
 	game.cry.name = "RevoltCry"
