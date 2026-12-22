@@ -171,6 +171,16 @@ jobs:
             exit 1
           fi
           grep -q "UI_REVEAL_TEST_OK" /tmp/sisyphus-ui-reveal.log
+      - name: Chantier libre (prototype)
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/pass_site_test.gd 2>&1 | tee /tmp/sisyphus-pass-site.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-pass-site.log; then
+            echo "::error::Le test du chantier libre contient des erreurs."
+            exit 1
+          fi
+          grep -q "PASS_SITE_TEST_OK" /tmp/sisyphus-pass-site.log
       - name: Push cadence
         shell: bash
         run: |

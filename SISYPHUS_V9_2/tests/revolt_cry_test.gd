@@ -26,6 +26,7 @@ func _process(delta: float) -> bool:
 			_check_rules()
 			game = load("res://scenes/main.tscn").instantiate()
 			root.add_child(game)
+			game.pass_site.open_passes = 99 # prototype chantier libre : cycle classique, cols ouverts
 			game.tutorial_panel.visible = false
 			game.cadence_autoplay = true
 			game.revolt_cry.connect(func(i, ok): signals.append([i, ok]))
@@ -82,6 +83,7 @@ func _process(delta: float) -> bool:
 				game.queue_free()
 				game = load("res://scenes/main.tscn").instantiate()
 				root.add_child(game)
+				game.pass_site.open_passes = 99 # prototype chantier libre : cycle classique, cols ouverts
 				_expect(game.cry.to_save() == saved, "sauvegarde « cry » mal restaurée")
 				step = 9
 			elif timer > 12.0:
