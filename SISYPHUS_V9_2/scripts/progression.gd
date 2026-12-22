@@ -173,7 +173,13 @@ static func lock_reason(levels: Dictionary, key: String) -> String:
 		return ""
 	return "Prérequis : " + ", ".join(missing)
 
+# V16.14 : réglage d'affichage du Registre (interface PC) : 1.17 M ou 1.17e6.
+static var scientific_numbers := false
+
 static func format_amount(value: float) -> String:
+	if scientific_numbers and value >= 1.0e4:
+		var exponent := int(floor(log(value) / log(10.0)))
+		return "%.2fe%d" % [value / pow(10.0, exponent), exponent]
 	if value >= 1.0e9: return "%.2f G" % (value / 1.0e9)
 	if value >= 1.0e6: return "%.2f M" % (value / 1.0e6)
 	if value >= 1.0e4: return "%.1f k" % (value / 1.0e3)

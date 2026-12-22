@@ -439,6 +439,16 @@ jobs:
             exit 1
           fi
           grep -q "LEGACY_SAVES_TEST_OK" /tmp/sisyphus-legacy.log
+      - name: Stats book (Registre)
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/stats_book_test.gd 2>&1 | tee /tmp/sisyphus-stats.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-stats.log; then
+            echo "::error::Le test du Registre contient des erreurs."
+            exit 1
+          fi
+          grep -q "STATS_BOOK_TEST_OK" /tmp/sisyphus-stats.log
       - name: Frame cost (scripts only, 10 summits, no rendering)
         shell: bash
         run: |
