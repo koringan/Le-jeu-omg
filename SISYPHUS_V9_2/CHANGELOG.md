@@ -1,3 +1,11 @@
+# V15.94 — Les Fidèles de la procession prennent corps (DA)
+- Les Fidèles qui suivent Sisyphe (nœud « procession ») étaient un cylindre, une sphère et une boule de feu. Ce sont maintenant de vrais corps : le même kit CC0 que Sisyphe (Quaternius, « Universal Base Characters »), une femme sur deux, mêlés des deux côtés du chemin, de tailles un peu différentes.
+- Chacun porte un chiton long, du buste au mollet, dans une des cinq couleurs de la procession (lin, ocre, garance, safran, laine brune), avec une coiffure du kit (cheveux longs ou chignon, cheveux ras ou raie sur le côté, parfois une barbe) et une torche de bois tenue droite, à la flamme animée.
+- Ils marchent quand la procession avance et restent debout quand elle s'arrête, chacun à son pas.
+- `scripts/follower_figure.gd` construit le Fidèle ; dans main.gd, `_build_follower()` tient en une ligne. Le chiton est calculé une fois par corps et teint par matériau. Les animations sont recalées sur chaque corps (`SisyphusRig.retarget_for`).
+- Aucun effet sur le jeu ni sur la sauvegarde : seul l'aspect change.
+- `tests/follower_figure_test.gd` (en CI) vérifie le corps, le chiton, la coiffure, la torche droite dans la main, l'absence de primitive, le mélange des deux côtés, la marche ou le repos selon le mouvement, le pied d'appui au niveau du chemin, et qu'en jeu main.gd construit bien ces Fidèles.
+
 # V15.93 — Passage de la chute à la redescente sans à-coup (perf)
 - Le pic restant (35 ms au pire, dans frame_cost_test) venait des stèles des vœux. Elles étaient dressées d'un coup au début de la redescente, et leurs gravures en Label3D (police 96 px) coûtaient cher au moteur. Sans les stèles, la transition prenait 1 ms.
 - Les stèles se taillent désormais pendant la chute : cachées, une par image (`vow_steles.prepare` / `prepare_step`, appelés par `main._prepare_descent_steles`). `begin()` les montre si elles correspondent exactement à la redescente ; sinon il les reconstruit comme avant. Mêmes vœux, mêmes positions, même rendu.

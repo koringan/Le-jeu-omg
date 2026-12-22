@@ -123,6 +123,13 @@ func setup(main_node: Node) -> void:
 static func retargeted_library(target: Skeleton3D) -> AnimationLibrary:
 	if _library != null:
 		return _library
+	_library = retarget_for(target, USED_ANIMATIONS)
+	return _library
+
+
+## Bibliothèque recalée sur un squelette donné, sans cache (V15.94 : les Fidèles,
+## dont le corps féminin a d'autres poses de repos).
+static func retarget_for(target: Skeleton3D, names: Array) -> AnimationLibrary:
 	var source := ANIMATIONS.instantiate()
 	var source_skeleton := source.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
 	var source_player := source.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
@@ -132,7 +139,7 @@ static func retargeted_library(target: Skeleton3D) -> AnimationLibrary:
 	var height_ratio := 1.0
 	if pelvis_src >= 0 and pelvis_dst >= 0:
 		height_ratio = target.get_bone_global_rest(pelvis_dst).origin.y / maxf(0.01, source_skeleton.get_bone_global_rest(pelvis_src).origin.y)
-	for anim_name in USED_ANIMATIONS:
+	for anim_name in names:
 		if not source_player.has_animation(anim_name):
 			continue
 		var anim := source_player.get_animation(anim_name).duplicate(true) as Animation
@@ -159,7 +166,6 @@ static func retargeted_library(target: Skeleton3D) -> AnimationLibrary:
 					anim.track_set_key_value(t, k, dst_origin + (p - src_origin) * height_ratio)
 		library.add_animation(anim_name, anim)
 	source.free()
-	_library = library
 	return library
 
 

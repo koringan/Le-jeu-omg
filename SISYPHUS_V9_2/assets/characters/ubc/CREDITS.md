@@ -7,3 +7,7 @@ Copie publique utilisée : https://github.com/NafisRayan/Animate-Rigged-Humanoid
 Modifications pour SISYPHUS : textures réduites en 1024 px ; peau (T_Sisyphus_Skin.png) passée de
 l'orange du kit à un bronze hâlé moins saturé ; liens d'images des .gltf corrigés vers les fichiers présents.
 Sisyphe (scripts/sisyphus_rig.gd) habille ce corps à l'exécution : exomis, jupe, ceinture, sandales, brassards.
+
+V15.94 (Fidèles) : corps « Superhero_Female_FullBody », coiffures « Hair_Long », « Hair_Buns » et
+« Hair_Buzzed » du même kit (CC0). Peau des Fidèles (T_Fidele_Skin.png) tirée de la teinte claire du kit,
+réduite en 1024 px et désaturée. scripts/follower_figure.gd les habille d'un chiton à l'exécution.

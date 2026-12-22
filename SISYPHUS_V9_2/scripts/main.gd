@@ -70,6 +70,7 @@ const SaveIO = preload("res://scripts/save_io.gd")
 const HeroicCharges = preload("res://scripts/heroic_charges.gd")
 const AbsencePanel = preload("res://scripts/absence_panel.gd")
 const HelladeUI = preload("res://scripts/hellade_ui.gd")
+const FollowerFigure = preload("res://scripts/follower_figure.gd")
 const BoulderMesh = preload("res://scripts/boulder_mesh.gd")
 const DivineLight = preload("res://scripts/divine_light.gd")
 var divine_light
@@ -2612,40 +2613,8 @@ func _update_followers(delta: float) -> void:
 		follower.rotation.y = 0.0
 
 func _build_follower(index: int) -> Node3D:
-	var root := Node3D.new()
-	root.name = "Fidele%d" % index
-	var robes := ["d9cfb8", "b88a5a", "8c4939", "c9b27c", "7a6a55"]
-	var robe := MeshInstance3D.new()
-	var robe_mesh := CylinderMesh.new()
-	robe_mesh.top_radius = 0.16
-	robe_mesh.bottom_radius = 0.3
-	robe_mesh.height = 1.1
-	robe.mesh = robe_mesh
-	robe.position = Vector3(0.0, 0.55, 0.0)
-	robe.material_override = _material(Color(robes[index % robes.size()]))
-	root.add_child(robe)
-	var head := MeshInstance3D.new()
-	var head_mesh := SphereMesh.new()
-	head_mesh.radius = 0.15
-	head_mesh.height = 0.3
-	head.mesh = head_mesh
-	head.position = Vector3(0.0, 1.25, 0.0)
-	head.material_override = _material(Color("c99a72"))
-	root.add_child(head)
-	var torch := MeshInstance3D.new()
-	var torch_mesh := SphereMesh.new()
-	torch_mesh.radius = 0.07
-	torch_mesh.height = 0.16
-	torch.mesh = torch_mesh
-	torch.position = Vector3(0.22, 1.35, -0.1)
-	var flame := StandardMaterial3D.new()
-	flame.albedo_color = Color("ffb347")
-	flame.emission_enabled = true
-	flame.emission = Color("ff8a2a")
-	flame.emission_energy_multiplier = 2.5
-	torch.material_override = flame
-	root.add_child(torch)
-	return root
+	# V15.94 : un vrai Fidèle (corps CC0, chiton, coiffure, torche) au lieu des primitives.
+	return FollowerFigure.new(index)
 
 func _carve_marches() -> void:
 	if game_paused or _construction_spot_reason() != "" or construction_state.marches.size() >= _max_marches():

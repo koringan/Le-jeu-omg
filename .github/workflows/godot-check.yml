@@ -329,6 +329,16 @@ jobs:
             exit 1
           fi
           grep -q "HELLADE_UI_TEST_OK" /tmp/sisyphus-hellade-ui.log
+      - name: Fidèles de la procession (corps, chiton, torche, marche)
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/follower_figure_test.gd 2>&1 | tee /tmp/sisyphus-followers.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-followers.log; then
+            echo "::error::Le test des Fidèles contient des erreurs."
+            exit 1
+          fi
+          grep -q "FOLLOWER_FIGURE_TEST_OK" /tmp/sisyphus-followers.log
       - name: Langage des dieux (nuit, aube, éclair, rayon d'or)
         shell: bash
         run: |
