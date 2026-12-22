@@ -28,6 +28,14 @@ uniform float rut_half_width = 0.95;
 // V15.58 : bord du chemin irrégulier. Près du bord, la terre battue se fond
 // dans la poussière du talus (edge_color) selon un bruit le long du chemin :
 // plus de ligne droite entre le chemin et le terrain.
+// V15.90 : le Dévers (scripts/devers_marks.gd). R = force 0..1, G = côté
+// (0 vallée x < 0, 1 paroi x > 0), une tranche de devers_slice_m mètres par texel.
+// Rigoles d'orage en biais vers le côté bas, terre lavée et gravier au bord bas.
+uniform sampler2D devers_tex : hint_default_black, filter_linear, repeat_disable;
+uniform float devers_origin_m = 0.0;
+uniform float devers_slice_m = 5.0;
+uniform float devers_slices = 256.0;
+uniform float devers_strength = 1.0;
 uniform vec3 edge_color : source_color = vec3(0.58, 0.51, 0.44);
 uniform float edge_start = 3.0;
 uniform float edge_end = 3.95;
@@ -44,6 +52,11 @@ float edge_noise(float x) {
 	float f = fract(x);
 	f = f * f * (3.0 - 2.0 * f);
 	return mix(edge_hash(i), edge_hash(i + 1.0), f);
+}
+
+// Gravier lavé : taches claires tirées de la photo du sol, à une autre échelle.
+float lum_pebbles(vec2 uv) {
+	return dot(texture(albedo_tex, uv * 2.3 + vec2(0.47, 0.11)).rgb, vec3(0.2126, 0.7152, 0.0722)) * 1.6;
 }
 
 void vertex() {
@@ -78,6 +91,33 @@ void fragment() {
 	albedo *= 1.0 + 0.22 * bank;
 	rough = mix(rough, 0.55, core * 0.8);
 
+	// Dévers : rigoles en biais qui descendent vers le côté bas (vers +z, l'aval),
+	// d'autant plus marquées qu'on s'approche du bord bas ; le gravier lavé
+	// s'amasse le long de ce bord. Effacées au loin (fwidth) pour ne pas fourmiller.
+	float dvu = (d_m - devers_origin_m) / (devers_slice_m * devers_slices);
+	vec2 dv = texture(devers_tex, vec2(clamp(dvu, 0.0, 1.0), 0.5)).rg * step(0.0, dvu) * step(dvu, 1.0);
+	// Racine : une pente se lit déjà bien, un raidillon un peu plus.
+	float lean = sqrt(dv.r) * devers_strength;
+	float low_side = dv.g > 0.5 ? 1.0 : -1.0;
+	float across = clamp(world_pos.x * low_side / edge_end, -1.0, 1.0);
+	float low_w = smoothstep(-0.5, 1.0, across) * (1.0 - smoothstep(0.92, 1.05, abs(world_pos.x) / edge_end));
+	float rill_period = 1.7;
+	float rill_phase = (world_pos.z - world_pos.x * low_side * 0.95
+		+ (edge_noise(world_pos.x * 1.1 + world_pos.z * 0.3) - 0.5) * 0.6) / rill_period;
+	float rill_aa = fwidth(rill_phase);
+	float rill_d = abs(fract(rill_phase) - 0.5) * 2.0;
+	float rill = 1.0 - smoothstep(0.11, 0.17 + rill_aa * 2.0, rill_d);
+	float lip = (1.0 - smoothstep(0.2, 0.32 + rill_aa * 2.0, rill_d)) - rill;
+	// Les rigoles naissent vers le côté haut et s'élargissent vers le bas.
+	float rill_break = smoothstep(0.15, 0.45, edge_noise(world_pos.x * 0.55 + floor(rill_phase) * 7.31) + across * 0.25);
+	float rill_w = lean * (0.45 + 0.55 * low_w) * rill_break * (1.0 - smoothstep(0.12, 0.45, rill_aa));
+	float grit = smoothstep(0.5, 0.8, lum_pebbles(uv)) * smoothstep(0.45, 0.95, across) * lean;
+	albedo *= 1.0 - 0.5 * rill * rill_w;
+	albedo *= 1.0 + 0.28 * lip * rill_w + 0.25 * grit;
+	// Côté haut plus clair, côté bas lavé et plus sombre.
+	albedo *= 1.0 - 0.11 * lean * across;
+	rough = mix(rough, 1.0, 0.4 * rill * rill_w);
+
 	// Bord irrégulier : avancées de poussière et de gravier vers le milieu.
 	float side_seed = world_pos.x > 0.0 ? 17.0 : 53.0;
 	float wobble = (edge_noise(world_pos.z * 0.3 + side_seed) - 0.5) * 1.5
@@ -90,7 +130,9 @@ void fragment() {
 	SPECULAR = specular_amount + 0.12 * core;
 	EMISSION = emission_color * emission_energy;
 	// Parois du creux : la normale penche vers le milieu du sillon.
-	vec3 tilt_world = vec3(-sign(dx) * (wall * 0.9 - bank * 0.35), 0.0, 0.0);
+	vec3 tilt_world = vec3(-sign(dx) * (wall * 0.9 - bank * 0.35) + low_side * 0.12 * lean, 0.0, 0.0);
+	// Creux des rigoles : la normale penche vers l'aval de chaque rigole.
+	tilt_world.z += rill * rill_w * 0.35;
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(tilt_world, 0.0)).xyz);
 	NORMAL_MAP = texture(normal_tex, uv).rgb;
 }

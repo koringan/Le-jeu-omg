@@ -44,6 +44,12 @@ const HAIR := Color("4f3a29")
 const BODY_SCALE := 1.04
 ## Recul du corps vers le rocher pendant la poussée (mètres, vers -Z du pivot).
 const PUSH_REACH := 0.32
+## V15.90 : Dévers. Le buste penche du côté où le rocher dérive (rad, au plus),
+## l'appui glisse d'autant ; plus fort pendant un dérapage.
+const DEVERS_LEAN := 0.14
+const DEVERS_SHIFT := 0.07
+const DEVERS_FULL_DRIFT := 0.5
+const SLIP_LEAN := 0.12
 ## Pose de poussée renforcée (radians, à plein effort) : bras abaissés vers la
 ## poitrine, dos plus courbé, épaule dans le rocher.
 const PUSH_ARMS_DOWN := 0.24
@@ -65,6 +71,8 @@ var _last_pos := Vector3.ZERO
 var _speed := 0.0
 var _reach := 0.0
 var _push_weight := 0.0
+## Penché latéral lissé (rad) : négatif vers la vallée (x < 0), positif vers la paroi.
+var _side_lean := 0.0
 ## « Le corps parle » (V15.73, stamina_pose.gd) : pose de fatigue lissée.
 var _fatigue := {"lean": 0.0, "knee": 0.0, "breath_rate": 0.25, "breath_volume": 0.0}
 var _breath_phase := 0.0
@@ -215,7 +223,9 @@ func _process(delta: float) -> void:
 	var bob := sin(cycle * 2.0) * 0.055 * effort
 	# Genoux pliés par la fatigue : le bassin descend d'autant, les pieds restent au sol.
 	var crouch := 0.9 * BODY_SCALE * (1.0 - cos(float(_fatigue["knee"]) * _push_weight * 0.5))
-	body.transform = Transform3D(lean * Basis(Vector3.UP, PI).scaled(Vector3.ONE * BODY_SCALE), Vector3(0.0, -bob - crouch, -_reach))
+	_update_side_lean(delta)
+	var shift := DEVERS_SHIFT * clampf(_side_lean / DEVERS_LEAN, -2.0, 2.0) * _push_weight
+	body.transform = Transform3D(lean * Basis(Vector3.UP, PI).scaled(Vector3.ONE * BODY_SCALE), Vector3(shift, -bob - crouch, -_reach))
 	_update_fatigue(delta)
 	_apply_push_pose(1.0 if current == "Push" else 0.0)
 	_apply_head()
@@ -226,7 +236,24 @@ func _process(delta: float) -> void:
 ## squelette (face +Z, X = gauche du personnage). Une piste constante n'est pas
 ## réécrite par l'AnimationPlayer à chaque image : on repart alors de la pose
 ## d'avant notre retouche, sinon la rotation s'accumulerait.
-func _rotate_bone(bone: int, axis: Vector3, angle: float) -> void:
+## Dévers lu sur path_hazards.gd (dérive du rocher, dérapage en cours), lissé.
+func _update_side_lean(delta: float) -> void:
+	var target := 0.0
+	var hazards = host.get("hazards") if is_instance_valid(host) else null
+	if hazards != null:
+		var drift := float(hazards.get("devers_drift") if hazards.get("devers_drift") != null else 0.0)
+		target = clampf(drift / DEVERS_FULL_DRIFT, -1.0, 1.0) * DEVERS_LEAN
+		var sliding := float(hazards.get("slip_slide_left") if hazards.get("slip_slide_left") != null else 0.0)
+		if sliding > 0.0 and absf(drift) > 0.0:
+			target += signf(drift) * SLIP_LEAN
+	_side_lean = lerpf(_side_lean, target, clampf(delta * 3.0, 0.0, 1.0))
+
+
+func side_lean() -> float:
+	return _side_lean
+
+
+func _rotate_bone(bone: int, axis: Vector3, angle: float, roll := 0.0) -> void:
 	if bone < 0:
 		return
 	var current_rot := skeleton.get_bone_pose_rotation(bone)
@@ -234,10 +261,10 @@ func _rotate_bone(bone: int, axis: Vector3, angle: float) -> void:
 	if _written.has(bone) and current_rot.is_equal_approx(_written[bone]):
 		base = _base_pose[bone]
 	var result := base
-	if absf(angle) > 0.0001:
+	if absf(angle) > 0.0001 or absf(roll) > 0.0001:
 		var parent := skeleton.get_bone_parent(bone)
 		var parent_basis := skeleton.get_bone_global_pose(parent).basis.orthonormalized() if parent >= 0 else Basis()
-		var local := parent_basis.inverse() * Basis(axis, angle) * parent_basis
+		var local := parent_basis.inverse() * Basis(Vector3.BACK, roll) * Basis(axis, angle) * parent_basis
 		result = (local * Basis(base)).get_rotation_quaternion()
 	skeleton.set_bone_pose_rotation(bone, result)
 	_base_pose[bone] = base
@@ -265,8 +292,10 @@ func _apply_push_pose(weight: float) -> void:
 	var knee := float(_fatigue["knee"]) * _push_weight
 	# Souffle : la poitrine se soulève, plus fort quand il est à bout.
 	var breath := sin(_breath_phase) * (0.012 + 0.05 * float(_fatigue["breath_volume"]))
-	_rotate_bone(_bones.get("spine_01", -1), Vector3.RIGHT, PUSH_BACK_BEND * _push_weight + lean * 0.55)
-	_rotate_bone(_bones.get("spine_02", -1), Vector3.RIGHT, lean * 0.45)
+	# Dévers : roulis autour de l'avant du squelette (+Z), positif vers x > 0 du monde.
+	var roll := _side_lean * _push_weight
+	_rotate_bone(_bones.get("spine_01", -1), Vector3.RIGHT, PUSH_BACK_BEND * _push_weight + lean * 0.55, roll * 0.55)
+	_rotate_bone(_bones.get("spine_02", -1), Vector3.RIGHT, lean * 0.45, roll * 0.45)
 	_rotate_bone(_bones.get("spine_03", -1), Vector3.RIGHT, -breath)
 	for side in ["l", "r"]:
 		_rotate_bone(_bones.get("upperarm_" + side, -1), Vector3.RIGHT, PUSH_ARMS_DOWN * _push_weight)

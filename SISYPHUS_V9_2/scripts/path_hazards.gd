@@ -72,6 +72,9 @@ var _rock_material: Material
 var _offering_mesh: Mesh
 var _offering_material: StandardMaterial3D
 const Amphora = preload("res://scripts/amphora.gd")
+const DeversMarks = preload("res://scripts/devers_marks.gd")
+# V15.90 : rigoles du Dévers peintes sur le chemin (scripts/devers_marks.gd).
+var devers_marks = DeversMarks.new()
 
 func setup(main_node: Node) -> void:
 	game = main_node
@@ -106,6 +109,9 @@ func physics_step(delta: float, can_steer: bool) -> void:
 		if absf(steer_axis) < 0.1 and furrow_hold > 0.0:
 			x = move_toward(x, fx, 0.9 * furrow_hold * delta)
 	x = _apply_devers(delta, can_steer, x, position_m, furrow_hold)
+	var zone = game.get("zone")
+	if zone != null and is_instance_valid(zone):
+		devers_marks.update(zone.get("terrain_material") as ShaderMaterial, position_m, int(game.summit_count))
 	if not is_equal_approx(x, pos.x):
 		boulder.global_position = Vector3(x, pos.y, pos.z)
 	boulder.linear_velocity.x = 0.0

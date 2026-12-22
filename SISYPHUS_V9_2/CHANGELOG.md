@@ -1,3 +1,11 @@
+# V15.90 — Le Dévers se lit sur le chemin et sur Sisyphe (DA)
+- Depuis le Dévers, pentes et raidillons penchent d'un côté, mais rien ne le montrait : on découvrait la dérive en la subissant. Comme sur un vrai sentier de montagne, des rigoles d'orage traversent maintenant le chemin en biais et descendent vers le côté bas ; la terre y est lavée et le gravier s'amasse le long de ce bord. Le côté haut est un peu plus clair.
+- On voit à l'avance de quel côté penche le tronçon suivant, et de combien (un raidillon est plus marqué qu'une pente). Rien sur les replats, rien avant le premier sommet, et la marque grandit avec le dévers sur les quatre premiers sommets.
+- `scripts/devers_marks.gd` construit une texture d'une ligne (une tranche de 5 m par texel, fenêtre de 1 280 m refaite seulement au besoin) lue par `shaders/path_ground.gdshader`. Les rigoles s'effacent au loin pour ne pas fourmiller.
+- Sisyphe penche le buste et déplace son appui du côté où le rocher dérive (jusqu'à 8° environ), un peu plus pendant un dérapage. Discret, sans aucun élément d'interface.
+- Purement visuel : la dérive, les dérapages et la sauvegarde sont identiques.
+- `tests/devers_marks_test.gd` (en CI) vérifie que les marques suivent `slope_devers.gd` (replats, côté, force, rampage), que la fenêtre n'est refaite qu'au besoin que le chemin reçoit la texture en jeu et que Sisyphe penche du côté de la dérive sur un raidillon.
+
 # V15.89 — Test du coût des scripts par image (headless, sans rendu)
 - Nouveau `tests/frame_cost_test.gd`, lancé en CI (environ 50 s) : le joueur simulé fait 10 sommets. Chaque image est chronométrée de bout en bout, sans le rendu et sans le temps du joueur simulé. Le test donne la médiane, le p99 et la pire image, par contexte (montée, chute, redescente, transitions, reconstruction de zone).
 - Il échoue si plus de 0,3 % des images dépassent 8 ms, ou si une image dépasse 60 ms. Les 12 images de reconstruction du décor après un changement de zone sont jugées à part, avec un garde-fou à 600 ms.
