@@ -389,6 +389,16 @@ jobs:
             exit 1
           fi
           grep -q "ROCK_SHAPES_TEST_OK" /tmp/sisyphus-rock-shapes.log
+      - name: Ruines en pierre taillée claire
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/worked_stone_test.gd 2>&1 | tee /tmp/sisyphus-worked-stone.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-worked-stone.log; then
+            echo "::error::Le test de la pierre taillée contient des erreurs."
+            exit 1
+          fi
+          grep -q "WORKED_STONE_TEST_OK" /tmp/sisyphus-worked-stone.log
       - name: Langage des dieux (nuit, aube, éclair, rayon d'or)
         shell: bash
         run: |

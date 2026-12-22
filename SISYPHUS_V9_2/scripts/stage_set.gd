@@ -122,11 +122,49 @@ func _settle(piece: Node3D) -> void:
 
 # --- Pièces -----------------------------------------------------------------
 
+# V16.01 : pierre taillée claire (colonnes, tambours, marches, murets), comme le
+# calcaire presque blanc de l'image de référence ; la pierre « ridge_light » des
+# falaises, plus sombre, donnait des colonnes brun-gris, noires à contre-jour.
+const WORKED_STONE := [
+	[Color("e9dcc6"), Color("c8b9a2")],
+	[Color("d9cdb8"), Color("b8ab96")],
+	[Color("c4bab0"), Color("a39a91")],
+	[Color("eeebe4"), Color("cfcac1")],
+]
+static var _worked := {}
+
+func _worked_stone(shadow: bool) -> StandardMaterial3D:
+	var zone_index := clampi(int(zone.current_zone), 0, WORKED_STONE.size() - 1)
+	var key := "%d:%s" % [zone_index, shadow]
+	if not _worked.has(key):
+		var material := StandardMaterial3D.new()
+		material.albedo_texture = zone.TerrainSurface.ROCK_ALBEDO
+		material.normal_enabled = true
+		material.normal_texture = zone.TerrainSurface.ROCK_NORMAL
+		material.albedo_color = WORKED_STONE[zone_index][1 if shadow else 0]
+		material.uv1_triplanar = true
+		material.uv1_world_triplanar = true
+		material.uv1_scale = Vector3(0.55, 0.55, 0.55)
+		material.roughness = 0.85
+		_worked[key] = material
+	return _worked[key]
+
+## Remplace la pierre des falaises (mountain_zone) par la pierre taillée claire.
+func _rework(root: Node) -> void:
+	var light: Material = zone._shared_material("ridge_light")
+	var shadow: Material = zone._shared_material("stone")
+	for node in root.find_children("*", "GeometryInstance3D", true, false):
+		var g := node as GeometryInstance3D
+		if g.material_override == light:
+			g.material_override = _stone()
+		elif g.material_override == shadow:
+			g.material_override = _stone_shadow()
+
 func _stone() -> Material:
-	return zone._shared_material("ridge_light")
+	return _worked_stone(false)
 
 func _stone_shadow() -> Material:
-	return zone._shared_material("stone")
+	return _worked_stone(true)
 
 func _mesh(parent: Node3D, mesh: Mesh, pos: Vector3, rot: Vector3, material: Material, ground: float = 0.0, settle: bool = true) -> MeshInstance3D:
 	var instance := MeshInstance3D.new()
@@ -364,6 +402,8 @@ func _build_valley_temple(piece: Node3D, variant: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4401 + variant * 37
 	zone._add_ruined_temple(temple, rng, variant + 1)
+	# V16.01 : le temple de mountain_zone garde la pierre des falaises ; ici, pierre taillée.
+	_rework(temple)
 	_tree(piece, Vector3(-2.5, 0.0, -9.0), 1.25, true)
 	_tree(piece, Vector3(-4.6, 0.0, -7.6), 1.05, true)
 	_tree(piece, Vector3(-3.0, 0.0, 8.6), 1.2, true)

@@ -1,3 +1,10 @@
+# V16.01 — Les ruines en pierre taillée claire (DA)
+- Les ruines mises en scène au bord du chemin (colonnes, tambours, murets, stèles, escaliers, temples de vallée) prenaient la pierre des falaises (« ridge_light »), brun-gris, presque noire à contre-jour. Sur l'image de référence, la pierre taillée est un calcaire presque blanc.
+- Elles ont maintenant leur propre pierre taillée claire (même photo de calcaire), avec un ton par zone : calcaire crème au pied, plus chaud dans les Bois, cendré dans les Marches de Cendre, marbre au Seuil des Dieux. Les socles sont un ton plus sombres.
+- Le temple de vallée construit par mountain_zone reçoit la même pierre.
+- Aucun effet sur le jeu ni sur la sauvegarde.
+- `tests/worked_stone_test.gd` (en CI) vérifie que les ruines n'utilisent plus la pierre des falaises, que la pierre taillée est claire au pied de la montagne, et que chaque zone a son ton.
+
 # V16.00 — Plus de « papier froissé » au bord du chemin (DA)
 - Après V15.99, la version suivante prend le numéro V16.00.
 - Les éboulis posés sur le chemin mêlaient un scan de paroi rocheuse (rock_face_01) à des blocs. Ce scan est une coque mince, faite pour habiller une falaise : posé seul sur le chemin, il se lisait comme un papier froissé blanc. Les crêtes à moitié enterrées au bord du chemin, côté montagne, avaient le même défaut. Ce sont maintenant des blocs scannés pleins (namaqualand_boulder_02/04). Les éclats brûlés de la zone 3 aussi.
