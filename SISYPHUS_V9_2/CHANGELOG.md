@@ -1,3 +1,9 @@
+# V15.77 — Une redescente plus courte, un Cri qui ne punit plus
+- Mesure au joueur simulé (V15.75) : la chute et la redescente prenaient 29 % du temps au 5e sommet et jusqu'à 36-48 % entre les sommets 9 et 11 (redescente fixe de 20 s). Le pas de la redescente passe de 7,5 à 11 : 14 s au plus. Chute inchangée. Après la mesure : 26 % au 5e sommet, 29-36 % vers le 10e.
+- Cri de Révolte facultatif : l'aide dit « Si tu veux : ESPACE à un rebond = bonus de Révolte », le compteur n'affiche que les cris réussis (« CRIS : 3 », rien sinon). Marteler Espace ne marche toujours pas, mais sans échec affiché.
+- Chant de Corinthe en redescente : seuil de 1,8 s restante (au lieu de 2,5) pour la redescente plus vive.
+- Joueur simulé : journal CYCLE (temps de montée, chute et redescente par sommet).
+
 # V15.76 — Les dons de l'aval ; le dérapage se voit et se paie
 Idée n°10 du fil « Une idée », validée par le superviseur : donner au Dévers (V15.71) un vrai choix de ligne.
 - Sur un tronçon qui penche (pas sur les replats, ni avant le 1er sommet), les offrandes tombent à 70 % du côté aval, là où le rocher glisse, mais jamais contre le bord : on peut les prendre sans déraper. Les éboulis tombent à 70 % du côté amont et l'esquive pousse vers l'aval. Le nombre et la part des offrandes ne changent pas. `PathHazards.SIDE_BIAS` (0,5 coupe l'effet).

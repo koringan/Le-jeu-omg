@@ -16,7 +16,7 @@ const MAX_BEATS := 8
 const MIN_GAP := 0.35
 const PERFECT_BONUS := 0.3
 const CRY_SHARD_VALUE := 2
-const HINT := "RÉPONDS AUX DIEUX : ESPACE à chaque rebond"
+const HINT := "Si tu veux : ESPACE à un rebond = bonus de Révolte"
 const RING_LIFE := 0.7
 
 const PENDING := -1
@@ -103,6 +103,7 @@ func press(t: float) -> bool:
 		if absf(t - bt) <= WINDOW + window_bonus:
 			_resolve(k, true)
 			return true
+		# Marteler ESPACE ne marche pas : un appui juste trop tôt fait passer ce rebond, sans rien afficher (V15.76).
 		if t < bt - WINDOW - window_bonus:
 			if t >= bt - WINDOW - window_bonus - EARLY_LOCK:
 				_resolve(k, false)
@@ -177,7 +178,8 @@ func cancel() -> void:
 func status_text() -> String:
 	if beat_times.is_empty():
 		return ""
-	return "CRIS : %d / %d" % [successes, beat_times.size()]
+	# Seuls les cris réussis se comptent (aucun échec affiché).
+	return "CRIS : %d" % successes if successes > 0 else ""
 
 # --- Anneau doré au point d'impact ------------------------------------------------
 

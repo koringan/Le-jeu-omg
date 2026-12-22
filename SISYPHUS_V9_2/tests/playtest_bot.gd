@@ -9,6 +9,7 @@ const Progression = preload("res://scripts/progression.gd")
 var game
 var t := 0.0
 var shop_t := 0.0
+var cycle_phase_time := {}
 var econ_t := 0.0
 var econ_foi := 0.0
 var foi_spent := 0.0
@@ -56,6 +57,9 @@ func _process(delta: float) -> bool:
 			game.hazards.autopilot_passive = devers_passive
 		return false
 	t += delta
+	# Temps par phase du cycle courant (montée, chute, redescente…), journalisé à chaque sommet.
+	var ph: String = str(game.ascent_phase)
+	cycle_phase_time[ph] = float(cycle_phase_time.get(ph, 0.0)) + delta
 	if game.event_panel.visible and game.event_buttons.get_child_count() > 0:
 		(game.event_buttons.get_child(0) as Button).emit_signal("pressed")
 	if game.ascent_phase == "climb":
@@ -130,6 +134,11 @@ func _process(delta: float) -> bool:
 			print("UNLOCK %s at t=%d (summit %d)" % [tool_key, t, game.summit_count])
 	if game.summit_count != last_summits:
 		last_summits = game.summit_count
+		var total_cycle := 0.0
+		for k in cycle_phase_time.keys(): total_cycle += float(cycle_phase_time[k])
+		var off_climb: float = float(cycle_phase_time.get("fall", 0.0)) + float(cycle_phase_time.get("descent", 0.0))
+		print("CYCLE %d climb=%.0f fall=%.0f descent=%.0f other=%.0f share_fall_descent=%.0f%%" % [last_summits, float(cycle_phase_time.get("climb", 0.0)), float(cycle_phase_time.get("fall", 0.0)), float(cycle_phase_time.get("descent", 0.0)), total_cycle - off_climb - float(cycle_phase_time.get("climb", 0.0)), 100.0 * off_climb / maxf(0.001, total_cycle)])
+		cycle_phase_time = {}
 		print("SUMMIT %d at t=%d (record %.0f, revolt %d/%d, fates %s, tools %s, cales %d, slips %d)" % [last_summits, t, game.distance_m, game.revolt - game.revolt_spent, game.revolt, str(game.fate_ranks), str(game.tools), game.construction_state.cales.size(), game.hazards.slips_total])
 	# Économie : revenu de Foi (brut) et prix du nœud de Foi le moins cher encore achetable plus tard.
 	econ_t += delta
