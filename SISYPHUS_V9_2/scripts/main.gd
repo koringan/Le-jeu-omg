@@ -4772,6 +4772,20 @@ func _save_game() -> void:
 			DirAccess.rename_absolute(backup_absolute, save_absolute)
 		push_warning("Échec du remplacement de la sauvegarde ; restauration du backup tentée.")
 
+# V15.84 — lectures tolérantes : une clé au mauvais type retombe sur sa valeur par défaut,
+# sans erreur de script ; une sauvegarde saine se lit exactement comme avant.
+func _save_bool(parsed: Dictionary, key: String, default_value: bool) -> bool:
+	var value = parsed.get(key, default_value)
+	if value is bool:
+		return value
+	if value is int or value is float:
+		return value != 0
+	return default_value
+
+func _save_dict(parsed: Dictionary, key: String) -> Dictionary:
+	var value = parsed.get(key, {})
+	return value if value is Dictionary else {}
+
 func _load_game() -> void:
 	# V15.40 : user:// ne dépend plus de la version ; au premier lancement, on reprend
 	# la partie restée dans un ancien dossier versionné (copie, rien n'est effacé).
@@ -4805,22 +4819,24 @@ func _load_game() -> void:
 	fps_cap = int(parsed.get("fps_cap", 120))
 	if not [0, 60, 120, 240].has(fps_cap):
 		fps_cap = 120
-	tutorial_seen = bool(parsed.get("tutorial_seen", false))
+	tutorial_seen = _save_bool(parsed, "tutorial_seen", false)
 	if is_instance_valid(rites):
 		rites.load_from(parsed.get("rites", {}))
 	if is_instance_valid(hazards):
 		hazards.load_from(parsed.get("path", {}))
 	if is_instance_valid(cry):
 		cry.load_from(parsed.get("cry", {}))
-	shadows_enabled = bool(parsed.get("shadows_enabled", true))
-	fullscreen_enabled = bool(parsed.get("fullscreen_enabled", false))
+	shadows_enabled = _save_bool(parsed, "shadows_enabled", true)
+	fullscreen_enabled = _save_bool(parsed, "fullscreen_enabled", false)
 	audio_volume_step = clampi(int(parsed.get("audio_volume_step", 2)), 0, 3)
 	heroic_burst_cooldown = clampf(float(parsed.get("heroic_burst_cooldown", 0.0)), 0.0, 35.0)
 	divine_pact = str(parsed.get("divine_pact", ""))
 	if divine_pact not in ["", "zeus", "athena", "hephaestus"]:
 		divine_pact = ""
-	specialization = str(parsed.get("specialization", ""))
-	specialization_mastery = bool(parsed.get("specialization_mastery", false))
+	specialization = str(parsed.get("specialization", "")) if parsed.get("specialization", "") is String else ""
+	if not specialization in ["", "champion", "engineer", "chronicler", "oracle"]:
+		specialization = ""
+	specialization_mastery = _save_bool(parsed, "specialization_mastery", false)
 	automation_doctrine = str(parsed.get("automation_doctrine", ""))
 	if automation_doctrine not in ["", "traction", "archive", "cooperative"]:
 		automation_doctrine = ""
@@ -4842,10 +4858,10 @@ func _load_game() -> void:
 			ascension_records.append(record_variant)
 	while ascension_records.size() > 12:
 		ascension_records.pop_back()
-	var saved_legacy: Dictionary = parsed.get("ascension_legacy", {})
+	var saved_legacy: Dictionary = _save_dict(parsed, "ascension_legacy")
 	for legacy_key in ascension_legacy.keys():
 		ascension_legacy[legacy_key] = clampi(int(saved_legacy.get(legacy_key, 0)), 0, 10)
-	var saved_relics: Dictionary = parsed.get("divine_relics", {})
+	var saved_relics: Dictionary = _save_dict(parsed, "divine_relics")
 	for relic_key in divine_relics.keys():
 		divine_relics[relic_key] = clampi(int(saved_relics.get(relic_key, 0)), 0, 5)
 	divine_trials_claimed.clear()
@@ -4860,8 +4876,8 @@ func _load_game() -> void:
 	for guardian_key in parsed.get("guardian_trials_claimed", []):
 		if str(guardian_key) in ["atlas", "cerberus", "athena", "hades"]:
 			guardian_trials_claimed.append(str(guardian_key))
-	apotheosis_claimed = bool(parsed.get("apotheosis_claimed", false))
-	var saved_pantheon_devotion: Dictionary = parsed.get("pantheon_devotion", {})
+	apotheosis_claimed = _save_bool(parsed, "apotheosis_claimed", false)
+	var saved_pantheon_devotion: Dictionary = _save_dict(parsed, "pantheon_devotion")
 	for god_key in ["zeus", "athena", "hephaestus"]:
 		pantheon_devotion[god_key] = clampi(int(saved_pantheon_devotion.get(god_key, 0)), 0, 20)
 	lifetime_knowledge_generated = maxf(0.0, float(parsed.get("lifetime_knowledge_generated", 0.0)))
@@ -4869,7 +4885,7 @@ func _load_game() -> void:
 	if not ["one", "five", "max"].has(upgrade_purchase_mode):
 		upgrade_purchase_mode = "one"
 	guardian_trial_baselines.clear()
-	var saved_guardian_baselines: Dictionary = parsed.get("guardian_trial_baselines", {})
+	var saved_guardian_baselines: Dictionary = _save_dict(parsed, "guardian_trial_baselines")
 	for baseline_key in ["atlas", "cerberus", "athena", "hades"]:
 		var baseline_value = saved_guardian_baselines.get(baseline_key, {})
 		if typeof(baseline_value) == TYPE_DICTIONARY:
@@ -4877,7 +4893,7 @@ func _load_game() -> void:
 	lifetime_active_push_seconds = maxf(0.0, float(parsed.get("lifetime_active_push_seconds", 0.0)))
 	lifetime_stamina_recovered = maxf(0.0, float(parsed.get("lifetime_stamina_recovered", 0.0)))
 	lifetime_high_momentum_seconds = maxf(0.0, float(parsed.get("lifetime_high_momentum_seconds", 0.0)))
-	var saved_blessings: Dictionary = parsed.get("divine_blessings", {})
+	var saved_blessings: Dictionary = _save_dict(parsed, "divine_blessings")
 	for god in divine_blessings.keys():
 		divine_blessings[god] = int(saved_blessings.get(god, 0))
 	stone_fragments = int(parsed.get("stone_fragments", 0))
@@ -4887,13 +4903,13 @@ func _load_game() -> void:
 	next_fragment_distance = (floor(distance_m / 100.0) + 1.0) * 100.0
 	stamina = maxf(0.0, float(parsed.get("stamina", 100.0)))
 	push_momentum = clampf(float(parsed.get("push_momentum", 0.0)), 0.0, 100.0)
-	var saved_levels: Dictionary = parsed.get("upgrade_levels", {})
+	var saved_levels: Dictionary = _save_dict(parsed, "upgrade_levels")
 	for key in upgrade_levels.keys():
 		upgrade_levels[key] = clampi(int(saved_levels.get(key, 0)), 0, int(Progression.NODES[key].max) if Progression.NODES.has(key) else 1000)
 	stamina = clampf(stamina, 0.0, _max_stamina())
 	heroic.set_max(HeroicCharges.max_for(Progression.level_of(upgrade_levels, "rage")))
 	heroic.load_from(parsed.get("heroic_charges", 0))
-	var saved_tools: Dictionary = parsed.get("tools", {})
+	var saved_tools: Dictionary = _save_dict(parsed, "tools")
 	for slot in tools.keys():
 		tools[slot] = clampi(int(saved_tools.get(slot, 0)), 0, Forge.MAX_TIER)
 	var saved_variants = parsed.get("tool_variants", null)
@@ -4909,12 +4925,12 @@ func _load_game() -> void:
 		upgrade_levels["frappe"] = mini(int(Progression.NODES.frappe.max), int(upgrade_levels.get("frappe", 0)) + free_ranks)
 		chronicle_entries.append("La Forge a changé : tes mains forgées deviennent %d rang(s) gratuits de Coup juste." % free_ranks)
 	amulet = str(parsed.get("amulet", ""))
-	var saved_fates: Dictionary = parsed.get("fate_ranks", {})
+	var saved_fates: Dictionary = _save_dict(parsed, "fate_ranks")
 	for god in fate_ranks.keys():
 		fate_ranks[god] = clampi(int(saved_fates.get(god, 0)), 0, Fates.MAX_RANK)
-	gods_bored = bool(parsed.get("gods_bored", false))
+	gods_bored = _save_bool(parsed, "gods_bored", false)
 	# Clé optionnelle (V15.59) : une partie déjà terminée sans elle verra la scène au sommet suivant.
-	own_fall = bool(parsed.get("own_fall", false)) and gods_bored
+	own_fall = _save_bool(parsed, "own_fall", false) and gods_bored
 	construction_state = Constructions.sanitize(parsed.get("constructions", {}))
 	var construction_saved_at := int(parsed.get("saved_at", 0))
 	if construction_saved_at > 0:
@@ -4979,7 +4995,7 @@ func _load_game() -> void:
 	_process_mountain_trials()
 	last_zone = int(distance_m / 500.0)
 	if is_instance_valid(events):
-		events.seen = parsed.get("seen_events", {})
+		events.seen = _save_dict(parsed, "seen_events")
 	if is_instance_valid(zone):
 		zone.set_zone(last_zone)
 	var restored_z := -1.15 - distance_m * WORLD_Z_PER_METER

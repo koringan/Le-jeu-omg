@@ -1,3 +1,7 @@
+# V15.85 — Une sauvegarde abîmée ne plante plus le jeu
+- Seize clés de sauvegarde provoquaient une erreur de script au chargement quand leur type était faux (édition à la main, fichier abîmé) : réglages (tutoriel, ombres, plein écran), spécialisation, Apothéose, panthéon, reliques, héritage, bénédictions, épreuves des gardiens, arbre, outils, Fatalités, Ennui des dieux, événements vus.
+- `_load_game` lit ces clés par `_save_bool` et `_save_dict` : une valeur au mauvais type retombe sur sa valeur par défaut, le reste de la partie est gardé. Une sauvegarde saine se lit exactement comme avant (legacy_saves_test vert, fixtures V15.25 à V15.75).
+- `tests/corrupt_save_test.gd` en CI : chacune des 60 clés de la sauvegarde V15.75 est abîmée tour à tour, aucune ligne d'erreur tolérée.
 # V15.84 — Amphores d'offrande peintes à figures noires (DA)
 - Retour du PC : les amphores d'offrande avaient « l'air en plastique orange uni » (terre cuite unie et lumineuse). Elles sont maintenant tournées (pied, panse ovoïde, épaule, col, lèvre évasée, deux anses au vernis) et peintes comme une céramique attique : terre cuite mate, vernis noir, rayons au pied, frise de méandres, languettes sur l'épaule et, deux fois sur la panse, Sisyphe qui pousse son rocher.
 - Le décor est calculé dans `shaders/pottery.gdshader` (contours lissés à toute distance, méandre adouci au loin), donc net de près comme de loin, sans texture à charger. `scripts/amphora.gd` construit le maillage une fois pour toutes les offrandes ; la coupe de bronze reste au pied.

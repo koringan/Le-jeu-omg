@@ -349,6 +349,16 @@ jobs:
             exit 1
           fi
           grep -q "HEROIC_GUARDIANS_TEST_OK" /tmp/sisyphus-heroic.log
+      - name: Sauvegarde corrompue (chaque clé au mauvais type)
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/corrupt_save_test.gd 2>&1 | tee /tmp/sisyphus-corrupt.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-corrupt.log; then
+            echo "::error::Une clé de sauvegarde au mauvais type provoque une erreur au chargement."
+            exit 1
+          fi
+          grep -q "CORRUPT_SAVE_TEST_OK" /tmp/sisyphus-corrupt.log
       - name: Sound design (ambiance, musique, métronome)
         shell: bash
         run: |
