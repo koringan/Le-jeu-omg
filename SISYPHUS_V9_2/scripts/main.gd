@@ -301,6 +301,8 @@ var camera_zoom := 1.0
 const CAMERA_DEFAULT_YAW := 0.25
 const CAMERA_DEFAULT_PITCH := 0.4
 const CAMERA_DISTANCE := 10.6
+# Au chantier, la caméra se rapproche : on regarde ses mains et la pierre.
+const WORK_CAMERA := 0.6
 const LEGACY_FOLLOWER_PROPS := false
 var camera_orbit_yaw := CAMERA_DEFAULT_YAW
 var camera_orbit_pitch := CAMERA_DEFAULT_PITCH
@@ -1962,7 +1964,7 @@ func _animate_climb(delta: float, speed: float) -> void:
 		var camera_forward := Vector3(-sin(camera_orbit_yaw), 0.0, -cos(camera_orbit_yaw))
 		# V15.63 : la caméra ne se déplace plus avec Z/S (Z pousse, S retient) ;
 		# elle suit le rocher, et la collision avec le talus est lissée au lieu de sauter.
-		var camera_position := focus_position + camera_direction * CAMERA_DISTANCE * camera_zoom
+		var camera_position := focus_position + camera_direction * CAMERA_DISTANCE * camera_zoom * (WORK_CAMERA if chantier else 1.0)
 		var camera_query := PhysicsRayQueryParameters3D.create(camera_target, camera_position)
 		if is_instance_valid(boulder):
 			camera_query.exclude = [boulder.get_rid()]

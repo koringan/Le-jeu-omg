@@ -25,6 +25,7 @@ const PICK_RADIUS := 0.85
 const DEPOT_RADIUS := 1.7
 const STRIKE_COOLDOWN := 0.35
 const LANE := 3.6
+const BLOCK_RADIUS := 0.8        # Sisyphe contourne les blocs
 const CARRY_CAPACITY := 1
 
 var game: Node
@@ -58,6 +59,8 @@ var strike_effects: Node3D
 var autopilot := false
 # Gestes de Sisyphe (sisyphus_worker.gd, fil Sisyphe) : coups, pierre soulevée et posée.
 var _worker: RefCounted
+# Clic ou E gardé enfoncé : les coups s'enchaînent.
+var _holding := false
 var _lifting: Node3D
 var _laid: Array[Node3D] = []
 
@@ -243,17 +246,21 @@ func _process(delta: float) -> void:
 	_strike_cooldown = maxf(0.0, _strike_cooldown - delta)
 	var move := _input_move() if not autopilot else _autopilot_move()
 	moving = move.length() > 0.05
+	# Le temps que le coup porte, il reste planté devant la pierre.
+	if _worker != null and _worker.striking():
+		moving = false
 	if moving:
 		var speed := WALK_SPEED * (RUN_FACTOR if Input.is_key_pressed(KEY_SHIFT) else 1.0)
 		walker += Vector3(move.x, 0.0, move.y) * speed * delta
 		heading = atan2(-move.x, -move.y)
+		_walk_around_blocks()
 	walker.x = clampf(walker.x, -LANE, LANE)
 	walker.z = clampf(walker.z, col_z - 4.0, col_z + 9.0)
 	walker.y = float(game._surface_y(walker.z)) + 0.95
 	if _worker != null:
 		_worker.has_pickaxe = has_pickaxe
 		_worker.stand(Vector3(walker.x, float(game._surface_y(walker.z)), walker.z), heading)
-	if autopilot and _strike_cooldown <= 0.0 and carried == 0 and _lifting == null and _nearest_block(REACH) >= 0:
+	if (autopilot or _holding) and _strike_cooldown <= 0.0 and carried == 0 and _lifting == null and _nearest_block(REACH) >= 0:
 		strike()
 	_pick_and_drop()
 	_animate_blocks(delta)
@@ -265,6 +272,16 @@ func _process(delta: float) -> void:
 		if done_timer < 0.0:
 			_finish()
 	_update_label()
+
+func _walk_around_blocks() -> void:
+	for b in blocks:
+		if bool(b.broken):
+			continue
+		var away := Vector2(walker.x - b.base.x, walker.z - b.base.z)
+		if away.length() < BLOCK_RADIUS and away.length() > 0.001:
+			away = away.normalized() * BLOCK_RADIUS
+			walker.x = b.base.x + away.x
+			walker.z = b.base.z + away.y
 
 func _input_move() -> Vector2:
 	var fwd := 0.0
@@ -324,14 +341,20 @@ func _free_stone() -> int:
 func _unhandled_input(event: InputEvent) -> void:
 	if not active or game == null or bool(game.game_paused):
 		return
-	var press := false
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-		press = true
-	elif event is InputEventKey and event.pressed and not event.echo and (event.physical_keycode == KEY_E or event.keycode == KEY_E):
-		press = true
-	if press:
+	var ours := false
+	if event is InputEventMouseButton:
+		ours = event.button_index == MOUSE_BUTTON_LEFT
+	elif event is InputEventKey:
+		ours = not event.echo and (event.physical_keycode == KEY_E or event.keycode == KEY_E)
+	if ours and event.pressed:
+		_holding = true
 		strike()
 		get_viewport().set_input_as_handled()
+
+# Relâché n'importe où, même sur l'interface, il cesse de frapper.
+func _input(event: InputEvent) -> void:
+	if _holding and (event is InputEventMouseButton or event is InputEventKey) and not event.pressed:
+		_holding = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_physical_key_pressed(KEY_E)
 
 func _nearest_block(radius: float) -> int:
 	var best := -1
@@ -509,6 +532,7 @@ func _animate_blocks(delta: float) -> void:
 
 func _finish() -> void:
 	active = false
+	_holding = false
 	if _worker != null:
 		_worker.stop()
 	open_passes = maxi(open_passes, pass_index)

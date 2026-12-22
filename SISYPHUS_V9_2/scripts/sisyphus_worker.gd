@@ -110,6 +110,11 @@ func busy() -> bool:
 	return _kind != ""
 
 
+## Un coup est parti et n'a pas encore touché.
+func striking() -> bool:
+	return not _landed and (_kind == "fists" or _kind == "pick")
+
+
 ## Lance un geste sur un point du monde. Pendant un autre geste, le dernier appel attend
 ## son tour. « lift » prend en plus la pierre à soulever. Rend faux si le geste est impossible.
 func act(kind: String, point: Vector3, node: Node3D = null) -> bool:
@@ -298,7 +303,8 @@ func _walk(walking: bool) -> void:
 
 func _place_tools(frame: Transform3D) -> void:
 	if is_instance_valid(_pickaxe):
-		_pickaxe.global_transform = frame * _pickaxe_pose(frame)
+		var in_hand := frame * _pickaxe_pose(frame)
+		_pickaxe.global_transform = in_hand if hold_weight() <= 0.0 else in_hand.interpolate_with(_slung(), hold_weight())
 	var held := stone if is_instance_valid(stone) else null
 	if held != null:
 		held.global_transform = Transform3D(frame.basis.scaled(held.global_basis.get_scale()), _stone_at(frame))
@@ -310,6 +316,14 @@ func _pickaxe_pose(frame: Transform3D) -> Transform3D:
 	var free := Vector3(_pose.pick_x, _pose.pick_y, _pose.pick_z)
 	var aimed := frame.affine_inverse() * _target - turn * WorkTools.PICK_TIP
 	return Transform3D(turn, free.lerp(aimed, float(_pose.bite)))
+
+
+## Les mains prises, la pioche passe dans son dos, le fer à plat contre l'épaule.
+func _slung() -> Transform3D:
+	var handle := Vector3(-0.35, 0.94, 0.0).normalized()
+	var iron := Vector3(0.94, 0.35, 0.0).normalized()
+	var chest := rig._turned("spine_03")
+	return (rig.skeleton.global_transform * chest * Transform3D(Basis(handle.cross(-iron), handle, -iron), Vector3(0.14, -0.42, -0.19))).orthonormalized()
 
 
 func _stone_at(frame: Transform3D) -> Vector3:
@@ -335,6 +349,9 @@ func _place_arms(frame: Transform3D) -> void:
 			moves.append([smash, fist, Vector3(s, 0.2, -0.2), Vector3(-s * 0.1, -0.1, 1.0), Vector3(s, 0.25, 0.1)])
 		if hold_weight() > 0.0:
 			var at := inverse * _stone_at(frame)
+			# Pierre prise au passage, à côté ou derrière lui : ses mains restent devant.
+			at.z = maxf(at.z, 0.2)
+			at.x = clampf(at.x, -0.35, 0.35)
 			moves.append([hold_weight(), at + Vector3(s * 0.2, -0.07, -0.02), Vector3(s, -0.7, -0.5), Vector3(-s * 0.45, -0.15, 1.0), Vector3(s, -0.55, 0.1)])
 		if _cart > 0.0:
 			var shaft := to_body * Vector3(-s * SHAFT_AT.x, SHAFT_AT.y, SHAFT_AT.z)
@@ -348,6 +365,7 @@ func _place_arms(frame: Transform3D) -> void:
 			# Le manche traverse la paume, pouce vers le fer : doigts en travers du manche.
 			var out := (Vector3(s, 0.0, 0.0) - shaft_dir * shaft_dir.x * s).normalized()
 			var fingers := shaft_dir.cross(out).normalized() * -s
+			on_pick *= 1.0 - hold_weight()
 			moves.append([on_pick, palm + out * 0.03 - fingers * 0.085, Vector3(s, -0.8, -0.25), fingers, out])
 			tight = maxf(tight, on_pick)
 		_curl(side, lerpf(0.3, 1.0, tight) if hold_weight() < 0.5 else 0.35)
