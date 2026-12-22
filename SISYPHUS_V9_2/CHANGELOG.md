@@ -1,3 +1,14 @@
+# V15.79 — Alléger l'écran : plus de Serments, exploits muets, offrandes simples
+Audit de surcharge des 30 premières minutes (fil « Une idée », décisions du superviseur, réflexion de fond n°1 : le jeu empile trop de systèmes). Relevé au joueur simulé : 22 bandeaux d'exploits, 28 bandeaux d'offrandes avec minuteur, 17 serments sur une ligne permanente, trois sources de « +x % de Foi ». Rien n'est retiré de la sauvegarde ni de ce qui est acquis.
+- **Serments** : la ligne SERMENT disparaît de l'écran (le panneau ne garde que l'état des gardiens). Leurs récompenses de distance tombent toujours, en silence. Les serments tenus restent lus et gardés (`milestones_claimed`).
+- **Exploits muets** : plus de bandeau ni de son. Ils s'inscrivent à la Chronique et gardent leur +3 % de Foi.
+- **La Chronique passe dans le Registre (I)** : section CHRONIQUE (les 14 dernières lignes, les plus récentes d'abord). Le bouton CHRONIQUES disparaît.
+- **Offrandes** : elles rendent du souffle (40 % de l'endurance) et un peu de Foi (4 s de Foi de poussée à l'allure du moment) plus quelques éclats. Il n'y a plus de bienfait nommé ni de minuteur (Foudre de Zeus, Regard d'Athéna, Souffle d'Hermès, Graines de Perséphone). Le dieu qui reçoit l'offrande reste nommé dans la Chronique, la lumière et le son.
+- **Biome** : son effet chiffré ne s'affiche plus que 8 s à l'entrée de la zone ; ses effets ne changent pas.
+- Joueur simulé, 10e sommet : 743 s contre 756 s en V15.77 ; Foi gagnée au total 58,0 M contre 56,1 M (+3,3 %). Le joueur simulé compte désormais la Foi gagnée (achats exclus).
+- Restent pour l'instant, sur décision du superviseur : les 4 panneaux d'événement (presque les seuls choix du joueur), en attendant l'avis de mARIUS en partie réelle.
+- Tests : `legacy_saves_test` vérifie que les serments tenus, les exploits et leur bonus survivent à chaque ancienne sauvegarde, que les Serments et le bouton de Chronique ne s'affichent plus et que la Chronique est dans le Registre. `steering_test` vérifie l'offrande sans bienfait. Aucun changement de main.gd.
+
 # V15.78 — Des 30 premières minutes plus calmes : un seul but, des menus qui attendent
 - Audit des 30 premières minutes : l'objectif changeait ~60 fois et la Forge comme les constructions s'affichaient bien avant d'être utilisables.
 - **Un seul « prochain but », stable** (hud_reveal.gd) : il alterne entre un achat de l'arbre (le moins cher au moment du choix) et le prochain sommet, et ne change de cible qu'une fois atteint. Plus de palier d'Obstination ni de serment dans la ligne. Pendant la chute et la redescente, une consigne de phase s'affiche à la place, sans changer le but. Joueur simulé (qui achète vite) : 38 changements en 30 min.

@@ -212,11 +212,30 @@ func _process(delta: float) -> void:
 		_refresh_ui()
 
 # Une offrande ramassée sur le chemin : le don d'un dieu tiré au sort.
+# Alléger l'écran (audit de surcharge) : une offrande rend le souffle et un peu de
+# Foi (et quelques éclats), sans bienfait nommé ni minuteur. Le dieu qui la reçoit
+# reste nommé pour le lore (Chronique, lumière, son). OFFERING_FAITH_SECONDS =
+# secondes de Foi de poussée à l'allure du moment (moyenne des anciens bienfaits).
+const OFFERING_FAITH_SECONDS := 4.0
+const OFFERING_SHARD_SHARE := 0.25
+
 func grant_offering() -> String:
 	var key: String = omens.random_key()
-	omens.grant(key)
-	_grant_omen(key)
-	return str(Omens.info(key).get("god", ""))
+	var data: Dictionary = Omens.info(key)
+	omens.caught += 1
+	omens.last_caught = key
+	# Souffle : l'offrande rend déjà 20 % d'endurance (path_hazards), on y ajoute 20 %.
+	game.stamina = minf(game._max_stamina(), float(game.stamina) + game._max_stamina() * 0.2)
+	game.exhausted = false
+	var speed := maxf(0.5, float(game.physical_speed))
+	var faith: float = game._faith_per_meter(game.push_momentum, true) * speed * OFFERING_FAITH_SECONDS
+	game.effort += faith
+	var shards := int(round(Omens.shard_reward(int(game.summit_count)) * OFFERING_SHARD_SHARE))
+	game.stone_fragments += shards
+	_banner("OFFRANDE — souffle repris · +%s Foi · +%d éclats" % [Progression.format_amount(faith), shards])
+	_chronicle(("%.0f m — Offrande reçue par %s. " % [game.distance_m, data.god]) + Lore.offering_line(str(data.god)))
+	game._play_sfx(game.purchase_sfx)
+	return str(data.get("god", ""))
 
 func offering_share_multiplier() -> float:
 	return 1.0 / maxf(0.25, _omen_interval())
@@ -334,10 +353,10 @@ func check_feats(announce: bool) -> void:
 	for feat in fresh:
 		feats_done.append(str(feat.key))
 	if announce:
+		# Exploits muets (audit de surcharge) : ils s'inscrivent à la Chronique du
+		# Registre (I), sans bandeau ni son ; leur +3 % de Foi est toujours acquis.
 		for feat in fresh:
 			_chronicle("%.0f m — Exploit : %s. Toute la Foi +3 %%." % [game.distance_m, feat.title])
-		_banner("EXPLOIT — %s (+3 %% de Foi)" % fresh[0].title if fresh.size() == 1 else "%d EXPLOITS — +%d %% de Foi" % [fresh.size(), fresh.size() * 3])
-		game._play_sfx(game.prestige_sfx)
 	else:
 		_chronicle("Exploits déjà accomplis reconnus : %d (Foi ×%.2f)." % [fresh.size(), feats_multiplier()])
 

@@ -20,6 +20,7 @@ const FLOAT_INTERVAL := 0.3
 const FLOAT_LIFETIME := 0.9 # DA : petits, en or, partis en moins d'une seconde
 const FLOAT_MAX := 14
 const RATE_WINDOW := 10.0
+const CHRONICLE_IN_REGISTRE := 14
 
 const GOD_LINES := [
 	"Sur l'Olympe, on lève à peine les yeux.",
@@ -67,6 +68,9 @@ var _clock := 0.0
 
 var _baseline_ready := false
 var _last_zone := -1
+# L'effet chiffré du biome ne s'affiche qu'à l'entrée de la zone (audit de surcharge).
+const BIOME_EFFECT_SECONDS := 8.0
+var _biome_effect_timer := BIOME_EFFECT_SECONDS
 var _max_zone := 0
 var _last_milestones := 0
 var _last_ranks := {}
@@ -231,6 +235,8 @@ func _process(delta: float) -> void:
 		_float_accumulator = 0.0
 	_update_floats(delta)
 	_fade_stamina_bar(delta)
+	if _biome_effect_timer > 0.0:
+		_biome_effect_timer -= delta
 	if _banner_timer > 0.0:
 		_banner_timer -= delta
 		_banner_label.modulate.a = clampf(_banner_timer / 0.8, 0.0, 1.0)
@@ -287,7 +293,8 @@ func is_revealed(element: String) -> bool:
 		"milestones": return veteran or distance >= 15.0
 		"progression": return veteran or game.effort >= 10.0 or _any_rank()
 		"exchange": return veteran or distance >= 2500.0
-		"chronicle": return veteran or not game.chronicle_entries.is_empty()
+		# La Chronique est désormais une section du Registre (I) : plus de bouton à part.
+		"chronicle": return false
 		"registre": return veteran or _any_rank()
 	return true
 
@@ -313,10 +320,15 @@ func _apply_reveal() -> void:
 		_set_visible(game.fragment_bar.get_parent().get_child(game.fragment_bar.get_index() - 1), fragments)
 	var biome := is_revealed("biome")
 	_set_visible(game.biome_label, biome)
-	_set_visible(game.biome_effect_label, biome)
+	_set_visible(game.biome_effect_label, biome and _biome_effect_timer > 0.0)
 	_set_visible(game.biome_bar, biome)
 	if is_instance_valid(game.milestone_label):
 		_set_visible(game.milestone_label.get_parent().get_parent(), is_revealed("milestones"))
+		# Alléger l'écran (audit de surcharge) : les Serments ne s'affichent plus.
+		# Leurs récompenses de distance tombent toujours, en silence ; le panneau ne
+		# garde que l'état des gardiens.
+		_set_visible(game.milestone_label, false)
+		_set_visible(game.get("milestone_bar"), false)
 	if is_instance_valid(game.upgrade_panel):
 		_set_visible(game.upgrade_panel.get_parent().get_parent(), is_revealed("progression") and not bool(game.get("progression_collapsed")))
 	if is_instance_valid(game.get("progression_tab")):
@@ -552,6 +564,7 @@ func god_line(index: int) -> String:
 func _check_story() -> void:
 	var zone_index: int = game.last_zone
 	if zone_index != _last_zone:
+		_biome_effect_timer = BIOME_EFFECT_SECONDS
 		if zone_index > _last_zone and zone_index > 0 and zone_index > _max_zone:
 			_max_zone = zone_index
 			var biome_line: String = BIOME_LINES[zone_index] if zone_index < BIOME_LINES.size() else "Plus haut que les cartes des dieux. Le rocher ne le sait pas."
@@ -668,7 +681,7 @@ func registre_text() -> String:
 		lines.append("   Formule : racine carrée de la hauteur du sommet / 25 (doubler demande ×4 de hauteur)")
 		lines.append("")
 	lines.append("ASCENSION")
-	lines.append("   Altitude : %.0f m · serments tenus : %d/%d" % [game.distance_m, game.milestone_claimed.size(), game.MILESTONES.size()])
+	lines.append("   Altitude : %.0f m" % game.distance_m)
 	var ranks := 0
 	for key in levels.keys():
 		ranks += int(levels[key])
@@ -677,4 +690,11 @@ func registre_text() -> String:
 	if rites != null and is_instance_valid(rites) and rites.has_method("registre_lines"):
 		lines.append("")
 		lines.append_array(rites.registre_lines())
+	# La Chronique (exploits, gardiens, sommets, redescentes) : les plus récentes d'abord.
+	var entries: Array = game.chronicle_entries
+	if not entries.is_empty():
+		lines.append("")
+		lines.append("CHRONIQUE")
+		for i in range(entries.size() - 1, maxi(-1, entries.size() - 1 - CHRONICLE_IN_REGISTRE), -1):
+			lines.append("   " + str(entries[i]))
 	return "\n".join(lines)

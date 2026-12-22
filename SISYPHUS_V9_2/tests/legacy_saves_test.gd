@@ -92,6 +92,18 @@ func _check(name: String) -> void:
 		_expect(int(game.tools[slot]) == int(old.tools[slot]), tag + "palier de %s perdu" % slot)
 	_expect(int(game.upgrade_levels.frappe) == 2 * int(old.tools.get("mains", 0)), tag + "mains anciennes → Coup juste gratuit")
 	_expect(game.passive_power >= 0.18, tag + "force automatique invalide")
+	# Alléger l'écran : Serments retirés de l'écran, exploits muets, Chronique dans le Registre.
+	for claimed in old.get("milestones_claimed", []):
+		_expect(game.milestone_claimed.has(int(claimed)), tag + "serment tenu %s oublié" % str(claimed))
+	var old_feats: Array = old.get("rites", {}).get("feats_done", []) if typeof(old.get("rites", {})) == TYPE_DICTIONARY else []
+	for feat in old_feats:
+		_expect(game.rites.feats_done.has(str(feat)), tag + "exploit %s perdu" % str(feat))
+	_expect(game.rites.feats_multiplier() >= 1.0 + 0.03 * old_feats.size() - 0.001, tag + "bonus de Foi des exploits perdu")
+	game.hud_reveal._apply_reveal()
+	_expect(not game.milestone_label.visible and not game.milestone_bar.visible, tag + "les Serments ne doivent plus s'afficher")
+	_expect(not game.chronicle_button.visible, tag + "la Chronique passe dans le Registre : plus de bouton")
+	if not game.chronicle_entries.is_empty():
+		_expect(game.hud_reveal.registre_text().contains("CHRONIQUE"), tag + "la Chronique doit apparaître dans le Registre")
 	# Resauvegarde puis rechargement : aucune seconde migration.
 	game._save_game()
 	var snapshot := {"effort": game.effort, "atelier": int(game.upgrade_levels.atelier), "frappe": int(game.upgrade_levels.frappe), "passive": game.passive_power, "fragments": game.stone_fragments}

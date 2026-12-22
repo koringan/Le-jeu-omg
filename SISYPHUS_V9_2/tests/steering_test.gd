@@ -58,12 +58,17 @@ func _process(delta: float) -> bool:
 			# Offrande : souffle repris.
 			game.stamina = 10.0
 			var gifts_before: int = game.rites.omens.caught
+			var faith_before: float = game.effort
 			game.hazards._spawn("offering", pos.x, pos.z - 0.05)
 			game.hazards.last_z = pos.z + 0.1
 			game.hazards._check_items(pos)
 			_expect(game.stamina > 10.0 + 1.0, "une offrande rend de l'endurance")
 			_expect(game.rites.omens.caught == gifts_before + 1, "une offrande porte le don d'un dieu")
 			_expect(game.hazards.offerings == 1, "offrande comptée")
+			# Alléger l'écran : souffle plein et un peu de Foi, sans bienfait minuté.
+			_expect(game.stamina >= 10.0 + game._max_stamina() * 0.39, "une offrande rend du souffle (40 %)")
+			_expect(game.effort > faith_before, "une offrande rend un peu de Foi")
+			_expect(game.rites.omens.boon == "" and is_equal_approx(game.rites.force_multiplier(), game.rites.force_multiplier() / maxf(0.001, game.rites.omens.force_multiplier())), "une offrande ne donne plus de bienfait nommé")
 			# Poussée héroïque : l'éboulis est pulvérisé sans pénalité.
 			game.heroic_burst_timer = 3.0
 			game.cadence.streak = 5

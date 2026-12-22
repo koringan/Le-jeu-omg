@@ -28,6 +28,9 @@ var seen_unlocks := {}
 var cry_rate := 0.8
 var devers_correct := true
 var devers_passive := false
+# Foi gagnée au total (les achats ne la diminuent pas).
+var faith_earned := 0.0
+var faith_last := 0.0
 var bored_logged := false
 var own_fall_logged := false
 var bored_summits := 0
@@ -61,6 +64,9 @@ func _process(delta: float) -> bool:
 	# Temps par phase du cycle courant (montée, chute, redescente…), journalisé à chaque sommet.
 	var ph: String = str(game.ascent_phase)
 	cycle_phase_time[ph] = float(cycle_phase_time.get(ph, 0.0)) + delta
+	if game.effort > faith_last:
+		faith_earned += game.effort - faith_last
+	faith_last = game.effort
 	if game.event_panel.visible and game.event_buttons.get_child_count() > 0:
 		(game.event_buttons.get_child(0) as Button).emit_signal("pressed")
 	if game.ascent_phase == "climb":
@@ -140,7 +146,7 @@ func _process(delta: float) -> bool:
 		var off_climb: float = float(cycle_phase_time.get("fall", 0.0)) + float(cycle_phase_time.get("descent", 0.0))
 		print("CYCLE %d climb=%.0f fall=%.0f descent=%.0f other=%.0f share_fall_descent=%.0f%%" % [last_summits, float(cycle_phase_time.get("climb", 0.0)), float(cycle_phase_time.get("fall", 0.0)), float(cycle_phase_time.get("descent", 0.0)), total_cycle - off_climb - float(cycle_phase_time.get("climb", 0.0)), 100.0 * off_climb / maxf(0.001, total_cycle)])
 		cycle_phase_time = {}
-		print("SUMMIT %d at t=%d (record %.0f, revolt %d/%d, fates %s, tools %s, cales %d, slips %d)" % [last_summits, t, game.distance_m, game.revolt - game.revolt_spent, game.revolt, str(game.fate_ranks), str(game.tools), game.construction_state.cales.size(), game.hazards.slips_total])
+		print("SUMMIT %d at t=%d (record %.0f, revolt %d/%d, fates %s, tools %s, cales %d, slips %d, foi %.0f, gagnee %.0f, eclats %d)" % [last_summits, t, game.distance_m, game.revolt - game.revolt_spent, game.revolt, str(game.fate_ranks), str(game.tools), game.construction_state.cales.size(), game.hazards.slips_total, game.effort, faith_earned, game.stone_fragments])
 	# Économie : revenu de Foi (brut) et prix du nœud de Foi le moins cher encore achetable plus tard.
 	econ_t += delta
 	if econ_t >= 60.0:
