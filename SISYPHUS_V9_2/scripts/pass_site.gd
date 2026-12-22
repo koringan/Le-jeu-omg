@@ -128,11 +128,9 @@ func _build_blocks(z0: float) -> void:
 	for i in range(BLOCKS_PER_PASS):
 		var x := lerpf(-LANE + 0.6, LANE - 0.6, float(i) / float(BLOCKS_PER_PASS - 1)) + rng.randf_range(-0.25, 0.25)
 		var z := z0 - 1.6 - rng.randf_range(0.0, 1.6)
-		var node := MeshInstance3D.new()
-		node.mesh = _block_mesh
-		node.material_override = _rock_material
+		var node := _rock_node(1.0, i)
 		var s := rng.randf_range(0.85, 1.25)
-		node.scale = Vector3(s, s * rng.randf_range(0.8, 1.15), s)
+		node.scale *= Vector3(s, s * rng.randf_range(0.8, 1.15), s)
 		node.rotation = Vector3(rng.randf_range(-0.2, 0.2), rng.randf_range(-0.8, 0.8), rng.randf_range(-0.2, 0.2))
 		add_child(node)
 		node.global_position = Vector3(x, float(game._surface_y(z)) + 0.35 * s, z)
@@ -168,6 +166,8 @@ func _build_depot() -> void:
 		_depot.queue_free()
 	_depot = Node3D.new()
 	_depot.name = "Chantier"
+	# Palette et poteaux en bois : maquette du prototype (le fil graphismes habillera le chantier).
+	_depot.set_meta("primitive_ok", true)
 	add_child(_depot)
 	var dz := col_z + 6.5
 	_depot.global_position = Vector3(2.4, float(game._surface_y(dz)), dz)
@@ -322,10 +322,24 @@ func strike() -> bool:
 		game.guardian_impact_timer = maxf(float(game.guardian_impact_timer), 0.25)
 	return true
 
-func _spawn_stone(at: Vector3) -> void:
+# Roche scannée du biome (même maillage que les éboulis du décor), ramenée à `size` mètres.
+func _rock_node(size: float, variant: int) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
-	node.mesh = _stone_mesh
-	node.material_override = _stone_material
+	var zone = game.zone if game != null else null
+	if zone != null and zone.has_method("_scanned_rock_mesh"):
+		var model := "namaqualand_boulder_02" if variant % 2 == 0 else "namaqualand_boulder_04"
+		node.mesh = zone._scanned_rock_mesh(model)
+		node.material_override = zone._scanned_rock_material(model)
+		var aabb: AABB = node.mesh.get_aabb()
+		var longest := maxf(0.001, aabb.get_longest_axis_size())
+		node.scale = Vector3.ONE * (size / longest)
+	else:
+		node.mesh = _block_mesh if size > 0.6 else _stone_mesh
+		node.material_override = _rock_material if size > 0.6 else _stone_material
+	return node
+
+func _spawn_stone(at: Vector3) -> void:
+	var node := _rock_node(0.4, stones.size())
 	add_child(node)
 	node.global_position = Vector3(at.x, float(game._surface_y(at.z)) + 0.15, at.z)
 	node.rotation.y = randf() * TAU
@@ -360,9 +374,7 @@ func _pick_and_drop() -> void:
 				_banner("LE COL EST OUVERT — la prochaine montée ira plus haut", 3.0)
 
 func _lay_stone(n: int) -> void:
-	var node := MeshInstance3D.new()
-	node.mesh = _stone_mesh
-	node.material_override = _stone_material
+	var node := _rock_node(0.42, n)
 	var row := n / 3
 	var col := n % 3
 	node.position = Vector3(-0.45 + 0.45 * float(col), 0.25 + 0.27 * float(row), 0.0)
@@ -371,9 +383,7 @@ func _lay_stone(n: int) -> void:
 func _ensure_carry_node() -> void:
 	if is_instance_valid(_carry_node):
 		return
-	_carry_node = MeshInstance3D.new()
-	_carry_node.mesh = _stone_mesh
-	_carry_node.material_override = _stone_material
+	_carry_node = _rock_node(0.4, 1)
 	add_child(_carry_node)
 
 func _animate_blocks(delta: float) -> void:
