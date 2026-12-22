@@ -1,3 +1,13 @@
+# V16.09 — Poussière, golfe de Corinthe, brume et rayons de soleil (DA)
+- La poussière du rocher et des pas était faite de disques pâles coupés net par le sol. Ce sont maintenant des volutes éclairées par le soleil, qui gonflent, tournent et se fondent au contact du chemin. De petits éclats de pierre sautent sous le rocher.
+- Chaque rebond de la chute, et l'écrasement au pied de la montagne, lève une couronne de poussière et des éclats.
+- Derrière la vallée, l'aplat brun sous l'horizon devient le golfe de Corinthe : mer voilée au loin, reflets du soleil, côte découpée (`shaders/hellade_sky.gdshader`, avec les couleurs de l'heure).
+- Des nappes de brume dérivent au fond de la vallée. Elles restent toujours au moins 24 m sous le chemin : rien ne voile la montée.
+- Des rayons de soleil rasants traversent le chemin, dans l'axe et la couleur du soleil ; ils s'éteignent avec lui.
+- Feuilles d'olivier au vent, cendres dans la zone brûlée, pétales au Seuil des Dieux. Flammes redessinées, en langues qui se détachent.
+- Corrigé : un disque noir pouvait flotter en l'air au-dessus du chemin (grain figé de l'ancien nuage de poussières).
+- Qualité Faible : pas de rayons, de feuilles ni de grains, une seule nappe de brume. Aucun effet sur le jeu ni sur la sauvegarde.
+- Vérifié sur captures logicielles (Forward+ et repli Compatibility) ; les FPS ne sont pas mesurés. `tests/world_effects_test.gd` (en CI) : poussière, impacts, brume sous le chemin, rayons éteints sans soleil, qualité Faible.
 # V16.08 — Interface PC : un seul cartouche à la fois, tablette plus lisible, achats ×10 et ×100
 - Bandeaux : un seul cartouche à la fois, centré sous le bandeau des ressources (police 21, une ou deux lignes, 720 px). Le bandeau des dieux a la priorité ; les bandeaux du HUD (paliers, records…) attendent dans une file (hud_reveal). Les Chants passent sous le cartouche.
 - Tablette : « Tab : replier la tablette » a sa propre ligne sous le titre, qui peut passer à la ligne. Les onglets passent en police 13 (78 px de large), avec la touche entre crochets.

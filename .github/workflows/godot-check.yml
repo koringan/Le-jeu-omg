@@ -520,3 +520,13 @@ jobs:
             exit 1
           fi
           grep -q "VEGETATION_TEST_OK" /tmp/sisyphus-vegetation.log
+      - name: World effects (dust, impacts, valley mist, sun shafts)
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/world_effects_test.gd 2>&1 | tee /tmp/sisyphus-world-effects.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-world-effects.log; then
+            echo "::error::Le test des effets contient des erreurs."
+            exit 1
+          fi
+          grep -q "WORLD_EFFECTS_TEST_OK" /tmp/sisyphus-world-effects.log

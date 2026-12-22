@@ -39,15 +39,20 @@ void vertex() {
 
 void fragment() {
 	vec2 uv = vec2(UV.x, 1.0 - UV.y); // 0 en bas, 1 en haut
-	float t = TIME * 1.9 + seed * 7.3;
-	float n = noise(vec2(uv.x * 4.0 + seed, uv.y * 3.0 - t * 1.7)) * 0.65
-		+ noise(vec2(uv.x * 9.0 - seed, uv.y * 7.0 - t * 2.9)) * 0.35;
-	float width = mix(0.36, 0.03, pow(uv.y, 0.85));
-	float sway = (n - 0.5) * 0.28 * uv.y + sin(t * 1.3) * 0.03 * uv.y;
-	float dx = abs(uv.x - 0.5 + sway);
-	float body = 1.0 - smoothstep(width * 0.5, width, dx);
-	body *= smoothstep(0.0, 0.1, uv.y) * (1.0 - smoothstep(0.55 + 0.3 * n, 1.0, uv.y));
-	float core = (1.0 - smoothstep(0.0, width * 0.55, dx)) * (1.0 - smoothstep(0.15, 0.55, uv.y));
-	ALBEDO = mix(edge_color, core_color, core) * intensity;
-	ALPHA = clamp(body * (0.6 + 0.5 * n), 0.0, 1.0);
+	float t = TIME * 1.7 + seed * 7.3;
+	// Le bruit monte et tord la flamme : large au foyer, langues qui se détachent.
+	float slow = noise(vec2(uv.x * 2.6 + seed, uv.y * 2.2 - t * 1.4));
+	float fine = noise(vec2(uv.x * 6.5 - seed, uv.y * 5.0 - t * 2.6));
+	float n = slow * 0.62 + fine * 0.38;
+	float x = (uv.x - 0.5) + (slow - 0.5) * 0.42 * uv.y + sin(t * 1.3 + uv.y * 4.0) * 0.035 * uv.y;
+	// Profil de goutte : resserré au foyer, ventru au tiers, effilé en pointe.
+	float profile = 0.33 * pow(1.0 - uv.y, 0.75) * smoothstep(-0.12, 0.2, uv.y) + 0.015;
+	float heat = 1.0 - abs(x) / profile;
+	heat += (n - 0.5) * (0.5 + 1.7 * uv.y);
+	heat *= smoothstep(0.0, 0.05, uv.y) * (1.0 - smoothstep(0.72, 1.0, uv.y));
+	float body = smoothstep(0.0, 0.6, heat);
+	float core = smoothstep(0.4, 0.95, heat) * (1.0 - smoothstep(0.3, 0.8, uv.y));
+	vec3 tongue = mix(edge_color * vec3(0.95, 0.75, 0.6), mix(edge_color, core_color, 0.25), smoothstep(0.05, 0.6, heat));
+	ALBEDO = mix(tongue, core_color, core) * intensity * (0.92 + 0.08 * sin(TIME * 11.0 + seed * 5.0));
+	ALPHA = clamp(body * mix(0.95, 0.6, uv.y), 0.0, 1.0);
 }

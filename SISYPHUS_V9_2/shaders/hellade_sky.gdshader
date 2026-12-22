@@ -193,11 +193,29 @@ void sky() {
 		}
 	}
 
-	// Sous l'horizon : sol voilé de brume (rarement visible derrière le terrain).
+	// Sous l'horizon : le golfe de Corinthe, voilé de brume au loin, puis la plaine
+	// côtière au pied de la montagne. Pas de TIME (radiance).
 	if (dir.y < 0.0) {
-		// V15.66 : plus de bande de brume claire au bout de la vallée : une plaine
-		// lointaine, teintée comme les chaînes.
-		col = mix(mix(haze_color, range_color, 0.55), ground_color, smoothstep(0.0, 0.08, -dir.y));
+		float down = -dir.y;
+		vec2 at = dir.xz / max(down, 0.004);
+		vec3 far_haze = mix(haze_color, range_color, 0.35);
+		vec3 sea = mix(zenith_color, range_color, 0.45) * 0.72;
+		vec3 plain = mix(ground_color, haze_color, 0.3);
+		if (!AT_CUBEMAP_PASS) {
+			float swell = fbm2(at * vec2(0.9, 2.6));
+			sea *= 0.9 + 0.22 * swell;
+			// Traînée du soleil sur l'eau.
+			float toward = max(dot(normalize(dir.xz), normalize(sun_dir.xz + vec2(0.0001, 0.0))), 0.0);
+			sea += glow_color * pow(toward, 40.0) * smoothstep(0.42, 0.66, swell) * smoothstep(-0.03, 0.1, sun_dir.y) * 0.55 * (1.0 - 0.8 * clamp(stars, 0.0, 1.0));
+			plain *= 0.78 + 0.5 * fbm2(at * 1.7 + 3.0);
+		}
+		// Côte découpée : caps et baies.
+		float coast = 0.1 + 0.05 * (noise1(azimuth * 5.0 + 3.0) - 0.5) + 0.022 * (noise1(azimuth * 17.0) - 0.5);
+		float land = smoothstep(coast, coast + 0.006, down);
+		float surf = smoothstep(coast - 0.005, coast, down) * (1.0 - land);
+		col = mix(sea, plain, land) + haze_color * surf * 0.18;
+		// La brume mange l'horizon et s'éclaircit vers le bas.
+		col = mix(far_haze, col, 0.85 * smoothstep(0.0, 0.075, down));
 	}
 
 	// Disque solaire, caché par les montagnes quand il se couche.

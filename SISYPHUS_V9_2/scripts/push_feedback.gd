@@ -14,6 +14,7 @@ extends Node
 # V15.29 : rocher visuel ×1,35 (rayon 1,28) sur la sphère physique de 0,95 ;
 # le pivot visuel est relevé pour que la pierre touche le sol et roule sur son centre.
 const Meadow = preload("res://scripts/meadow.gd")
+const WorldEffects = preload("res://scripts/world_effects.gd")
 
 const BOULDER_RADIUS := 1.28
 const BOULDER_VISUAL_LIFT := 0.33
@@ -25,6 +26,7 @@ var boulder_visual: Node3D
 var head_pivot: Node3D
 var sweat_particles: CPUParticles3D
 var step_dust: CPUParticles3D
+var effects: Node3D
 
 var roll_player: AudioStreamPlayer
 var body_player: AudioStreamPlayer
@@ -69,6 +71,10 @@ func setup(main_node: Node3D) -> void:
 	var meadow := Meadow.new()
 	meadow.setup(host)
 	host.add_child(meadow)
+	# Poussière, éclats, feuilles, brume de vallée et rayons (scripts/world_effects.gd).
+	effects = WorldEffects.new()
+	host.add_child(effects)
+	effects.setup(host)
 	if is_instance_valid(boulder):
 		last_visual_z = boulder.global_position.z
 
@@ -170,23 +176,20 @@ func _build_particles() -> void:
 	sweat_particles.position = Vector3(0.0, 0.3, 0.0)
 	if is_instance_valid(head_pivot):
 		head_pivot.add_child(sweat_particles)
-	var puff_mesh := soft_puff_mesh(0.22, Color("b89c7c"), true)
 	step_dust = CPUParticles3D.new()
 	step_dust.name = "FootstepDust"
 	step_dust.amount = 7
-	step_dust.lifetime = 0.5
+	step_dust.lifetime = 0.9
 	step_dust.one_shot = true
 	step_dust.explosiveness = 0.95
 	step_dust.emitting = false
-	step_dust.local_coords = false
-	step_dust.mesh = puff_mesh
-	step_dust.color_ramp = fade_ramp(Color.WHITE, 0.32)
-	step_dust.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	WorldEffects._style_dust(step_dust, 0.45, 0.7, 0.4, 1.5)
+	step_dust.color = Color("c8ab84")
 	step_dust.direction = Vector3(0.0, 0.6, 1.0)
 	step_dust.spread = 70.0
 	step_dust.initial_velocity_min = 0.25
 	step_dust.initial_velocity_max = 0.7
-	step_dust.gravity = Vector3(0.0, -1.6, 0.0)
+	step_dust.gravity = Vector3(0.0, -0.3, 0.0)
 	step_dust.scale_amount_min = 0.5
 	step_dust.scale_amount_max = 1.1
 	host.add_child(step_dust)
@@ -259,6 +262,8 @@ func on_fall_impact() -> void:
 	impact_timer = 1.1
 	slip_timer = 0.75
 	_play(impact_player, slip_stream, 0.62)
+	if is_instance_valid(effects) and is_instance_valid(boulder):
+		effects.impact(boulder.global_position - Vector3(0.0, 0.95, 0.0), 1.4)
 
 func on_boulder_slip() -> void:
 	slip_timer = 0.75
