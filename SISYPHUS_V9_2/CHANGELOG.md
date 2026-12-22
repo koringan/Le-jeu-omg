@@ -1,3 +1,9 @@
+# V16.07 — Interface PC : un seul cartouche à la fois, tablette plus lisible
+- Bandeaux : un seul cartouche à la fois, centré sous le bandeau des ressources (police 21, une ou deux lignes, 720 px). Le bandeau des dieux a la priorité ; les bandeaux du HUD (paliers, records…) attendent dans une file (hud_reveal). Les Chants passent sous le cartouche.
+- Tablette : « Tab : replier la tablette » a sa propre ligne sous le titre, qui peut passer à la ligne. Les onglets passent en police 13 (78 px de large), avec la touche entre crochets.
+- Bloc du bas : la jauge d'éclats tient sur une ligne avec sa légende, et le biome comme son effet passent en police 11.
+- Bandeau des ressources : « SISYPHUS » sans frise, pour que le bandeau garde ses 44 px.
+
 # V16.06 — Interface PC, étape 1 : bandeau des ressources et tablette à droite
 - Maquette validée par mARIUS (« c'est déjà mieux »). Nouveau `scripts/tablet.gd`, construit par ui_builder.gd.
 - En haut, un bandeau fin : Foi et Foi/s, éclats, Révolte, record, sommet, prochain gardien, PAUSE. Chaque chiffre apparaît quand le HUD le dévoile. Le panneau des gardiens en haut à droite et le bouton REGISTRE disparaissent.

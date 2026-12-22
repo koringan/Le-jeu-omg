@@ -13,7 +13,9 @@ const Progression = preload("res://scripts/progression.gd")
 
 const BAR_HEIGHT := 44.0
 const TABLET_SHARE := 0.26
-const NAV_WIDTH := 64.0
+const NAV_WIDTH := 78.0
+const BANNER_WIDTH := 720.0
+const BANNER_FONT := 21
 const TABS := [
 	{"id": "arbre", "glyph": "Ψ", "label": "Arbre", "key": KEY_K, "key_label": "K", "title": "ARBRE DE LA RÉVOLTE"},
 	{"id": "forge", "glyph": "Δ", "label": "Forge", "key": KEY_F, "key_label": "F", "title": "LA FORGE"},
@@ -72,8 +74,13 @@ func _build_bar() -> void:
 	bar.add_child(row)
 	var brand := Label.new()
 	brand.text = "SISYPHUS"
-	brand.theme_type_variation = &"HelladeTitle"
+	# Cinzel doré, sans la frise des titres de panneau : le bandeau reste fin (44 px).
+	var title_font := HelladeUI.title_font(700)
+	if title_font != null:
+		brand.add_theme_font_override("font", title_font)
+	brand.add_theme_color_override("font_color", HelladeUI.RESERVE_LIGHT)
 	brand.add_theme_font_size_override("font_size", 15)
+	brand.set_meta("hellade_plain", true)
 	brand.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	row.add_child(brand)
 	for key in ["faith", "fragments", "revolt", "record", "summit"]:
@@ -168,9 +175,9 @@ func _build_panel() -> void:
 	for tab in TABS:
 		var b := Button.new()
 		b.name = "Tab_" + str(tab.id)
-		b.text = "%s\n%s\n%s" % [tab.glyph, tab.label, tab.key_label]
-		b.custom_minimum_size = Vector2(NAV_WIDTH, 64)
-		b.add_theme_font_size_override("font_size", 11)
+		b.text = "%s\n%s\n[ %s ]" % [tab.glyph, tab.label, tab.key_label]
+		b.custom_minimum_size = Vector2(NAV_WIDTH, 76)
+		b.add_theme_font_size_override("font_size", 13)
 		b.toggle_mode = true
 		b.tooltip_text = "%s · touche %s" % [tab.label, tab.key_label]
 		b.pressed.connect(open_tab.bind(str(tab.id)))
@@ -188,17 +195,18 @@ func _build_panel() -> void:
 	var inner := VBoxContainer.new()
 	inner.add_theme_constant_override("separation", 8)
 	margin.add_child(inner)
-	var header := HBoxContainer.new()
+	var header := VBoxContainer.new()
+	header.add_theme_constant_override("separation", 0)
 	inner.add_child(header)
 	title_label = Label.new()
 	title_label.theme_type_variation = &"HelladeTitle"
 	title_label.add_theme_font_size_override("font_size", 17)
 	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title_label.clip_text = true
+	title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	header.add_child(title_label)
 	var fold := Label.new()
-	fold.text = "Tab : replier"
-	fold.add_theme_font_size_override("font_size", 11)
+	fold.text = "Tab : replier la tablette"
+	fold.add_theme_font_size_override("font_size", 12)
 	fold.add_theme_color_override("font_color", HelladeUI.LINEN_DIM)
 	header.add_child(fold)
 	var modes := HBoxContainer.new()
@@ -285,6 +293,7 @@ func _move_existing(ui_root: Control) -> void:
 			objective.add_theme_font_size_override("font_size", 14)
 			stats_label.get_parent().add_child(objective)
 			stats_label.get_parent().move_child(objective, stats_label.get_index() + 1)
+	_compact_stats()
 	# Les éléments posés sous l'ancien coin haut ne doivent pas passer sous le bandeau.
 	var perf = game.get("performance_label")
 	if perf is Control:
@@ -299,6 +308,34 @@ func _move_existing(ui_root: Control) -> void:
 	if tab is Control:
 		tab.offset_top = BAR_HEIGHT + 8.0
 		tab.offset_bottom = BAR_HEIGHT + 40.0
+
+# Hors montée, le bloc du bas garde la jauge d'éclats et le biome, mais sur deux lignes compactes.
+func _compact_stats() -> void:
+	var bar_node = game.get("fragment_bar")
+	if bar_node is ProgressBar and bar_node.get_index() > 0:
+		var box: Node = bar_node.get_parent()
+		var caption = box.get_child(bar_node.get_index() - 1)
+		var row := HBoxContainer.new()
+		row.name = "FragmentRow"
+		row.add_theme_constant_override("separation", 8)
+		box.add_child(row)
+		box.move_child(row, bar_node.get_index())
+		if caption is Label:
+			box.remove_child(caption)
+			caption.add_theme_font_size_override("font_size", 11)
+			row.add_child(caption)
+		box.remove_child(bar_node)
+		bar_node.custom_minimum_size = Vector2(80, 8)
+		bar_node.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bar_node.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(bar_node)
+	var biome = game.get("biome_label")
+	var effect = game.get("biome_effect_label")
+	if biome is Label and effect is Label:
+		biome.add_theme_font_size_override("font_size", 11)
+		effect.add_theme_font_size_override("font_size", 11)
+		effect.custom_minimum_size = Vector2(280, 0)
+		effect.add_theme_color_override("font_color", HelladeUI.LINEN_DIM)
 
 # Les rangées horizontales de l'ancienne fenêtre (1 120 px) se replient en grilles à la largeur
 # de la tablette ; les branches de l'arbre s'empilent.
@@ -336,21 +373,33 @@ func _recenter(tablet_open: bool) -> void:
 	var hud = game.get("hud_reveal")
 	var nodes: Array = [game.get("guardian_prompt_label"), game.get("cadence_gauge")]
 	if hud != null:
-		nodes.append(hud.get("_banner_label"))
 		nodes.append(hud.get("_chant_label"))
 	for node in nodes:
 		if node is Control and is_instance_valid(node) and absf(node.anchor_left - node.anchor_right) < 0.001:
 			node.anchor_left = center
 			node.anchor_right = center
-	# Bandeau des dieux (haut, large) : sa marge droite passe au bord de la tablette.
-	var banner = game.get("guardian_banner_label")
-	if banner is Control and is_instance_valid(banner):
-		if not banner.has_meta("tablet_offset_right"):
-			banner.set_meta("tablet_offset_right", banner.offset_right)
-			banner.set_meta("tablet_offset_left", banner.offset_left)
-		banner.anchor_right = 1.0 - TABLET_SHARE if tablet_open else 1.0
-		banner.offset_right = -24.0 if tablet_open else float(banner.get_meta("tablet_offset_right"))
-		banner.offset_left = minf(float(banner.get_meta("tablet_offset_left")), 360.0) if tablet_open else float(banner.get_meta("tablet_offset_left"))
+	# V16.07 : un seul cartouche à la fois (file dans hud_reveal), au même endroit : centré sous le
+	# bandeau des ressources, police 21, une ou deux lignes.
+	var banners: Array = [game.get("guardian_banner_label")]
+	if hud != null:
+		banners.append(hud.get("_banner_label"))
+	for banner in banners:
+		if banner is Label and is_instance_valid(banner):
+			banner.anchor_left = center
+			banner.anchor_right = center
+			banner.anchor_top = 0.0
+			banner.anchor_bottom = 0.0
+			banner.offset_left = -BANNER_WIDTH * 0.5
+			banner.offset_right = BANNER_WIDTH * 0.5
+			banner.offset_top = BAR_HEIGHT + 24.0
+			banner.offset_bottom = BAR_HEIGHT + 24.0
+			banner.custom_minimum_size = Vector2(BANNER_WIDTH, 0)
+			banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
+			banner.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			banner.add_theme_font_size_override("font_size", BANNER_FONT)
+	# Les Chants passent sous le cartouche.
+	if hud != null and hud.get("_chant_label") is Control:
+		hud._chant_label.position.y = BAR_HEIGHT + 104.0
 	# L'aide des touches (bas de l'écran) s'arrête au bord de la tablette.
 	var hint = game.get("controls_hint_panel")
 	if hint is Control and is_instance_valid(hint):
