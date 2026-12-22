@@ -121,13 +121,17 @@ var _rock_home := Vector3.ZERO
 var _yaw := 0.0
 var _rest_time := 0.0
 var _clock := 0.0
-## Temps depuis que le rocher s\'est écrasé (s).
+## Temps depuis que le rocher s'est écrasé (s).
 var _echo := 0.0
 ## Pieds verrouillés au sol pendant les gestes : chaque pied fait son pas quand il est trop loin.
 var _soles := {}
 ## Redescente : vitesse latérale lissée (m/s) et freinage à l'arrivée (0-1).
 var _swerve := 0.0
 var _brake := 0.0
+## Chantier (sisyphus_worker.gd) : prend le corps en main tant qu'il est actif.
+var _worker: RefCounted
+## Hauteur du sol sous ses pieds par rapport à la pente du chemin (m).
+var ground_offset := 0.0
 var _base_pose := {}
 var _written := {}
 
@@ -253,6 +257,9 @@ func _process(delta: float) -> void:
 	_update_descent(delta, phase == "descent", flat.x / delta)
 	_speed = lerpf(_speed, minf(flat.length() / delta, 12.0), clampf(delta * 6.0, 0.0, 1.0))
 
+	if _worker != null and _worker.active:
+		_worker.perform(delta)
+		return
 	if _update_gesture(phase):
 		_perform(delta, cycle, effort)
 		return
@@ -307,6 +314,27 @@ func _process(delta: float) -> void:
 	_plant_feet(crouch)
 	_plant_hands(delta, cycle, effort)
 	_finish_pose(delta)
+
+
+## Sisyphe au chantier, créé à la première demande. Chargé ici et non en tête : les deux
+## scripts se connaissent.
+func worker() -> RefCounted:
+	if _worker == null:
+		_worker = load("res://scripts/sisyphus_worker.gd").new(self)
+	return _worker
+
+
+func begin_work(heading: float) -> void:
+	gesture = ""
+	_soles.clear()
+	_yaw = heading
+	_push_weight = 0.0
+	_reach = 0.0
+
+
+func turn_toward(heading: float, delta: float, rate: float) -> float:
+	_yaw = lerp_angle(_yaw, heading, 1.0 - exp(-delta * rate))
+	return _yaw
 
 
 ## Où sont ses pieds dans le monde : pendant un geste, il ne suit plus son pivot.
@@ -513,25 +541,35 @@ func _pose_arms(pose: Dictionary, rock: MeshInstance3D, rock_now: Vector3) -> vo
 				var normal: Vector3 = (inverse.basis * (hit.normal as Vector3)).normalized()
 				var fingers := (Vector3(0.0, 0.8, 0.6) - normal * Vector3(0.0, 0.8, 0.6).dot(normal)).normalized()
 				moves.append([touch, inverse * (hit.position as Vector3) + normal * 0.045 - fingers * 0.085, Vector3(0.5, -1.0, -0.4), fingers, normal])
-		if moves.is_empty():
-			continue
-		var total := 0.0
-		var strongest := 0.0
-		var wrist := Vector3.ZERO
-		var elbow := Vector3.ZERO
-		var fingers_to := Vector3.ZERO
-		var back_to := Vector3.ZERO
-		for move in moves:
-			total += move[0]
-			strongest = maxf(strongest, move[0])
-			wrist += (move[1] as Vector3) * float(move[0])
-			elbow += (move[2] as Vector3).normalized() * float(move[0])
-			fingers_to += (move[3] as Vector3).normalized() * float(move[0])
-			back_to += (move[4] as Vector3).normalized() * float(move[0])
-		var weight := minf(1.0, total)
-		var bent := skeleton.get_bone_global_pose(lower).origin - shoulder
-		_reach_for(upper, lower, hand, now.origin.lerp(wrist / total, weight), bent.normalized().lerp(elbow.normalized(), weight))
-		_face_hand(hand, s, fingers_to.normalized(), back_to.normalized(), now, weight)
+		if not moves.is_empty():
+			blend_arm(side, moves)
+
+
+## Pose un bras sur la moyenne de plusieurs gestes : [poids, poignet, coude, doigts, dos de la main].
+func blend_arm(side: String, moves: Array) -> void:
+	var s := 1.0 if side == "l" else -1.0
+	var upper: int = _bones["upperarm_" + side]
+	var lower: int = _bones["lowerarm_" + side]
+	var hand: int = _bones["hand_" + side]
+	var shoulder := skeleton.get_bone_global_pose(upper).origin
+	var now := skeleton.get_bone_global_pose(hand)
+	var total := 0.0
+	var strongest := 0.0
+	var wrist := Vector3.ZERO
+	var elbow := Vector3.ZERO
+	var fingers_to := Vector3.ZERO
+	var back_to := Vector3.ZERO
+	for move in moves:
+		total += move[0]
+		strongest = maxf(strongest, move[0])
+		wrist += (move[1] as Vector3) * float(move[0])
+		elbow += (move[2] as Vector3).normalized() * float(move[0])
+		fingers_to += (move[3] as Vector3).normalized() * float(move[0])
+		back_to += (move[4] as Vector3).normalized() * float(move[0])
+	var weight := minf(1.0, total)
+	var bent := skeleton.get_bone_global_pose(lower).origin - shoulder
+	_reach_for(upper, lower, hand, now.origin.lerp(wrist / total, weight), bent.normalized().lerp(elbow.normalized(), weight))
+	_face_hand(hand, s, fingers_to.normalized(), back_to.normalized(), now, weight)
 
 
 ## Repère d'un os sans son orientation de repos : X = gauche, Y = haut, Z = avant.
@@ -581,7 +619,7 @@ func _update_sweat(delta: float) -> void:
 ## Hauteur du chemin visible sous le personnage.
 func _ground_at(world_z: float) -> float:
 	if is_instance_valid(host) and host.has_method("_surface_y"):
-		return float(host.call("_surface_y", world_z))
+		return float(host.call("_surface_y", world_z)) + ground_offset
 	return global_position.y
 
 

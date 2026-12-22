@@ -309,6 +309,16 @@ jobs:
             exit 1
           fi
           grep -q "SISYPHUS_GESTURES_TEST_OK" /tmp/sisyphus-gestures.log
+      - name: Sisyphe au chantier (mains nues, pioche, pierre)
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/sisyphus_worker_test.gd 2>&1 | tee /tmp/sisyphus-worker.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-worker.log; then
+            echo "::error::Le test de Sisyphe au chantier contient des erreurs."
+            exit 1
+          fi
+          grep -q "SISYPHUS_WORKER_TEST_OK" /tmp/sisyphus-worker.log
       - name: Montagne (falaises, brume, occlusion)
         shell: bash
         run: |
