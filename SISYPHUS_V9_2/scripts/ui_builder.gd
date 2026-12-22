@@ -550,7 +550,7 @@ func _build_ui() -> void:
 	ui_root.add_child(hint_panel)
 	game.controls_hint_panel = hint_panel
 	var hint = Label.new()
-	hint.text = "Z (TENIR) : POUSSER   ·   S : RETENIR   ·   Q/D : DIRIGER   ·   E : HÉROÏQUE   ·   K F C T I : TABLETTE   ·   TAB : REPLIER   ·   CLIC DROIT : ORBITE   ·   MOLETTE : ZOOM   ·   R : RECENTRER   ·   F3 : FPS   ·   ÉCHAP : PAUSE"
+	hint.text = "Z (TENIR) : POUSSER   ·   ESPACE SUR LE PAS : FRAPPER   ·   S : RETENIR   ·   Q/D : DIRIGER   ·   E : HÉROÏQUE   ·   K F C T I : TABLETTE   ·   TAB : REPLIER   ·   CLIC DROIT : ORBITE   ·   MOLETTE : ZOOM   ·   R : RECENTRER   ·   F3 : FPS   ·   ÉCHAP : PAUSE"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	hint.add_theme_font_size_override("font_size", 10)
@@ -771,7 +771,7 @@ func _build_ui() -> void:
 	tutorial_title.add_theme_font_size_override("font_size", 22)
 	tutorial_box.add_child(tutorial_title)
 	var tutorial_copy = Label.new()
-	tutorial_copy.text = "TROIS VERBES\n\nPOUSSER — tiens Z (ou ↑, Espace, clic) : Sisyphe pousse, pas après pas. Plus tu tiens, plus la série monte ; à ×10, tu gagnes une POUSSÉE HÉROÏQUE : lâche-la avec E quand tu veux, elle traverse les éboulis. S (ou ↓) retient le rocher et te laisse souffler.\n\nDIRIGER — Q/D (ou ←/→). Évite les ÉBOULIS, prends les OFFRANDES. Suis l’ornière de tes montées : sous ton record, elle porte le rocher.\n\nRÉPONDRE — au sommet, les dieux font choir le rocher : tout est à refaire. Frappe Z ou ESPACE à chaque rebond : c’est le CRI DE RÉVOLTE. En redescendant, traverse une STÈLE pour prononcer un vœu (le centre : aucun vœu).\n\nLe reste se dévoile en jouant : la FOI paie l’arbre et la Forge (K), la RÉVOLTE brise les Fatalités des dieux, le Registre (I) garde tout, jusqu’aux Chants de Corinthe.\n\nCaméra : clic droit + glisser, molette, R pour recentrer. F3 : FPS · Échap : pause."
+	tutorial_copy.text = "TROIS VERBES\n\nPOUSSER — tiens Z (ou ↑, Espace, clic) : Sisyphe pousse, pas après pas. Plus tu tiens, plus la série monte ; frappe aussi ESPACE (ou clic) quand le pied part : le coup est plus fort et la série grimpe plus vite. À ×10, tu gagnes une POUSSÉE HÉROÏQUE : lâche-la avec E quand tu veux, elle traverse les éboulis. S (ou ↓) retient le rocher et te laisse souffler.\n\nDIRIGER — Q/D (ou ←/→). Évite les ÉBOULIS, prends les OFFRANDES. Suis l’ornière de tes montées : sous ton record, elle porte le rocher.\n\nRÉPONDRE — au sommet, les dieux font choir le rocher : tout est à refaire. Frappe Z ou ESPACE à chaque rebond : c’est le CRI DE RÉVOLTE. En redescendant, traverse une STÈLE pour prononcer un vœu (le centre : aucun vœu).\n\nLe reste se dévoile en jouant : la FOI paie l’arbre et la Forge (K), la RÉVOLTE brise les Fatalités des dieux, le Registre (I) garde tout, jusqu’aux Chants de Corinthe.\n\nCaméra : clic droit + glisser, molette, R pour recentrer. F3 : FPS · Échap : pause."
 	tutorial_copy.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tutorial_copy.custom_minimum_size = Vector2(680, 0)
 	tutorial_box.add_child(tutorial_copy)

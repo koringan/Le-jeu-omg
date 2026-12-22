@@ -1,3 +1,12 @@
+# V16.32 — Le coup d'épaule frappé : tenir Z pousse, frapper quand le pied part pousse mieux
+- Revue de partie sur le PC (21/12), validée par mARIUS : en tenant Z, 526 pas sur 555 étaient parfaits sans rien faire. L'héroïque à la demande (V15.75) donne une décision ; ce lot rend une adresse au pas lui-même, sans barre ni rythme imposé.
+- **Coup d'épaule frappé** (`scripts/shoulder_strike.gd`, règles pures) : en plus de Z tenu, frapper ESPACE (ou clic) à ±0,15 s du départ du pied rend le coup 30 % plus fort, ajoute un cran de série et +2 d'élan. Facultatif : qui tient Z avance comme avant.
+- Rater ne coûte rien, sauf le bonus du pas suivant ; deux frappes à moins de 0,3 s comptent comme martèlement (aucun bonus). Retour discret sous la ligne de poussée : « FRAPPÉ ×n » ou « À CONTRETEMPS ».
+- Relâcher ESPACE ou le clic ne coupe plus la poussée tenue par Z (avant, elle s'arrêtait jusqu'à un nouvel appui sur Z).
+- Signal pour le son : `shoulder_struck(streak)`. Tutoriel et aide des touches : « ESPACE SUR LE PAS : FRAPPER ».
+- Mesuré sur le PC sur la base V15.75 (fenêtre réelle, entrées simulées, frappe à 0,02–0,22 s après le pas) : 75 coups frappés sur 131 en 4 min, aucune erreur. Ressenti humain non mesuré.
+- Aucune clé de sauvegarde. Nouveau test `tests/shoulder_strike_test.gd` (fenêtre, martèlement, rythme, ESPACE relâché sous Z, série plus rapide en jeu).
+
 # V16.31 — Un seul groupe de Fidèles
 - Idée validée par mARIUS (« Ok pour les 3 », 22/12) : les Fidèles qui te suivent en montée sont ceux qui travaillent au chantier, et ce sont ceux de l'arbre.
 - Nombre : un Fidèle au 1er rang de Témoins, un de plus tous les 5 rangs, plus un par rang de Procession (10 au plus en montée, 6 au chantier). Dès le col 3, Corinthe en envoie au moins un.

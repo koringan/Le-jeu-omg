@@ -11,6 +11,8 @@ signal furrow_depth(depth: float)
 # V15.40 — Cri de Révolte : un temps de la chute, réussi ou manqué (index depuis 0).
 signal revolt_cry(index: int, success: bool)
 signal fate_broken(god: String, rank: int)
+# V16.32 : coup d'épaule frappé sur le pas (ESPACE / clic en plus de Z tenu).
+signal shoulder_struck(streak: int)
 
 # V10.56: add four persistent per-ascent mountain trials with cumulative activity goals.\n\n# V10.55: add biome-specific gameplay modifiers and readable environmental effects.\n\n# V10.48: make the climb animation react smoothly to effort, speed and fatigue.
 
@@ -54,6 +56,7 @@ const SlopeProfile = preload("res://scripts/slope_profile.gd")
 const AscentCycle = preload("res://scripts/ascent_cycle.gd")
 const FallShot = preload("res://scripts/fall_shot.gd")
 const PushCadence = preload("res://scripts/push_cadence.gd")
+const ShoulderStrike = preload("res://scripts/shoulder_strike.gd")
 const Guardians = preload("res://scripts/guardians.gd")
 const Progression = preload("res://scripts/progression.gd")
 const Forge = preload("res://scripts/forge.gd")
@@ -147,6 +150,7 @@ var physical_speed := 0.0
 var bracing := false
 # V15.27 — poussée en cadence (coups d'épaule) ; cadence_autoplay sert aux tests et au joueur simulé.
 var cadence = PushCadence.new()
+var strike = ShoulderStrike.new()
 var cadence_autoplay := false
 var cadence_window_announced := true
 # V15.63 — contrôle direct : Z (touche physique W) tenu pousse, S retient.
@@ -676,6 +680,8 @@ func _heave() -> void:
 		return
 	_tune_cadence()
 	var grade: String = cadence.heave(_cadence_window_bonus())
+	if strike.on_step() and grade == "perfect":
+		_apply_strike()
 	cadence_beat.emit(grade, cadence.streak)
 	cadence_window_announced = false
 	if grade == "early":
@@ -684,6 +690,24 @@ func _heave() -> void:
 		rites.on_heave(grade)
 	if is_instance_valid(push_feedback) and push_feedback.has_method("on_heave"):
 		push_feedback.on_heave(grade, cadence.streak)
+
+# V16.32 — Coup d'épaule frappé : ESPACE (ou clic) sur le pas, en plus de Z tenu.
+# Facultatif, sans barre ni rythme imposé : le coup est plus fort et la série gagne
+# un cran de plus. Rater ne coûte rien (ShoulderStrike).
+func _strike_press() -> void:
+	if game_paused or stamina <= 0.0 or exhausted:
+		return
+	if is_instance_valid(event_panel) and event_panel.visible:
+		return
+	if strike.press(cadence.since, _step_interval()) == "now" and cadence.last_grade == "perfect":
+		_apply_strike()
+
+func _apply_strike() -> void:
+	cadence.streak = mini(cadence.max_streak, cadence.streak + ShoulderStrike.STREAK_EXTRA)
+	cadence.best_streak = maxi(cadence.best_streak, cadence.streak)
+	cadence.pulse_strength *= ShoulderStrike.STRENGTH_MULT
+	push_momentum = minf(100.0, push_momentum + 2.0)
+	shoulder_struck.emit(cadence.streak)
 
 func _update_cadence_gauge() -> void:
 	if not is_instance_valid(cadence_gauge):
@@ -1188,6 +1212,7 @@ func _process(delta: float) -> void:
 	heroic_burst_timer = maxf(0.0, heroic_burst_timer - delta)
 	_poll_direct_controls()
 	cadence.update(delta)
+	strike.update(delta)
 	# Annonce du prochain temps parfait, pour un tambour qui joue en avance.
 	if not cadence_window_announced and ascent_phase == "climb":
 		var beat_window: Vector2 = cadence.current_window(_cadence_window_bonus())
@@ -1315,10 +1340,11 @@ func _strip_button_focus(node: Node) -> void:
 func _input(event: InputEvent) -> void:
 	if is_instance_valid(tutorial_panel) and tutorial_panel.visible:
 		return
+	# Relâcher ESPACE ou le clic ne coupe pas la poussée tenue par Z (V16.32).
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
-		active_push = false
+		active_push = push_key_held
 	if event is InputEventKey and event.keycode == KEY_SPACE and not event.pressed:
-		active_push = false
+		active_push = push_key_held
 	if event is InputEventKey and event.keycode == KEY_C and not event.pressed:
 		bracing = false
 	# Clic droit maintenu + déplacement : orbite libre autour du rocher.
@@ -1367,16 +1393,20 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.pressed and ascent_phase == "fall" and not game_paused and is_instance_valid(cry):
 			cry.press(phase_timer)
 			return
-		active_push = event.pressed
+		active_push = event.pressed or push_key_held
 		if event.pressed and ascent_phase == "summit_wait":
 			_heave()
+		if event.pressed and ascent_phase == "climb":
+			_strike_press()
 	if event is InputEventKey and event.keycode == KEY_SPACE and not event.echo:
 		if event.pressed and ascent_phase == "fall" and not game_paused and is_instance_valid(cry):
 			cry.press(phase_timer)
 			return
-		active_push = event.pressed
+		active_push = event.pressed or push_key_held
 		if event.pressed and ascent_phase == "summit_wait":
 			_heave()
+		if event.pressed and ascent_phase == "climb":
+			_strike_press()
 	if event is InputEventKey and event.pressed and not event.echo and (event.physical_keycode == KEY_E or event.keycode == KEY_SHIFT):
 		_release_heroic()
 	if event is InputEventKey and event.keycode == KEY_C and not event.echo:
@@ -3387,6 +3417,8 @@ func _update_ui() -> void:
 	else:
 		push_status_label.text = "AU REPOS — progression automatique" if physical_speed > 0.05 else "AU REPOS — le rocher tient, pousse (clic / espace)"
 		push_status_label.add_theme_color_override("font_color", Color("9cc6a0"))
+	if ascent_phase == "climb" and strike.feedback_timer > 0.0:
+		push_status_label.text += "\n" + strike.feedback + (" ×%d" % strike.run if strike.feedback == "FRAPPÉ" and strike.run > 1 else "")
 	if ascent_phase == "fall":
 		push_status_label.text = "AU PIED — tout est à refaire" if fall_impacted else "LE ROCHER DÉVALE — les dieux ont parlé"
 		if is_instance_valid(cry) and cry.beats() > 0:
