@@ -28,6 +28,7 @@ func _process(delta: float) -> bool:
 			_check_shape_rules()
 			game = load("res://scenes/main.tscn").instantiate()
 			root.add_child(game)
+			game.pass_site.open_passes = 99 # prototype chantier libre : cycle classique, cols ouverts
 			game.tutorial_panel.visible = false
 			game.cadence_autoplay = true
 			dl = game.divine_light

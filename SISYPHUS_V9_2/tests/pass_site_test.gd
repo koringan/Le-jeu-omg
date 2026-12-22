@@ -1,0 +1,116 @@
+extends SceneTree
+
+# PROTOTYPE chantier libre : le rocher bute au col fermé du 1er sommet, chute, Sisyphe
+# (en joueur simulé) casse les blocs, porte les pierres, reçoit la pioche, ouvre le col,
+# redescend, et la montée suivante vise le col d'après. Ancienne sauvegarde : cols ouverts.
+# Lancement : godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/pass_site_test.gd
+
+const SAVE_PATH := "user://sisyphus_save.json"
+const SAVE_FILES := [SAVE_PATH, SAVE_PATH + ".bak", SAVE_PATH + ".tmp"]
+const PassSite = preload("res://scripts/pass_site.gd")
+
+var failures: Array[String] = []
+var stashed := {}
+var game
+var step := 0
+var timer := 0.0
+var saw_chantier := false
+var saw_pickaxe_before_end := false
+
+func _initialize() -> void:
+	for path in SAVE_FILES:
+		if FileAccess.file_exists(path):
+			stashed[path] = FileAccess.get_file_as_bytes(path)
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	_check_legacy()
+	game = load("res://scenes/main.tscn").instantiate()
+	root.add_child(game)
+	if is_instance_valid(game.tutorial_panel):
+		game.tutorial_panel.visible = false
+	game.cadence_autoplay = true
+
+func _process(delta: float) -> bool:
+	timer += delta
+	if game.event_panel.visible:
+		game.event_panel.visible = false
+	game.stamina = 100000.0
+	match step:
+		0:
+			if timer > 0.5:
+				_expect(game.pass_site.open_passes == 0, "partie neuve : aucun col ouvert")
+				_expect(game.pass_site.blocks.size() == PassSite.BLOCKS_PER_PASS, "le col du 1er sommet est éboulé dès la montée (%d blocs)" % game.pass_site.blocks.size())
+				_place(590.0)
+				step = 1
+				timer = 0.0
+		1:
+			game.active_push = true
+			if str(game.ascent_phase) == "chantier":
+				saw_chantier = true
+				step = 2
+				timer = 0.0
+			elif timer > 60.0:
+				failures.append("le chantier aurait dû commencer après la chute du 1er sommet (%s)" % game.ascent_phase)
+				step = 9
+		2:
+			if game.pass_site.has_pickaxe and game.pass_site.active:
+				saw_pickaxe_before_end = true
+			if str(game.ascent_phase) == "climb":
+				var ps = game.pass_site
+				_expect(ps.open_passes == 1, "le col n°1 doit être ouvert (%d)" % ps.open_passes)
+				_expect(saw_pickaxe_before_end, "la pioche arrive pendant le chantier")
+				_expect(ps.deposited >= PassSite.STONES_NEEDED, "les pierres sont posées au chantier (%d)" % ps.deposited)
+				_expect(ps.strikes >= PassSite.BLOCKS_PER_PASS, "chaque bloc a été frappé (%d coups)" % ps.strikes)
+				_expect(ps.strikes < PassSite.BLOCKS_PER_PASS * PassSite.HAND_HITS, "la pioche raccourcit le travail (%d coups)" % ps.strikes)
+				_expect(ps.blocks.size() == PassSite.BLOCKS_PER_PASS, "le col n°2 est éboulé pour la montée suivante")
+				_expect(int(game.summit_count) == 1, "un seul sommet compté (%d)" % game.summit_count)
+				print("PASS_SITE chantier en %.1f s, %d coups, %d pierres" % [timer, ps.strikes, ps.deposited])
+				step = 9
+			elif timer > 240.0:
+				failures.append("le chantier n'a pas abouti en 240 s (%s, blocs restants %d, pierres %d)" % [game.ascent_phase, game.pass_site.blocks_left(), game.pass_site.deposited])
+				step = 9
+		9:
+			_finish()
+			step = 10
+	return false
+
+func _check_legacy() -> void:
+	var ps = PassSite.new()
+	ps.load_from({"summit_count": 7})
+	_expect(ps.open_passes == 7 and ps.has_pickaxe, "ancienne partie : cols ouverts jusqu'au record, pioche acquise")
+	ps.load_from({"summit_count": 1, "pass_state": {"open": 0}})
+	_expect(ps.open_passes == 1, "chantier quitté en cours : le col est compté ouvert")
+	ps.load_from({"summit_count": 0, "pass_state": "abîmé"})
+	_expect(ps.open_passes == 0, "clé abîmée : rien d'ouvert")
+	_expect(not ps.needs_work(3), "hors du prototype, les cols s'ouvrent seuls")
+	ps.free()
+
+func _place(distance: float) -> void:
+	var z: float = game.BOULDER_START_Z - distance * game.WORLD_Z_PER_METER
+	game.boulder.global_position = Vector3(0.15, game._surface_y(z) + 0.95, z)
+	game.boulder.linear_velocity = Vector3.ZERO
+	game.last_boulder_z = z
+	game.boulder_peak_z = z
+	game.cycle_peak_z = z
+
+func _finish() -> void:
+	if is_instance_valid(game):
+		game.queue_free()
+	for path in SAVE_FILES:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	for path in stashed.keys():
+		var file := FileAccess.open(path, FileAccess.WRITE)
+		if file:
+			file.store_buffer(stashed[path])
+			file.close()
+	if failures.is_empty():
+		print("PASS_SITE_TEST_OK")
+		quit(0)
+	else:
+		for f in failures:
+			printerr("PASS_SITE_TEST_FAIL: " + f)
+		quit(1)
+
+func _expect(condition: bool, message: String) -> void:
+	if not condition:
+		failures.append(message)

@@ -348,6 +348,8 @@ var chronicle_entries: Array[String] = []
 var hud_reveal: Node
 var rites: Node
 var hazards: Node
+# PROTOTYPE chantier libre (pass_site.gd, créé par ui_builder.gd).
+var pass_site: Node
 # Outils actifs, touches 1 à 4 (tool_gestures.gd, créé par ui_builder.gd).
 var gestures: Node
 var cry: Node
@@ -426,6 +428,8 @@ func _ready() -> void:
 	_build_ui()
 	_load_game()
 	_sync_guardian_visuals()
+	if is_instance_valid(pass_site):
+		pass_site.on_climb_start()
 	if last_zone > 0 and is_instance_valid(events):
 		events.try_trigger(last_zone, self)
 	_apply_zone_atmosphere(last_zone)
@@ -1043,6 +1047,8 @@ func _end_descent() -> void:
 	chronicle_entries.append("Redescente : %d éclat(s) ramassé(s) sur %d (+%d éclats). La mémoire du chemin te portera jusqu'à %.0f m." % [descent_collected, descent_total, descent_fragments_gained, distance_m])
 	if is_instance_valid(hazards):
 		hazards.on_climb_start()
+	if is_instance_valid(pass_site):
+		pass_site.on_climb_start()
 	_erode_furrow()
 	var stele_used := false
 	var stele_vow := ""
@@ -1107,7 +1113,14 @@ func _physics_ascent_phase(delta: float) -> void:
 				if is_instance_valid(guardian_banner_label) and not fall_impacted:
 					guardian_impact_timer = maxf(guardian_impact_timer, minf(0.3, world_speed * 0.004))
 				if phase_timer >= teeter + fall_roll_time + AscentCycle.FALL_IMPACT_HOLD:
-					_begin_descent()
+					# Chantier libre (prototype) : si le col de ce sommet est encore fermé, Sisyphe reste au col.
+					if is_instance_valid(pass_site) and pass_site.needs_work(summit_count):
+						if is_instance_valid(cry):
+							cry.finish()
+						pass_site.autopilot = cadence_autoplay
+						pass_site.begin(summit_count)
+					else:
+						_begin_descent()
 		"descent":
 			var axis := 0.0
 			if Input.is_physical_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT): axis -= 1.0
@@ -1849,6 +1862,9 @@ func _animate_climb(delta: float, speed: float) -> void:
 	var rock_position := boulder.global_position
 	var pushing := _push_is_effective()
 	var walking := ascent_phase == "descent"
+	var chantier := ascent_phase == "chantier" and is_instance_valid(pass_site)
+	if chantier:
+		walking = pass_site.moving
 	var focus_position := rock_position
 	# Chute : la caméra poursuit le rocher qui dévale, puis se retourne vers la montagne.
 	var chasing := ascent_phase == "fall" and phase_timer >= AscentCycle.FALL_TEETER and not fall_impacted
@@ -1856,6 +1872,8 @@ func _animate_climb(delta: float, speed: float) -> void:
 	var sisyphus_spot := Vector3(-1.25, _surface_y(summit_z + 2.2) + 0.95, summit_z + 2.2)
 	if ascent_phase == "fall" and not chasing and not fall_landed:
 		focus_position = sisyphus_spot
+	elif chantier:
+		focus_position = pass_site.walker
 	elif walking:
 		focus_position = Vector3(descent_x, _surface_y(descent_z) + 0.95, descent_z)
 	var target_effort := 1.0 if pushing else (0.55 if walking else 0.0)
@@ -1884,7 +1902,7 @@ func _animate_climb(delta: float, speed: float) -> void:
 			# Pendant la chute, Sisyphe reste au sommet ; à la redescente, il fait demi-tour.
 			var body_spot := sisyphus_spot if ascent_phase == "fall" else focus_position
 			sisyphus.global_position = body_spot + Vector3(0.0, SISYPHUS_GROUND_OFFSET + bob, 0.0)
-			sisyphus.rotation.y = PI if walking else 0.0
+			sisyphus.rotation.y = (pass_site.heading if chantier else (PI if walking else 0.0))
 		sisyphus.rotation.x = deg_to_rad(lean_angle)
 		sisyphus.rotation.z = deg_to_rad(gait * 2.8 * effort)
 		# V15.24 : rig du modèle articulé. Bras le long de -Z à 0° ; hanches et
@@ -1967,7 +1985,7 @@ func _animate_climb(delta: float, speed: float) -> void:
 			# Dégringolade : la caméra suit en amont du rocher et regarde la vallée où il file.
 			camera_target = focus_position + Vector3(0.0, 0.4, 7.0)
 			camera_direction = Vector3(-camera_direction.x * 0.6, camera_direction.y + 0.05, -camera_direction.z).normalized()
-		elif walking:
+		elif walking and not chantier:
 			# Redescente : la caméra passe en amont de Sisyphe et regarde vers la vallée,
 			# pour voir les éclats qui arrivent.
 			camera_target = focus_position + Vector3(0.0, 0.9, 4.5)

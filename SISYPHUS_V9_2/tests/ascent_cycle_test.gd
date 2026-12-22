@@ -24,6 +24,7 @@ func _process(delta: float) -> bool:
 			_check_rules()
 			game = load("res://scenes/main.tscn").instantiate()
 			root.add_child(game)
+			game.pass_site.open_passes = 99 # prototype chantier libre : cycle classique, cols ouverts
 			game.tutorial_panel.visible = false
 			game.cadence_autoplay = true
 			_place(590.0)
@@ -87,6 +88,7 @@ func _process(delta: float) -> bool:
 				game.queue_free()
 				game = load("res://scenes/main.tscn").instantiate()
 				root.add_child(game)
+				game.pass_site.open_passes = 99 # prototype chantier libre : cycle classique, cols ouverts
 				_expect(game.summit_count == 1, "chargement : summit_count perdu")
 				_expect(absf(game.climb_position_m() - saved_position) < 3.0, "chargement : position du cycle perdue (%.1f / %.1f)" % [game.climb_position_m(), saved_position])
 				_expect(is_equal_approx(game.boulder_peak_z, -1.15 - game.distance_m * game.WORLD_Z_PER_METER), "chargement : record mal restauré")
