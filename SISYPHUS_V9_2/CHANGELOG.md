@@ -1,3 +1,13 @@
+# V16.33 — Un col à chaque sommet, jusqu'au 22e : la partie s'achève quand le chemin est bâti
+- Validé par mARIUS (22/12, « Ok pour les 3 », idée 2) : plus de plateau de 11 sommets identiques à 120 km. Chaque sommet est un col à ouvrir ; le 22e ouvert achève la partie (Ennui des dieux, même suite « le rocher est à lui »).
+- **Cols 7 à 22** (`scripts/pass_plan.gd`) : 15 à 20 blocs, 2 à 3 gros rochers. Dès le col 9, un rocher trop lourd pour le levier : la **grue** (levier palier 3) le lève en 2 s, sinon 20 s de pesée, jamais bloquant.
+- **Bâtir** (`scripts/site_build.gd`) : une fois le muret des Fidèles plein, les pierres vont au soutènement (cols 7-8, 16 et 20 pierres) puis au tronçon bâti (30 à 40 pierres), au bord du ravin, plus bas sur le chemin. Elles pavent aussi la route (V16.30).
+- **Relais des Fidèles** dès le col 15 : pendant la montée, ils dégagent jusqu'aux 4/5 du col suivant ; Sisyphe garde les rochers et le mur.
+- **Économie** : chaque pierre livrée rapporte un éclat et 3 s de Foi passive ; R forge au muret comme au mur bâti, la grue d'abord quand un rocher lourd attend. Harnais et levier ne dépendent que du col dans le chantier.
+- **Corrigés** : un col qui ne s'ouvrait pas quand la dernière pierre allait au mur ; les pierres dégagées pendant la montée débordaient le muret (pierres perdues) ; garde-fou : plus rien à faire → le col s'ouvre.
+- **Sauvegardes** : une partie d'avant le chantier (sans clé "chantier", ou des cols ouverts sans route pavée) est marquée vétéran (clé optionnelle "veteran") : ni chantier imposé, ni verrou de la Forge par col, ni fin au dernier col. `legacy_saves_test` passe.
+- Tests : `chantier_cols_test` (cols 1 à 6 en CI ; `CHANTIER_FROM`/`CHANTIER_COLS` pour les autres), `chantier_end_test` (cols 21-22 et la fin). Joueur simulé, temps de chantier par col : 49 s (col 1), 155 s (col 4), 340 s (col 6), 607 s (col 9), 938 s (col 12), 937 s (col 14), puis 340 à 485 s avec le relais (cols 15-22). Temps humains non mesurés.
+
 # V16.32 — Le coup d'épaule frappé : tenir Z pousse, frapper quand le pied part pousse mieux
 - Revue de partie sur le PC (21/12), validée par mARIUS : en tenant Z, 526 pas sur 555 étaient parfaits sans rien faire. L'héroïque à la demande (V15.75) donne une décision ; ce lot rend une adresse au pas lui-même, sans barre ni rythme imposé.
 - **Coup d'épaule frappé** (`scripts/shoulder_strike.gd`, règles pures) : en plus de Z tenu, frapper ESPACE (ou clic) à ±0,15 s du départ du pied rend le coup 30 % plus fort, ajoute un cran de série et +2 d'élan. Facultatif : qui tient Z avance comme avant.

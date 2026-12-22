@@ -21,9 +21,11 @@ var col := 1
 var times: Array[String] = []
 var max_crew_hits := 0
 ## CHANTIER_COLS=n : s'arrêter au col n (essai court).
-var LAST_COL := int(OS.get_environment("CHANTIER_COLS")) if OS.get_environment("CHANTIER_COLS") != "" else PassPlan.LAST_COL
+## Par défaut (CI) : les cols 1 à 6 ; chantier_end_test.gd joue les derniers cols et la fin.
+var LAST_COL := int(OS.get_environment("CHANTIER_COLS")) if OS.get_environment("CHANTIER_COLS") != "" else 6
 ## CHANTIER_FROM=n : partir du col n (cols précédents ouverts, outils du col posés).
 var FIRST_COL := int(OS.get_environment("CHANTIER_FROM")) if OS.get_environment("CHANTIER_FROM") != "" else 1
+var ok_tag := "CHANTIER_COLS"
 
 func _initialize() -> void:
 	for path in SAVE_FILES:
@@ -170,11 +172,11 @@ func _finish() -> void:
 			file.store_buffer(stashed[path])
 			file.close()
 	if failures.is_empty():
-		print("CHANTIER_COLS_TEST_OK")
+		print(ok_tag + "_TEST_OK")
 		quit(0)
 	else:
 		for f in failures:
-			printerr("CHANTIER_COLS_TEST_FAIL: " + f)
+			printerr(ok_tag + "_TEST_FAIL: " + f)
 		quit(1)
 
 func _expect(condition: bool, message: String) -> void:
