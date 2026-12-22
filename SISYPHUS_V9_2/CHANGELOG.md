@@ -1,3 +1,9 @@
+# V16.34 — Z tenu reste tenu, et une caméra lisible au col
+- Test sur PC de mARIUS (« la caméra aux fraises, les contrôles aléatoires ») : après la fenêtre « Le serment brisé », Sisyphe cessait de pousser alors que Z restait enfoncé, et ne repartait qu'en relâchant la touche (essai bloqué à 562 m). La poussée reprend maintenant seule dès que la fenêtre, la pause ou le changement de phase est passé, tant que Z est tenu.
+- Au col : la caméra se place droit derrière Sisyphe et plus haut (vue plongeante), centrée sur lui. Z monte le chemin, S le descend, Q et D vont de côté, sans dérive en diagonale ; l'angle de la montée revient ensuite. Les blocs et les rochers ne passent plus entre lui et la caméra.
+- Au col, une fenêtre d'événement n'apparaît plus : elle attend la redescente (elle cachait Sisyphe et prenait les clics). L'objectif et l'état disent quoi faire au col au lieu de « Redescends chercher le rocher ».
+- Nouveau `held_push_test` : Z gardé enfoncé à travers une fenêtre et une pause. Vérifié en jouant avec de vraies touches (photos du col) ; le ressenti et les FPS restent à juger sur PC.
+
 # V16.33 — Le bilan de la chute : ce que la montée a rapporté, et l'Arbre ouvert pour dépenser
 - Direction donnée par mARIUS (22/12) : un incrémental PC type Steam (Quadrillion Carrots, Moon Sweeper…), où chaque montée est une « run » suivie d'un moment d'achat. Jusqu'ici, la chute enchaînait sur la redescente sans dire ce que la montée avait rapporté, et l'achat se faisait n'importe quand, sans rendez-vous.
 - **Bilan de la montée** (`scripts/run_summary.gd`) : dès que la redescente commence, un cartouche au centre de l'écran donne la hauteur et le temps de la montée, la Foi gagnée et l'écart de Foi/s avec la montée précédente, la Révolte, les éclats et le record gagnés, puis le nombre d'achats de l'Arbre payables tout de suite. Les chiffres se mettent à jour pendant qu'on achète.

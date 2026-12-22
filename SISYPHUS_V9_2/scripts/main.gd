@@ -157,6 +157,9 @@ var cadence_window_announced := true
 # Les pas d'épaule partent seuls au rythme du pas tant que Z est tenu.
 const DIRECT_DRAIN_SHARE := 0.5
 var push_key_held := false
+# V16.33 : fenêtre d'événement gardée pendant le chantier, montrée à la redescente.
+var _deferred_event: Dictionary = {}
+var _event_hidden_for_chantier := false
 var brace_key_held := false
 var window_had_focus := false
 var ready_ticks_ms := 0
@@ -308,7 +311,8 @@ const CAMERA_DEFAULT_YAW := 0.25
 const CAMERA_DEFAULT_PITCH := 0.4
 const CAMERA_DISTANCE := 10.6
 # Au chantier, la caméra se rapproche : on regarde ses mains et la pierre.
-const WORK_CAMERA := 0.6
+const WORK_CAMERA := 0.75
+const WORK_CAMERA_PITCH := 0.72
 const LEGACY_FOLLOWER_PROPS := false
 var camera_orbit_yaw := CAMERA_DEFAULT_YAW
 var camera_orbit_pitch := CAMERA_DEFAULT_PITCH
@@ -645,6 +649,10 @@ func _poll_direct_controls() -> void:
 		active_push = forward
 		if forward and ascent_phase == "summit_wait":
 			_heave()
+	elif forward and not active_push and ascent_phase == "climb" and not game_paused and not (is_instance_valid(event_panel) and event_panel.visible):
+		# V16.33 : une fenêtre, une pause ou un changement de phase coupe la poussée ; si Z est
+		# toujours tenu une fois la voie libre, la poussée reprend sans relâcher la touche.
+		active_push = true
 	var back: bool = not tutorial_open and (Input.is_physical_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN))
 	if back != brace_key_held:
 		brace_key_held = back
@@ -975,6 +983,14 @@ func _begin_descent() -> void:
 	ascent_phase = "descent"
 	phase_timer = 0.0
 	camera_cut_pending = true
+	if _event_hidden_for_chantier:
+		_event_hidden_for_chantier = false
+		if is_instance_valid(event_panel):
+			event_panel.visible = true
+	if not _deferred_event.is_empty():
+		var pending := _deferred_event
+		_deferred_event = {}
+		_show_event(pending)
 	var span := _descent_span()
 	descent_from_z = span.x
 	descent_to_z = span.y
@@ -1161,6 +1177,9 @@ func _physics_ascent_phase(delta: float) -> void:
 						if is_instance_valid(cry):
 							cry.finish()
 						pass_site.autopilot = cadence_autoplay
+						if is_instance_valid(event_panel) and event_panel.visible:
+							event_panel.visible = false
+							_event_hidden_for_chantier = true
 						pass_site.begin(summit_count)
 					else:
 						_begin_descent()
@@ -1996,7 +2015,13 @@ func _animate_climb(delta: float, speed: float) -> void:
 		# pieds au bord bas de l'image (92 % de la hauteur) et sortait du cadre dès
 		# que la poussée avançait la caméra (« la caméra coupe Sisyphe »).
 		var camera_target := focus_position + Vector3(-0.4, 0.35, -1.0)
-		var camera_direction := Vector3(sin(camera_orbit_yaw) * cos(camera_orbit_pitch), sin(camera_orbit_pitch), cos(camera_orbit_yaw) * cos(camera_orbit_pitch))
+		var view_pitch := camera_orbit_pitch
+		if chantier:
+			# V16.33 : au col, vue plongeante centrée sur Sisyphe : les blocs et les rochers ne
+			# passent plus entre lui et la caméra (ils n'ont pas de collision pour la repousser).
+			camera_target = focus_position + Vector3(0.0, 0.5, -0.6)
+			view_pitch = maxf(camera_orbit_pitch, WORK_CAMERA_PITCH)
+		var camera_direction := Vector3(sin(camera_orbit_yaw) * cos(view_pitch), sin(view_pitch), cos(camera_orbit_yaw) * cos(view_pitch))
 		if chasing:
 			# Dégringolade : la caméra suit en amont du rocher et regarde la vallée où il file.
 			camera_target = focus_position + Vector3(0.0, 0.4, 7.0)
@@ -3414,6 +3439,9 @@ func _update_ui() -> void:
 	elif exhausted:
 		push_status_label.text = "ÉPUISÉ — Sisyphe reprend son souffle (%d %%)" % int(round(stamina / maxf(1.0, _max_stamina()) * 100.0))
 		push_status_label.add_theme_color_override("font_color", Color("d97868"))
+	elif ascent_phase == "chantier":
+		push_status_label.text = "AU COL — le rocher attend en bas ; ouvre le passage"
+		push_status_label.add_theme_color_override("font_color", Color("d7b27c"))
 	else:
 		push_status_label.text = "AU REPOS — progression automatique" if physical_speed > 0.05 else "AU REPOS — le rocher tient, pousse (clic / espace)"
 		push_status_label.add_theme_color_override("font_color", Color("9cc6a0"))
@@ -3724,6 +3752,10 @@ func _perform_prestige() -> void:
 	_save_game()
 
 func _show_event(data: Dictionary) -> void:
+	# V16.33 : pas de fenêtre au col (elle cachait Sisyphe et prenait les clics) : elle attend la redescente.
+	if ascent_phase == "chantier":
+		_deferred_event = data
+		return
 	event_title.text = str(data.get("title", "Un événement"))
 	event_text.text = str(data.get("text", ""))
 	for child in event_buttons.get_children():
