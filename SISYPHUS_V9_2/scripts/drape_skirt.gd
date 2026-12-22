@@ -10,7 +10,9 @@ const SHAPE := 0.09
 ## Part de la jambe du même côté dans la forme de repos d'une colonne latérale.
 const FOLLOW := 0.75
 ## [os du haut, os du bas, rayon en haut, rayon en bas]
-const LIMBS := [["thigh_l", "calf_l", 0.13, 0.118], ["thigh_r", "calf_r", 0.13, 0.118], ["calf_l", "foot_l", 0.118, 0.075], ["calf_r", "foot_r", 0.118, 0.075]]
+const LIMBS := [["thigh_l", "calf_l", 0.135, 0.135], ["thigh_r", "calf_r", 0.135, 0.135], ["calf_l", "foot_l", 0.135, 0.08], ["calf_r", "foot_r", 0.135, 0.08]]
+## Rayon de l'appui entre les deux cuisses.
+const LAP := 0.13
 ## Au-delà de ce saut entre deux images (m), la jupe est reposée au lieu de traîner.
 const TELEPORT := 0.8
 
@@ -98,6 +100,10 @@ func step(delta: float) -> void:
 		carried.append(Transform3D(pose.basis.orthonormalized(), pose.origin) * (limb[4] as Transform3D))
 		heads.append(skeleton.get_bone_global_pose(limb[0]).origin)
 		tails.append(skeleton.get_bone_global_pose(limb[1]).origin)
+	# Entre les deux cuisses, l'étoffe reste tendue de l'une à l'autre.
+	var between := _limbs.size() == 4
+	var lap_from := (heads[0] + heads[1]) * 0.5 if between else Vector3.ZERO
+	var lap_to := (tails[0] + tails[1]) * 0.5 if between else Vector3.ZERO
 	var keep := pow(DAMPING, dt * 60.0)
 	var center := hips * _center
 	for i in _points.size():
@@ -136,6 +142,9 @@ func step(delta: float) -> void:
 				_points[i] += push * 0.5
 				_points[i + 1] += push
 				_points[i + 1] += _outside(_points[i + 1], heads[l], tails[l], limb[2], limb[3], out)
+			if between:
+				_points[i] += _outside(_points[i], lap_from, lap_to, LAP, LAP, out)
+				_points[i + 1] += _outside(_points[i + 1], lap_from, lap_to, LAP, LAP, out)
 			# Jamais de l'autre côté du corps.
 			for k in 2:
 				var side := (_points[i + k] - center).dot(out)
@@ -149,25 +158,27 @@ func step(delta: float) -> void:
 		_aim(_bones[c * 2 + 1], _points[c * 2], hips.basis, _rest[c * 3 + 2] - _rest[c * 3 + 1], _points[c * 2 + 1] - _points[c * 2])
 
 
-## Déplacement qui sort un point d'une cuisse ou d'un mollet (capsule effilée).
+## Déplacement qui sort un point d'une cuisse ou d'un mollet (capsule effilée). La
+## poussée suit l'extérieur de la colonne, à angle droit du membre : l'étoffe passe
+## par-dessus la cuisse levée au lieu de glisser de part et d'autre en s'ouvrant.
 func _outside(p: Vector3, a: Vector3, b: Vector3, ra: float, rb: float, out: Vector3) -> Vector3:
 	var axis := b - a
-	var t := clampf((p - a).dot(axis) / maxf(axis.length_squared(), 0.0001), 0.0, 1.0)
+	var length_sq := maxf(axis.length_squared(), 0.0001)
+	var t := clampf((p - a).dot(axis) / length_sq, 0.0, 1.0)
+	# Cuisse levée vers la colonne : l'étoffe repose dessus, on la pousse aussi vers le haut.
+	var raised := 0.0 if rb < ra else smoothstep(0.3, 0.8, out.dot(axis) / sqrt(length_sq))
+	var lift := out + Vector3.UP * 0.6 * raised
+	var away := lift - axis * (lift.dot(axis) / length_sq)
+	if away.length_squared() < 0.01:
+		return Vector3.ZERO
+	away = away.normalized()
 	var d := p - (a + axis * t)
 	var radius := lerpf(ra, rb, t)
-	# La jambe du même côté que la colonne reste toujours sous l'étoffe, même sortie
-	# d'un coup (foulée, appui large) ; l'autre ne pousse que de près.
-	var along := d.dot(out)
-	if along < 0.0:
-		var across := (d - out * along).length_squared()
-		var wide := radius * radius
-		if across > wide or (a.x * out.x < 0.05 * absf(a.x) and along < -radius):
-			return Vector3.ZERO
-		return out * (sqrt(wide - across) - along) * 0.7
-	var length := d.length()
-	if length >= radius or length < 0.0001:
+	var along := d.dot(away)
+	var across := (d - away * along).length_squared() * 0.7
+	if across >= radius * radius:
 		return Vector3.ZERO
-	return d / length * (radius - length)
+	return away * clampf(sqrt(radius * radius - across) - along, 0.0, 0.2)
 
 
 func _aim(bone: int, origin: Vector3, hips_basis: Basis, rest_dir: Vector3, dir: Vector3) -> void:

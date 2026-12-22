@@ -55,7 +55,13 @@ func _process(delta: float) -> bool:
 		_expect(game.followers.size() == 3, "trois Fidèles suivent Sisyphe (%d)" % game.followers.size())
 		for follower in game.followers:
 			_expect(follower.get_script() == FollowerFigure, "main.gd construit des Fidèles du kit")
-	if f == 74:
+		# V16.10 : le rocher dévale, chacun s'écarte de son passage.
+		game.summit_count = 1
+		game._begin_fall()
+	if f == 160:
+		for follower in game.followers:
+			var x: float = (follower.get_node("Body") as Node3D).global_position.x
+			_expect(absf(x - 0.15) > 1.75, "le Fidèle laisse passer le rocher (x = %.2f)" % x)
 		_restore_player_saves()
 		if failures.is_empty():
 			print("FOLLOWER_FIGURE_TEST_OK")

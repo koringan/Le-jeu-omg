@@ -36,6 +36,7 @@ const GARMENTS := {
 const CLOTH_SHADER := preload("res://shaders/greek_cloth.gdshader")
 const LEATHER_SHADER := preload("res://shaders/leather.gdshader")
 const DrapeSkirt = preload("res://scripts/drape_skirt.gd")
+const Gestures = preload("res://scripts/sisyphus_gestures.gd")
 ## Animations recalées sur le corps (les autres restent dans le .glb).
 const USED_ANIMATIONS := ["Push", "Walk", "Jog_Fwd", "Sprint", "Idle", "Death01", "Hit_Chest"]
 ## Os du kit (noms Unreal) lus par ce script.
@@ -70,6 +71,11 @@ const PALM_HEIGHT := 1.4
 ## Distance gardée entre la tête et la roche (mètres).
 const HEAD_ROOM := 0.2
 ## Vitesses de référence des cycles (m/s à vitesse d'animation 1).
+## Durée d'un pas pendant les gestes (s).
+const STEP_TIME := 0.22
+## Redescente : rotation du corps dans un écart (rad) et distance de freinage (m).
+const SWERVE_TURN := 0.42
+const BRAKE_DISTANCE := 9.0
 const WALK_REF := 1.35
 const JOG_REF := 3.1
 const SPRINT_REF := 6.2
@@ -104,6 +110,22 @@ var _palms := {
 }
 var _rock_node: MeshInstance3D
 var _rock_faces: TriangleMesh
+## Geste en cours au sommet : "", "ward", "aside", "rest" ou "shove" (sisyphus_gestures.gd).
+var gesture := ""
+var _gesture_from := Transform3D()
+## Corps à l'image précédente : main.gd déplace le personnage d'un coup au changement de phase.
+var _last_body := Transform3D()
+var _last_rig := Transform3D()
+## Position du rocher au début du geste.
+var _rock_home := Vector3.ZERO
+var _yaw := 0.0
+var _rest_time := 0.0
+var _clock := 0.0
+## Pieds verrouillés au sol pendant les gestes : chaque pied fait son pas quand il est trop loin.
+var _soles := {}
+## Redescente : vitesse latérale lissée (m/s) et freinage à l'arrivée (0-1).
+var _swerve := 0.0
+var _brake := 0.0
 var _base_pose := {}
 var _written := {}
 
@@ -226,8 +248,12 @@ func _process(delta: float) -> void:
 	var flat := global_position - _last_pos
 	flat.y = 0.0
 	_last_pos = global_position
+	_update_descent(delta, phase == "descent", flat.x / delta)
 	_speed = lerpf(_speed, minf(flat.length() / delta, 12.0), clampf(delta * 6.0, 0.0, 1.0))
 
+	if _update_gesture(phase):
+		_perform(delta, cycle, effort)
+		return
 	var reach_target := 0.0
 	if phase == "descent":
 		# La redescente va vite (6 m/s, 11 en appuyant sur Z) : course, puis sprint.
@@ -269,17 +295,259 @@ func _process(delta: float) -> void:
 # Avancée à l'horizontale : le pivot est penché, son axe -Z plonge vers le sol.
 	var heading := Basis(Vector3.UP, global_rotation.y)
 	var offset := global_basis.inverse() * (heading * Vector3(shift, 0.0, -_reach - _close_in * _push_weight - surge) + Vector3(0.0, drop - crouch, 0.0))
-	body.transform = Transform3D(lean * Basis(Vector3.UP, PI).scaled(Vector3.ONE * BODY_SCALE), offset)
+	# Redescente : le corps se tourne vers là où il va.
+	var heading_yaw := PI + clampf(_swerve / 4.2, -1.0, 1.0) * SWERVE_TURN
+	body.transform = Transform3D(lean * Basis(Vector3.UP, heading_yaw).scaled(Vector3.ONE * BODY_SCALE), offset)
 	_begin_pose()
 	_apply_push_pose()
 	_apply_run_pose(phase == "descent", delta)
 	_apply_head()
 	_plant_feet(crouch)
 	_plant_hands(delta, cycle, effort)
+	_finish_pose(delta)
+
+
+func _finish_pose(delta: float) -> void:
 	_end_pose()
 	skirt.step(delta)
 	_update_sweat(delta)
 	_follow_pivots()
+	_last_body = body.global_transform
+	_last_rig = global_transform
+
+
+## Choisit le geste de la phase en cours ; faux quand la pose ordinaire suffit.
+func _update_gesture(phase: String) -> bool:
+	var wanted := ""
+	if phase == "summit_wait":
+		wanted = "rest"
+	elif phase == "fall":
+		if gesture == "ward" or gesture == "aside" or gesture == "shove":
+			wanted = gesture
+		elif gesture == "rest":
+			# Poussé avant d'avoir fait le tour du rocher : il s'écarte seulement.
+			wanted = "shove" if _rest_time > 0.0 else "aside"
+		else:
+			wanted = "ward"
+	if wanted == gesture:
+		return wanted != ""
+	if wanted != "":
+		if gesture == "":
+			_soles.clear()
+		_gesture_from = (_last_body if _last_body != Transform3D() else body.global_transform).orthonormalized()
+		var rock := host.get("boulder") as Node3D if is_instance_valid(host) else null
+		_rock_home = rock.global_position if rock != null else global_position + Vector3(0.92, 0.0, -2.2)
+		_yaw = _gesture_from.basis.get_euler().y - PI
+		# Les paumes restent sur la roche malgré le déplacement du personnage.
+		var moved := global_transform.affine_inverse() * _last_rig
+		for side in _palms:
+			_palms[side].point = moved * (_palms[side].point as Vector3)
+			_palms[side].normal = (moved.basis * (_palms[side].normal as Vector3)).normalized()
+	gesture = wanted
+	_rest_time = 0.0
+	_clock = 0.0
+	return wanted != ""
+
+
+## Joue le geste : place le corps dans le monde, puis pose buste, tête, pieds et bras.
+func _perform(delta: float, cycle: float, effort: float) -> void:
+	var t := float(_host_value("phase_timer", 0.0))
+	var rock := _rock()
+	var rock_now := rock.global_transform * rock.get_aabb().get_center() if rock != null else _rock_home
+	var start := _gesture_from.origin
+	if gesture == "ward" or gesture == "aside":
+		var passed := rock_now.z > start.z + 0.4
+		_clock = _clock + delta if passed or _clock + delta < Gestures.PASSING else maxf(_clock, Gestures.PASSING - 0.001)
+		t = _clock
+	var spot := start
+	var walking := false
+	var pose := {}
+	var wanted_yaw := _gesture_from.basis.get_euler().y - PI
+	match gesture:
+		"rest":
+			var from := start - _rock_home
+			from.y = 0.0
+			var u := (t - Gestures.WALK_START) / Gestures.WALK_TIME
+			walking = u > 0.0 and u < 1.0
+			spot = _rock_home + Gestures.walk_point(from, u)
+			var ahead := Gestures.walk_point(from, u + 0.04) - Gestures.walk_point(from, u - 0.04)
+			if walking and ahead.length() > 0.01:
+				wanted_yaw = atan2(-ahead.x, -ahead.z)
+			elif u >= 1.0:
+				# Face à la vallée, le rocher à main gauche.
+				wanted_yaw = PI - 0.25
+				_rest_time = t - Gestures.WALK_START - Gestures.WALK_TIME
+			else:
+				wanted_yaw = _yaw
+			pose = Gestures.sample(Gestures.REST, _rest_time)
+			# Il lâche la roche mains devant lui.
+			pose["guard"] = smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(0.15, 0.6, t))
+			pose["brow"] = Gestures.brow_weight(_rest_time)
+		"shove":
+			pose = Gestures.sample(Gestures.SHOVE, t)
+			spot = start.lerp(_rock_home + Gestures.FLANK, float(pose["away"]))
+		"aside":
+			pose = Gestures.sample(Gestures.STAND_ASIDE, t)
+			spot = start.lerp(Vector3(_rock_home.x + Gestures.ASIDE_X, 0.0, start.z), float(pose["away"]))
+		_:
+			pose = Gestures.sample(Gestures.WARD, t)
+			spot = start.lerp(Vector3(_rock_home.x + Gestures.ASIDE_X, 0.0, start.z), float(pose["away"]))
+	var to_rock := rock_now - spot
+	to_rock.y = 0.0
+	if gesture != "rest":
+		wanted_yaw = lerp_angle(wanted_yaw, atan2(-to_rock.x, -to_rock.z), float(pose["turn"]))
+	_yaw = lerp_angle(_yaw, wanted_yaw, 1.0 - exp(-delta * 9.0))
+	var facing := Basis(Vector3.UP, _yaw)
+	var push := float(pose.get("push", 0.0))
+	_push_weight = move_toward(_push_weight, push, delta * 5.0)
+	spot -= facing.z * (float(pose.get("lunge", 0.0)) + _close_in * _push_weight * float(gesture == "shove"))
+
+	if walking:
+		_play("Walk", 0.2, 1.25)
+	elif push > 0.5:
+		_play("Push", 0.25, 0.25)
+	else:
+		_play("Idle", 0.3, 1.0)
+	_reach = 0.0
+	_hold_back = 0.0
+	_update_side_lean(delta)
+	_update_fatigue(delta)
+	_ground_y = _ground_at(spot.z)
+	var crouch := float(pose.get("crouch", 0.0)) + 0.035 * _push_weight
+	var settle := smoothstep(0.0, 0.25, t)
+	spot.y = lerpf(start.y, _ground_y - crouch, settle)
+	crouch = _ground_y - spot.y
+	var upright := Basis(Vector3.UP, _yaw + PI)
+	var tilted := Basis(_gesture_from.basis.get_rotation_quaternion().slerp(upright.get_rotation_quaternion(), settle))
+	body.global_transform = Transform3D(tilted.scaled(Vector3.ONE * BODY_SCALE), spot)
+
+	_begin_pose()
+	var breath := sin(_breath_phase) * (0.015 + (0.05 if gesture == "rest" and _rest_time < 4.0 else 0.0))
+	var bend := float(pose.get("bend", 0.0))
+	var lean := float(pose.get("lean", 0.0))
+	_rotate_bone(_bones["spine_01"], Vector3.RIGHT, bend * 0.45 + PUSH_BACK_BEND * _push_weight, lean * 0.5)
+	_rotate_bone(_bones["spine_02"], Vector3.RIGHT, bend * 0.35, lean * 0.5)
+	_rotate_bone(_bones["spine_03"], Vector3.RIGHT, bend * 0.2 - breath)
+	if not walking:
+		var valley := global_position + Vector3(-6.0, -6.0, 40.0)
+		_look_at(valley if gesture == "rest" else rock_now, bend, float(pose.get("nod", 0.0)), 1.0 - 0.7 * _push_weight)
+	_plant_feet(crouch, delta, not walking)
+	_plant_hands(delta, cycle, effort)
+	_pose_arms(pose, rock, rock_now)
+	_finish_pose(delta)
+
+
+## Tourne le cou et la tête vers un point, dans la limite d'un cou.
+func _look_at(target: Vector3, bend: float, nod: float, weight: float) -> void:
+	var inverse := skeleton.global_transform.affine_inverse()
+	var dir := (inverse * target - skeleton.get_bone_global_pose(_bones["Head"]).origin).normalized()
+	var yaw := clampf(atan2(dir.x, dir.z), -1.0, 1.0)
+	if dir.z < 0.0:
+		yaw *= clampf(1.0 + dir.z, 0.0, 1.0)
+	var pitch := clampf(-asin(clampf(dir.y, -1.0, 1.0)), -0.4, 0.45) + nod - bend * 0.8
+	var turn := (Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)).get_rotation_quaternion()
+	var half := Basis(Quaternion().slerp(turn, 0.5 * weight))
+	_turn_bone(_bones["neck_01"], half)
+	_turn_bone(_bones["Head"], half)
+
+
+## Bras des gestes : chaque geste donne un point pour le poignet, une direction de coude
+## et une orientation de main ; les poids se mélangent.
+func _pose_arms(pose: Dictionary, rock: MeshInstance3D, rock_now: Vector3) -> void:
+	var xf := skeleton.global_transform
+	var inverse := xf.affine_inverse()
+	var chest := _turned("spine_03")
+	var head := _turned("Head")
+	var pelvis := _turned("pelvis")
+	for side in ["l", "r"]:
+		var s := 1.0 if side == "l" else -1.0
+		var upper: int = _bones["upperarm_" + side]
+		var lower: int = _bones["lowerarm_" + side]
+		var hand: int = _bones["hand_" + side]
+		var shoulder := skeleton.get_bone_global_pose(upper).origin
+		var now := skeleton.get_bone_global_pose(hand)
+		var length := shoulder.distance_to(skeleton.get_bone_global_pose(lower).origin) + skeleton.get_bone_global_pose(lower).origin.distance_to(now.origin)
+		# [poids, poignet, coude, doigts, dos de la main]
+		var moves := []
+		var guard := float(pose.get("guard", 0.0))
+		if guard > 0.0:
+			moves.append([guard, chest * Vector3(s * 0.2, 0.14, 0.46), chest.basis * Vector3(s, -0.8, 0.0), chest.basis * Vector3(-s * 0.15, 1.0, 0.1), chest.basis * Vector3(s * 0.1, 0.0, -1.0)])
+		var reach := float(pose.get("reach", 0.0)) * (1.0 if side == "l" or gesture == "shove" else 0.45)
+		if reach > 0.0:
+			var dir := (inverse * (rock_now + Vector3(0.0, 0.4, 0.0)) - shoulder).normalized()
+			dir = (dir + Vector3(s * 0.12, 0.0, 0.25)).normalized()
+			moves.append([reach, shoulder + dir * length * 0.985, Vector3(s * 0.6, -1.0, 0.0), dir, Vector3(0.0, 1.0, 0.2)])
+		var hold := float(pose.get("head", 0.0))
+		if hold > 0.0:
+			moves.append([hold, head * Vector3(s * 0.135, 0.1, 0.085), chest.basis * Vector3(s, -0.25, 0.7), head.basis * Vector3(-s * 0.35, 0.8, -0.45), head.basis * Vector3(s, 0.35, 0.2)])
+		var knees := float(pose.get("knees", 0.0))
+		if knees > 0.0:
+			var knee := skeleton.get_bone_global_pose(_bones["calf_" + side]).origin
+			var hip := skeleton.get_bone_global_pose(_bones["thigh_" + side]).origin
+			moves.append([knees, knee.lerp(hip, 0.24) + Vector3(s * 0.02, 0.05, 0.075), Vector3(s, 0.1, -0.35), (knee - hip).normalized() + Vector3(-s * 0.3, 0.0, 0.0), Vector3(s * 0.2, 0.35, 1.0)])
+		var hips := float(pose.get("hips", 0.0))
+		if hips > 0.0:
+			moves.append([hips, pelvis * Vector3(s * 0.215, 0.07, 0.0), Vector3(s, 0.0, -0.55), pelvis.basis * Vector3(-s * 0.25, -0.35, 0.9), pelvis.basis * Vector3(s, 0.4, 0.1)])
+		var brow := float(pose.get("brow", 0.0)) if side == "r" else 0.0
+		if brow > 0.0:
+			moves.append([brow, head * Vector3(-0.1, 0.13, 0.15), chest.basis * Vector3(-1.0, -0.2, 0.5), head.basis * Vector3(1.0, 0.15, 0.05), head.basis * Vector3(0.0, 0.5, 1.0)])
+		var touch := float(pose.get("touch", 0.0)) if side == "l" else 0.0
+		if touch > 0.0 and rock != null:
+			var from := xf * shoulder
+			from.y = _ground_y + 1.22
+			var toward := rock_now - from
+			toward.y = 0.0
+			var hit := _touch(rock, from, (toward.normalized() + Vector3(0.0, 0.0, 0.25)).normalized())
+			if not hit.is_empty():
+				var normal: Vector3 = (inverse.basis * (hit.normal as Vector3)).normalized()
+				var fingers := (Vector3(0.0, 0.8, 0.6) - normal * Vector3(0.0, 0.8, 0.6).dot(normal)).normalized()
+				moves.append([touch, inverse * (hit.position as Vector3) + normal * 0.045 - fingers * 0.085, Vector3(0.5, -1.0, -0.4), fingers, normal])
+		if moves.is_empty():
+			continue
+		var total := 0.0
+		var strongest := 0.0
+		var wrist := Vector3.ZERO
+		var elbow := Vector3.ZERO
+		var fingers_to := Vector3.ZERO
+		var back_to := Vector3.ZERO
+		for move in moves:
+			total += move[0]
+			strongest = maxf(strongest, move[0])
+			wrist += (move[1] as Vector3) * float(move[0])
+			elbow += (move[2] as Vector3).normalized() * float(move[0])
+			fingers_to += (move[3] as Vector3).normalized() * float(move[0])
+			back_to += (move[4] as Vector3).normalized() * float(move[0])
+		var weight := minf(1.0, total)
+		var bent := skeleton.get_bone_global_pose(lower).origin - shoulder
+		_reach_for(upper, lower, hand, now.origin.lerp(wrist / total, weight), bent.normalized().lerp(elbow.normalized(), weight))
+		_face_hand(hand, s, fingers_to.normalized(), back_to.normalized(), now, weight)
+
+
+## Repère d'un os sans son orientation de repos : X = gauche, Y = haut, Z = avant.
+func _turned(bone: String) -> Transform3D:
+	var pose := skeleton.get_bone_global_pose(_bones[bone])
+	return Transform3D(pose.basis.orthonormalized() * skeleton.get_bone_global_rest(_bones[bone]).basis.orthonormalized().inverse(), pose.origin)
+
+
+## Oriente une main (repos : pose en T, doigts le long de X, dos vers le haut).
+func _face_hand(hand: int, s: float, fingers: Vector3, back: Vector3, from: Transform3D, weight: float) -> void:
+	var normal := (back - fingers * back.dot(fingers)).normalized()
+	if fingers.length_squared() < 0.5 or normal.length_squared() < 0.5:
+		return
+	var rest_fingers := Vector3(s, 0.0, 0.0)
+	var rest_frame := Basis(rest_fingers, Vector3.UP, rest_fingers.cross(Vector3.UP))
+	var wanted := (Basis(fingers, normal, fingers.cross(normal)) * rest_frame.inverse() * skeleton.get_bone_global_rest(hand).basis.orthonormalized()).orthonormalized()
+	var now := skeleton.get_bone_global_pose(hand).basis.orthonormalized()
+	var turned := Basis(from.basis.orthonormalized().get_rotation_quaternion().slerp(wanted.get_rotation_quaternion(), weight))
+	_turn_bone(hand, turned * now.inverse())
+
+
+## Redescente : écarts de trajectoire et freinage devant le rocher.
+func _update_descent(delta: float, descending: bool, side_speed: float) -> void:
+	var k := clampf(delta * 7.0, 0.0, 1.0)
+	_swerve = lerpf(_swerve, clampf(side_speed, -4.2, 4.2) if descending else 0.0, k)
+	var left := float(_host_value("descent_to_z", INF)) - global_position.z
+	_brake = lerpf(_brake, 1.0 - smoothstep(1.5, BRAKE_DISTANCE, left) if descending else 0.0, k)
 
 
 ## La sueur monte avec la fatigue et sèche lentement : peau luisante, étoffe foncée.
@@ -361,8 +629,9 @@ func _turn_bone(bone: int, turn: Basis) -> void:
 
 
 ## Cinématique inverse à deux os : amène le bout du membre sur target (espace du
-## squelette) en gardant le plan du coude ou du genou donné par l'animation.
-func _reach_for(upper: int, lower: int, tip: int, target: Vector3) -> void:
+## squelette) en gardant le plan du coude ou du genou donné par l'animation, ou en
+## tournant le coude vers elbow.
+func _reach_for(upper: int, lower: int, tip: int, target: Vector3, elbow := Vector3.ZERO) -> void:
 	var a := skeleton.get_bone_global_pose(upper).origin
 	var b := skeleton.get_bone_global_pose(lower).origin
 	var c := skeleton.get_bone_global_pose(tip).origin
@@ -370,7 +639,8 @@ func _reach_for(upper: int, lower: int, tip: int, target: Vector3) -> void:
 	var lb := b.distance_to(c)
 	var span := clampf(a.distance_to(target), absf(la - lb) + 0.02, (la + lb) * 0.998)
 	var dir := (target - a).normalized()
-	var pole := (b - a) - dir * (b - a).dot(dir)
+	var bent := b - a if elbow == Vector3.ZERO else elbow
+	var pole := bent - dir * bent.dot(dir)
 	if pole.length_squared() < 0.000001 or la < 0.001:
 		return
 	var cosine := clampf((la * la + span * span - lb * lb) / (2.0 * la * span), -1.0, 1.0)
@@ -383,25 +653,60 @@ func _reach_for(upper: int, lower: int, tip: int, target: Vector3) -> void:
 
 ## Pieds sur la pente : l'animation marche à plat, chaque cheville suit le chemin et
 ## la semelle en prend l'inclinaison.
-func _plant_feet(crouch: float) -> void:
+func _plant_feet(crouch: float, delta := 0.0, locked := false) -> void:
 	var xf := skeleton.global_transform
 	var inverse := xf.affine_inverse()
 	# Dans l'animation de poussée, les semelles restent 5,5 cm au-dessus du sol.
 	var flat := _ground_y - crouch + 0.055 * _push_weight
+	if not locked:
+		_soles.clear()
 	for side in ["l", "r"]:
 		var foot: int = _bones["foot_" + side]
 		if foot < 0:
 			continue
 		var pose := skeleton.get_bone_global_pose(foot)
 		var ankle := xf * pose.origin
+		var lift := maxf(ankle.y - flat, 0.07)
+		var pivot := Basis()
+		if locked:
+			var sole := _step_sole(side, ankle, delta)
+			ankle = Vector3(sole.at.x, ankle.y, sole.at.z)
+			lift = 0.1 + float(sole.up)
+			pivot = Basis(Vector3.UP, float(sole.yaw) - _yaw)
 		var ground := _ground_at(ankle.z)
 		var tilt := atan((_ground_at(ankle.z - 0.5) - ground) / 0.5)
-		var lift := maxf(ankle.y - flat, 0.07)
 		_reach_for(_bones["thigh_" + side], _bones["calf_" + side], foot, inverse * Vector3(ankle.x, ground + lift, ankle.z))
 		# Le pied garde l'orientation de l'animation, plus la pente.
 		var now := skeleton.get_bone_global_pose(foot).basis.orthonormalized()
-		var slope := inverse.basis.orthonormalized() * Basis(Vector3.RIGHT, tilt) * inverse.basis.orthonormalized().inverse()
+		var slope := inverse.basis.orthonormalized() * Basis(Vector3.RIGHT, tilt) * pivot * inverse.basis.orthonormalized().inverse()
 		_turn_bone(foot, slope * pose.basis.orthonormalized() * now.inverse())
+
+
+## Un pied reste où il est posé ; quand le corps s'est trop éloigné ou tourné, il fait un
+## pas, l'un après l'autre.
+func _step_sole(side: String, wanted: Vector3, delta: float) -> Dictionary:
+	if not _soles.has(side):
+		_soles[side] = {"at": wanted, "from": wanted, "yaw": _yaw, "from_yaw": _yaw, "t": 1.0, "up": 0.0}
+	var sole: Dictionary = _soles[side]
+	var other: Dictionary = _soles.get("r" if side == "l" else "l", {})
+	var gap := wanted - (sole.at as Vector3)
+	gap.y = 0.0
+	var twist := absf(angle_difference(float(sole.yaw), _yaw))
+	if float(sole.t) >= 1.0:
+		var other_busy := not other.is_empty() and float(other.t) < 0.7
+		if (gap.length() > 0.13 or twist > 0.45) and (not other_busy or gap.length() > 0.5):
+			sole.t = 0.0
+			sole.from = sole.at
+			sole.from_yaw = sole.yaw
+	if float(sole.t) < 1.0:
+		sole.t = minf(1.0, float(sole.t) + delta / STEP_TIME)
+		var u := smoothstep(0.0, 1.0, float(sole.t))
+		sole.at = (sole.from as Vector3).lerp(wanted, u)
+		sole.yaw = lerp_angle(float(sole.from_yaw), _yaw, u)
+		sole.up = sin(PI * float(sole.t)) * 0.09
+	else:
+		sole.up = 0.0
+	return sole
 
 
 ## Paumes sur le rocher : un rayon part de chaque épaule vers la pierre, la main se
@@ -412,6 +717,7 @@ func _plant_hands(delta: float, cycle: float, effort: float) -> void:
 	var gap := 0.0
 	var xf := skeleton.global_transform
 	var inverse := xf.affine_inverse()
+	var back := global_basis.z.normalized() if gesture == "" else Basis(Vector3.UP, _yaw).z
 	var arm_ratio := lerpf(0.9, 0.7, clampf(float(_fatigue["knee"]) / 0.5, 0.0, 1.0))
 	for side in ["l", "r"]:
 		var sign_x := -1.0 if side == "l" else 1.0
@@ -423,14 +729,14 @@ func _plant_hands(delta: float, cycle: float, effort: float) -> void:
 			var shoulder := xf * skeleton.get_bone_global_pose(upper).origin
 			var toward := rock.global_transform * rock.get_aabb().get_center() - shoulder
 			toward.y = 0.0
-			toward = (toward.normalized() - global_basis.z.normalized() * 1.6).normalized()
+			toward = (toward.normalized() - back * 1.6).normalized()
 			var across := toward.cross(Vector3.UP).normalized()
 			var slide := sin(cycle + (0.0 if side == "l" else PI)) * 0.045 * effort
 			var from_point := shoulder + across * sign_x * 0.04 - toward * 0.25
 			from_point.y = _ground_y + PALM_HEIGHT - 0.35 * float(_fatigue["lean"]) + slide
 			hit = _touch(rock, from_point, toward)
 		var state: Dictionary = _palms[side]
-		if hit.is_empty() or (hit.position as Vector3).distance_to(global_position) > 3.0:
+		if hit.is_empty() or (hit.position as Vector3).distance_to(body.global_position) > 3.0:
 			state.weight = move_toward(float(state.weight), 0.0, delta * 4.0)
 		else:
 			var local_p := to_local(hit.position)
@@ -467,7 +773,7 @@ func _plant_hands(delta: float, cycle: float, effort: float) -> void:
 	# Bras trop tendus ou trop pliés : tout le corps se rapproche ou recule.
 	if found > 0:
 		gap /= float(found)
-		var ahead := -global_basis.z.normalized()
+		var ahead := -back
 		var head := xf * (skeleton.get_bone_global_pose(_bones["Head"]) * Vector3(0.0, 0.1, 0.0))
 		var face := _touch(rock, head - ahead * 0.6, ahead)
 		if not face.is_empty():
@@ -510,11 +816,18 @@ func _touch(rock: MeshInstance3D, from: Vector3, toward: Vector3) -> Dictionary:
 func _apply_run_pose(descending: bool, delta: float) -> void:
 	var target := 0.0
 	if descending:
-		target = {"Sprint": 0.3, "Jog_Fwd": 0.16, "Walk": 0.05}.get(current, 0.0)
+		target = {"Sprint": 0.3, "Jog_Fwd": 0.16, "Walk": 0.05}.get(current, 0.0) + 0.2 * _brake
 	_hold_back = lerpf(_hold_back, target, clampf(delta * 4.0, 0.0, 1.0))
-	_rotate_bone(_bones.get("spine_01", -1), Vector3.RIGHT, -_hold_back * 0.6)
+	# Il se penche dans l'écart, bras ouverts pour l'équilibre, et se rejette en arrière
+	# pour s'arrêter devant le rocher.
+	var bank := -clampf(_swerve / 4.2, -1.0, 1.0) * 0.2
+	_rotate_bone(_bones.get("spine_01", -1), Vector3.RIGHT, -_hold_back * 0.6, bank)
 	_rotate_bone(_bones.get("spine_03", -1), Vector3.RIGHT, -_hold_back * 0.4)
 	_rotate_bone(_bones.get("neck_01", -1), Vector3.RIGHT, _hold_back * 0.5)
+	var spread := absf(bank) * 1.6 + 0.5 * _brake
+	if spread > 0.001:
+		_turn_bone(_bones["upperarm_l"], Basis(Vector3.BACK, spread))
+		_turn_bone(_bones["upperarm_r"], Basis(Vector3.BACK, -spread))
 
 
 ## Fatigue lue sur main.gd (endurance, épuisement), lissée pour que la pose
@@ -591,6 +904,10 @@ func _follow_pivots() -> void:
 
 ## Habillage du corps : vêtements taillés hors ligne, matières, cheveux.
 class SisyphusDress:
+	## Peau retirée sous la jupe (hauteurs au repos ; l'ourlet est à 0,52 m).
+	const SKIRT_LOW := 0.64
+	const SKIRT_HIGH := 1.0
+
 	static func dress(skeleton: Skeleton3D) -> void:
 		var body_node: MeshInstance3D = null
 		for child in skeleton.get_children():
@@ -615,10 +932,14 @@ class SisyphusDress:
 			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 			var colors := PackedColorArray()
 			colors.resize(verts.size())
+			var under := covered.duplicate()
 			for i in verts.size():
 				colors[i] = _skin_tint(verts[i])
+				# Haut des cuisses et bassin : toujours sous la jupe, quelle que soit la foulée.
+				if under.size() == verts.size() and absf(verts[i].x) < 0.35 and verts[i].y > SKIRT_LOW and verts[i].y < SKIRT_HIGH:
+					under[i] = 1
 			arrays[Mesh.ARRAY_COLOR] = colors
-			tuck(arrays, covered, true)
+			tuck(arrays, under, true)
 			var flags: int = source.surface_get_format(s) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
 			body_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, flags)
 			body_mesh.surface_set_material(s, _skin_material(source.surface_get_material(s)))

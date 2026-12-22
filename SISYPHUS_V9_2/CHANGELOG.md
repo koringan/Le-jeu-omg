@@ -1,3 +1,13 @@
+# V16.10 — Les gestes de Sisyphe au sommet et pendant la chute (DA)
+- **Le rocher ne lui roule plus au travers.** Au sommet, Sisyphe restait planté, bras ballants, pendant que le rocher traversait son corps. Il le retient maintenant des deux mains, cède, s'écarte d'un pas, bras en garde, se tourne quand la pierre passe, tend le bras derrière elle, puis se prend la tête et reste là, les épaules basses.
+- **L'attente au sommet.** Une fois les dieux partis, il disparaissait à l'intérieur du rocher. Il marche désormais jusqu'à son flanc, souffle, mains sur les genoux, se redresse, pose une main sur la pierre et regarde la vallée ; de temps en temps il s'essuie le front.
+- **Le coup qui reste.** Il s'arc-boute contre le rocher, le lance dans la pente et le regarde partir, mains sur les hanches. Poussé avant d'avoir fait le tour, il s'écarte seulement.
+- **Redescente.** Le corps se tourne et se penche dans les écarts, bras ouverts, et se rejette en arrière pour s'arrêter devant le rocher.
+- **Fidèles.** Le rocher leur roulait dessus : ils s'écartent des deux côtés du chemin et le suivent des yeux.
+- **Jupe.** Vue de face, la cuisse levée passait à travers l'étoffe à chaque foulée. L'étoffe repose maintenant sur les cuisses et reste tendue de l'une à l'autre.
+- Partitions dans `scripts/sisyphus_gestures.gd`, jouées par `sisyphus_rig.gd` : pieds posés pas à pas, aucun changement dans `main.gd`, ni dans la progression ou la sauvegarde.
+- `tests/sisyphus_gestures_test.gd` (en CI) vérifie que le rocher ne traverse jamais Sisyphe, qu'il ne saute pas d'un endroit à l'autre, et que mains et pieds sont où il faut ; `follower_figure_test` vérifie que les Fidèles laissent le passage.
+
 # V16.09 — Poussière, golfe de Corinthe, brume et rayons de soleil (DA)
 - La poussière du rocher et des pas était faite de disques pâles coupés net par le sol. Ce sont maintenant des volutes éclairées par le soleil, qui gonflent, tournent et se fondent au contact du chemin. De petits éclats de pierre sautent sous le rocher.
 - Chaque rebond de la chute, et l'écrasement au pied de la montagne, lève une couronne de poussière et des éclats.

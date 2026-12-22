@@ -43,6 +43,9 @@ const HAIR_TONES := [Color("3b2a1f"), Color("5a3f2a"), Color("2a1f18"), Color("6
 const FOOT_OFFSET := 0.42
 const ANIMS := ["Walk", "Idle"]
 const WALK_SPEED := 1.4
+## Le rocher de 2,6 m passe au milieu du chemin : bords laissés libres (x du monde).
+const CLEAR_LEFT := -2.1
+const CLEAR_RIGHT := 2.15
 
 var index := 0
 var female := false
@@ -53,6 +56,10 @@ var _hand := -1
 var _last := Vector3.ZERO
 var _speed := 0.0
 var _animated := true
+
+## Pas de côté quand le rocher dévale (m, dans le repère du Fidèle) et angle vers lui.
+var _aside := 0.0
+var _gaze := 0.0
 
 var skirt: DrapeSkirt
 var _skirt_delta := 0.0
@@ -203,12 +210,40 @@ func _add_torch() -> void:
 	torch.add_child(flame)
 
 
+## Pendant la chute, le Fidèle s'écarte du passage et suit le rocher des yeux.
+## Rend la vitesse du pas de côté (m/s).
+func _make_way(delta: float) -> float:
+	var host := get_parent()
+	var falling: bool = host != null and "ascent_phase" in host and host.ascent_phase == "fall"
+	if not falling and is_zero_approx(_aside) and is_zero_approx(_gaze):
+		return 0.0
+	var aside := 0.0
+	var gaze := 0.0
+	if falling:
+		var x := global_position.x
+		aside = minf(0.0, CLEAR_LEFT - x) if x < -1.2 else maxf(0.0, CLEAR_RIGHT - x)
+		var rock := host.get("boulder") as Node3D
+		if rock != null:
+			var to_rock := rock.global_position - global_position
+			gaze = atan2(-(to_rock.x - _aside), -to_rock.z)
+	var before := _aside
+	_aside = move_toward(_aside, aside, delta * 2.6)
+	_gaze = lerp_angle(_gaze, gaze, 1.0 - exp(-delta * 5.0))
+	if not falling and absf(_gaze) < 0.01:
+		_gaze = 0.0
+	var body := get_node("Body") as Node3D
+	body.position.x = _aside
+	body.basis = Basis(Vector3.UP, PI + _gaze).scaled(Vector3.ONE * body.basis.get_scale().x)
+	return absf(_aside - before) / maxf(delta, 0.0001)
+
+
 func _process(delta: float) -> void:
 	if player == null:
 		return
 	# Marche quand la procession avance (main.gd la fait glisser derrière Sisyphe).
 	var moved := (global_position - _last).length() / maxf(delta, 0.0001)
 	_last = global_position
+	moved += _make_way(delta)
 	_speed = lerpf(_speed, moved, clampf(delta * 4.0, 0.0, 1.0))
 	var walking := _speed > 0.25
 	var wanted := "Walk" if walking else "Idle"
