@@ -1,3 +1,9 @@
+# V16.23 — Test de charge de l'interface PC (stabilisation, réflexion n°3)
+
+- Nouveau test `tests/ui_stress_test.gd`, en CI : partie neuve puis les quatre anciennes sauvegardes (V15.25, V15.32, V15.42, V15.75) ; à chaque fois, touches K F C T I, Tab et outils 1-4 + E enchaînés, achats ×100, ×10, Max et ×1 sur tout l'arbre, clic sur chaque bouton d'achat (arbre, Forge, Fidèles, constructions), fenêtre 1600×900, 3440×1440 et 2560×1080 (21:9) et 1280×720.
+- Vérifie que la tablette reste collée au bord droit, que le bandeau couvre toute la largeur, que la barre d'outils reste dans le cadre sans passer sous la tablette, que C ne cale plus le rocher, que le Registre affiche ses statistiques dans les deux formats de nombres et que la clé `stats_book` est écrite puis relue.
+- Aucun défaut trouvé ; joueur simulé « humain » avec les outils actifs (`-- 9000 0.5 1 human gestes`) jusqu'à l'Ennui des dieux (7 499 s, 33 sommets) sans aucune erreur de script.
+
 # V16.22 — Le rocher s'écrase, on voit Sisyphe (DA)
 - À chaque chute, la caméra suivait le rocher jusqu'en bas et on ne voyait jamais la réaction de Sisyphe. Une fois le rocher écrasé, elle coupe maintenant sur lui, resté au sommet, pour 1,2 seconde.
 - Il suit le rocher des yeux, puis se prend la tête quand le bruit du choc lui parvient, et ploie. Si c'est lui qui a poussé le rocher (après l'Ennui des dieux), il le regarde partir, mains sur les hanches.
