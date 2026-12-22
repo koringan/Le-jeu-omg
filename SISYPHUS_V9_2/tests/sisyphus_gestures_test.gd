@@ -54,7 +54,7 @@ func _process(delta: float) -> bool:
 			saw[rig.gesture] = true
 			reached = maxf(reached, _bone("hand_l").distance_to(_bone("upperarm_l")) if game.boulder.global_position.z > rig.body.global_position.z + 1.0 else 0.0)
 			held = minf(held, _bone("hand_l").distance_to(_bone("Head")))
-			if timer > 4.6:
+			if timer > 5.6:
 				_expect(saw.has("ward"), "il retient le rocher puis s'écarte (vu : %s)" % str(saw.keys()))
 				_expect(nearest > ROCK + MAN, "le rocher ne passe pas à travers Sisyphe (%.2f m de son centre)" % nearest)
 				_expect(fastest < 6.5, "pas de saut au début de la chute (%.1f m/s)" % fastest)

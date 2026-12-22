@@ -1,3 +1,10 @@
+# V16.22 — Le rocher s'écrase, on voit Sisyphe (DA)
+- À chaque chute, la caméra suivait le rocher jusqu'en bas et on ne voyait jamais la réaction de Sisyphe. Une fois le rocher écrasé, elle coupe maintenant sur lui, resté au sommet, pour 1,2 seconde.
+- Il suit le rocher des yeux, puis se prend la tête quand le bruit du choc lui parvient, et ploie. Si c'est lui qui a poussé le rocher (après l'Ennui des dieux), il le regarde partir, mains sur les hanches.
+- La chute ne dure pas plus longtemps : le plan prend la fin du temps d'arrêt qui existait déjà. Le Cri de Révolte est terminé avant la coupe.
+- Une lampe sans ombre, allumée pendant ce seul plan, évite l'ombre chinoise sous la lune.
+- Aucun effet sur la progression ni sur la sauvegarde. Cadrage dans `scripts/fall_shot.gd` ; `tests/camera_frame_test.gd` vérifie la durée de la chute, le cadre, le geste et la lampe.
+
 # V16.21 — Un cycle jour-nuit complet : on pousse aussi la nuit
 - Demande de mARIUS : jours et nuits s'enchaînent maintenant aussi pendant la montée, et même à l'arrêt. Un jour complet dure 5 minutes à l'allure normale : 3 min 20 s de jour, 1 min 40 s de nuit. Avant, le soleil s'arrêtait avant la nuit tant que le sommet n'était pas atteint.
 - L'allure du temps s'ajuste à la vitesse de Sisyphe (entre 0,5 et 2,6 fois l'allure normale) : une montée régulière d'au moins trois minutes environ traverse une nuit et arrive au sommet dans l'or du soir. Si Sisyphe change de rythme, il peut arriver de nuit : la lumière d'or du sommet se lève alors quand même.

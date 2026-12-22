@@ -52,6 +52,7 @@ const EventManager = preload("res://scripts/event_manager.gd")
 const PushFeedback = preload("res://scripts/push_feedback.gd")
 const SlopeProfile = preload("res://scripts/slope_profile.gd")
 const AscentCycle = preload("res://scripts/ascent_cycle.gd")
+const FallShot = preload("res://scripts/fall_shot.gd")
 const PushCadence = preload("res://scripts/push_cadence.gd")
 const Guardians = preload("res://scripts/guardians.gd")
 const Progression = preload("res://scripts/progression.gd")
@@ -314,6 +315,7 @@ var camera_base_ready := false
 ## V15.80 : coupe franche au début de la redescente (le rocher est en bas, Sisyphe
 ## repart du sommet) : la caméra ne traverse plus la montagne en une seconde.
 var camera_cut_pending := false
+var fall_shot_lamp: OmniLight3D
 var descent_steles_prepared := false
 var last_dust_amount := -1
 var last_dust_color := Color(-1.0, -1.0, -1.0)
@@ -1418,6 +1420,8 @@ func _build_world() -> void:
 	# La caméra doit appartenir à l'arbre avant look_at(), sinon son orientation
 	# n'est pas appliquée et elle peut regarder dans la mauvaise direction.
 	add_child(follow_camera)
+	fall_shot_lamp = FallShot.make_lamp()
+	follow_camera.add_child(fall_shot_lamp)
 	# look_at_from_position fonctionne même pendant une construction différée.
 	follow_camera.look_at_from_position(follow_camera.position, Vector3(0, 2.9, -6.5), Vector3.UP)
 	follow_camera.current = true
@@ -1813,7 +1817,9 @@ func _animate_climb(delta: float, speed: float) -> void:
 	var chasing := ascent_phase == "fall" and phase_timer >= AscentCycle.FALL_TEETER and not fall_impacted
 	var fall_landed := ascent_phase == "fall" and fall_impacted
 	var sisyphus_spot := Vector3(-1.25, _surface_y(summit_z + 2.2) + 0.95, summit_z + 2.2)
-	if ascent_phase == "fall" and not chasing and not fall_landed:
+	# Rocher écrasé : un dernier plan sur Sisyphe, resté au sommet (scripts/fall_shot.gd).
+	var shot := FallShot.progress(phase_timer, fall_roll_time) if fall_landed else -1.0
+	if ascent_phase == "fall" and not chasing and (not fall_landed or shot >= 0.0):
 		focus_position = sisyphus_spot
 	elif walking:
 		focus_position = Vector3(descent_x, _surface_y(descent_z) + 0.95, descent_z)
@@ -1913,7 +1919,11 @@ func _animate_climb(delta: float, speed: float) -> void:
 		if is_instance_valid(scribe_arm):
 			var writing_cycle := sin(float(Time.get_ticks_msec()) * 0.032)
 			scribe_arm.rotation_degrees = Vector3(-58.0 + writing_cycle * 4.0, 0.0, -12.0 + writing_cycle * 13.0)
-	if is_instance_valid(follow_camera) and follow_camera.is_inside_tree():
+	if is_instance_valid(fall_shot_lamp):
+		fall_shot_lamp.visible = shot >= 0.0
+	if shot >= 0.0 and is_instance_valid(follow_camera) and follow_camera.is_inside_tree():
+		_frame_fall_shot(shot)
+	elif is_instance_valid(follow_camera) and follow_camera.is_inside_tree():
 		# Visée au-dessus et en avant du rocher : le chemin monte dans le cadre.
 		# V15.68 : visée ramenée sur le rocher (-5 → -1 m) : Sisyphe avait les
 		# pieds au bord bas de l'image (92 % de la hauteur) et sortait du cadre dès
@@ -1969,6 +1979,17 @@ func _animate_climb(delta: float, speed: float) -> void:
 			follow_camera.fov = 46.0 + push_feedback.get_fov_offset()
 	if is_instance_valid(zone):
 		zone.recycle_landmarks(focus_position.z)
+
+func _frame_fall_shot(progress: float) -> void:
+	if not is_instance_valid(sisyphus):
+		return
+	var feet: Vector3 = sisyphus.standing_spot()
+	var eye := FallShot.eye(feet, progress)
+	eye.y = maxf(eye.y, _surface_y(eye.z) + FallShot.CLEARANCE)
+	follow_camera.fov = FallShot.FOV
+	FallShot.light(fall_shot_lamp, float(divine_light.night_w) if is_instance_valid(divine_light) else 0.0)
+	follow_camera.look_at_from_position(eye, feet + FallShot.AIM, Vector3.UP)
+	camera_base_position = eye
 
 # Styles et thème « figures noires » : scripts/hellade_ui.gd (DA, lot 8).
 func _ui_button_style(fill: Color, outline: Color) -> StyleBoxFlat:

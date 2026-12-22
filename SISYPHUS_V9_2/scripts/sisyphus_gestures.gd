@@ -11,9 +11,13 @@ extends RefCounted
 ## Instant où le rocher passe à sa hauteur : la partition attend là qu'il soit passé
 ## (la chute part plus ou moins vite selon la hauteur du sommet).
 const PASSING := 1.15
+## Il suit le rocher des yeux jusqu'à ce que le bruit du choc lui parvienne (ECHO s après
+## l'impact) : la partition attend là, et le geste tombe dans le plan de fall_shot.gd.
+const CRASH := 3.1
+const ECHO := 0.5
 
 ## Sommet ordinaire : le rocher revient sur lui. Il retient, s'écarte, tend le bras,
-## puis se prend la tête et reste là, les épaules basses.
+## le suit des yeux, puis se prend la tête quand le rocher s'écrase, et ploie.
 const WARD := [
 	[0.0, {"push": 1.0, "away": 0.0, "turn": 0.0, "crouch": 0.04, "bend": 0.0, "guard": 0.0, "reach": 0.0, "head": 0.0, "lean": 0.0, "nod": 0.0, "lunge": 0.0}],
 	[0.3, {"push": 1.0, "away": 0.0, "crouch": 0.1, "bend": -0.12, "guard": 0.0, "lean": 0.0, "turn": 0.0}],
@@ -22,9 +26,9 @@ const WARD := [
 	[PASSING, {"turn": 1.0, "guard": 0.85, "lean": 0.1, "lunge": 0.0, "reach": 0.0}],
 	[1.5, {"reach": 1.0, "guard": 0.0, "bend": 0.3, "lunge": 0.45, "crouch": 0.1, "head": 0.0, "lean": 0.0}],
 	[2.4, {"reach": 1.0, "bend": 0.26, "crouch": 0.07}],
-	[3.1, {"reach": 0.0, "head": 1.0, "bend": 0.1, "crouch": 0.03, "nod": 0.0}],
-	[4.4, {"head": 1.0, "bend": 0.2, "nod": 0.35}],
-	[5.3, {"head": 0.0, "bend": 0.3, "nod": 0.5, "crouch": 0.05}],
+	[CRASH, {"reach": 0.0, "head": 0.0, "bend": 0.12, "crouch": 0.03, "nod": 0.0}],
+	[CRASH + 0.55, {"head": 1.0, "bend": 0.04, "nod": -0.05}],
+	[CRASH + 1.3, {"head": 1.0, "bend": 0.42, "nod": 0.3, "crouch": 0.16}],
 ]
 
 ## Le rocher est à lui : il s'écarte de même, puis le regarde partir, droit, sans regret.

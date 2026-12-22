@@ -121,6 +121,8 @@ var _rock_home := Vector3.ZERO
 var _yaw := 0.0
 var _rest_time := 0.0
 var _clock := 0.0
+## Temps depuis que le rocher s\'est écrasé (s).
+var _echo := 0.0
 ## Pieds verrouillés au sol pendant les gestes : chaque pied fait son pas quand il est trop loin.
 var _soles := {}
 ## Redescente : vitesse latérale lissée (m/s) et freinage à l'arrivée (0-1).
@@ -307,6 +309,11 @@ func _process(delta: float) -> void:
 	_finish_pose(delta)
 
 
+## Où sont ses pieds dans le monde : pendant un geste, il ne suit plus son pivot.
+func standing_spot() -> Vector3:
+	return _last_body.origin
+
+
 func _finish_pose(delta: float) -> void:
 	_end_pose()
 	skirt.step(delta)
@@ -346,6 +353,7 @@ func _update_gesture(phase: String) -> bool:
 	gesture = wanted
 	_rest_time = 0.0
 	_clock = 0.0
+	_echo = 0.0
 	return wanted != ""
 
 
@@ -358,6 +366,9 @@ func _perform(delta: float, cycle: float, effort: float) -> void:
 	if gesture == "ward" or gesture == "aside":
 		var passed := rock_now.z > start.z + 0.4
 		_clock = _clock + delta if passed or _clock + delta < Gestures.PASSING else maxf(_clock, Gestures.PASSING - 0.001)
+		_echo = _echo + delta if bool(_host_value("fall_impacted", false)) else 0.0
+		if gesture == "ward" and _echo < Gestures.ECHO:
+			_clock = minf(_clock, Gestures.CRASH)
 		t = _clock
 	var spot := start
 	var walking := false
