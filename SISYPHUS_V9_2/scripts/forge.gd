@@ -95,9 +95,20 @@ static func tier_of(tools: Dictionary, slot: String) -> int:
 # V15.72 — la Forge s'ouvre au premier sommet.
 const FORGE_SUMMIT := 1
 
+## Chantier libre (prototype) : col atteint et outils portés, posés par pass_site.gd.
+## 0 = pas de chantier (main) : aucun verrou par col.
+static var col_gate := 0
+static var gate_tools: Dictionary = {}
+
 static func lock_reason(levels: Dictionary, slot: String) -> String:
 	if int(load("res://scripts/progression.gd").summits_reached) < FORGE_SUMMIT:
 		return "Prérequis : Sommet n°%d" % FORGE_SUMMIT
+	if col_gate > 0:
+		var next_tier := tier_of(gate_tools, slot) + 1
+		if next_tier <= MAX_TIER:
+			var need := int(load("res://scripts/pass_plan.gd").tool_col_required(slot, next_tier))
+			if col_gate < need:
+				return "Prérequis : col n°%d" % need
 	var requires: Dictionary = SLOTS[slot].requires
 	for key in requires.keys():
 		if int(levels.get(key, 0)) < int(requires[key]):
