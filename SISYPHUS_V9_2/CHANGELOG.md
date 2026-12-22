@@ -1,3 +1,11 @@
+# V15.95 — Les outils de la Forge moulés sur le corps (DA)
+- Sur le corps du kit (V15.74), les outils forgés se voyaient encore comme des cylindres posés sur les pivots des bras et des jambes, et le harnais comme des boîtes. Ils sont maintenant moulés sur le corps, comme l'exomis : des coques skinnées qui suivent la poussée sans flotter.
+- Gantelets : sur les deux avant-bras, du poignet vers le coude, plus longs à chaque palier. Jambières : sur les tibias, de la cheville vers le genou. Harnais : deux sangles de cuir sombre croisées sur la poitrine et le dos, plus larges à chaque palier. Couleurs et métal du palier inchangés.
+- Le levier est un bâton tourné aux bouts adoucis (`RuinsKit.drum`), plus fin, porté en bandoulière par l'os du haut du dos (`BoneAttachment3D` sur spine_03) au lieu d'un cylindre fixé au buste.
+- Les coques sont calculées une fois par pièce et par palier (cache). L'ancien modèle articulé garde ses pièces d'avant.
+- Aucun effet sur le jeu ni sur la sauvegarde : seul l'aspect change.
+- `tests/forge_visuals_test.gd` (en CI) vérifie que chaque pièce est moulée et skinnée, à sa place (avant-bras, tibia, buste), qu'elle grandit avec le palier, qu'une forge répétée ne la double pas, que le levier est porté par le dos, qu'aucune primitive nue ne reste sur Sisyphe et que tout disparaît sans outil. `progression_test` cherche le gantelet sur tout Sisyphe et plus sur le pivot du bras.
+
 # V15.94 — Les Fidèles de la procession prennent corps (DA)
 - Les Fidèles qui suivent Sisyphe (nœud « procession ») étaient un cylindre, une sphère et une boule de feu. Ce sont maintenant de vrais corps : le même kit CC0 que Sisyphe (Quaternius, « Universal Base Characters »), une femme sur deux, mêlés des deux côtés du chemin, de tailles un peu différentes.
 - Chacun porte un chiton long, du buste au mollet, dans une des cinq couleurs de la procession (lin, ocre, garance, safran, laine brune), avec une coiffure du kit (cheveux longs ou chignon, cheveux ras ou raie sur le côté, parfois une barbe) et une torche de bois tenue droite, à la flamme animée.

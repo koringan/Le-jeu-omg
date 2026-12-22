@@ -339,6 +339,16 @@ jobs:
             exit 1
           fi
           grep -q "FOLLOWER_FIGURE_TEST_OK" /tmp/sisyphus-followers.log
+      - name: Outils de la Forge moulés sur le corps (gantelets, jambières, harnais, levier)
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/forge_visuals_test.gd 2>&1 | tee /tmp/sisyphus-forge-visuals.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-forge-visuals.log; then
+            echo "::error::Le test des outils de la Forge contient des erreurs."
+            exit 1
+          fi
+          grep -q "FORGE_VISUALS_TEST_OK" /tmp/sisyphus-forge-visuals.log
       - name: Langage des dieux (nuit, aube, éclair, rayon d'or)
         shell: bash
         run: |

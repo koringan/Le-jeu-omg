@@ -115,7 +115,8 @@ func _check_scene() -> void:
 	game.stone_fragments = 500
 	game._forge_tool("mains", "a")
 	_expect(int(game.tools["mains"]) == 1 and game.tool_variants["mains"] == "a", "forge des mains (Gantelets) refusée")
-	_expect(game.sisyphus_left_arm.get_node_or_null("ForgeGauntlet") != null, "gantelet absent du bras")
+	# V15.95 : sur le corps du kit, le gantelet est moulé sur l'avant-bras (enfant du squelette).
+	_expect(game.sisyphus.find_child("ForgeGauntlet", true, false) != null, "gantelet absent du bras")
 	_expect(Forge.smash_window(game.tools, game.tool_variants) > 0.3, "Gantelets : un coup parfait doit briser les éboulis")
 	_expect(Forge.streak_cap_bonus(game.tools, game.tool_variants) == 0, "Gantelets : pas de cran de série en plus")
 	game._forge_tool("levier")

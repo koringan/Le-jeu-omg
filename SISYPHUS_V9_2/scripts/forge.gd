@@ -5,6 +5,8 @@ extends RefCounted
 # Un outil change le geste (endurance, recul, Sursaut, calage) et se voit sur Sisyphe.
 # Données et règles pures ; main.gd lit les multiplicateurs et appelle apply_visuals.
 
+const RuinsKit = preload("res://scripts/ruins_kit.gd")
+const SisyphusRig = preload("res://scripts/sisyphus_rig.gd")
 const MAX_TIER := 4
 
 # V15.43 — Plus de « +% » : à chaque palier, on forge l'une de deux variantes, et la
@@ -172,6 +174,121 @@ static func momentum_gain_multiplier(amulet: String) -> float:
 
 # --- Visuels ------------------------------------------------------------
 
+# Levier porté en travers du dos (pivot BodyCompensation quand il existe) :
+# V15.95 : bâton tourné aux bouts adoucis (RuinsKit.drum) au lieu d'un cylindre.
+static func _lever(root: Node3D, tools: Dictionary, metal_tiers: Array, skeleton: Skeleton3D = null) -> void:
+	var torso: Node3D = root.find_child("BodyCompensation", true, false) as Node3D
+	var on_torso := torso != null
+	if torso == null:
+		torso = root
+	_clear(root, "ForgeLever")
+	_clear(torso, "ForgeLever")
+	if skeleton != null:
+		_clear(skeleton, "ForgeLeverMount")
+	var levier := tier_of(tools, "levier")
+	if levier <= 0:
+		return
+	var lever := MeshInstance3D.new()
+	lever.name = "ForgeLever"
+	var spine := skeleton.find_bone("spine_03") if skeleton != null else -1
+	if spine >= 0:
+		# Corps du kit : en bandoulière dans le dos, de l'épaule droite à la hanche
+		# gauche, porté par l'os du haut du dos (suit la poussée).
+		lever.mesh = RuinsKit.drum(0.85 + 0.08 * levier, 0.024 + 0.004 * levier, 0.019 + 0.004 * levier, false)
+		var mount := BoneAttachment3D.new()
+		mount.name = "ForgeLeverMount"
+		mount.bone_name = "spine_03"
+		skeleton.add_child(mount)
+		var rest := skeleton.get_bone_global_rest(spine)
+		# Espace du squelette (face +Z) : derrière le dos, penché de 50°.
+		var wanted := Transform3D(Basis(Vector3.BACK, deg_to_rad(-50.0)), rest.origin + Vector3(0.0, -0.08, -0.17))
+		lever.transform = rest.affine_inverse() * wanted
+		mount.add_child(lever)
+	else:
+		lever.mesh = RuinsKit.drum(1.3 + 0.15 * levier, 0.04 + 0.006 * levier, 0.03 + 0.006 * levier, false)
+		lever.position = Vector3(0.0, 0.36, 0.17) if on_torso else Vector3(0.0, 1.35, 0.32)
+		lever.rotation_degrees = Vector3(0.0, 0.0, 58.0)
+	var lever_mat := _mat(SLOTS.levier.colors[levier], metal_tiers[levier])
+	if levier == MAX_TIER:
+		lever_mat.emission_enabled = true
+		lever_mat.emission = Color("ff9a3c")
+		lever_mat.emission_energy_multiplier = 0.8
+	lever.material_override = lever_mat
+	if lever.get_parent() == null:
+		torso.add_child(lever)
+
+
+## V15.95 : coques moulées sur le corps, par pièce et par palier (géométrie en cache).
+static var _shells := {}
+
+static func _moulded_pieces(skeleton: Skeleton3D, body: MeshInstance3D, tools: Dictionary, metal_tiers: Array) -> void:
+	for piece in ["ForgeGauntlet", "ForgeGreave", "ForgeHarness"]:
+		_clear(skeleton, piece)
+	var marks := {}
+	for bone in ["pelvis", "neck_01", "lowerarm_l", "hand_l", "calf_l", "foot_l"]:
+		var i := skeleton.find_bone(bone)
+		marks[bone] = skeleton.get_bone_global_rest(i).origin if i >= 0 else Vector3.ZERO
+	var all := []
+	for specs in [["mains", "ForgeGauntlet", 0.013], ["pieds", "ForgeGreave", 0.013], ["harnais", "ForgeHarness", 0.02]]:
+		var slot: String = specs[0]
+		var tier := tier_of(tools, slot)
+		if tier <= 0:
+			continue
+		var key := "%s:%d:%d" % [slot, tier, body.mesh.get_instance_id()]
+		if not _shells.has(key):
+			if all.is_empty():
+				for surface in body.mesh.get_surface_count():
+					all.append(body.mesh.surface_get_arrays(surface))
+			var keep := _piece_region(slot, tier, marks)
+			_shells[key] = SisyphusRig.SisyphusDress._shell(all, float(specs[2]), keep,
+				func(_v: Vector3, _n: Vector3) -> Color: return Color.WHITE)
+		var mesh: ArrayMesh = _shells[key]
+		if mesh == null or mesh.get_surface_count() == 0:
+			continue
+		var node := MeshInstance3D.new()
+		node.name = specs[1]
+		node.mesh = mesh
+		var material := _mat(SLOTS[slot].colors[tier], metal_tiers[tier])
+		if slot == "harnais":
+			# Sangles de cuir sombre : à la teinte du palier, elles se perdaient sur la peau.
+			material.albedo_color = material.albedo_color.darkened(0.45)
+		material.cull_mode = BaseMaterial3D.CULL_DISABLED
+		node.material_override = material
+		skeleton.add_child(node)
+		node.skin = body.skin
+		node.skeleton = NodePath("..")
+
+
+## Zone du corps (pose en T) couverte par une pièce ; elle grandit avec le palier.
+static func _piece_region(slot: String, tier: int, marks: Dictionary) -> Callable:
+	var elbow: Vector3 = marks.lowerarm_l
+	var wrist: Vector3 = marks.hand_l
+	var knee: Vector3 = marks.calf_l
+	var ankle: Vector3 = marks.foot_l
+	var waist: float = marks.pelvis.y + 0.06
+	var neck: float = marks.neck_01.y - 0.05
+	match slot:
+		"mains":
+			# Avant-bras, du poignet vers le coude : plus long à chaque palier.
+			var x_w := absf(wrist.x)
+			var x_e := absf(elbow.x)
+			var start := x_w - (x_w - x_e) * (0.4 + 0.12 * float(tier))
+			return func(v: Vector3, _n: Vector3) -> bool: return absf(v.x) > start and absf(v.x) < x_w - 0.005 and v.y > elbow.y - 0.2
+		"pieds":
+			# Tibia, de la cheville vers le genou.
+			var bottom := ankle.y + 0.05
+			var top := minf(knee.y - 0.02, bottom + 0.16 + 0.05 * float(tier))
+			return func(v: Vector3, _n: Vector3) -> bool: return v.y > bottom and v.y < top and absf(v.x) < 0.3
+		_:
+			# Harnais : deux sangles croisées sur la poitrine et le dos.
+			var centre := (waist + neck) * 0.5
+			var width := 0.032 + 0.007 * float(tier)
+			return func(v: Vector3, _n: Vector3) -> bool:
+				if v.y < waist + 0.04 or v.y > neck or absf(v.x) > 0.24:
+					return false
+				return minf(absf(v.y - (centre + 1.3 * v.x)), absf(v.y - (centre - 1.3 * v.x))) < width
+
+
 static func _mat(hex: String, metal: float) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.albedo_color = Color(hex)
@@ -189,10 +306,30 @@ static func _clear(parent: Node, node_name: String) -> void:
 
 # Habille Sisyphe selon ses outils. Les pièces sont des enfants des membres,
 # elles suivent donc l'animation de poussée.
+# V15.95 : sur le corps du kit (V15.74), gantelets, jambières et harnais sont moulés
+# sur le corps (coques skinnées, comme l'exomis) au lieu de cylindres et de boîtes
+# posés sur les pivots ; le levier est un bâton tourné (RuinsKit.drum).
 static func apply_visuals(root: Node3D, arms: Array, legs: Array, tools: Dictionary) -> void:
 	if not is_instance_valid(root):
 		return
 	var metal_tiers := [0.0, 0.0, 0.0, 0.55, 0.7]
+	var skeletons := root.find_children("*", "Skeleton3D", true, false)
+	var skeleton := skeletons[0] as Skeleton3D if not skeletons.is_empty() else null
+	var body := skeleton.find_child("BodyMesh", false, false) as MeshInstance3D if skeleton != null else null
+	if body != null:
+		for arm in arms:
+			_clear(arm, "ForgeGauntlet")
+		for leg in legs:
+			_clear(leg, "ForgeGreave")
+			if is_instance_valid(leg):
+				_clear(leg.get_node_or_null("Knee"), "ForgeGreave")
+		_moulded_pieces(skeleton, body, tools, metal_tiers)
+		_lever(root, tools, metal_tiers, skeleton)
+		_clear(root, "ForgeHarness")
+		var torso_node := root.find_child("BodyCompensation", true, false)
+		if torso_node != null:
+			_clear(torso_node, "ForgeHarness")
+		return
 	var mains := tier_of(tools, "mains")
 	for arm in arms:
 		_clear(arm, "ForgeGauntlet")
@@ -230,32 +367,11 @@ static func apply_visuals(root: Node3D, arms: Array, legs: Array, tools: Diction
 				knee.add_child(greave)
 			else:
 				leg.add_child(greave)
-	# Levier et harnais suivent le buste (pivot BodyCompensation) quand il existe.
+	_lever(root, tools, metal_tiers)
 	var torso: Node3D = root.find_child("BodyCompensation", true, false) as Node3D
 	var on_torso := torso != null
 	if torso == null:
 		torso = root
-	_clear(root, "ForgeLever")
-	_clear(torso, "ForgeLever")
-	var levier := tier_of(tools, "levier")
-	if levier > 0:
-		var lever := MeshInstance3D.new()
-		lever.name = "ForgeLever"
-		var mesh := CylinderMesh.new()
-		mesh.top_radius = 0.03 + 0.006 * levier
-		mesh.bottom_radius = 0.04 + 0.006 * levier
-		mesh.height = 1.3 + 0.15 * levier
-		lever.mesh = mesh
-		# Porté en travers du dos.
-		lever.position = Vector3(0.0, 0.36, 0.17) if on_torso else Vector3(0.0, 1.35, 0.32)
-		lever.rotation_degrees = Vector3(0.0, 0.0, 58.0)
-		var lever_mat := _mat(SLOTS.levier.colors[levier], metal_tiers[levier])
-		if levier == MAX_TIER:
-			lever_mat.emission_enabled = true
-			lever_mat.emission = Color("ff9a3c")
-			lever_mat.emission_energy_multiplier = 0.8
-		lever.material_override = lever_mat
-		torso.add_child(lever)
 	_clear(root, "ForgeHarness")
 	_clear(torso, "ForgeHarness")
 	var harnais := tier_of(tools, "harnais")
