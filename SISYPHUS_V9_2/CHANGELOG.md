@@ -1,3 +1,11 @@
+# V16.20 — Budget graphique de la végétation et des effets par qualité
+- Qualité Équilibrée : trois touffes d'herbe sur dix en moins, herbe rase éclaircie, herbes visibles jusqu'à 62 m au lieu d'environ 110. Un rayon de soleil sur deux, une seule nappe de brume dans la vallée, impacts moins chargés en poussière. Faible descend encore ; Élevée garde toute l'herbe et tous les effets.
+- En Faible et en Équilibrée, les herbes rapetissent en arrivant à leur portée au lieu de disparaître par blocs. Les buissons font de même dans les trois qualités.
+- Corrigé : les buissons proches pouvaient s'éteindre tous ensemble en passant d'un tronçon de 400 m au suivant. Les arbres apparaissent aussi d'un peu plus loin en Élevée.
+- Réglages dans `scripts/plant_budget.gd` (plantes) et `LEVELS` de `scripts/world_effects.gd` (effets). Aucun effet sur le jeu ni sur la sauvegarde.
+- `tests/gpu_budget_probe.gd` : sonde à lancer dans une fenêtre sur un vrai PC (temps GPU par zone, de jour et de nuit, dans les trois qualités). Hors CI ; aucun temps GPU réel n'est encore mesuré. `vegetation_test` et `world_effects_test` vérifient que chaque qualité dessine moins que la suivante.
+- L'ancien nuage de grains de `main.gd`, masqué depuis la V16.09, est supprimé : une seule source de grains dans l'air (`world_effects.gd`).
+
 # V16.19 — L'interface apparaît quand elle sert
 - Audit des 30 premières minutes (réflexion n°3 du superviseur, mode « soustraire ») : à 10 de Foi, le débutant voyait déjà toute la tablette avec ses onglets Forge, Fidèles et Fatalités, qui ne servent qu'entre 4 et 17 minutes plus tard. Le bandeau montrait la Révolte dès 100 m (elle se gagne au sommet) et le prochain gardien dès 15 m (Atlas est au 6e sommet). La barre d'outils montrait 4 cases grisées.
 - Bandeau : la Foi seule pendant la première montée. Record, sommet, éclats et Révolte apparaissent au 1er sommet. Le prochain gardien apparaît deux sommets avant sa porte.
@@ -14,6 +22,7 @@
 - Les étincelles des braseros n'avaient pas de matériau et sortaient en points noirs dans la flamme : elles sont maintenant non éclairées, à la couleur des particules.
 - Aucun effet sur le jeu ni sur la sauvegarde.
 - `tests/path_edge_test.gd` (en CI) vérifie les réglages du terrain et du sentier, la même teinte et la même portée dans les deux shaders, et le matériau des étincelles.
+
 # V16.15 — Dix Fidèles, dix visages (DA)
 - La procession n'avait que deux visages, répétés dix fois. Chaque Fidèle est maintenant une personne : traits (nez, mâchoire, joues, menton, arcade), âge, teint, cheveux et barbe. On y croise un vieux sage chauve à barbe blanche, un berger sous son chapeau de paille, une femme âgée sous son voile, un jeune homme sans barbe, des femmes au bandeau de laine.
 - Les macarons et les mèches de dessin animé disparaissent au profit d'un chignon sur la nuque.
@@ -82,8 +91,6 @@
 - Achats ×1, ×10, ×100 et Max dans la tablette (main._buy_upgrade). ×5 reste reconnu pour les anciennes sauvegardes, et save_io accepte les nouveaux modes. progression_test vérifie l'achat ×10.
 - Point d'accroche pour les outils actifs (fil idées) : `hud_reveal.tablet.pages["forge"]`, un VBoxContainer qui accueille la case « confier aux Fidèles ». Le bas de l'écran, au centre, reste libre.
 
-# V16.06 — Interface PC, étape 1 : bandeau des ressources et tablette à droite
-
 # V16.07 — Le cycle jour-nuit : le temps coule en continu
 - Le monde a maintenant une horloge (`scripts/day_cycle.gd`). Le soleil, la lune, les ombres, les nuages et les étoiles avancent sans arrêt, même quand Sisyphe ne pousse pas. Avant, l'heure ne changeait qu'avec l'altitude.
 - Une montée est une journée : lever du soleil au départ, matin, midi, après-midi, or du soir au sommet. L'allure du temps se règle sur la vitesse de Sisyphe pour arriver au sommet vers 18 h 20. Tant que le sommet n'est pas atteint, le soleil ralentit sans dépasser 18 h 30.
@@ -109,6 +116,7 @@
 - Trois réglages ajoutés au shader : `worn_strength`, `paving_strength`, `paving_color`.
 - Aucun effet sur le jeu ni sur la sauvegarde : c'est du dessin sur le sol, le rocher roule comme avant.
 - `tests/path_paving_test.gd` (en CI) vérifie que le chemin en jeu utilise ce shader avec ses réglages, et recalcule la part du sentier couverte de dalles (entre 8 et 40 %).
+
 # V16.04 — Sisyphe habillé pour de vrai, les pieds sur le chemin et les mains sur le rocher (DA)
 - **Il flottait.** Pendant la poussée, tout le corps était à environ 40 cm au-dessus du chemin (10 cm à la redescente), et les mains s'arrêtaient devant la pierre. Les pieds se posent maintenant sur la pente et en prennent l'inclinaison ; les paumes touchent la roche visible, bosses comprises, et glissent un peu à chaque foulée ; le corps se rapproche ou recule selon la longueur des bras, sans que la tête entre dans la pierre. Fatigué, il plie les coudes et s'écrase contre le rocher.
 - **Vêtements.** L'ancienne tunique était une copie du corps gonflée d'un centimètre : on voyait les abdominaux au travers. L'exomis est maintenant une étoffe simulée hors ligne sur son corps (`tools/couture`), avec de vrais plis, un galon tissé et la trame visible de près. La ceinture nouée dans le dos remplace le cerceau, la boule et la boîte rouges ; les sandales lacées et les brassards de cuir remplacent des taches peintes sur la peau.

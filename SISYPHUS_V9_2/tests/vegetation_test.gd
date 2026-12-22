@@ -9,6 +9,7 @@ const SAVE_PATH := "user://sisyphus_save.json"
 const SAVE_FILES := [SAVE_PATH, SAVE_PATH + ".bak", SAVE_PATH + ".tmp"]
 const Vegetation = preload("res://scripts/vegetation.gd")
 const Meadow = preload("res://scripts/meadow.gd")
+const PlantBudget = preload("res://scripts/plant_budget.gd")
 
 var failures: Array[String] = []
 var game
@@ -25,6 +26,7 @@ func _process(_delta: float) -> bool:
 		root.add_child(game)
 	if frames == 60:
 		_check_meadow()
+		_check_budget()
 		_restore_player_saves()
 		for failure in failures:
 			printerr("VEGETATION_TEST_FAIL: " + failure)
@@ -105,6 +107,49 @@ func _check_meadow() -> void:
 	# Un pas court ne sème qu'un peu à la fois.
 	meadow.update(-9000.0, 0)
 	_expect(meadow.slots.count(meadow.UNSET) <= 1, "semis étalé sur plusieurs images")
+
+# Moins de plantes, et moins loin, à chaque préréglage plus léger ; jamais de vide
+# autour du joueur.
+func _check_budget() -> void:
+	var meadow: Node3D = game.find_child("Meadow", true, false)
+	var budget: Node = game.find_child("PlantBudget", true, false)
+	_expect(budget != null, "le budget de végétation est dans la scène")
+	if budget == null or meadow == null:
+		return
+	meadow.update(-600.0, 10_000_000)
+	var before: int = game.quality_preset
+	var turf: Array[int] = []
+	for preset in range(3):
+		game.quality_preset = preset
+		budget.refresh()
+		meadow.update(-600.0, 0)
+		var level: Dictionary = PlantBudget.level(preset)
+		var shown := 0
+		for strip in meadow.strips:
+			shown += strip.multimesh.visible_instance_count
+		turf.append(shown)
+		var seen := {}
+		for child in game.zone.environment_dressing_root.get_children():
+			if not child is MultiMeshInstance3D:
+				continue
+			var kind := String(child.name).get_slice("_", 0)
+			var material := child.multimesh.mesh.surface_get_material(0) as ShaderMaterial
+			seen[kind] = true
+			match kind:
+				"Grass":
+					_expect(is_equal_approx(child.visibility_range_end, level.grass_range), "portée des herbes, qualité %d" % preset)
+					_expect(is_equal_approx(material.get_shader_parameter("density"), level.density), "densité des herbes, qualité %d" % preset)
+				"Shrubs":
+					_expect(child.visibility_range_end > 200.0, "les buissons proches restent dessinés d'un tronçon à l'autre")
+				"Trees":
+					_expect(child.visibility_range_end > 200.0, "les arbres proches restent dessinés d'un tronçon à l'autre")
+			if kind in ["Grass", "Shrubs"]:
+				_expect(child.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "%s : repliées par le shader, donc sans ombre" % kind)
+		_expect(seen.has_all(["Grass", "Shrubs", "Trees", "ValleyGrove"]), "toutes les plantes sont réglées (%s)" % [seen.keys()])
+	_expect(turf[0] < turf[1] and turf[1] < turf[2], "herbe rase par qualité : %s" % [turf])
+	game.quality_preset = before
+	budget.refresh()
+	meadow.update(-600.0, 0)
 
 func _snapshot(meadow: Node3D, slot: int) -> PackedFloat32Array:
 	var i: int = meadow.slots.find(slot)

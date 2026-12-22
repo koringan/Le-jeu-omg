@@ -42,7 +42,7 @@ func _check_dust() -> void:
 		_expect(material.proximity_fade_enabled, "%s : fondue au contact du sol" % dust.name)
 		_expect(material.shading_mode == BaseMaterial3D.SHADING_MODE_PER_PIXEL, "%s : éclairée par le soleil" % dust.name)
 		_expect(dust.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "%s : sans ombre portée" % dust.name)
-	_expect(not game.atmosphere_particles.visible and effects.motes.visible, "un seul nuage de grains dans l'air")
+	_expect(game.find_child("BiomeAtmosphere", true, false) == null and effects.motes.visible, "un seul nuage de grains dans l'air")
 
 func _check_impacts() -> void:
 	var before: int = effects.next_burst
@@ -87,9 +87,19 @@ func _check_quality() -> void:
 	effects._process(0.016)
 	_expect(not effects.shafts[0].visible and not effects.drift.visible and not effects.motes.visible, "qualité Faible : ni rayons, ni feuilles, ni grains")
 	_expect(effects.mists.filter(func(m): return m.visible).size() == 1, "qualité Faible : une seule nappe de brume")
+	# Chaque préréglage dessine moins de grandes transparences que le suivant.
+	var shafts_seen: Array[int] = []
+	var mists_seen: Array[int] = []
+	for preset in range(3):
+		game.quality_preset = preset
+		effects._process(0.016)
+		shafts_seen.append(effects.shafts.filter(func(s): return s.visible).size())
+		mists_seen.append(effects.mists.filter(func(m): return m.visible).size())
+	_expect(shafts_seen[0] == 0 and shafts_seen[1] in [3, 4] and shafts_seen[2] == effects.SHAFT_COUNT, "rayons par qualité : %s" % [shafts_seen])
+	_expect(mists_seen == ([1, 1, 2] as Array[int]), "nappes de brume par qualité : %s" % [mists_seen])
 	game.quality_preset = quality
 	effects._process(0.016)
-	_expect(quality == 0 or effects.shafts[0].visible, "les effets reviennent avec la qualité")
+	_expect(quality == 0 or effects.shafts.any(func(s): return s.visible), "les effets reviennent avec la qualité")
 
 func _expect(condition: bool, message: String) -> void:
 	if not condition and not failures.has(message):

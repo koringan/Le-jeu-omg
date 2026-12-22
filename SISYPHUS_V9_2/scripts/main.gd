@@ -133,7 +133,6 @@ var sisyphus_sash: MeshInstance3D
 var sisyphus_sash_tail: MeshInstance3D
 var boulder: RigidBody3D
 var dust_particles: CPUParticles3D
-var atmosphere_particles: CPUParticles3D
 var last_boulder_z := -1.15
 # Point le plus haut atteint : seule la progression au-delà compte, une glissade
 # ne peut donc pas être « regagnée » deux fois.
@@ -413,7 +412,6 @@ func _ready() -> void:
 	add_child(zone)
 	zone.build(self)
 	_build_sisyphus()
-	_build_atmosphere_particles()
 	push_feedback = PushFeedback.new()
 	push_feedback.name = "PushFeedback"
 	add_child(push_feedback)
@@ -1437,25 +1435,11 @@ func _build_world() -> void:
 	fill_light.shadow_enabled = false
 	add_child(fill_light)
 
-func _apply_zone_atmosphere(zone_index: int) -> void:
+func _apply_zone_atmosphere(_zone_index: int) -> void:
 	if not is_instance_valid(world_environment) or not is_instance_valid(sun_light) or not is_instance_valid(fill_light):
 		return
 	# V15.28 : soleil, ciel et brume viennent de la table des heures (DA style A).
 	_apply_time_of_day()
-	if is_instance_valid(atmosphere_particles):
-		match clampi(zone_index, 0, 3):
-			1:
-				atmosphere_particles.color = Color("d8c9a4")
-				atmosphere_particles.gravity = Vector3(0.0, 0.08, 0.42)
-			2:
-				atmosphere_particles.color = Color("ff875f")
-				atmosphere_particles.gravity = Vector3(0.0, 0.72, 0.0)
-			3:
-				atmosphere_particles.color = Color("dce8f4")
-				atmosphere_particles.gravity = Vector3(0.0, -0.04, 0.08)
-			_:
-				atmosphere_particles.color = Color("d6b38b")
-				atmosphere_particles.gravity = Vector3(0.0, 0.12, 0.0)
 
 
 func _build_audio() -> void:
@@ -1567,31 +1551,6 @@ func _build_sisyphus() -> void:
 	dust_particles.mesh = PushFeedback.soft_puff_mesh(0.55, Color.WHITE)
 	dust_particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	boulder.add_child(dust_particles)
-
-func _build_atmosphere_particles() -> void:
-	atmosphere_particles = CPUParticles3D.new()
-	atmosphere_particles.name = "BiomeAtmosphere"
-	atmosphere_particles.amount = 58
-	atmosphere_particles.lifetime = 7.5
-	atmosphere_particles.preprocess = 1.5
-	atmosphere_particles.local_coords = true
-	atmosphere_particles.emitting = true
-	atmosphere_particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	atmosphere_particles.emission_box_extents = Vector3(9.0, 4.5, 14.0)
-	atmosphere_particles.direction = Vector3(0.0, 1.0, 0.0)
-	atmosphere_particles.spread = 180.0
-	atmosphere_particles.gravity = Vector3(0.0, 0.12, 0.0)
-	atmosphere_particles.initial_velocity_min = 0.035
-	atmosphere_particles.initial_velocity_max = 0.24
-	atmosphere_particles.scale_amount_min = 0.22
-	atmosphere_particles.scale_amount_max = 0.62
-	atmosphere_particles.color = Color("d6b38b")
-	var mote_mesh := PushFeedback.soft_puff_mesh(0.09, Color.WHITE)
-	atmosphere_particles.color_ramp = PushFeedback.fade_ramp(Color.WHITE, 0.6)
-	atmosphere_particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	atmosphere_particles.mesh = mote_mesh
-	atmosphere_particles.position = Vector3(0.0, 4.0, 0.0)
-	add_child(atmosphere_particles)
 
 func _material(color: Color) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
@@ -1955,8 +1914,6 @@ func _animate_climb(delta: float, speed: float) -> void:
 			var writing_cycle := sin(float(Time.get_ticks_msec()) * 0.032)
 			scribe_arm.rotation_degrees = Vector3(-58.0 + writing_cycle * 4.0, 0.0, -12.0 + writing_cycle * 13.0)
 	if is_instance_valid(follow_camera) and follow_camera.is_inside_tree():
-		if is_instance_valid(atmosphere_particles):
-			atmosphere_particles.global_position = focus_position + Vector3(0.0, 4.0, 0.0)
 		# Visée au-dessus et en avant du rocher : le chemin monte dans le cadre.
 		# V15.68 : visée ramenée sur le rocher (-5 → -1 m) : Sisyphe avait les
 		# pieds au bord bas de l'image (92 % de la hauteur) et sortait du cadre dès
@@ -2384,14 +2341,11 @@ func _apply_time_of_day() -> void:
 
 func _apply_display_settings() -> void:
 	var particle_amounts := [14, 30, 48]
-	var atmosphere_amounts := [8, 16, 28]
 	Engine.max_fps = fps_cap
 	if is_instance_valid(sun_light):
 		sun_light.shadow_enabled = shadows_enabled and quality_preset > 0
 	if is_instance_valid(dust_particles):
 		dust_particles.amount = particle_amounts[quality_preset]
-	if is_instance_valid(atmosphere_particles):
-		atmosphere_particles.amount = atmosphere_amounts[quality_preset]
 	if is_instance_valid(world_environment):
 		_apply_time_of_day()
 		# Faible : aucun effet coûteux.

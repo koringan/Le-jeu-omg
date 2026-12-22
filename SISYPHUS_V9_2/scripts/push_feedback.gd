@@ -15,6 +15,7 @@ extends Node
 # le pivot visuel est relevé pour que la pierre touche le sol et roule sur son centre.
 const Meadow = preload("res://scripts/meadow.gd")
 const WorldEffects = preload("res://scripts/world_effects.gd")
+const PlantBudget = preload("res://scripts/plant_budget.gd")
 
 const BOULDER_RADIUS := 1.28
 const BOULDER_VISUAL_LIFT := 0.33
@@ -71,6 +72,10 @@ func setup(main_node: Node3D) -> void:
 	var meadow := Meadow.new()
 	meadow.setup(host)
 	host.add_child(meadow)
+	# Densité et portée de la végétation selon la qualité (scripts/plant_budget.gd).
+	var plant_budget := PlantBudget.new()
+	plant_budget.setup(host)
+	host.add_child(plant_budget)
 	# Poussière, éclats, feuilles, brume de vallée et rayons (scripts/world_effects.gd).
 	effects = WorldEffects.new()
 	host.add_child(effects)

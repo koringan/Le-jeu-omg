@@ -21,6 +21,13 @@ const LIGHT_HZ := 10.0
 const SHAFT_COUNT := 7
 const SHAFT_SPACING := 11.0
 const SHAFT_STRENGTH := 0.5
+# Budget par préréglage (Faible, Équilibrée, Élevée) : les grandes surfaces
+# transparentes coûtent le plus. Un rayon sur `shaft_step` est dessiné (0 = aucun).
+const LEVELS := [
+	{"mists": 1, "shaft_step": 0, "air": false, "burst_dust": 10, "burst_chips": 10},
+	{"mists": 1, "shaft_step": 2, "air": true, "burst_dust": 16, "burst_chips": 16},
+	{"mists": 2, "shaft_step": 1, "air": true, "burst_dust": 26, "burst_chips": 22},
+]
 const MIST_LAYERS := [
 	{"drop": 24.0, "size": Vector2(130.0, 330.0), "x": -98.0, "strength": 0.42},
 	{"drop": 36.0, "size": Vector2(120.0, 330.0), "x": -92.0, "strength": 0.6},
@@ -298,13 +305,8 @@ func _build_drift() -> void:
 	drift.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(drift)
 
-# Poussières dorées dans la lumière. Elles remplacent les grains de main.gd, dont une
-# particule restait figée en disque noir à l'origine de l'émetteur après un
-# changement de nombre (préréglage graphique).
+# Poussières dorées dans la lumière.
 func _build_motes() -> void:
-	if is_instance_valid(host.atmosphere_particles):
-		host.atmosphere_particles.emitting = false
-		host.atmosphere_particles.visible = false
 	motes = CPUParticles3D.new()
 	motes.name = "SunMotes"
 	motes.mesh = PushFeedback.soft_puff_mesh(0.05, Color.WHITE)
@@ -386,12 +388,16 @@ func _process(delta: float) -> void:
 	var quality := int(host.quality_preset)
 	if quality != _quality:
 		_quality = quality
-		drift.visible = quality > 0
-		motes.visible = quality > 0
+		var budget: Dictionary = LEVELS[clampi(quality, 0, 2)]
+		drift.visible = budget.air
+		motes.visible = budget.air
 		for i in range(mists.size()):
-			mists[i].visible = quality > 0 or i == 0
-		for shaft in shafts:
-			shaft.visible = quality > 0
+			mists[i].visible = i < int(budget.mists)
+		for burst in bursts:
+			(burst.get_node("Dust") as CPUParticles3D).amount = budget.burst_dust
+			(burst.get_node("Chips") as CPUParticles3D).amount = budget.burst_chips
+		# Rayons replacés, donc triés à nouveau, par place_air() juste après.
+		_first_shaft = -999999
 	var rolling: bool = host.ascent_phase == "climb" and float(host.physical_speed) > 0.05 and not host.game_paused
 	if pebbles.emitting != rolling:
 		pebbles.emitting = rolling
@@ -413,9 +419,11 @@ func place_air(camera_at: Vector3) -> void:
 	var first := int(floor(-camera_at.z / SHAFT_SPACING)) + 1
 	if first != _first_shaft:
 		_first_shaft = first
+		var step := int(LEVELS[clampi(int(host.quality_preset), 0, 2)].shaft_step)
 		for i in range(shafts.size()):
 			var slot := first + i
 			var shaft := shafts[posmod(slot, shafts.size())]
+			shaft.visible = step > 0 and posmod(slot, step) == 0
 			var wobble := sin(float(slot) * 12.9898) * 0.5 + 0.5
 			var z := -(float(slot) + 0.6 * wobble) * SHAFT_SPACING
 			shaft.global_position = Vector3(lerpf(-5.0, 7.0, fposmod(float(slot) * 0.618, 1.0)), float(host.zone._surface_height(z)) + 4.5, z)

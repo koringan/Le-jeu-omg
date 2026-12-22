@@ -13,6 +13,11 @@ uniform float sway_height = 3.0;
 // (rangée du haut : herbes ; rangée du bas : fleurs, en nappes d'une seule espèce).
 uniform float meadow = 0.0;
 uniform float flower_share = 0.0;
+// Budget par qualité (scripts/plant_budget.gd) : portée en mètres (0 = sans limite)
+// et part des plantes gardées. Les autres sont repliées sur leur pied. Réservé aux
+// plantes sans ombre portée : la passe d'ombre a sa propre caméra.
+uniform float reach = 0.0;
+uniform float density = 1.0;
 uniform vec3 backlight_color : source_color = vec3(0.55, 0.53, 0.34);
 
 varying vec3 plant_tint;
@@ -26,6 +31,10 @@ float hash(vec2 p) {
 
 void vertex() {
 	vec3 origin = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+	float kept = step(hash(origin.xz * 2.37 + 11.0), density);
+	if (reach > 0.0) {
+		kept *= 1.0 - smoothstep(reach * 0.72, reach, distance(origin, CAMERA_POSITION_WORLD));
+	}
 	float h = clamp(VERTEX.y / sway_height, 0.0, 1.0);
 	// Rafales : de larges vagues qui traversent le versant, plus un frisson local.
 	float gust = 0.5 + 0.5 * sin(TIME * 0.9 - origin.x * 0.11 + origin.z * 0.07 + 1.7 * sin(origin.z * 0.023 + TIME * 0.21));
@@ -34,6 +43,7 @@ void vertex() {
 	VERTEX.x += (sin(t) * 0.7 + gust * 0.6) * bend;
 	VERTEX.z += cos(t * 0.83) * bend * 0.6;
 	VERTEX.y += sin(t * 3.1 + VERTEX.z * 5.0) * bend * 0.12;
+	VERTEX *= kept;
 
 	plant_tint = tint.rgb * COLOR.rgb;
 	plant_height = 1.0;

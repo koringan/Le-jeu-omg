@@ -7,6 +7,7 @@ extends Node3D
 # mêmes herbes à la montée, pendant la chute et à la redescente.
 
 const Vegetation = preload("res://scripts/vegetation.gd")
+const PlantBudget = preload("res://scripts/plant_budget.gd")
 
 const STRIP := 12.0
 const STRIPS_AHEAD := 7
@@ -19,7 +20,7 @@ const REACH := 11.0
 const BUDGET_US := 700
 const FLOATS := 16
 # Part des touffes dessinées par préréglage graphique.
-const QUALITY_SHARE := [0.35, 0.75, 1.0]
+const QUALITY_SHARE := [0.35, 0.55, 1.0]
 
 var host: Node3D
 var zone: Node3D
@@ -87,9 +88,14 @@ func update(camera_z: float, budget_us: int) -> void:
 			strips[i].material_override = material
 			strips[i].multimesh.visible_instance_count = 0
 			slots[i] = UNSET
+		_quality = -1
 	if _quality != int(host.quality_preset):
 		_quality = int(host.quality_preset)
+		# Même portée que les grandes touffes : au-delà, la bande n'est pas dessinée.
+		var reach: float = PlantBudget.level(_quality).grass_reach
+		PlantBudget.limit(material, reach, 1.0)
 		for strip in strips:
+			strip.visibility_range_end = reach + STRIP if reach > 0.0 else 0.0
 			_show(strip)
 	var started := Time.get_ticks_usec()
 	var here := int(floor(-camera_z / STRIP))
