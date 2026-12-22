@@ -490,3 +490,13 @@ jobs:
             exit 1
           fi
           grep -q "LORE_TEST_OK" /tmp/sisyphus-lore.log
+      - name: Vegetation volumes and turf around the camera (art direction)
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/vegetation_test.gd 2>&1 | tee /tmp/sisyphus-vegetation.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-vegetation.log; then
+            echo "::error::Le test de la végétation contient des erreurs."
+            exit 1
+          fi
+          grep -q "VEGETATION_TEST_OK" /tmp/sisyphus-vegetation.log

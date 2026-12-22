@@ -93,7 +93,7 @@ func _check_texture_imports() -> void:
 		for file_name in DirAccess.get_files_at(folder):
 			if not file_name.ends_with(".jpg.import") and not file_name.ends_with(".png.import"):
 				continue
-			# Cartes découpées du feuillage : pas de mipmaps (elles s'amincissent au loin).
+			# Planches découpées du feuillage : réglages à part (tests/vegetation_test.gd).
 			if file_name.begins_with("foliage_"):
 				continue
 			var config := ConfigFile.new()

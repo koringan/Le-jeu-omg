@@ -13,6 +13,8 @@ extends Node
 
 # V15.29 : rocher visuel ×1,35 (rayon 1,28) sur la sphère physique de 0,95 ;
 # le pivot visuel est relevé pour que la pierre touche le sol et roule sur son centre.
+const Meadow = preload("res://scripts/meadow.gd")
+
 const BOULDER_RADIUS := 1.28
 const BOULDER_VISUAL_LIFT := 0.33
 const SAMPLE_RATE := 22050
@@ -63,6 +65,10 @@ func setup(main_node: Node3D) -> void:
 	_build_head_pivot()
 	_build_particles()
 	_build_audio()
+	# Herbe rase autour de la caméra (scripts/meadow.gd).
+	var meadow := Meadow.new()
+	meadow.setup(host)
+	host.add_child(meadow)
 	if is_instance_valid(boulder):
 		last_visual_z = boulder.global_position.z
 

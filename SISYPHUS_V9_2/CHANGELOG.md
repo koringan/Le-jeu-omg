@@ -1,3 +1,13 @@
+# V16.02 — Oliviers, cyprès, fleurs et herbe rase (DA)
+- Les buissons étaient des galettes vertes (cartes à plat), l'herbe un semis de pixels orangés, les cyprès des silhouettes ajourées. Toute la végétation est refaite, sans image tierce :
+  - des planches de rameaux dessinées feuille à feuille (`tools/generate_foliage_textures.py`) : olivier au revers argenté, cyprès, lentisque, herbes sèches, folle avoine ;
+  - des feuillages en volume : les rameaux enveloppent la couronne, les normales suivent sa forme (ombrage rond, plus de facettes) et le cœur est plus sombre que les pointes ; troncs d'olivier vrillés et évasés au pied, moignons calcinés dans la zone brûlée ;
+  - des fleurs sauvages en nappes d'une seule espèce : coquelicots, thym, asphodèles, camomille (aucune dans la zone brûlée) ;
+  - un tapis d'herbe rase autour de la caméra (`scripts/meadow.gd`) qui habille la terre nue des talus : neuf bandes de 12 m recyclées, semées par tranches de 0,7 ms, identiques à l'aller et au retour ; 35 % des touffes en qualité Faible, 75 % en Équilibrée.
+- Le vent passe en rafales sur tout le versant. Les planches ont des mipmaps qui gardent leur densité : l'herbe ne grésille plus au loin.
+- Aucun effet sur le jeu ni sur la sauvegarde.
+- Vérifié sur captures logicielles (Forward+, zones 0, 1 et 3) ; les FPS ne sont pas mesurés. `tests/vegetation_test.gd` (en CI) vérifie les volumes, le poids des maillages, les mipmaps et le tapis (posé au sol, jamais sur le chemin, borné, stable).
+
 # V16.01 — Les ruines en pierre taillée claire (DA)
 - Les ruines mises en scène au bord du chemin (colonnes, tambours, murets, stèles, escaliers, temples de vallée) prenaient la pierre des falaises (« ridge_light »), brun-gris, presque noire à contre-jour. Sur l'image de référence, la pierre taillée est un calcaire presque blanc.
 - Elles ont maintenant leur propre pierre taillée claire (même photo de calcaire), avec un ton par zone : calcaire crème au pied, plus chaud dans les Bois, cendré dans les Marches de Cendre, marbre au Seuil des Dieux. Les socles sont un ton plus sombres.
