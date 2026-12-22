@@ -1,3 +1,10 @@
+# V16.35 — « Tout acheter » (B) : la redescente suffit pour dépenser
+- Mesure du joueur simulé sur V16.33 (40 min de partie, sans fenêtre) : de 9 à 74 rangs de l'Arbre achetés par montée, et le nœud le moins cher vaut de 0,1 à 1,7 min de revenu. Les achats sont nombreux, comme dans le genre. En revanche, la redescente dure environ 14 s : impossible d'y cliquer 40 rangs un par un.
+- **Tout acheter** : touche B, ou bouton « TOUT ACHETER (B) » dans le bilan de la montée. Le jeu achète rang par rang le nœud de Foi le moins cher, tant qu'un achat est payable. Les éclats ne sont pas touchés (ils restent pour la Forge et le chantier), et le mode d'achat ×1/×10/×100/Max de la tablette n'est pas modifié.
+- B marche pendant le bilan ou quand l'Arbre est ouvert, jamais en montée tablette fermée. Un bandeau « N RANGS ACHETÉS » apparaît, et la Chronique garde une seule ligne pour la série au lieu d'une par rang.
+- Tout est dans `scripts/run_summary.gd`. Aucune clé de sauvegarde, aucune règle d'économie changée.
+- `tests/run_summary_test.gd` : B achète, plus rien n'est payable en Foi ensuite, les éclats restent intacts, une seule ligne de Chronique. Le joueur simulé (`tests/playtest_bot.gd`) journalise les rangs achetés par montée (ligne BUYS).
+
 # V16.33 — Le bilan de la chute : ce que la montée a rapporté, et l'Arbre ouvert pour dépenser
 - Direction donnée par mARIUS (22/12) : un incrémental PC type Steam (Quadrillion Carrots, Moon Sweeper…), où chaque montée est une « run » suivie d'un moment d'achat. Jusqu'ici, la chute enchaînait sur la redescente sans dire ce que la montée avait rapporté, et l'achat se faisait n'importe quand, sans rendez-vous.
 - **Bilan de la montée** (`scripts/run_summary.gd`) : dès que la redescente commence, un cartouche au centre de l'écran donne la hauteur et le temps de la montée, la Foi gagnée et l'écart de Foi/s avec la montée précédente, la Révolte, les éclats et le record gagnés, puis le nombre d'achats de l'Arbre payables tout de suite. Les chiffres se mettent à jour pendant qu'on achète.

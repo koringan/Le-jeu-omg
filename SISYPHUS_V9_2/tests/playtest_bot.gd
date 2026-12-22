@@ -28,6 +28,7 @@ const SAVE_FILES := ["user://sisyphus_save.json", "user://sisyphus_save.json.bak
 var stashed := {}
 var seen_unlocks := {}
 var cry_rate := 0.8
+var levels_at_summit := 0
 var human := false
 var devers_correct := true
 var devers_passive := false
@@ -160,6 +161,10 @@ func _process(delta: float) -> bool:
 		var off_climb: float = float(cycle_phase_time.get("fall", 0.0)) + float(cycle_phase_time.get("descent", 0.0))
 		print("CYCLE %d climb=%.0f fall=%.0f descent=%.0f other=%.0f share_fall_descent=%.0f%%" % [last_summits, float(cycle_phase_time.get("climb", 0.0)), float(cycle_phase_time.get("fall", 0.0)), float(cycle_phase_time.get("descent", 0.0)), total_cycle - off_climb - float(cycle_phase_time.get("climb", 0.0)), 100.0 * off_climb / maxf(0.001, total_cycle)])
 		cycle_phase_time = {}
+		var levels_now := 0
+		for k in game.upgrade_levels.keys(): levels_now += int(game.upgrade_levels[k])
+		print("BUYS cycle %d : %d rangs achetes (%d au total)" % [last_summits, levels_now - levels_at_summit, levels_now])
+		levels_at_summit = levels_now
 		print("SUMMIT %d at t=%d (record %.0f, revolt %d/%d, fates %s, tools %s, cales %d, slips %d, foi %.0f, gagnee %.0f, eclats %d, gestes %s)" % [last_summits, t, game.distance_m, game.revolt - game.revolt_spent, game.revolt, str(game.fate_ranks), str(game.tools), game.construction_state.cales.size(), game.hazards.slips_total, game.effort, faith_earned, game.stone_fragments, str(game.gestures.used)])
 	# Économie : revenu de Foi (brut) et prix du nœud de Foi le moins cher encore achetable plus tard.
 	econ_t += delta

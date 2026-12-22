@@ -16,6 +16,9 @@ var timer := 0.0
 var stashed := {}
 var round := 0
 var settle := 0.0
+var buy_pending := false
+var buy_shards := 0
+var buy_chron := 0
 
 func _process(delta: float) -> bool:
 	match step:
@@ -53,6 +56,18 @@ func _process(delta: float) -> bool:
 				_expect(summary.ready_count == summary.affordable_count(), "le compte suit l'Arbre")
 				_expect(summary.opened_tablet and summary._tablet().is_open(), "l'Arbre s'ouvre à la redescente")
 				_expect(str(summary._tablet().current) == "arbre", "c'est l'onglet de l'Arbre")
+				# V16.35 : « Tout acheter » (B) dépense la Foi rang par rang, jamais les éclats.
+				_expect(summary.buy_button.visible, "bouton Tout acheter visible")
+				var shards: int = game.stone_fragments
+				var chron: int = game.chronicle_entries.size()
+				var ev := InputEventKey.new()
+				ev.keycode = KEY_B
+				ev.physical_keycode = KEY_B
+				ev.pressed = true
+				Input.parse_input_event(ev)
+				buy_pending = true
+				buy_shards = shards
+				buy_chron = chron
 				timer = 0.0
 				step = 2
 			elif timer > 40.0:
@@ -60,6 +75,14 @@ func _process(delta: float) -> bool:
 				step = 9
 		2:
 			timer += delta
+			if buy_pending:
+				buy_pending = false
+				_expect(summary.last_bought > 0, "B achète des rangs (%d)" % summary.last_bought)
+				_expect(summary.foi_ready_count() == 0, "plus aucun achat de Foi payable après B")
+				_expect(game.stone_fragments == buy_shards, "les éclats ne sont pas dépensés")
+				_expect(game.chronicle_entries.size() <= buy_chron + 1 and str(game.chronicle_entries[-1]).contains("Tout acheté"), "une seule ligne de Chronique")
+				_expect(not summary.buy_button.visible, "bouton caché quand rien n'est payable")
+				_expect(summary.buy_all() == 0, "un second appel n'achète rien")
 			if game.ascent_phase == "climb":
 				settle += delta
 			if settle > 0.25:
