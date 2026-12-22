@@ -59,6 +59,7 @@ var strikes := 0
 # Éclats, poussière, fissures et sons des coups (strike_effects.gd, fil effets).
 var strike_effects: Node3D
 var autopilot := false
+var _saved_yaw := 0.25
 # Gestes de Sisyphe (sisyphus_worker.gd, fil Sisyphe) : coups, pierre soulevée et posée.
 var _worker: RefCounted
 # Clic ou E gardé enfoncé : les coups s'enchaînent.
@@ -197,6 +198,9 @@ func _build_blocks(z0: float, col: int) -> void:
 
 func begin(summit_number: int) -> void:
 	active = true
+	# V16.33 : caméra droit derrière Sisyphe au col (Z = vers le haut du chemin) ; l'angle du joueur revient après.
+	_saved_yaw = float(game.camera_orbit_yaw)
+	game.camera_orbit_yaw = 0.0
 	done_timer = -1.0
 	pass_index = summit_number
 	carried = 0
@@ -545,6 +549,7 @@ func _animate_blocks(delta: float) -> void:
 
 func _finish() -> void:
 	active = false
+	game.camera_orbit_yaw = _saved_yaw
 	_holding = false
 	if _worker != null:
 		_worker.stop()

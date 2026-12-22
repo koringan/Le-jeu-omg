@@ -517,6 +517,8 @@ func objective_text() -> String:
 	if distance < 3.0:
 		return "Pousse le rocher : tiens Z (ou ↑). Q/D pour diriger, S pour retenir."
 	var phase = game.get("ascent_phase")
+	if phase != null and str(phase) == "chantier":
+		return "OBJECTIF · Ouvre le col : ZQSD pour marcher, clic ou E pour frapper, porte les pierres au chantier"
 	if phase != null and str(phase) == "fall":
 		return "OBJECTIF · Le rocher tombe — ESPACE à un rebond si tu veux : bonus de Révolte"
 	if phase != null and str(phase) != "climb":
