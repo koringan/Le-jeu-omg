@@ -10,6 +10,7 @@ extends Control
 
 const HelladeUI = preload("res://scripts/hellade_ui.gd")
 const Progression = preload("res://scripts/progression.gd")
+const StatsBook = preload("res://scripts/stats_book.gd")
 
 const BAR_HEIGHT := 44.0
 const TABLET_SHARE := 0.26
@@ -36,6 +37,8 @@ var title_label: Label
 var _bar_labels := {}
 var _refresh := 0.0
 var _registre_text: Label
+var stats: Node
+var _numbers_button: Button
 var _registre_refresh := 0.0
 
 func setup(main_node: Node, ui_root: Control) -> void:
@@ -239,6 +242,18 @@ func _build_panel() -> void:
 		page.add_theme_constant_override("separation", 8)
 		stack.add_child(page)
 		pages[str(tab.id)] = page
+	# V16.09 : le Registre devient une page de statistiques (stats_book.gd), Chronique en bas.
+	stats = StatsBook.new()
+	add_child(stats)
+	stats.setup(game)
+	_numbers_button = Button.new()
+	_numbers_button.name = "NumbersFormat"
+	_numbers_button.custom_minimum_size = Vector2(0, 30)
+	_numbers_button.add_theme_font_size_override("font_size", 12)
+	_numbers_button.tooltip_text = "Affichage des grands nombres"
+	_numbers_button.pressed.connect(toggle_number_format)
+	pages["registre"].add_child(_numbers_button)
+	_update_numbers_button()
 	_registre_text = Label.new()
 	_registre_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_registre_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -444,7 +459,19 @@ func is_open() -> bool:
 func _refresh_registre() -> void:
 	var hud = game.get("hud_reveal")
 	if hud != null and is_instance_valid(_registre_text):
-		_registre_text.text = hud.registre_text()
+		var head: Array[String] = stats.lines() if stats != null else []
+		_registre_text.text = "\n".join(head) + "\n\n" + hud.registre_text()
+
+func toggle_number_format() -> void:
+	Progression.scientific_numbers = not Progression.scientific_numbers
+	_update_numbers_button()
+	_refresh_registre()
+	if game.has_method("_update_ui"):
+		game._update_ui()
+
+func _update_numbers_button() -> void:
+	if is_instance_valid(_numbers_button):
+		_numbers_button.text = "Nombres : %s  (cliquer pour %s)" % (["1.17e6", "1.17 M"] if Progression.scientific_numbers else ["1.17 M", "1.17e6"])
 
 func _input(event: InputEvent) -> void:
 	if game == null or not (event is InputEventKey) or not event.pressed or event.echo:

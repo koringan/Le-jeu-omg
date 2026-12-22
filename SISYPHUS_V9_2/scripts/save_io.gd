@@ -64,7 +64,7 @@ func _melt_knowledge() -> void:
 		game.knowledge = 0.0
 
 func _save_game() -> void:
-	var data = {"divine_pact": game.divine_pact, "ascension_count": game.ascension_count, "ascension_legacy": game.ascension_legacy, "ascension_records": game.ascension_records, "divine_relics": game.divine_relics, "divine_trials_claimed": game.divine_trials_claimed, "mountain_trials_claimed": game.mountain_trials_claimed, "guardian_trials_claimed": game.guardian_trials_claimed, "guardian_trial_baselines": game.guardian_trial_baselines, "upgrade_purchase_mode": game.upgrade_purchase_mode, "pantheon_devotion": game.pantheon_devotion, "apotheosis_claimed": game.apotheosis_claimed, "lifetime_knowledge_generated": game.lifetime_knowledge_generated, "lifetime_active_push_seconds": game.lifetime_active_push_seconds, "lifetime_stamina_recovered": game.lifetime_stamina_recovered, "lifetime_high_momentum_seconds": game.lifetime_high_momentum_seconds, "tutorial_seen": game.tutorial_seen, "shadows_enabled": game.shadows_enabled, "fullscreen_enabled": game.fullscreen_enabled, "audio_volume_step": game.audio_volume_step, "quality_preset": game.quality_preset, "fps_cap": game.fps_cap, "heroic_burst_cooldown": game.heroic_burst_cooldown, "specialization": game.specialization, "specialization_mastery": game.specialization_mastery, "automation_doctrine": game.automation_doctrine, "distance_m": game.distance_m, "summit_count": game.summit_count, "climb_position_m": game.climb_position_m(), "effort": game.effort, "knowledge": game.knowledge, "divine_favor": game.divine_favor, "divine_favor_spent": game.divine_favor_spent, "divine_blessings": game.divine_blessings, "stone_fragments": game.stone_fragments, "stamina": game.stamina, "push_momentum": game.push_momentum, "upgrade_levels": game.upgrade_levels, "tools": game.tools, "tool_variants": game.tool_variants, "amulet": game.amulet, "fate_ranks": game.fate_ranks, "constructions": game.construction_state, "revolt": game.revolt, "revolt_spent": game.revolt_spent, "gods_bored": game.gods_bored, "own_fall": game.own_fall, "seen_events": game.events.seen if is_instance_valid(game.events) else {}, "push_power": game.push_power, "passive_power": game.passive_power, "passive_knowledge": game.passive_knowledge, "stamina_recovery": game.stamina_recovery, "milestones_claimed": game.milestone_claimed, "chronicle_entries": game.chronicle_entries, "heroic_charges": game.heroic.to_save(), "saved_at": int(Time.get_unix_time_from_system())}
+	var data = {"divine_pact": game.divine_pact, "ascension_count": game.ascension_count, "ascension_legacy": game.ascension_legacy, "ascension_records": game.ascension_records, "divine_relics": game.divine_relics, "divine_trials_claimed": game.divine_trials_claimed, "mountain_trials_claimed": game.mountain_trials_claimed, "guardian_trials_claimed": game.guardian_trials_claimed, "guardian_trial_baselines": game.guardian_trial_baselines, "upgrade_purchase_mode": game.upgrade_purchase_mode, "pantheon_devotion": game.pantheon_devotion, "apotheosis_claimed": game.apotheosis_claimed, "lifetime_knowledge_generated": game.lifetime_knowledge_generated, "lifetime_active_push_seconds": game.lifetime_active_push_seconds, "lifetime_stamina_recovered": game.lifetime_stamina_recovered, "lifetime_high_momentum_seconds": game.lifetime_high_momentum_seconds, "tutorial_seen": game.tutorial_seen, "shadows_enabled": game.shadows_enabled, "fullscreen_enabled": game.fullscreen_enabled, "audio_volume_step": game.audio_volume_step, "quality_preset": game.quality_preset, "fps_cap": game.fps_cap, "heroic_burst_cooldown": game.heroic_burst_cooldown, "specialization": game.specialization, "specialization_mastery": game.specialization_mastery, "automation_doctrine": game.automation_doctrine, "distance_m": game.distance_m, "summit_count": game.summit_count, "climb_position_m": game.climb_position_m(), "effort": game.effort, "knowledge": game.knowledge, "divine_favor": game.divine_favor, "divine_favor_spent": game.divine_favor_spent, "divine_blessings": game.divine_blessings, "stone_fragments": game.stone_fragments, "stamina": game.stamina, "push_momentum": game.push_momentum, "upgrade_levels": game.upgrade_levels, "tools": game.tools, "tool_variants": game.tool_variants, "amulet": game.amulet, "fate_ranks": game.fate_ranks, "constructions": game.construction_state, "revolt": game.revolt, "revolt_spent": game.revolt_spent, "gods_bored": game.gods_bored, "own_fall": game.own_fall, "seen_events": game.events.seen if is_instance_valid(game.events) else {}, "push_power": game.push_power, "passive_power": game.passive_power, "passive_knowledge": game.passive_knowledge, "stamina_recovery": game.stamina_recovery, "milestones_claimed": game.milestone_claimed, "chronicle_entries": game.chronicle_entries, "heroic_charges": game.heroic.to_save(), "stats_book": _stats_book().to_save() if _stats_book() != null else {}, "saved_at": int(Time.get_unix_time_from_system())}
 	if is_instance_valid(game.rites):
 		data["rites"] = game.rites.to_save()
 	if is_instance_valid(game.hazards):
@@ -106,6 +106,15 @@ func _save_bool(parsed: Dictionary, key: String, default_value: bool) -> bool:
 	if value is int or value is float:
 		return value != 0
 	return default_value
+
+func _stats_book():
+	var hud = game.get("hud_reveal")
+	if hud == null or not is_instance_valid(hud):
+		return null
+	var tablet = hud.get("tablet")
+	if tablet == null or not is_instance_valid(tablet):
+		return null
+	return tablet.get("stats")
 
 func _save_dict(parsed: Dictionary, key: String) -> Dictionary:
 	var value = parsed.get(key, {})
@@ -234,6 +243,9 @@ func _load_game() -> void:
 	game.stamina = clampf(game.stamina, 0.0, game._max_stamina())
 	game.heroic.set_max(HeroicCharges.max_for(Progression.level_of(game.upgrade_levels, "rage")))
 	game.heroic.load_from(parsed.get("heroic_charges", 0))
+	# V16.09 : statistiques du Registre (clé optionnelle ; absente = compteurs à zéro).
+	if _stats_book() != null:
+		_stats_book().load_from(parsed.get("stats_book", {}))
 	var saved_tools: Dictionary = _save_dict(parsed, "tools")
 	for slot in game.tools.keys():
 		game.tools[slot] = clampi(int(saved_tools.get(slot, 0)), 0, Forge.MAX_TIER)

@@ -1,3 +1,13 @@
+# V16.09 — Le Registre (I) devient une vraie page de statistiques
+- Nouveau `scripts/stats_book.gd`, porté par la tablette. En tête du Registre :
+  - la Foi par seconde détaillée par source, sur les 10 dernières secondes (estimation) : poussée et ascension, reprise du chemin sous le record (sillon), bonus du bord du ravin, Fidèles, Prière muette, autres revenus passifs, et sommets, chutes et dons ; puis les multiplicateurs (Obstination, paliers de rang, Forge, Ferveur) ;
+  - le dernier sommet (temps, Foi gagnée, Foi/s), le sommet en cours, et les 10 derniers ;
+  - les totaux de la partie : Foi gagnée, sommets, chutes, temps joué ;
+  - un bouton d'affichage des nombres, 1.17 M ou 1.17e6 (`Progression.scientific_numbers`, utilisé par `format_amount`).
+- L'ancien détail (Foi par mètre, force, endurance, Révolte, ascension) suit, et la Chronique reste en bas.
+- Sauvegarde : nouvelle clé OPTIONNELLE `stats_book`. Absente sur une ancienne partie, les compteurs partent de zéro. Aucune conversion.
+- Nouveau test `tests/stats_book_test.gd`, en CI : sources, historique plafonné à 10, aller-retour de la clé, format des nombres, Chronique en bas.
+
 # V16.08 — Interface PC : un seul cartouche à la fois, tablette plus lisible, achats ×10 et ×100
 - Bandeaux : un seul cartouche à la fois, centré sous le bandeau des ressources (police 21, une ou deux lignes, 720 px). Le bandeau des dieux a la priorité ; les bandeaux du HUD (paliers, records…) attendent dans une file (hud_reveal). Les Chants passent sous le cartouche.
 - Tablette : « Tab : replier la tablette » a sa propre ligne sous le titre, qui peut passer à la ligne. Les onglets passent en police 13 (78 px de large), avec la touche entre crochets.
