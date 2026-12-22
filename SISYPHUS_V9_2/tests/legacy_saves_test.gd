@@ -9,8 +9,9 @@ extends SceneTree
 
 const SAVE_PATH := "user://sisyphus_save.json"
 const SAVE_FILES := [SAVE_PATH, SAVE_PATH + ".bak", SAVE_PATH + ".tmp"]
-const FIXTURES := ["save_v15_25", "save_v15_32", "save_v15_42", "save_v15_42_bored", "save_v15_75"]
+const FIXTURES := ["save_v15_25", "save_v15_32", "save_v15_42", "save_v15_42_bored", "save_v15_75", "save_v15_75_gardiens"]
 const Progression = preload("res://scripts/progression.gd")
+const Guardians = preload("res://scripts/guardians.gd")
 
 var failures: Array[String] = []
 var stashed := {}
@@ -53,7 +54,7 @@ func _load_fixture(name: String) -> void:
 	for path in SAVE_FILES:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
-	var text := FileAccess.get_file_as_string("res://tests/fixtures/%s.json" % name.trim_suffix("_bored"))
+	var text := FileAccess.get_file_as_string("res://tests/fixtures/%s.json" % name.trim_suffix("_bored").trim_suffix("_gardiens"))
 	old = JSON.parse_string(text)
 	if name.ends_with("_bored"):
 		var ranks := {}
@@ -62,6 +63,12 @@ func _load_fixture(name: String) -> void:
 		old["fate_ranks"] = ranks
 		old["gods_bored"] = true
 		old.erase("own_fall")
+		text = JSON.stringify(old)
+	if name.ends_with("_gardiens"):
+		# Les Jalons : une partie à 10 km qui a battu Atlas, Cerbère et Athéna (anciennes portes
+		# 3 / 6 / 9 km) ne refait aucun combat, même si leurs portes passent à 25 et 56 km.
+		old["distance_m"] = 10000.0
+		old["guardian_trials_claimed"] = ["atlas", "cerberus", "athena"]
 		text = JSON.stringify(old)
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	file.store_string(text)
@@ -105,6 +112,15 @@ func _check(name: String) -> void:
 	else:
 		_expect(int(game.upgrade_levels.frappe) == 2 * int(old.tools.get("mains", 0)), tag + "mains anciennes → Coup juste gratuit")
 	_expect(game.passive_power >= 0.18, tag + "force automatique invalide")
+	# Les Jalons : la victoire est gardée par gardien, jamais recalculée par hauteur.
+	for key in old.get("guardian_trials_claimed", []):
+		_expect(game.guardian_trials_claimed.has(str(key)), tag + "gardien vaincu %s oublié" % str(key))
+	var next_gate: Dictionary = Guardians.next_gate(game.guardian_trials_claimed, game.climb_position_m())
+	if name.ends_with("_gardiens"):
+		_expect(game.encounter == null, tag + "aucun combat à refaire")
+		_expect(str(next_gate.get("key", "")) == "hades" and float(next_gate.get("gate", 0.0)) == 104000.0, tag + "seul Hadès reste, à 104 km (%s)" % str(next_gate))
+	elif old.get("guardian_trials_claimed", []).is_empty():
+		_expect(str(next_gate.get("key", "")) == "atlas", tag + "Atlas reste à prendre")
 	# Alléger l'écran : Serments retirés de l'écran, exploits muets, Chronique dans le Registre.
 	for claimed in old.get("milestones_claimed", []):
 		_expect(game.milestone_claimed.has(int(claimed)), tag + "serment tenu %s oublié" % str(claimed))

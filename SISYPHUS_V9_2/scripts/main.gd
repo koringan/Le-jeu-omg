@@ -744,7 +744,7 @@ func _defeat_guardian(guardian_key: String) -> void:
 		zone.set_guardian_defeated(str(spec.statue))
 	# V15.34 : un gardien vaincu brise un peu la fatalité — il rapporte de la Révolte
 	# (autant qu'un sommet à sa hauteur), la monnaie des Fatalités.
-	var reward := Fates.revolt_for_height(float(spec.gate))
+	var reward := Fates.revolt_for_height(Guardians.revolt_height_of(guardian_key))
 	revolt += reward
 	if is_instance_valid(guardian_banner_label):
 		guardian_banner_label.text = "%s VAINCU — +%d RÉVOLTE" % [str(spec.name).to_upper(), reward]

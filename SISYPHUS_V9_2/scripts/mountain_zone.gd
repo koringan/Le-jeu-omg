@@ -13,6 +13,7 @@ extends Node3D
 # V10.29: reuse biome materials across landmark meshes.
 
 const WORLD_Z_PER_METER := 0.0792208
+const GuardianSpecs = preload("res://scripts/guardians.gd")
 const TerrainSurface = preload("res://scripts/terrain_surface.gd")
 const SCANNED_ROCK_SHADER := preload("res://shaders/scanned_rock.gdshader")
 const Vegetation = preload("res://scripts/vegetation.gd")
@@ -603,10 +604,10 @@ func _build_guardians() -> void:
 	guardian_root.name = "MountainGuardians"
 	add_child(guardian_root)
 	var guardian_data := [
-		{"id":"Atlas", "distance":3000.0, "side":-1.0},
-		{"id":"Cerberus", "distance":6000.0, "side":1.0},
-		{"id":"AthenaSentinel", "distance":9000.0, "side":-1.0},
-		{"id":"TartarusWarden", "distance":12000.0, "side":1.0}
+		{"id":"Atlas", "distance":GuardianSpecs.gate_of("atlas"), "side":-1.0},
+		{"id":"Cerberus", "distance":GuardianSpecs.gate_of("cerberus"), "side":1.0},
+		{"id":"AthenaSentinel", "distance":GuardianSpecs.gate_of("athena"), "side":-1.0},
+		{"id":"TartarusWarden", "distance":GuardianSpecs.gate_of("hades"), "side":1.0}
 	]
 	for data in guardian_data:
 		var distance := float(data.distance)

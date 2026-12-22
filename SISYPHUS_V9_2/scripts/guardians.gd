@@ -5,18 +5,21 @@ extends RefCounted
 # pousser (Z), retenir (S ou C), garder l'élan. Une erreur fait reculer le rocher.
 
 const SPECS := {
-	"atlas": {"name":"Atlas", "statue":"Atlas", "gate":3000.0, "reward":3,
+	"atlas": {"name":"Atlas", "statue":"Atlas", "gate":6000.0, "revolt_height":3000.0, "reward":3,
 		"intro":"ATLAS BARRE LE COL — il repousse le rocher. Pousse plus fort que lui, retiens-le (S) pour souffler."},
-	"cerberus": {"name":"Cerbère", "statue":"Cerberus", "gate":6000.0, "reward":4,
+	"cerberus": {"name":"Cerbère", "statue":"Cerberus", "gate":25000.0, "revolt_height":6000.0, "reward":4,
 		"intro":"CERBÈRE GARDE LE PASSAGE — garde ton élan au-dessus de 75. S'il te voit faiblir, il mord."},
-	"athena": {"name":"Sentinelle d’Athéna", "statue":"AthenaSentinel", "gate":9000.0, "reward":5,
+	"athena": {"name":"Sentinelle d’Athéna", "statue":"AthenaSentinel", "gate":56000.0, "revolt_height":9000.0, "reward":5,
 		"intro":"LA SENTINELLE D’ATHÉNA T’ÉPROUVE — quand elle lève sa lance, lâche Z et retiens le rocher (S)."},
-	"hades": {"name":"Gardien du Tartare", "statue":"TartarusWarden", "gate":12000.0, "reward":6,
+	"hades": {"name":"Gardien du Tartare", "statue":"TartarusWarden", "gate":104000.0, "revolt_height":12000.0, "reward":6,
 		"intro":"LE GARDIEN DU TARTARE — les ombres tirent le rocher. Pousse sans relâche ; caler ne fait que les retenir."}
 }
 const ORDER := ["atlas", "cerberus", "athena", "hades"]
-# Fenêtre au-delà de la porte : une sauvegarde chargée plus haut ne déclenche pas la rencontre.
-const TRIGGER_WINDOW := 50.0
+# V16.03 « Les Jalons » : les portes sont étalées sur toute la montagne (6 / 25 / 56 / 104 km,
+# vers les sommets 6, 10, 14 et 20). La victoire est enregistrée par gardien, jamais par hauteur.
+# Chaque gardien rapporte la Révolte de son ancienne porte (revolt_height) : aucune récompense neuve.
+# Une porte non prise n'est jamais perdue : plus de fenêtre, une montée reprise au-dessus d'elle
+# déclenche la rencontre une seule fois (main.gd ne la relance pas tant qu'elle est ouverte).
 
 var key := ""
 var gauge := 0.0
@@ -33,13 +36,15 @@ const ASSIST_AFTER := 3
 static func gate_of(guardian_key: String) -> float:
 	return float(SPECS[guardian_key].gate)
 
-static func next_gate(claimed: Array, position_m: float) -> Dictionary:
+static func revolt_height_of(guardian_key: String) -> float:
+	return float(SPECS[guardian_key].get("revolt_height", SPECS[guardian_key].gate))
+
+# Premier gardien invaincu, dans l'ordre, quelle que soit la hauteur (position_m gardé pour les appels).
+static func next_gate(claimed: Array, _position_m: float = 0.0) -> Dictionary:
 	for guardian_key in ORDER:
 		if claimed.has(guardian_key):
 			continue
-		var gate := gate_of(guardian_key)
-		if position_m <= gate + TRIGGER_WINDOW:
-			return {"key":guardian_key, "gate":gate}
+		return {"key":guardian_key, "gate":gate_of(guardian_key)}
 	return {}
 
 func start(guardian_key: String) -> void:

@@ -54,11 +54,11 @@ func _check_rules() -> void:
 	_expect(is_equal_approx(Progression.max_stamina(levels), 160.0), "Souffle long : endurance max 160")
 	# Déblocages de fin de partie : scellés tant que le sommet requis n'est pas atteint.
 	Progression.summits_reached = 0
-	_expect(Progression.is_hidden(levels, "procession"), "La Procession doit rester en silhouette avant le 6e sommet")
+	_expect(Progression.is_hidden(levels, "procession"), "La Procession doit rester en silhouette avant le 15e sommet")
 	levels["temoins"] = 10
-	_expect(Progression.lock_reason(levels, "procession").contains("Sommet n°6"), "La Procession doit exiger le sommet n°6")
-	Progression.summits_reached = 6
-	_expect(Progression.lock_reason(levels, "procession") == "", "La Procession doit s'ouvrir au 6e sommet")
+	_expect(Progression.lock_reason(levels, "procession").contains("Sommet n°15"), "La Procession doit exiger le sommet n°15 (Les Jalons)")
+	Progression.summits_reached = 15
+	_expect(Progression.lock_reason(levels, "procession") == "", "La Procession doit s'ouvrir au 15e sommet")
 	levels["procession"] = 2
 	_expect(is_equal_approx(Progression.procession_faith_multiplier(levels), 1.2), "Procession rang 2 : +20 % de Foi")
 	levels["foulee"] = 1

@@ -13,6 +13,8 @@ var game
 var step := 0
 var timer := 0.0
 var stashed := {}
+var encounter_starts := 0
+var had_encounter := false
 
 func _process(delta: float) -> bool:
 	match step:
@@ -23,8 +25,8 @@ func _process(delta: float) -> bool:
 			root.add_child(game)
 			game.tutorial_panel.visible = false
 			game.cadence_autoplay = true
-			game.summit_count = 5
-			_place(2990.0)
+			game.summit_count = 8
+			_place(5990.0)
 			step = 1
 		1:
 			timer += delta
@@ -34,10 +36,10 @@ func _process(delta: float) -> bool:
 			game.push_momentum = 100.0
 			game.active_push = true
 			if timer >= 4.0 and game.encounter == null and not game.guardian_trials_claimed.has("atlas"):
-				failures.append("Atlas : la rencontre aurait dû commencer à 3 000 m")
+				failures.append("Atlas : la rencontre aurait dû commencer à 6 000 m")
 				step = 9
 			elif game.encounter != null and timer < 4.5:
-				_expect(game.climb_position_m() < 3002.0, "la porte d'Atlas doit retenir le rocher (%.1f m)" % game.climb_position_m())
+				_expect(game.climb_position_m() < 6002.0, "la porte d'Atlas doit retenir le rocher (%.1f m)" % game.climb_position_m())
 			if game.guardian_trials_claimed.has("atlas"):
 				_expect(game.encounter == null, "la rencontre doit se fermer après la victoire")
 				timer = 0.0
@@ -53,7 +55,45 @@ func _process(delta: float) -> bool:
 			game.stamina = 100000.0
 			game.active_push = true
 			if timer >= 3.0:
-				_expect(game.climb_position_m() > 3005.0, "après Atlas, le rocher doit passer (%.1f m)" % game.climb_position_m())
+				_expect(game.climb_position_m() > 6005.0, "après Atlas, le rocher doit passer (%.1f m)" % game.climb_position_m())
+				# Les Jalons : montée reprise à 30 km, au-dessus de la porte de Cerbère (25 km) jamais prise.
+				game.summit_count = 12
+				_place(30000.0)
+				timer = 0.0
+				encounter_starts = 0
+				step = 3
+		3:
+			# La rencontre se déclenche une seule fois, sur place, puis le chemin est libre.
+			timer += delta
+			if game.event_panel.visible:
+				game.event_panel.visible = false
+			game.stamina = 100000.0
+			game.push_momentum = 100.0
+			game.active_push = true
+			if game.encounter != null and not had_encounter:
+				encounter_starts += 1
+			had_encounter = game.encounter != null
+			if game.guardian_trials_claimed.has("cerberus") and game.encounter == null:
+				_expect(encounter_starts == 1, "Cerbère : la rencontre doit partir une seule fois (%d)" % encounter_starts)
+				timer = 0.0
+				step = 4
+			elif timer > 4.0 and encounter_starts == 0:
+				failures.append("porte jamais perdue : la rencontre de Cerbère aurait dû partir à la reprise à 30 km")
+				step = 9
+			elif timer > 40.0:
+				failures.append("Cerbère n'a pas été vaincu en 40 s à la reprise")
+				step = 9
+		4:
+			timer += delta
+			game.stamina = 100000.0
+			game.active_push = true
+			if game.encounter != null and not had_encounter:
+				encounter_starts += 1
+			had_encounter = game.encounter != null
+			if timer >= 3.0:
+				_expect(encounter_starts == 1, "après Cerbère, aucune rencontre ne doit repartir en boucle (%d)" % encounter_starts)
+				_expect(not game.guardian_trials_claimed.has("athena"), "Athéna attend à 56 km, pas à 30 km")
+				_expect(game.climb_position_m() > 30002.0, "après Cerbère, le rocher doit repartir (%.1f m)" % game.climb_position_m())
 				step = 9
 		9:
 			if is_instance_valid(game):
@@ -105,7 +145,15 @@ func _check_logic() -> void:
 	r = _run("hades", 10.0, idle)
 	_expect(not r.won and r.setbacks >= 1, "Tartare : l'inaction laisse les ombres tirer le rocher")
 	_expect(Guardians.next_gate([], 100.0).key == "atlas", "le premier gardien est Atlas")
-	_expect(Guardians.next_gate([], 3100.0).key == "cerberus", "au-delà de la fenêtre d'Atlas, le suivant est Cerbère")
+	# Les Jalons : plus de fenêtre, une porte non prise n'est jamais perdue.
+	_expect(Guardians.next_gate([], 30000.0).key == "atlas", "au-dessus de la porte d'Atlas, Atlas reste à prendre")
+	_expect(Guardians.next_gate(["atlas"], 100.0).key == "cerberus", "Atlas vaincu : le suivant est Cerbère")
+	_expect(Guardians.next_gate(["atlas", "cerberus", "athena"], 10000.0).key == "hades", "trois vaincus : seul Hadès reste")
+	var gates := []
+	for key in Guardians.ORDER:
+		gates.append(Guardians.gate_of(key))
+	_expect(gates == [6000.0, 25000.0, 56000.0, 104000.0], "portes étalées : %s" % str(gates))
+	_expect(Guardians.revolt_height_of("atlas") == 3000.0 and Guardians.revolt_height_of("hades") == 12000.0, "la Révolte des gardiens reste celle des anciennes portes")
 	_expect(Guardians.next_gate(["atlas", "cerberus", "athena", "hades"], 100.0).is_empty(), "tous vaincus : plus de porte")
 
 func _place(distance: float) -> void:

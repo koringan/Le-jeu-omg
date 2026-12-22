@@ -1,3 +1,12 @@
+# V16.03 — Les Jalons : du neuf jusqu'à la fin de la partie
+- Constat au joueur simulé « humain » : les quatre gardiens tombaient entre 10 et 19 % de la partie, les derniers nœuds scellés au 18e sommet (58 %). Les 13 sommets suivants (42 % de la partie) n'apportaient plus rien de neuf.
+- Les gardiens sont étalés sur toute la montagne : Atlas à 6 km (vers le 6e sommet), Cerbère à 25 km (10e), la Sentinelle d'Athéna à 56 km (14e), le Gardien du Tartare à 104 km (20e). Chacun rapporte la même Révolte qu'avant (celle de son ancienne porte, `revolt_height`) : aucune récompense nouvelle. Les statues suivent les portes.
+- Les nœuds scellés s'ouvrent plus tard : Foulée de titan au 12e sommet, la Procession au 15e, Colère de Prométhée au 18e, Hymne de défi au 21e. Défi éternel (+10 % de Révolte) s'ouvre au 18e sommet au lieu du 15e : plus tard, il repoussait la fin de partie de 14 %. Un nœud déjà acheté reste acheté.
+- Une porte non prise n'est jamais perdue : la fenêtre de 50 m au-delà de la porte est retirée. Une montée reprise au-dessus d'une porte non prise déclenche la rencontre une seule fois, sur place.
+- La victoire est enregistrée par gardien : une ancienne partie qui a battu Atlas, Cerbère et Athéna ne refait aucun combat ; seul le Gardien du Tartare reste à prendre.
+- Joueur simulé « humain » (8 000 s, V16.00 → Jalons) : Ennui des dieux à 7 819 s avant comme après. Gardiens vaincus à 984 / 1 719 / 2 967 / 4 646 s (avant : 765 à 1 400 s), dernier nœud scellé à 5 020 s (avant : 4 180 s).
+- Sauvegarde inchangée (aucune clé). Tests : `guardians_test` (portes, reprise à 30 km au-dessus de Cerbère, rencontre unique), `legacy_saves_test` (partie à 10 km avec trois gardiens vaincus).
+
 # V16.02 — Oliviers, cyprès, fleurs et herbe rase (DA)
 - Les buissons étaient des galettes vertes (cartes à plat), l'herbe un semis de pixels orangés, les cyprès des silhouettes ajourées. Toute la végétation est refaite, sans image tierce :
   - des planches de rameaux dessinées feuille à feuille (`tools/generate_foliage_textures.py`) : olivier au revers argenté, cyprès, lentisque, herbes sèches, folle avoine ;

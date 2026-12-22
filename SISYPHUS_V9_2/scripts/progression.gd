@@ -45,9 +45,9 @@ const NODES := {
 		"detail":"Poussée héroïque (série ×10) +20 % plus longue, recharge −10 %", "requires":{"appui":2}},
 
 	"foulee": {"branch":"body", "tier":5, "name":"Foulée de titan", "icon":"⚡", "max":5, "currency":"foi", "base":25000.0, "growth":1.9,
-		"detail":"À plus de 90 % d’élan : +10 % de poussée et le rocher ne recule plus", "requires":{"rage":2}, "summits":4},
+		"detail":"À plus de 90 % d’élan : +10 % de poussée et le rocher ne recule plus", "requires":{"rage":2}, "summits":12},
 	"promethee": {"branch":"body", "tier":6, "name":"Colère de Prométhée", "icon":"☄", "max":3, "currency":"foi", "base":400000.0, "growth":2.5,
-		"detail":"À la série ×10, la poussée héroïque projette le rocher vers le haut d’un coup", "requires":{"foulee":2}, "summits":10},
+		"detail":"À la série ×10, la poussée héroïque projette le rocher vers le haut d’un coup", "requires":{"foulee":2}, "summits":18},
 
 	"priere": {"branch":"will", "tier":1, "name":"Prière muette", "icon":"☉", "max":100, "currency":"foi", "base":40.0, "growth":1.35,
 		"detail":"+0,15 Foi par seconde, même sans pousser", "requires":{"obstination":1}},
@@ -69,9 +69,9 @@ const NODES := {
 		"detail":"+5 % de Foi pour chaque mètre regagné sous ton record", "requires":{"temoins":3, "martyr":1}},
 
 	"procession": {"branch":"will", "tier":5, "name":"La Procession", "icon":"♟", "max":10, "currency":"foi", "base":40000.0, "growth":1.8,
-		"detail":"Un Fidèle de plus marche derrière toi · +10 % de toute la Foi", "requires":{"temoins":10}, "summits":6},
+		"detail":"Un Fidèle de plus marche derrière toi · +10 % de toute la Foi", "requires":{"temoins":10}, "summits":15},
 	"hymne": {"branch":"will", "tier":6, "name":"Hymne de défi", "icon":"♫", "max":5, "currency":"foi", "base":600000.0, "growth":2.2,
-		"detail":"Quand la foudre de Zeus frappe : élan au maximum et 60 s de Foi passive", "requires":{"procession":3}, "summits":12},
+		"detail":"Quand la foudre de Zeus frappe : élan au maximum et 60 s de Foi passive", "requires":{"procession":3}, "summits":21},
 
 	"atelier": {"branch":"craft", "tier":1, "name":"Atelier des Fidèles", "icon":"⚙", "max":300, "currency":"foi", "base":35.0, "growth":1.4,
 		"detail":"+0,3 force automatique et +4 % de force automatique", "requires":{"obstination":1}},
@@ -86,7 +86,7 @@ const NODES := {
 	"rampe": {"branch":"craft", "tier":6, "name":"Rampe des Titans", "icon":"⛰", "max":5, "currency":"eclats", "base":150.0, "growth":1.8,
 		"detail":"Marches plus douces, +2 max · le sillon garde 8 % de profondeur de plus après une chute", "requires":{"batisseurs":2}, "summits":9},
 	"defi": {"branch":"trunk", "tier":7, "name":"Défi éternel", "icon":"✶", "max":10, "currency":"foi", "base":5000000.0, "growth":2.0,
-		"detail":"+10 % de Révolte à chaque sommet", "requires":{"obstination":60}, "summits":15},
+		"detail":"+10 % de Révolte à chaque sommet", "requires":{"obstination":60}, "summits":18},
 }
 
 const CURRENCY_LABELS := {"foi":"Foi", "eclats":"éclats", "savoir":"savoir"}
