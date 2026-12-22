@@ -71,6 +71,18 @@ var _last_zone := -1
 # L'effet chiffré du biome ne s'affiche qu'à l'entrée de la zone (audit de surcharge).
 const BIOME_EFFECT_SECONDS := 8.0
 var _biome_effect_timer := BIOME_EFFECT_SECONDS
+const TERRAIN_NOTICE_SECONDS := 4.0
+var _terrain_timer := 0.0
+var _last_slope_kind := ""
+
+# La ligne d'état de poussée ne reste qu'à bout de forces, à l'entrée d'un raidillon
+# et hors montée (chute, redescente : elle porte alors la consigne de phase).
+func _push_status_shown() -> bool:
+	if str(game.ascent_phase) != "climb":
+		return true
+	if bool(game.exhausted) or float(game.stamina) <= float(game._max_stamina()) * 0.15:
+		return true
+	return _terrain_timer > 0.0
 var _max_zone := 0
 var _last_milestones := 0
 var _last_ranks := {}
@@ -237,6 +249,14 @@ func _process(delta: float) -> void:
 	_fade_stamina_bar(delta)
 	if _biome_effect_timer > 0.0:
 		_biome_effect_timer -= delta
+	# Cartouche de terrain : quelques secondes à l'entrée d'un raidillon.
+	var slope_kind := str(game.get("current_slope_kind"))
+	if slope_kind != _last_slope_kind:
+		if slope_kind == "raidillon" and str(game.ascent_phase) == "climb":
+			_terrain_timer = TERRAIN_NOTICE_SECONDS
+		_last_slope_kind = slope_kind
+	if _terrain_timer > 0.0:
+		_terrain_timer -= delta
 	if _banner_timer > 0.0:
 		_banner_timer -= delta
 		_banner_label.modulate.a = clampf(_banner_timer / 0.8, 0.0, 1.0)
@@ -309,9 +329,10 @@ func _set_visible(node, value: bool) -> void:
 		node.visible = value
 
 func _apply_reveal() -> void:
-	var momentum := is_revealed("momentum")
-	_set_visible(game.momentum_label, momentum)
-	_set_visible(game.momentum_bar, momentum)
+	# HUD allégé : l'élan se lit sur Sisyphe et au Registre, plus de jauge.
+	_set_visible(game.momentum_label, false)
+	_set_visible(game.momentum_bar, false)
+	_set_visible(game.get("push_status_label"), _push_status_shown())
 	# V15.36 : la poussée héroïque se déclenche par la série ×10, plus de bouton.
 	_set_visible(game.heroic_burst_button, false)
 	var fragments := is_revealed("fragments")
@@ -319,9 +340,10 @@ func _apply_reveal() -> void:
 	if is_instance_valid(game.fragment_bar) and game.fragment_bar.get_index() > 0:
 		_set_visible(game.fragment_bar.get_parent().get_child(game.fragment_bar.get_index() - 1), fragments)
 	var biome := is_revealed("biome")
-	_set_visible(game.biome_label, biome)
+	# Biome : un cartouche (nom + effet) à l'entrée de la zone, puis rien.
+	_set_visible(game.biome_label, biome and _biome_effect_timer > 0.0)
 	_set_visible(game.biome_effect_label, biome and _biome_effect_timer > 0.0)
-	_set_visible(game.biome_bar, biome)
+	_set_visible(game.biome_bar, false)
 	if is_instance_valid(game.milestone_label):
 		_set_visible(game.milestone_label.get_parent().get_parent(), is_revealed("milestones"))
 		# Alléger l'écran (audit de surcharge) : les Serments ne s'affichent plus.
@@ -395,7 +417,10 @@ func _owned(ref_key: String) -> bool:
 
 # Texte du panneau principal (remplace l'ancien bloc fixe de main.gd).
 func stats_text() -> String:
-	var lines: Array[String] = [("Position : %.0f m · record %.0f m" % [game.rock_position_m(), game.distance_m] if int(game.summit_count) > 0 or str(game.ascent_phase) != "climb" else "Distance : %.1f m" % game.distance_m), "Vitesse : %.2f m/s" % game.physical_speed]
+	# HUD de montée en 3 lignes : position, Foi, but (ligne OBJECTIF). Vitesse, élan,
+	# terrain et biome sont au Registre (I) ; éclats et Révolte s'affichent hors montée.
+	var climbing := str(game.ascent_phase) == "climb"
+	var lines: Array[String] = [("Position : %.0f m · record %.0f m" % [game.rock_position_m(), game.distance_m] if int(game.summit_count) > 0 or not climbing else "Distance : %.1f m" % game.distance_m)]
 	if is_revealed("faith"):
 		var shown: float = _displayed_faith if _baseline_ready else float(game.effort)
 		var faith_text := Progression.format_amount(shown) if shown >= 10000.0 else "%.1f" % shown
@@ -408,9 +433,9 @@ func stats_text() -> String:
 		lines.append(heroic.hud_text())
 	if is_revealed("knowledge") and float(game.knowledge) > 0.01:
 		lines.append("Savoir : %.1f (+%.2f/s)" % [game.knowledge, game.passive_knowledge])
-	if is_revealed("fragments"):
+	if is_revealed("fragments") and not climbing:
 		lines.append("Éclats : %d" % game.stone_fragments)
-	if game.has_method("_available_revolt") and is_revealed("revolt"):
+	if game.has_method("_available_revolt") and is_revealed("revolt") and not climbing:
 		lines.append("Révolte : %d (sommet : +%d)" % [_available_revolt(), _summit_revolt()])
 	var offline: String = game.offline_summary
 	if offline != "":
@@ -682,6 +707,15 @@ func registre_text() -> String:
 		lines.append("")
 	lines.append("ASCENSION")
 	lines.append("   Altitude : %.0f m" % game.distance_m)
+	# Accès complet aux chiffres retirés de l'écran (HUD de montée en 3 lignes).
+	lines.append("   Vitesse : %.2f m/s · élan : %.0f %%" % [float(game.physical_speed), float(game.push_momentum)])
+	lines.append("   Éclats : %d · Révolte disponible : %d" % [int(game.stone_fragments), _available_revolt() if game.has_method("_available_revolt") else 0])
+	if is_instance_valid(game.get("biome_label")):
+		lines.append("   %s" % str(game.biome_label.text))
+	if is_instance_valid(game.get("biome_effect_label")) and str(game.biome_effect_label.text) != "":
+		lines.append("   %s" % str(game.biome_effect_label.text))
+	if is_instance_valid(game.get("push_status_label")):
+		lines.append("   " + str(game.push_status_label.text).replace("\n", " · "))
 	var ranks := 0
 	for key in levels.keys():
 		ranks += int(levels[key])

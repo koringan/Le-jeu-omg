@@ -51,7 +51,30 @@ func _check_revealed() -> void:
 	_expect(hud.is_revealed("registre"), "le Registre doit apparaître après le premier rang")
 	# V15.36 : la poussée héroïque se déclenche par la série ×10, sans bouton.
 	_expect(not game.heroic_burst_button.visible, "la poussée héroïque n'a plus de bouton")
-	_expect(hud.stats_text().contains("Éclats"), "les éclats doivent s'afficher")
+	# HUD de montée en 3 lignes : en montée, position et Foi seulement ;
+	# éclats et Révolte hors montée ; tout reste lisible au Registre.
+	var phase_before: String = game.ascent_phase
+	game.ascent_phase = "climb"
+	game.stamina = game._max_stamina()
+	game.exhausted = false
+	hud._terrain_timer = 0.0
+	hud._biome_effect_timer = 0.0
+	hud._apply_reveal()
+	var climb_text: String = hud.stats_text()
+	_expect(not climb_text.contains("Éclats") and not climb_text.contains("Vitesse"), "en montée, ni éclats ni vitesse (%s)" % climb_text)
+	_expect(climb_text.split("\n").size() <= 3, "en montée, le bloc de stats tient en 3 lignes au plus (%s)" % climb_text)
+	_expect(not game.momentum_bar.visible and not game.biome_bar.visible, "plus de jauge d'élan ni de barre de biome")
+	_expect(not game.push_status_label.visible and not game.biome_label.visible, "état de poussée et biome cachés en montée ordinaire")
+	game.stamina = 0.0
+	game.exhausted = true
+	hud._apply_reveal()
+	_expect(game.push_status_label.visible, "à bout de forces, l'état de poussée revient")
+	game.exhausted = false
+	game.stamina = game._max_stamina()
+	_expect(hud.registre_text().contains("Vitesse") and hud.registre_text().contains("Éclats"), "le Registre garde toutes les stats")
+	game.ascent_phase = "descent"
+	_expect(hud.stats_text().contains("Éclats"), "les éclats doivent s'afficher hors montée")
+	game.ascent_phase = phase_before
 	_expect(hud.objective_text().begins_with("OBJECTIF"), "une ligne d'objectif doit être affichée (%s)" % hud.objective_text())
 	# V15.78 : un seul but, stable tant qu'il n'est pas atteint.
 	var first: String = hud.objective_text()

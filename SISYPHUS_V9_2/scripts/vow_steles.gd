@@ -153,7 +153,13 @@ func clear() -> void:
 	steles.clear()
 	active = false
 
+# HUD allégé : les libellés sont gravés sur les stèles ; l'annonce en bandeau ne
+# sert qu'aux premières redescentes (et à la partie libre, où le texte change).
+const ANNOUNCE_DESCENTS := 3
+
 func announce_text() -> String:
+	if is_instance_valid(game) and int(game.get("summit_count")) > ANNOUNCE_DESCENTS and not bool(game.get("gods_bored")):
+		return ""
 	var names: Array[String] = []
 	for stele in steles:
 		names.append(("◀ " if float(stele.x) < 0.0 else "") + Vows.title(str(stele.key)) + (" ▶" if float(stele.x) > 0.0 else ""))

@@ -36,6 +36,13 @@ func _process(delta: float) -> bool:
 				_expect(game.steles.steles.size() == 3, "trois vœux, trois stèles (%d)" % game.steles.steles.size())
 				_expect(not game.steles.steles[2].label.visible, "libellé de la seconde paire caché au départ")
 				_expect(game.steles.steles[0].label.text.count("\n") == 1, "libellé : nom et une ligne courte")
+				# HUD allégé : l'annonce en bandeau ne sert qu'aux 3 premières redescentes.
+				var sc: int = game.summit_count
+				game.summit_count = 2
+				_expect(game.steles.announce_text().contains("PROPOSENT"), "annonce des stèles aux premières redescentes")
+				game.summit_count = 5
+				_expect(game.steles.announce_text() == "", "plus d'annonce en bandeau après la 3e redescente")
+				game.summit_count = sc
 				target_key = str(game.steles.steles[1].key) if round == 0 else ""
 				timer = 0.0
 				step = 2

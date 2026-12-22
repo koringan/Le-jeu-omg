@@ -1,3 +1,14 @@
+# V15.81 — Un HUD de montée en 3 lignes
+Suite de l'audit de surcharge (fil « Une idée », validé par le superviseur ; mARIUS : interface « moins présente »). Affichage seulement : aucune règle ni sauvegarde ne change.
+- **En montée**, le bloc de stats tient en deux lignes, position/record et Foi + Foi/s (plus l'invite de poussée héroïque quand elle est prête), et la ligne OBJECTIF donne le but stable. Vitesse, éclats et Révolte sortent de l'écran pendant la montée ; éclats et Révolte reviennent à la chute, à la redescente et au pied.
+- **Plus de jauge d'élan ni de barre de biome.** L'élan se lit sur Sisyphe (V15.73) et au Registre.
+- **La ligne d'état de poussée** (« POUSSÉE ACTIVE — élan croissant… », qui changeait sans cesse) ne s'affiche plus qu'à bout de forces ou épuisé, 4 s à l'entrée d'un raidillon (elle porte le terrain), et hors montée, où elle donne la consigne de phase.
+- **Biome** : son nom et son effet forment un cartouche de 8 s à l'entrée de la zone.
+- **Vœu** : rappelé 6 s au début de la remontée, puis seulement au Registre. Le chronomètre de remontée n'est plus affiché en continu (le résultat « Record retrouvé en … » reste).
+- **Stèles** : l'annonce en bandeau (« LES DIEUX PROPOSENT : … ») ne s'affiche plus qu'aux 3 premières redescentes (et après l'Ennui des dieux, où le texte change) ; les libellés restent gravés sur les stèles.
+- **Le Registre (I) garde tout** : vitesse, élan, éclats, Révolte, biome et son effet, état de poussée et terrain.
+- Tests : `hud_reveal_test` (3 lignes en montée, jauges cachées, état de poussée à bout de forces, éclats hors montée, stats complètes au Registre), `vow_steles_test` (annonce limitée aux 3 premières redescentes).
+
 # V15.80 — Un ciel avec de vrais nuages, une caméra qui coupe net, un changement de zone sans gel (DA)
 - **Nuages** (`shaders/hellade_sky.gdshader`) : le voile plat est remplacé par des cumulus peints, plus nombreux vers l'horizon. Leur face au soleil est dorée, leur ventre chaud et voilé, avec un liseré clair en contre-jour. Ils masquent le disque du soleil quand ils passent devant. Un voile de cirrus étirés reste en altitude. La couverture suit `cloud_amount` (heure, colère des dieux). Toujours sans TIME : la radiance n'est recalculée que quand l'heure change.
 - **Caméra** (retour PC : « pic énorme » au passage chute → redescente) : au début de la redescente, le rocher est en bas et Sisyphe repart du sommet. La caméra coupe net sur lui au lieu de traverser la montagne en une seconde (`camera_cut_pending` dans main.gd).

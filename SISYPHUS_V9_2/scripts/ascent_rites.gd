@@ -217,6 +217,7 @@ func _process(delta: float) -> void:
 # reste nommé pour le lore (Chronique, lumière, son). OFFERING_FAITH_SECONDS =
 # secondes de Foi de poussée à l'allure du moment (moyenne des anciens bienfaits).
 const OFFERING_FAITH_SECONDS := 4.0
+const VOW_REMINDER_SECONDS := 6.0
 const OFFERING_SHARD_SHARE := 0.25
 
 func grant_offering() -> String:
@@ -480,11 +481,11 @@ func _refresh_ui() -> void:
 	if str(game.ascent_phase) == "climb":
 		if is_instance_valid(game.hazards) and game.hazards.edge_factor() > 0.15:
 			parts.append("BORD DU RAVIN — Foi ×%.2f" % game.hazards.edge_faith_multiplier())
-		if vow != "":
+		# HUD allégé : le vœu ne s'affiche qu'au début de la remontée (il reste au
+		# Registre), et le chronomètre de remontée n'est plus affiché en continu.
+		if vow != "" and regain_active and regain_time < VOW_REMINDER_SECONDS:
 			parts.append("Vœu : %s" % Vows.title(vow))
-		if regain_active:
-			parts.append("Remontée %s · record à %s m" % [_clock(regain_time), _num(regain_target)])
-		elif last_regain_timer > 0.0:
+		if not regain_active and last_regain_timer > 0.0:
 			parts.append(last_regain_text)
 	_status_label.text = "   ·   ".join(parts)
 
