@@ -72,6 +72,10 @@ const SiteCrew = preload("res://scripts/site_crew.gd")
 const ChantierEconomy = preload("res://scripts/chantier_economy.gd")
 var economy: Node
 const Forge = preload("res://scripts/forge.gd")
+const PavedRoad = preload("res://scripts/paved_road.gd")
+# V16.29 : la route pavée par les pierres du chantier (paved_road.gd).
+var road: Node3D
+var paved_announced := false
 var boulders: Node3D
 var crew: Node3D
 var boulders_toppled := 0
@@ -82,6 +86,9 @@ func setup(main_node: Node) -> void:
 	strike_effects = StrikeEffects.new()
 	add_child(strike_effects)
 	strike_effects.setup(game)
+	road = PavedRoad.new()
+	road.setup(game)
+	add_child(road)
 	boulders = SiteBoulder.new()
 	boulders.setup(self)
 	add_child(boulders)
@@ -158,6 +165,10 @@ func is_complete() -> bool:
 func on_climb_start() -> void:
 	if active:
 		return
+	var ahead: float = road.paved_ahead(float(game.climb_position_m())) if road != null else 0.0
+	if ahead > 1.0 and not paved_announced:
+		paved_announced = true
+		_banner("LA ROUTE QUE TU AS BÂTIE : %d m PAVÉS — le rocher y roule mieux" % int(ahead), 4.0)
 	var next_summit: int = int(game.summit_count) + 1
 	if needs_work(next_summit):
 		if _preview_index != next_summit:
@@ -577,6 +588,8 @@ func _finish() -> void:
 	if _worker != null:
 		_worker.stop()
 	open_passes = maxi(open_passes, pass_index)
+	road.add_col(pass_index, deposited)
+	paved_announced = false
 	_label.visible = false
 	_clear()
 	_preview_index = -1
@@ -629,11 +642,13 @@ func _banner(text: String, seconds: float) -> void:
 # --- Sauvegarde ---------------------------------------------------------------------------
 
 func to_save() -> Dictionary:
-	return {"open": open_passes, "pickaxe": has_pickaxe}
+	return {"open": open_passes, "pickaxe": has_pickaxe, "paved": road.to_save() if road != null else []}
 
 func load_from(parsed: Dictionary) -> void:
 	# Clé "chantier" (main) ; "pass_state" = parties du prototype.
 	var data = parsed.get("chantier", parsed.get("pass_state", null))
+	if road != null:
+		road.load_from(data.get("paved", []) if typeof(data) == TYPE_DICTIONARY else [])
 	if typeof(data) == TYPE_DICTIONARY:
 		# Un chantier quitté en cours est compté comme ouvert (prototype).
 		var open_v = data.get("open", 0)
