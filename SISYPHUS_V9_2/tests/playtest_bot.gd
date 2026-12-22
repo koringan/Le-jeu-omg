@@ -26,6 +26,7 @@ const SAVE_FILES := ["user://sisyphus_save.json", "user://sisyphus_save.json.bak
 var stashed := {}
 var seen_unlocks := {}
 var cry_rate := 0.8
+var human := false
 var devers_correct := true
 var devers_passive := false
 # Foi gagnée au total (les achats ne la diminuent pas).
@@ -44,6 +45,9 @@ func _initialize() -> void:
 	if args.size() > 2:
 		devers_correct = float(args[2]) > 0.5
 		devers_passive = float(args[2]) < -0.5
+	# Quatrième argument : profil « human » = tient Z jusqu'à l'épuisement, achète toutes les 20 s
+	# (2 achats au plus), ne pose pas de cales, ne lâche l'héroïque que face aux gardiens.
+	if args.size() > 3: human = args[3] == "human"
 func _process(delta: float) -> bool:
 	if game == null:
 		for p in SAVE_FILES:
@@ -71,7 +75,9 @@ func _process(delta: float) -> bool:
 		(game.event_buttons.get_child(0) as Button).emit_signal("pressed")
 	if game.ascent_phase == "climb":
 		var kind: String = game.current_slope_kind
-		if mode == "push" and game.stamina <= 1.0: mode = "rest"
+		if human:
+			mode = "rest" if game.exhausted else "push"
+		elif mode == "push" and game.stamina <= 1.0: mode = "rest"
 		elif mode == "rest" and game.stamina >= game._max_stamina() * 0.95: mode = "push"
 		game.active_push = mode == "push"
 		game.bracing = mode == "rest" and kind == "raidillon"
@@ -84,7 +90,7 @@ func _process(delta: float) -> bool:
 				last_encounter = str(game.encounter.key)
 				print("ENCOUNTER %s at t=%d" % [last_encounter, t])
 		# V15.74 : l'héroïque se garde ; le joueur simulé la lâche sur un raidillon ou face à un gardien.
-		if mode == "push" and (kind == "raidillon" or game.encounter != null) and game.heroic.charges > 0:
+		if mode == "push" and ((kind == "raidillon" and not human) or game.encounter != null) and game.heroic.charges > 0:
 			game._release_heroic()
 		var pos: float = game.climb_position_m()
 		if pos > best_pos + 1.0:
@@ -103,9 +109,9 @@ func _process(delta: float) -> bool:
 			# bot steers by directly moving (no key input in headless)
 			game.descent_x = move_toward(game.descent_x, target_x, 4.2 * delta)
 	shop_t += delta
-	if shop_t >= 2.0:
+	if shop_t >= (20.0 if human else 2.0):
 		shop_t = 0.0
-		for i in range(6):
+		for i in range(2 if human else 6):
 			var best_key := ""
 			var best_cost := 1e30
 			for key in Progression.NODES.keys():
@@ -123,7 +129,7 @@ func _process(delta: float) -> bool:
 		# Montagne aménagée : autel et réserve, puis une cale sur chaque raidillon.
 		for work in ["altar", "reserve"]:
 			game._construction_action(work)
-		if game.ascent_phase == "climb" and game.current_slope_kind == "raidillon":
+		if game.ascent_phase == "climb" and game.current_slope_kind == "raidillon" and not human:
 			game._place_cale()
 		for god in ["zeus", "hera", "hades", "hermes", "thanatos"]:
 			game._break_fate(god)
@@ -152,10 +158,13 @@ func _process(delta: float) -> bool:
 	if econ_t >= 60.0:
 		var income: float = (game.effort - econ_foi + foi_spent) / econ_t
 		var cheapest := 1e30
+		var cheapest_key := ""
 		for key in Progression.NODES.keys():
 			if str(Progression.NODES[key].currency) != "foi" or Progression.is_maxed(game.upgrade_levels, key) or game._upgrade_lock_reason(key) != "": continue
-			cheapest = minf(cheapest, Progression.cost(key, int(game.upgrade_levels[key])))
-		print("ECON t=%d income=%.1f/s cheapest=%.0f wait=%.1f min summits=%d" % [t, income, cheapest, cheapest / maxf(0.001, income) / 60.0, game.summit_count])
+			var c := Progression.cost(key, int(game.upgrade_levels[key]))
+			if c < cheapest:
+				cheapest = c; cheapest_key = key
+		print("ECON t=%d income=%.1f/s cheapest=%.0f wait=%.1f min summits=%d key=%s" % [t, income, cheapest, cheapest / maxf(0.001, income) / 60.0, game.summit_count, cheapest_key])
 		econ_t = 0.0; econ_foi = game.effort; foi_spent = 0.0
 	if not goals_logged and t >= 1800.0 and game.hud_reveal != null:
 		goals_logged = true

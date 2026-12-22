@@ -1,3 +1,8 @@
+# V15.83 — Joueur simulé « humain » et sauvegarde V15.75 figée
+- Le joueur simulé a deux profils : expert (achète tout dès que possible, cales, héroïque sur les raidillons) et `human` (4e argument) qui tient Z jusqu'à l'épuisement, achète 2 fois toutes les 20 s, Cri à 50 %, ne pose pas de cales, ne lâche l'héroïque que face aux gardiens. Journaux ECON (attente avant le nœud de Foi le moins cher, et lequel) et CYCLE.
+- Mesures (main V15.78) — expert : sommets 1/3/6/10/20 à 109/251/460/756/1972 s, Ennui des dieux à 54 min ; humain : 195/466/987/1706/4464 s, Ennui au-delà de 1 h 55.
+- `tests/fixtures/save_v15_75.json` (2 452 m, 3 sommets, arbre, Forge, charge héroïque, Fatalité) produite par la V15.75 elle-même ; legacy_saves_test vérifie qu'elle se charge sans conversion, rangs, variantes et charges gardés.
+- Aucun changement de règle.
 # V15.82 — Le chemin et les falaises ne scintillent plus au loin (DA)
 - Les photos du décor (terre du chemin, roches scannées, faces de falaise, écorce : 23 textures) étaient importées sans mipmaps ni compression, alors que leurs shaders les lisent en `filter_linear_mipmap(_anisotropic)`. Au loin, le chemin et les falaises scintillaient, et chaque texture prenait sa taille pleine en mémoire vidéo.
 - Elles sont maintenant importées compressées (S3TC, environ 2,5 fois plus légères), avec mipmaps. Les cartes de relief sont en compression de normales. Les shaders ne lisent que les canaux xy : rien à changer.

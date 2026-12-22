@@ -9,7 +9,7 @@ extends SceneTree
 
 const SAVE_PATH := "user://sisyphus_save.json"
 const SAVE_FILES := [SAVE_PATH, SAVE_PATH + ".bak", SAVE_PATH + ".tmp"]
-const FIXTURES := ["save_v15_25", "save_v15_32", "save_v15_42", "save_v15_42_bored"]
+const FIXTURES := ["save_v15_25", "save_v15_32", "save_v15_42", "save_v15_42_bored", "save_v15_75"]
 const Progression = preload("res://scripts/progression.gd")
 
 var failures: Array[String] = []
@@ -90,7 +90,17 @@ func _check(name: String) -> void:
 		_expect(int(game.upgrade_levels[key]) == int(old.upgrade_levels.get(key, 0)), tag + "rang de %s changé" % key)
 	for slot in old.tools.keys():
 		_expect(int(game.tools[slot]) == int(old.tools[slot]), tag + "palier de %s perdu" % slot)
-	_expect(int(game.upgrade_levels.frappe) == 2 * int(old.tools.get("mains", 0)), tag + "mains anciennes → Coup juste gratuit")
+	if old.has("tool_variants"):
+		# Sauvegarde récente (V15.75) : aucune conversion, tous les rangs, variantes et charges gardés à l'identique.
+		for key in old.upgrade_levels.keys():
+			if Progression.NODES.has(key):
+				_expect(int(game.upgrade_levels[key]) == int(old.upgrade_levels[key]), tag + "rang de %s changé" % key)
+		for slot in old.tool_variants.keys():
+			_expect(str(game.tool_variants[slot]) == str(old.tool_variants[slot]), tag + "variante de %s changée" % slot)
+		_expect(int(game.heroic.charges) == int(old.get("heroic_charges", 0)), tag + "charges héroïques perdues")
+		_expect(int(game.fate_ranks.zeus) == int(old.fate_ranks.zeus), tag + "Fatalité de Zeus perdue")
+	else:
+		_expect(int(game.upgrade_levels.frappe) == 2 * int(old.tools.get("mains", 0)), tag + "mains anciennes → Coup juste gratuit")
 	_expect(game.passive_power >= 0.18, tag + "force automatique invalide")
 	# Alléger l'écran : Serments retirés de l'écran, exploits muets, Chronique dans le Registre.
 	for claimed in old.get("milestones_claimed", []):
