@@ -449,6 +449,16 @@ jobs:
             exit 1
           fi
           grep -q "PATH_EDGE_TEST_OK" /tmp/sisyphus-path-edge.log
+      - name: Grands rochers au premier plan (cadrage)
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/foreground_frame_test.gd 2>&1 | tee /tmp/sisyphus-foreground.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-foreground.log; then
+            echo "::error::Le test des rochers au premier plan contient des erreurs."
+            exit 1
+          fi
+          grep -q "FOREGROUND_FRAME_TEST_OK" /tmp/sisyphus-foreground.log
       - name: Langage des dieux (nuit, aube, éclair, rayon d'or)
         shell: bash
         run: |

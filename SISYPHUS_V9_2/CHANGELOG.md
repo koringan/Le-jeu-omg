@@ -1,3 +1,9 @@
+# V16.24 — De grands rochers au premier plan (DA)
+- Sur l'image de référence, de grosses masses de calcaire encadrent le bas de l'image, à droite comme à gauche. En jeu, le bas de l'image était souvent un talus nu.
+- De nouveaux groupes de rochers scannés (trois blocs serrés, jusqu'à 3,9 fois la taille d'un éboulis, avec buissons et parfois un olivier) sont posés sur le talus côté montagne, à 7-9 m du milieu du chemin, tous les 17 m environ : un groupe se trouve dans le coin bas-droit de l'image environ deux tiers du temps. Côté vallée, des rochers plus bas et une colonne couchée bordent la lèvre du talus, tous les 29 m, sans cacher la vallée.
+- Comme les autres ruines mises en scène (`scripts/stage_set.gd`), ces groupes sont recyclés autour du rocher ; ils ne sont posés que jusqu'à 90 m devant lui (réglage « ahead » par emplacement), la brume noie le reste.
+- Aucun effet sur le jeu ni sur la sauvegarde : ces rochers sont hors du chemin.
+- `tests/foreground_frame_test.gd` (en CI) fait avancer le rocher sur 300 m et vérifie que des grands rochers occupent le coin bas-droit souvent mais pas toujours (66 % mesuré), et qu'aucun groupe n'est posé trop loin devant.
 # V16.23 — Test de charge de l'interface PC (stabilisation, réflexion n°3)
 
 - Nouveau test `tests/ui_stress_test.gd`, en CI : partie neuve puis les quatre anciennes sauvegardes (V15.25, V15.32, V15.42, V15.75) ; à chaque fois, touches K F C T I, Tab et outils 1-4 + E enchaînés, achats ×100, ×10, Max et ×1 sur tout l'arbre, clic sur chaque bouton d'achat (arbre, Forge, Fidèles, constructions), fenêtre 1600×900, 3440×1440 et 2560×1080 (21:9) et 1280×720.
