@@ -1,3 +1,8 @@
+# V15.89 — Test du coût des scripts par image (headless, sans rendu)
+- Nouveau `tests/frame_cost_test.gd`, lancé en CI (environ 50 s) : le joueur simulé fait 10 sommets. Chaque image est chronométrée de bout en bout, sans le rendu et sans le temps du joueur simulé. Le test donne la médiane, le p99 et la pire image, par contexte (montée, chute, redescente, transitions, reconstruction de zone).
+- Il échoue si plus de 0,3 % des images dépassent 8 ms, ou si une image dépasse 60 ms. Les 12 images de reconstruction du décor après un changement de zone sont jugées à part, avec un garde-fou à 600 ms.
+- Il chronomètre aussi une à une les 9 étapes de `mountain_zone.set_zone`. Mesure locale : médiane 0,7 ms, p99 4 ms, 0,03 % des images au-delà de 8 ms hors changement de zone. Les à-coups viennent tous de la reconstruction de zone : `_rebuild_cliff_faces` prend environ 280 ms, `_step_dressing` environ 130 ms. Aucun code de jeu n'a changé.
+
 # V15.88 — main.gd allégé (3) : toute la construction de l'interface vit dans ui_builder.gd
 - Partie 2 sur 2 : `_build_ui` (467 lignes : HUD, panneaux, onglets, branchement des modules d'interface) passe dans `scripts/ui_builder.gd`. main.gd garde un relais au même nom. main.gd : 4 385 → 3921 lignes.
 - Aucun changement d'interface : textes, tailles, couleurs identiques. Arbre complet des nœuds d'interface (2 767 nœuds) comparé avant/après : identique.

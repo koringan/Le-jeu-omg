@@ -329,6 +329,17 @@ jobs:
             exit 1
           fi
           grep -q "LEGACY_SAVES_TEST_OK" /tmp/sisyphus-legacy.log
+      - name: Frame cost (scripts only, 10 summits, no rendering)
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 300 godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/frame_cost_test.gd > /tmp/sisyphus-frame.log 2>&1
+          grep -E "FRAME_|FUNC " /tmp/sisyphus-frame.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-frame.log; then
+            echo "::error::Le test du coût par image contient des erreurs."
+            exit 1
+          fi
+          grep -q "FRAME_COST_TEST_OK" /tmp/sisyphus-frame.log
       - name: While you were away (offline report)
         shell: bash
         run: |
