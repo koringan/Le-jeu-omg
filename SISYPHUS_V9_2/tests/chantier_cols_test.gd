@@ -54,12 +54,10 @@ func _process(delta: float) -> bool:
 					game.tools["harnais"] = 1
 					Progression().summits_reached = maxi(Progression().summits_reached, 2)
 					_expect(Forge.lock_reason(game.upgrade_levels, "harnais").contains("col n°4"), "panier verrouillé avant le col 4 (%s)" % Forge.lock_reason(game.upgrade_levels, "harnais"))
-				if col == 4:
-					game.tools["harnais"] = 2
-					_expect(ps.carry_capacity() == 4, "panier : 4 pierres")
-				if col == 6:
-					game.tools["harnais"] = 3
-					_expect(ps.carry_capacity() == 10, "charrette : 10 pierres")
+				# Jamais un palier au-delà de ce que le col ouvre, même acheté au chantier.
+				for slot in PassPlan.TOOL_COL.keys():
+					var t := int(game.tools.get(slot, 0))
+					_expect(t == 0 or PassPlan.tool_col_required(slot, t) <= col, "col %d : %s palier %d trop tôt" % [col, slot, t])
 				_expect(ps.blocks.size() == PassPlan.blocks(col), "col %d : %d blocs (%d)" % [col, PassPlan.blocks(col), ps.blocks.size()])
 				_expect(ps.boulders.rocks.size() == PassPlan.boulders(col), "col %d : gros rochers" % col)
 				_expect(ps.crew.workers.size() == PassPlan.crew_size(col, int(game.upgrade_levels.get("temoins", 0))), "col %d : Fidèles au chantier" % col)
@@ -75,11 +73,13 @@ func _process(delta: float) -> bool:
 				_expect(ps.boulders_toppled == PassPlan.boulders(col), "col %d : gros rochers basculés (%d)" % [col, ps.boulders_toppled])
 				if col >= PassPlan.CREW_FROM:
 					_expect(max_crew_hits > 0, "col %d : les Fidèles ont travaillé" % col)
-				times.append("col %d %.0f s (Fidèles %d gestes)" % [col, timer, max_crew_hits])
+				times.append("col %d %.0f s (Fidèles %d gestes, outils %s)" % [col, timer, max_crew_hits, str(game.tools)])
 				max_crew_hits = 0
 				col += 1
 				if col > PassPlan.PLAYABLE:
 					_expect(not ps.needs_work(PassPlan.PLAYABLE + 1), "après le col 6, les cols s'ouvrent seuls")
+					_expect(ps.economy.earned > 0 and ps.economy.forged > 0, "boucle de gain : pierres livrées → éclats → outils forgés au chantier (%d éclats, %d achats)" % [ps.economy.earned, ps.economy.forged])
+					_expect(ps.carry_capacity() >= 4, "au col 6, au moins le panier a été forgé au chantier")
 					step = 9
 				else:
 					step = 3
@@ -109,6 +109,9 @@ func Progression():
 func _start_col() -> void:
 	# Deux Fidèles à partir du col 3 (5 rangs de Témoins).
 	game.upgrade_levels["temoins"] = maxi(int(game.upgrade_levels.get("temoins", 0)), 5)
+	game.effort = maxf(float(game.effort), 50000.0)
+	# Le harnais demande l'Atelier des Fidèles (arbre) : rang 1 acheté.
+	game.upgrade_levels["atelier"] = maxi(int(game.upgrade_levels.get("atelier", 0)), 1)
 	var target: float = float(game.current_summit_m()) - 8.0
 	var z: float = game.BOULDER_START_Z - target * game.WORLD_Z_PER_METER
 	game.boulder.global_position = Vector3(0.15, game._surface_y(z) + 0.95, z)
