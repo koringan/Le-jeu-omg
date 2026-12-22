@@ -69,6 +69,8 @@ var _laid: Array[Node3D] = []
 const PassPlan = preload("res://scripts/pass_plan.gd")
 const SiteBoulder = preload("res://scripts/site_boulder.gd")
 const SiteCrew = preload("res://scripts/site_crew.gd")
+const ChantierEconomy = preload("res://scripts/chantier_economy.gd")
+var economy: Node
 const Forge = preload("res://scripts/forge.gd")
 var boulders: Node3D
 var crew: Node3D
@@ -77,15 +79,18 @@ var boulders_toppled := 0
 func setup(main_node: Node) -> void:
 	game = main_node
 	name = "PassSite"
-	strike_effects = StrikeEffects.new()
-	add_child(strike_effects)
-	strike_effects.setup(game)
 	boulders = SiteBoulder.new()
 	boulders.setup(self)
 	add_child(boulders)
 	crew = SiteCrew.new()
 	crew.setup(self)
 	add_child(crew)
+	economy = ChantierEconomy.new()
+	economy.setup(self)
+	add_child(economy)
+	strike_effects = StrikeEffects.new()
+	add_child(strike_effects)
+	strike_effects.setup(game)
 	_block_mesh = BoxMesh.new()
 	_block_mesh.size = Vector3(1.0, 0.85, 0.9)
 	_stone_mesh = BoxMesh.new()
@@ -229,6 +234,7 @@ func begin(summit_number: int) -> void:
 	_lifting = null
 	boulders_toppled = 0
 	boulders.auto_hold = autopilot
+	economy.auto_buy = autopilot
 	_banner("LE COL EST ÉBOULÉ — casse les blocs (clic ou E), porte les pierres au chantier", 5.0)
 	crew.begin(summit_number)
 	_update_label()
@@ -475,7 +481,7 @@ func _damage_block(i: int, kind: String, point: Vector3) -> void:
 	var target: Vector3 = b.base
 	if int(b.hp) > 0:
 		var normal := (Vector3(walker.x, target.y, walker.z) - target).normalized()
-		strike_effects.hit(point, normal, kind, 1.0 - float(b.hp) / float(hits_needed()), b.node)
+		strike_effects.hit(point, normal, kind, 1.0 - float(b.hp) / float(maxi(hits_needed(), int(b.hp) + 1)), b.node)
 		return
 	strike_effects.shatter(b.node, kind)
 	b.broken = true
@@ -539,6 +545,7 @@ func _deposit_one(build_mesh: bool) -> void:
 	if build_mesh:
 		_lay_stone(deposited)
 	deposited += 1
+	economy.on_deposit(1)
 	if not has_pickaxe and deposited >= PICKAXE_AT:
 		has_pickaxe = true
 		for b in blocks:
@@ -630,7 +637,7 @@ func _update_label() -> void:
 		carry = " · tu portes %d/%d pierre%s" % [carried, cap, "s" if cap > 1 else ""]
 	var total := PassPlan.blocks(pass_index)
 	var need := PassPlan.stones_needed(pass_index)
-	_label.text = "COL N°%d — Blocs : %d/%d%s · Pierres au chantier : %d/%d · %s%s%s" % [pass_index, total - blocks_left(), total, boulders.status_text(), mini(deposited, need), need, tool, carry, crew.status_text()]
+	_label.text = "COL N°%d — Blocs : %d/%d%s · Pierres au chantier : %d/%d · %s%s%s" % [pass_index, total - blocks_left(), total, boulders.status_text(), mini(deposited, need), need, tool, carry, crew.status_text() + economy.status_text()]
 
 func _banner(text: String, seconds: float) -> void:
 	if game.has_method("_show_banner"):

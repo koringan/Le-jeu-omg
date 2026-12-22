@@ -109,6 +109,8 @@ static func lock_reason(levels: Dictionary, slot: String) -> String:
 			var need := int(load("res://scripts/pass_plan.gd").tool_col_required(slot, next_tier))
 			if col_gate < need:
 				return "Prérequis : col n°%d" % need
+		# Prototype chantier libre (arbitrage du superviseur) : seul le col ouvre l'outil.
+		return ""
 	var requires: Dictionary = SLOTS[slot].requires
 	for key in requires.keys():
 		if int(levels.get(key, 0)) < int(requires[key]):
