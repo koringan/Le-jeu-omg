@@ -10,6 +10,7 @@ extends Node3D
 # Sauvegarde : clé optionnelle "pass_state" {"open": n}. Absente (ancienne partie),
 # tous les cols jusqu'au nombre de sommets atteints sont ouverts.
 
+const StrikeEffects = preload("res://scripts/strike_effects.gd")
 const PROTO_PASSES := 2          # cols jouables dans le prototype (les suivants s'ouvrent seuls)
 const BLOCKS_PER_PASS := 5
 const STONES_PER_BLOCK := 2
@@ -52,11 +53,18 @@ var _stone_mesh: BoxMesh
 var _rock_material: StandardMaterial3D
 var _stone_material: StandardMaterial3D
 var strikes := 0
+# Éclats, poussière, fissures et sons des coups (strike_effects.gd).
+var strike_effects: Node3D
+var contact_from_worker := false
+var _struck := -1
 var autopilot := false
 
 func setup(main_node: Node) -> void:
 	game = main_node
 	name = "PassSite"
+	strike_effects = StrikeEffects.new()
+	add_child(strike_effects)
+	strike_effects.setup(game)
 	_block_mesh = BoxMesh.new()
 	_block_mesh.size = Vector3(1.0, 0.85, 0.9)
 	_stone_mesh = BoxMesh.new()
@@ -128,12 +136,16 @@ func _build_blocks(z0: float) -> void:
 	for i in range(BLOCKS_PER_PASS):
 		var x := lerpf(-LANE + 0.6, LANE - 0.6, float(i) / float(BLOCKS_PER_PASS - 1)) + rng.randf_range(-0.25, 0.25)
 		var z := z0 - 1.6 - rng.randf_range(0.0, 1.6)
-		var node := _rock_node(1.0, i)
+		# Variante 1 seulement : l'autre scan est un tas de petites pierres, pas un bloc.
+		var node := _rock_node(1.15, 1)
 		var s := rng.randf_range(0.85, 1.25)
 		node.scale *= Vector3(s, s * rng.randf_range(0.8, 1.15), s)
 		node.rotation = Vector3(rng.randf_range(-0.2, 0.2), rng.randf_range(-0.8, 0.8), rng.randf_range(-0.2, 0.2))
 		add_child(node)
 		node.global_position = Vector3(x, float(game._surface_y(z)) + 0.35 * s, z)
+		# Posé au sol, un peu enfoncé, quel que soit le centre du scan.
+		var foot := (node.global_transform * node.get_aabb()).position.y
+		node.global_position.y += float(game._surface_y(z)) - 0.12 - foot
 		blocks.append({"node": node, "hp": HAND_HITS, "broken": false, "base": node.global_position})
 
 # --- Chantier -----------------------------------------------------------------------------
@@ -309,18 +321,36 @@ func strike() -> bool:
 	if i < 0:
 		return false
 	strikes += 1
-	var b: Dictionary = blocks[i]
+	var target: Vector3 = blocks[i].base
+	heading = atan2(-(target.x - walker.x), -(target.z - walker.z))
+	_struck = i
+	if not contact_from_worker:
+		contact(StrikeEffects.PICKAXE if has_pickaxe else StrikeEffects.HANDS, StrikeEffects.contact_point(blocks[i].node, walker + Vector3(0.0, 0.2, 0.0)))
+	return true
+
+# Le poing ou le fer touche la pierre : c'est ici que le bloc s'use et cède.
+# Avec le geste animé, relier sisyphus_worker.hit à cette fonction et mettre
+# contact_from_worker à true ; sans lui, strike() l'appelle aussitôt.
+func contact(kind: String, point: Vector3) -> void:
+	if _struck < 0 or _struck >= blocks.size() or not kind in [StrikeEffects.HANDS, StrikeEffects.PICKAXE]:
+		return
+	var b: Dictionary = blocks[_struck]
+	_struck = -1
+	if bool(b.broken):
+		return
 	b.hp = int(b.hp) - 1
 	b["shake"] = 0.18
 	var target: Vector3 = b.base
-	heading = atan2(-(target.x - walker.x), -(target.z - walker.z))
-	if int(b.hp) <= 0:
-		b.broken = true
-		(b.node as Node3D).queue_free()
-		for k in range(STONES_PER_BLOCK):
-			_spawn_stone(target + Vector3(0.45 * (float(k) - 0.5), 0.0, 0.35))
-		game.guardian_impact_timer = maxf(float(game.guardian_impact_timer), 0.25)
-	return true
+	if int(b.hp) > 0:
+		var normal := (Vector3(walker.x, target.y, walker.z) - target).normalized()
+		strike_effects.hit(point, normal, kind, 1.0 - float(b.hp) / float(hits_needed()), b.node)
+		return
+	strike_effects.shatter(b.node, kind)
+	b.broken = true
+	(b.node as Node3D).queue_free()
+	for k in range(STONES_PER_BLOCK):
+		_spawn_stone(target + Vector3(0.45 * (float(k) - 0.5), 0.0, 0.35))
+	game.guardian_impact_timer = maxf(float(game.guardian_impact_timer), 0.25)
 
 # Roche scannée du biome (même maillage que les éboulis du décor), ramenée à `size` mètres.
 func _rock_node(size: float, variant: int) -> MeshInstance3D:
@@ -359,6 +389,7 @@ func _pick_and_drop() -> void:
 	if carried > 0 and is_instance_valid(_depot):
 		var dp := _depot.global_position
 		if Vector2(dp.x - walker.x, dp.z - walker.z).length() <= DEPOT_RADIUS:
+			strike_effects.settle(dp + Vector3(0.0, 0.3, 0.0))
 			for k in range(carried):
 				_lay_stone(deposited)
 				deposited += 1
@@ -411,6 +442,7 @@ func _finish() -> void:
 		game._save_game()
 
 func _clear() -> void:
+	_struck = -1
 	for b in blocks:
 		if is_instance_valid(b.node):
 			(b.node as Node3D).queue_free()

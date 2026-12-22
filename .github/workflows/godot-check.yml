@@ -600,3 +600,13 @@ jobs:
             exit 1
           fi
           grep -q "WORLD_EFFECTS_TEST_OK" /tmp/sisyphus-world-effects.log
+      - name: Strike effects at the pass (prototype)
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/strike_effects_test.gd 2>&1 | tee /tmp/sisyphus-strike-effects.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-strike-effects.log; then
+            echo "::error::Le test des coups sur la pierre contient des erreurs."
+            exit 1
+          fi
+          grep -q "STRIKE_EFFECTS_TEST_OK" /tmp/sisyphus-strike-effects.log
