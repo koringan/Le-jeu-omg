@@ -2,6 +2,20 @@
 
 Incrémental PC en 3D (Godot 4.8, GDScript), dans `SISYPHUS_V9_2/`. Le dossier garde son vieux nom parce que la CI et l'export en dépendent. On répond à mARIUS en français.
 
+## Direction du jeu (décidée par mARIUS le 22/12/2026, s'impose à tous les fils)
+
+SISYPHUS est un **incrémental PC de type jeu Steam**, dans la famille de Quadrillion Carrots, Moon Sweeper, No Asteroids et Project P.I.T.T. Ce n'est pas un idle de téléphone ni un jeu de rythme. Chaque lot doit rapprocher le jeu de ces repères :
+
+- **Des montées courtes et actives.** Une montée est une « run » : le joueur agit tout le temps (pousser, diriger, esquiver, ramasser), et elle se termine vite (chute au sommet ou à bout de forces).
+- **Entre deux montées, on dépense.** La chute mène à un moment d'achat clair et rapide, puis on relance aussitôt.
+- **Un grand arbre de petits achats.** Beaucoup de nœuds bon marché, puis des paliers qui changent la façon de jouer. Chaque montée doit aller visiblement plus loin que la précédente.
+- **Des chiffres qui grimpent et un retour fort.** Gains visibles à l'écran, impacts, sons. Le joueur sent sa puissance augmenter.
+- **L'automatisation se gagne.** Ce que le joueur fait à la main au début (ramasser, pousser) s'automatise par des achats.
+- **Une fin qu'on atteint en quelques heures** (les Fatalités, puis l'Ennui des dieux), sans mur où l'on attend sans rien faire.
+- **Pour le PC :** clavier et souris, pas de temps d'attente imposé.
+
+Avant de proposer ou de coder une fonction, se demander si elle rend la montée plus active, l'achat plus satisfaisant ou la progression plus visible. Sinon, elle passe après.
+
 ## Vérifier
 
 - `scripts/check.sh` : import, démarrage, sauvegardes, et les tests modifiés sur la branche. À lancer avant de dire qu'un travail est fini.
@@ -17,4 +31,4 @@ Incrémental PC en 3D (Godot 4.8, GDScript), dans `SISYPHUS_V9_2/`. Le dossier g
 - Si un test semble faux, le dire et expliquer pourquoi, plutôt que l'assouplir pour qu'il passe : la CI est le seul contrôle avant `main`.
 - Le rendu d'ici est logiciel. Une photo montre ce qui s'affiche, pas les FPS ni le ressenti : ceux-là se jugent sur le PC de mARIUS, et le compte rendu dit ce qui n'a pas été vérifié.
 - `main` reçoit directement les lots (pas de pull request), une fois la CI verte sur la branche. Chaque lot de jeu prend le numéro V16.xx libre suivant dans `project.godot` et `CHANGELOG.md`. Un changement d'outillage n'en prend pas.
-- Le jeu vise le PC et le travail physique actif (Quadrillion Carrots, Moon Sweeper), pas l'attente d'un jeu de téléphone. mARIUS a fait retirer la barre de cadence : pas de rythme à tenir.
+- Voir « Direction du jeu » plus haut. mARIUS a fait retirer la barre de cadence : pas de rythme à tenir (le coup frappé de la V16.32 reste facultatif).
