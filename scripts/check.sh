@@ -21,6 +21,8 @@ mkdir -p "$LOGS"
 ESSENTIAL="save_roundtrip save_migration legacy_saves corrupt_save progression"
 # Mesure un temps réel : lancé seul, après les autres.
 ALONE="frame_cost"
+# En secondes. Un test arrêté par une erreur de script ne se ferme pas seul.
+export TEST_LIMIT=${TEST_LIMIT:-400}
 
 fatal() { echo "check.sh : $*" >&2; exit 2; }
 
@@ -77,7 +79,7 @@ run_test() {
     # Ce test abîme exprès une sauvegarde : le moteur affiche « Parse JSON failed ».
     marker=SAVE_ROUNDTRIP_OK errors='SCRIPT ERROR|Parse Error'
   fi
-  sandboxed "$name" 900 --fixed-fps 60 -s "res://tests/${name}_test.gd"
+  sandboxed "$name" "$TEST_LIMIT" --fixed-fps 60 -s "res://tests/${name}_test.gd"
   code=$?
   verdict "$name" "$code" "$marker" "$errors" "$start"
 }
