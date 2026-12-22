@@ -139,7 +139,11 @@ func setup(main_node: Node) -> void:
 
 # Sommet n°n atteint (summit_count après la chute) : son col est-il encore fermé ?
 func needs_work(summit_number: int) -> bool:
-	return summit_number > open_passes and PassPlan.playable(summit_number)
+	return not veteran and summit_number > open_passes and PassPlan.playable(summit_number)
+
+# Partie commencée avant le chantier (V16.28) : elle garde sa montée d'avant, sans chantier imposé
+# ni fin au dernier col (la fin reste celle des Fatalités). Clé optionnelle "veteran".
+var veteran := false
 
 func _tier(slot: String) -> int:
 	return int(game.tools.get(slot, 0)) if game != null and "tools" in game else 0
@@ -259,7 +263,7 @@ func _build_depot() -> void:
 func _process(delta: float) -> void:
 	if game == null:
 		return
-	Forge.col_gate = current_col()
+	Forge.col_gate = 0 if veteran else current_col()
 	Forge.gate_tools = game.tools
 	if not active:
 		if str(game.ascent_phase) == "climb" and not bool(game.game_paused):
@@ -652,7 +656,7 @@ func _banner(text: String, seconds: float) -> void:
 # --- Sauvegarde ---------------------------------------------------------------------------
 
 func to_save() -> Dictionary:
-	return {"open": open_passes, "pickaxe": has_pickaxe, "paved": road.to_save() if road != null else []}
+	return {"open": open_passes, "pickaxe": has_pickaxe, "paved": road.to_save() if road != null else [], "veteran": veteran}
 
 func load_from(parsed: Dictionary) -> void:
 	# Clé "chantier" (main) ; "pass_state" = parties du prototype.
@@ -666,10 +670,19 @@ func load_from(parsed: Dictionary) -> void:
 		open_passes = maxi(maxi(0, opened), _summits_of(parsed))
 		var pick_v = data.get("pickaxe", false)
 		has_pickaxe = (typeof(pick_v) == TYPE_BOOL and pick_v) or open_passes > 0
+		# Vétéran : marqué comme tel, ou des cols comptés ouverts sans qu'aucun n'ait été pavé
+		# (partie d'avant le chantier, réenregistrée en V16.28-V16.31).
+		var paved_v = data.get("paved", [])
+		var vet_v = data.get("veteran", null)
+		if typeof(vet_v) == TYPE_BOOL:
+			veteran = vet_v
+		else:
+			veteran = open_passes > 0 and (typeof(paved_v) != TYPE_ARRAY or (paved_v as Array).is_empty())
 	else:
 		# Ancienne partie : tous les cols déjà franchis sont ouverts.
 		open_passes = _summits_of(parsed)
 		has_pickaxe = open_passes > 0
+		veteran = open_passes > 0
 
 # Sommets de la partie chargée : la valeur déjà restaurée par save_io (anciennes saves
 # sans summit_count comprises), sinon celle du fichier.
