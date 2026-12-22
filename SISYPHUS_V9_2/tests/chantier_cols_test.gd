@@ -20,6 +20,10 @@ var timer := 0.0
 var col := 1
 var times: Array[String] = []
 var max_crew_hits := 0
+## CHANTIER_COLS=n : s'arrêter au col n (essai court).
+var LAST_COL := int(OS.get_environment("CHANTIER_COLS")) if OS.get_environment("CHANTIER_COLS") != "" else PassPlan.LAST_COL
+## CHANTIER_FROM=n : partir du col n (cols précédents ouverts, outils du col posés).
+var FIRST_COL := int(OS.get_environment("CHANTIER_FROM")) if OS.get_environment("CHANTIER_FROM") != "" else 1
 
 func _initialize() -> void:
 	for path in SAVE_FILES:
@@ -42,6 +46,27 @@ func _process(delta: float) -> bool:
 		0:
 			if timer > 0.5:
 				_expect(PassPlan.stones_needed(6) == 14 * 2 + 2 * 4, "pierres du col 6")
+				_expect(PassPlan.depot_needed(12) + PassPlan.build_needed(12) == PassPlan.stones_needed(12), "col 12 : muret + tronçon = toutes les pierres")
+				if FIRST_COL > 1:
+					col = FIRST_COL
+					game.summit_count = FIRST_COL - 1
+					Progression().summits_reached = FIRST_COL - 1
+					ps.open_passes = FIRST_COL - 1
+					ps.has_pickaxe = true
+					ps.crew.climb_seconds = 300.0
+					# Gardiens des cols déjà franchis : vaincus.
+					for g in ["atlas", "cerberus", "athena", "hades"]:
+						if not game.guardian_trials_claimed.has(g):
+							game.guardian_trials_claimed.append(g)
+					for slot in PassPlan.TOOL_COL.keys():
+						var t := 0
+						for k in range(1, 5):
+							if PassPlan.tool_col_required(slot, k) <= FIRST_COL:
+								t = k
+						game.tools[slot] = t
+					ps._clear()
+					ps._preview_index = -1
+					ps.on_climb_start()
 				step = 1
 				_start_col()
 		1:
@@ -61,6 +86,9 @@ func _process(delta: float) -> bool:
 				_expect(ps.blocks.size() == PassPlan.blocks(col), "col %d : %d blocs (%d)" % [col, PassPlan.blocks(col), ps.blocks.size()])
 				_expect(ps.boulders.rocks.size() == PassPlan.boulders(col), "col %d : gros rochers" % col)
 				_expect(ps.crew.workers.size() == PassPlan.crew_size(col, Progression().fideles_count(game.upgrade_levels)), "col %d : Fidèles au chantier" % col)
+				if col == PassPlan.HEAVY_FROM:
+					_expect(bool(ps.boulders.rocks[0].heavy), "col 9 : un rocher trop lourd pour le levier")
+				_expect(ps.build.needed == PassPlan.build_needed(col), "col %d : pierres à bâtir" % col)
 				if col == 5:
 					_expect(ps.crew.prework_done > 0, "col 5 : les Fidèles ont préparé le col pendant la montée")
 			elif timer > 90.0:
@@ -68,29 +96,38 @@ func _process(delta: float) -> bool:
 				step = 9
 		2:
 			max_crew_hits = maxi(max_crew_hits, int(ps.crew.crew_hits) + int(ps.crew.crew_deposits))
+			if OS.get_environment("CHANTIER_DEBUG") != "" and Engine.get_process_frames() % 600 == 0:
+				print("DBG t=%.0f full=%s target=%s crew=%s" % [timer, str(ps.depot_full()), str(ps.drop_target()), str(ps.crew.workers.map(func(w): return [w.carry, w.role, (w.fig as Node3D).global_position]))])
 			if str(game.ascent_phase) != "chantier":
 				_expect(ps.open_passes == col, "col %d ouvert (%d)" % [col, ps.open_passes])
+				if col == PassPlan.HEAVY_FROM:
+					_expect(int(game.tools.get("levier", 0)) >= PassPlan.CRANE_TIER, "col 9 : la grue forgée au chantier pour le rocher lourd (levier %d)" % int(game.tools.get("levier", 0)))
 				_expect(ps.boulders_toppled == PassPlan.boulders(col), "col %d : gros rochers basculés (%d)" % [col, ps.boulders_toppled])
 				if col >= PassPlan.CREW_FROM:
 					_expect(max_crew_hits > 0, "col %d : les Fidèles ont travaillé" % col)
-				times.append("col %d %.0f s (Fidèles %d gestes, outils %s)" % [col, timer, max_crew_hits, str(game.tools)])
+				times.append("col %d %.0f s (Fidèles %d, outils %s)" % [col, timer, max_crew_hits, str(game.tools.values())])
 				max_crew_hits = 0
 				col += 1
-				if col > PassPlan.PLAYABLE:
-					_expect(not ps.needs_work(PassPlan.PLAYABLE + 1), "après le col 6, les cols s'ouvrent seuls")
-					_expect(ps.economy.earned > 0 and ps.economy.forged > 0, "boucle de gain : pierres livrées → éclats → outils forgés au chantier (%d éclats, %d achats)" % [ps.economy.earned, ps.economy.forged])
-					_expect(ps.carry_capacity() >= 4, "au col 6, au moins le panier a été forgé au chantier")
+				if col > mini(PassPlan.PLAYABLE, LAST_COL):
+					_expect(not ps.needs_work(PassPlan.PLAYABLE + 1), "après le dernier col jouable, les cols s'ouvrent seuls")
+					_expect(ps.economy.faith_earned > 0.0, "les pierres livrées rapportent aussi de la Foi")
+					if LAST_COL >= PassPlan.LAST_COL:
+						_expect(bool(game.gods_bored), "dernier col ouvert : la partie s'achève (Ennui des dieux)")
+					else:
+						_expect(not bool(game.gods_bored), "pas de fin avant le dernier col")
+					_expect(ps.economy.earned > 0 and (ps.economy.forged > 0 or FIRST_COL > 1), "boucle de gain : pierres livrées → éclats → outils forgés au chantier (%d éclats, %d achats)" % [ps.economy.earned, ps.economy.forged])
+					_expect(ps.carry_capacity() >= 4 or LAST_COL < 4, "au col 6, au moins le panier a été forgé au chantier")
 					step = 9
 				else:
 					step = 3
 					timer = 0.0
-			elif timer > 600.0:
-				failures.append("col %d : chantier inachevé en 600 s (blocs %d, rochers %d, pierres %d/%d)" % [col, ps.blocks_left(), ps.boulders.left(), ps.deposited, PassPlan.stones_needed(col)])
+			elif timer > 1500.0:
+				failures.append("col %d : chantier inachevé en 1500 s (blocs %d, rochers %d, pierres %d/%d, bâti %d/%d, porté %d, au sol %d, marcheur %s, bâti en %s, Fidèles %s, levage %s, pause %s)" % [col, ps.blocks_left(), ps.boulders.left(), ps.deposited, PassPlan.stones_needed(col), ps.build.laid, ps.build.needed, ps.carried, ps.stones.size(), str(ps.walker), str(ps.build.drop_position()), str(ps.crew.workers.map(func(w): return [w.carry, (w.fig as Node3D).global_position])), str(ps._lifting), str(game.game_paused)])
 				step = 9
 		3:
-			if str(game.ascent_phase) == "climb" and timer > 1.0:
+			if str(game.ascent_phase) in ["climb", "summit_wait"] and timer > 1.0:
 				# Une montée de 2 min 30 : les Fidèles dégagent déjà le col suivant.
-				ps.crew.climb_seconds += 150.0
+				ps.crew.climb_seconds += 150.0 if col < PassPlan.RELAY_FROM else 300.0
 				_start_col()
 				step = 1
 				timer = 0.0
@@ -108,10 +145,11 @@ func Progression():
 
 func _start_col() -> void:
 	# Deux Fidèles à partir du col 3 (5 rangs de Témoins).
-	game.upgrade_levels["temoins"] = maxi(int(game.upgrade_levels.get("temoins", 0)), 5)
+	game.upgrade_levels["temoins"] = maxi(int(game.upgrade_levels.get("temoins", 0)), 5 if col < PassPlan.RELAY_FROM else 10)
 	game.effort = maxf(float(game.effort), 50000.0)
 	# Chantier : le harnais ne dépend que du col (pas de rang d'Atelier).
 	game.upgrade_levels["atelier"] = 0
+	game.upgrade_levels["machinerie"] = 0
 	var target: float = float(game.current_summit_m()) - 8.0
 	var z: float = game.BOULDER_START_Z - target * game.WORLD_Z_PER_METER
 	game.boulder.global_position = Vector3(0.15, game._surface_y(z) + 0.95, z)

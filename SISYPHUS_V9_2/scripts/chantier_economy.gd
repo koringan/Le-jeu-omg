@@ -6,11 +6,13 @@ extends Node
 ## → acheter un panier, une masse, une grue → porter plus, casser plus vite.
 
 const Forge = preload("res://scripts/forge.gd")
+const PassPlan = preload("res://scripts/pass_plan.gd")
 const PRIORITY := ["harnais", "mains", "levier", "pieds"]
 const SHOP_RADIUS := 2.4
 
 var site: Node
 var earned := 0
+var faith_earned := 0.0
 var forged := 0
 var auto_buy := false
 
@@ -23,18 +25,31 @@ func on_deposit(stones: int) -> void:
 		return
 	site.game.stone_fragments = int(site.game.stone_fragments) + stones
 	earned += stones
+	# Et la Foi de quelques secondes de prière des Fidèles (branché sur l'économie du jeu).
+	if site.game.has_method("_passive_faith"):
+		var faith := float(stones) * PassPlan.STONE_FAITH_SECONDS * maxf(1.0, float(site.game._passive_faith()))
+		site.game.effort = float(site.game.effort) + faith
+		faith_earned += faith
 
+## On forge au muret des Fidèles, et aussi au mur qu'on bâtit (cols 7 et plus).
 func at_shop() -> bool:
 	if site == null or not bool(site.active) or not is_instance_valid(site._depot):
 		return false
-	var d: Vector3 = site._depot.global_position
 	var w: Vector3 = site.walker
+	if site.build.near(w):
+		return true
+	var d: Vector3 = site._depot.global_position
 	return Vector2(d.x - w.x, d.z - w.z).length() <= SHOP_RADIUS
 
 ## Le prochain outil à forger : [slot, coût] ou [] s'il n'y en a pas d'ouvert.
 func next_offer() -> Array:
 	var game = site.game
-	for slot in PRIORITY:
+	var order: Array = PRIORITY.duplicate()
+	# Un rocher trop lourd attend : la grue d'abord.
+	if site.boulders.heavy_left() and int(game.tools.get("levier", 0)) < PassPlan.CRANE_TIER:
+		order.erase("levier")
+		order.push_front("levier")
+	for slot in order:
 		if Forge.lock_reason(game.upgrade_levels, slot) != "":
 			continue
 		var cost := Forge.next_cost(game.tools, slot)

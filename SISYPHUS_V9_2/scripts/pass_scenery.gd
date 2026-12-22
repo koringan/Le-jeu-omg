@@ -60,6 +60,8 @@ var _depot: Node3D
 var _laid := 0
 var _rows := 1             # rangées de blocs (5 par rangée, une de plus tous les 5 blocs)
 var _depot_dz := DEPOT_OFFSET.z
+## Chantier des cols 7+ (site_build.gd) : le mur bâti est plus bas que le dépôt, on doit pouvoir y aller.
+var walk_back_extra := 0.0
 var _wall_start := WALL_START
 var _shaking := 0
 
@@ -99,7 +101,7 @@ func ground_y(x: float, z: float) -> float:
 ## éboulis, posé sur le sol (y = sol).
 func clamp_walk(p: Vector3) -> Vector3:
 	var x := clampf(p.x, -(PATH_EDGE + WALK_LEFT), PATH_EDGE + WALK_RIGHT)
-	var z := clampf(p.z, col_z - WALK_AHEAD - 1.5 * float(_rows - 1), col_z + maxf(WALK_BACK, _depot_dz + 3.0))
+	var z := clampf(p.z, col_z - WALK_AHEAD - 1.5 * float(_rows - 1), col_z + maxf(WALK_BACK, _depot_dz + 3.0 + walk_back_extra))
 	for i in range(_blocks.size()):
 		if not _blocks_way(i):
 			continue
