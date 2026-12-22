@@ -1,3 +1,7 @@
+# V15.86 — main.gd allégé : la sauvegarde vit dans save_io.gd
+- Chantier du superviseur technique (main.gd, source principale des conflits entre fils) : la sauvegarde, le chargement, les lectures tolérantes, la fonte du savoir et la conversion de l'ancien arbre passent dans `scripts/save_io.gd` (334 lignes). main.gd garde des fonctions relais aux mêmes noms (`_save_game`, `_load_game`, `_migrate_legacy_nodes`, `_melt_knowledge`, `_save_bool`, `_save_dict`) : appels, clés et ordre d'écriture inchangés. main.gd : 5 009 → 4720 lignes.
+- Aucun changement de comportement : legacy_saves_test, corrupt_save_test et tous les tests verts ; joueur simulé identique au mètre près sur 10 sommets (journal SUMMIT identique à V15.85).
+
 # V15.85 — Une sauvegarde abîmée ne plante plus le jeu
 - Seize clés de sauvegarde provoquaient une erreur de script au chargement quand leur type était faux (édition à la main, fichier abîmé) : réglages (tutoriel, ombres, plein écran), spécialisation, Apothéose, panthéon, reliques, héritage, bénédictions, épreuves des gardiens, arbre, outils, Fatalités, Ennui des dieux, événements vus.
 - `_load_game` lit ces clés par `_save_bool` et `_save_dict` : une valeur au mauvais type retombe sur sa valeur par défaut, le reste de la partie est gardé. Une sauvegarde saine se lit exactement comme avant (legacy_saves_test vert, fixtures V15.25 à V15.75).

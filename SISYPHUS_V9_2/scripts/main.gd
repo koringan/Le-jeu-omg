@@ -65,6 +65,7 @@ const Furrow = preload("res://scripts/furrow.gd")
 const SaveMigration = preload("res://scripts/save_migration.gd")
 const RevoltCry = preload("res://scripts/revolt_cry.gd")
 const VowSteles = preload("res://scripts/vow_steles.gd")
+const SaveIO = preload("res://scripts/save_io.gd")
 const HeroicCharges = preload("res://scripts/heroic_charges.gd")
 const AbsencePanel = preload("res://scripts/absence_panel.gd")
 const HelladeUI = preload("res://scripts/hellade_ui.gd")
@@ -381,6 +382,14 @@ const MILESTONES := [
 	{"distance":30000, "name":"L’éternité de Sisyphe", "effort":15000.0, "knowledge":2000.0, "fragments":220}
 ]
 
+# Sauvegarde et chargement (scripts/save_io.gd, V15.86).
+var save_io_instance = null
+
+func _save_io():
+	if save_io_instance == null:
+		save_io_instance = SaveIO.new(self)
+	return save_io_instance
+
 func _ready() -> void:
 	ready_ticks_ms = Time.get_ticks_msec()
 	# Espace pousse le rocher : aucun bouton ne doit garder le focus clavier, sinon Espace (ui_accept)
@@ -618,45 +627,8 @@ func _cadence_window_bonus() -> float:
 func _engineering_levels() -> int:
 	return int(upgrade_levels.get("atelier", 0)) + int(upgrade_levels.get("machinerie", 0))
 
-# V15.43 : les six anciens nœuds de force automatique sont fusionnés. Une sauvegarde
-# qui en a gardé des rangs est remboursée de tout ce qu'ils ont coûté, et ce remboursement
-# rachète aussitôt Atelier des Fidèles (Foi) et Treuil et contrepoids (éclats) ; le reste
-# est rendu. Appelée une fois au chargement.
 func _migrate_legacy_nodes() -> void:
-	var foi_back := 0.0
-	var eclats_back := 0
-	var any := false
-	for key in Progression.LEGACY_NODES.keys():
-		var level := int(upgrade_levels.get(key, 0))
-		if level <= 0:
-			continue
-		any = true
-		var spent := Progression.legacy_spent(key, level)
-		if str(Progression.LEGACY_NODES[key].currency) == "foi":
-			foi_back += spent
-		else:
-			eclats_back += int(spent)
-		passive_power -= float(Progression.LEGACY_PASSIVE.get(key, 0.0)) * float(level)
-		upgrade_levels[key] = 0
-	if not any:
-		return
-	passive_power = maxf(0.18, passive_power)
-	effort += foi_back
-	stone_fragments += eclats_back
-	var budgets := {"atelier": foi_back, "machinerie": float(eclats_back)}
-	for key in ["atelier", "machinerie"]:
-		var budget: float = budgets[key]
-		while not Progression.is_maxed(upgrade_levels, key):
-			var price := Progression.cost(key, int(upgrade_levels[key]))
-			if price > budget:
-				break
-			budget -= price
-			_spend_currency(str(Progression.NODES[key].currency), price)
-			_apply_node_rank(key)
-			upgrade_levels[key] = int(upgrade_levels[key]) + 1
-		budgets[key] = budget
-	tree_migration_note = "L'ARBRE A CHANGÉ — %s Foi et %d éclats rendus · Atelier des Fidèles rang %d · Treuil et contrepoids rang %d" % [Progression.format_amount(float(budgets.atelier)), int(budgets.machinerie), int(upgrade_levels.atelier), int(upgrade_levels.machinerie)]
-	chronicle_entries.append("L'arbre a changé : les machines sont fusionnées en deux nœuds. %s Foi et %d éclats rendus." % [Progression.format_amount(float(budgets.atelier)), int(budgets.machinerie)])
+	_save_io()._migrate_legacy_nodes()
 
 # Corps (arbre) et Forge : plafond de série, coup parfait, poussée tenue (V15.43).
 func _tune_cadence() -> void:
@@ -3635,11 +3607,8 @@ func _refresh_fates_ui() -> void:
 			return
 		fates_status_label.text = "Révolte disponible : %d    ·    Rangs brisés : %d / %d    ·    Quand les dieux feront choir le rocher au prochain sommet : +%d Révolte%s" % [_available_revolt(), Fates.total_broken_ranks(fate_ranks), Fates.MAX_RANK * Fates.GODS.size(), next_gain, ending]
 
-# Le savoir reçu d'un coup (événements, serments) devient aussitôt de la Foi.
 func _melt_knowledge() -> void:
-	if knowledge > 0.0:
-		effort += knowledge * KNOWLEDGE_TO_FAITH
-		knowledge = 0.0
+	_save_io()._melt_knowledge()
 
 func _knowledge_faith_per_second() -> float:
 	return passive_knowledge * _knowledge_multiplier() * KNOWLEDGE_TO_FAITH
@@ -4739,271 +4708,13 @@ func _choose_event(event_id: int, choice_index: int) -> void:
 	_save_game()
 
 func _save_game() -> void:
-	var data := {"divine_pact": divine_pact, "ascension_count": ascension_count, "ascension_legacy": ascension_legacy, "ascension_records": ascension_records, "divine_relics": divine_relics, "divine_trials_claimed": divine_trials_claimed, "mountain_trials_claimed": mountain_trials_claimed, "guardian_trials_claimed": guardian_trials_claimed, "guardian_trial_baselines": guardian_trial_baselines, "upgrade_purchase_mode": upgrade_purchase_mode, "pantheon_devotion": pantheon_devotion, "apotheosis_claimed": apotheosis_claimed, "lifetime_knowledge_generated": lifetime_knowledge_generated, "lifetime_active_push_seconds": lifetime_active_push_seconds, "lifetime_stamina_recovered": lifetime_stamina_recovered, "lifetime_high_momentum_seconds": lifetime_high_momentum_seconds, "tutorial_seen": tutorial_seen, "shadows_enabled": shadows_enabled, "fullscreen_enabled": fullscreen_enabled, "audio_volume_step": audio_volume_step, "quality_preset": quality_preset, "fps_cap": fps_cap, "heroic_burst_cooldown": heroic_burst_cooldown, "specialization": specialization, "specialization_mastery": specialization_mastery, "automation_doctrine": automation_doctrine, "distance_m": distance_m, "summit_count": summit_count, "climb_position_m": climb_position_m(), "effort": effort, "knowledge": knowledge, "divine_favor": divine_favor, "divine_favor_spent": divine_favor_spent, "divine_blessings": divine_blessings, "stone_fragments": stone_fragments, "stamina": stamina, "push_momentum": push_momentum, "upgrade_levels": upgrade_levels, "tools": tools, "tool_variants": tool_variants, "amulet": amulet, "fate_ranks": fate_ranks, "constructions": construction_state, "revolt": revolt, "revolt_spent": revolt_spent, "gods_bored": gods_bored, "own_fall": own_fall, "seen_events": events.seen if is_instance_valid(events) else {}, "push_power": push_power, "passive_power": passive_power, "passive_knowledge": passive_knowledge, "stamina_recovery": stamina_recovery, "milestones_claimed": milestone_claimed, "chronicle_entries": chronicle_entries, "heroic_charges": heroic.to_save(), "saved_at": int(Time.get_unix_time_from_system())}
-	if is_instance_valid(rites):
-		data["rites"] = rites.to_save()
-	if is_instance_valid(hazards):
-		data["path"] = hazards.to_save()
-	data["furrow"] = furrow.to_save(distance_m)
-	if is_instance_valid(cry):
-		data["cry"] = cry.to_save()
-	var temp_path := SAVE_PATH + ".tmp"
-	var temp_file := FileAccess.open(temp_path, FileAccess.WRITE)
-	if temp_file == null:
-		push_warning("Impossible d’ouvrir le fichier temporaire de sauvegarde.")
-		return
-	temp_file.store_string(JSON.stringify(data))
-	temp_file.flush()
-	temp_file.close()
-	var save_absolute := ProjectSettings.globalize_path(SAVE_PATH)
-	var temp_absolute := ProjectSettings.globalize_path(temp_path)
-	var backup_path := SAVE_PATH + ".bak"
-	var backup_absolute := ProjectSettings.globalize_path(backup_path)
-	if FileAccess.file_exists(SAVE_PATH):
-		if FileAccess.file_exists(backup_path):
-			DirAccess.remove_absolute(backup_absolute)
-		var backup_error := DirAccess.rename_absolute(save_absolute, backup_absolute)
-		if backup_error != OK:
-			push_warning("La sauvegarde précédente n’a pas pu être déplacée vers le backup.")
-			return
-	var save_error := DirAccess.rename_absolute(temp_absolute, save_absolute)
-	if save_error != OK:
-		if FileAccess.file_exists(backup_path):
-			DirAccess.rename_absolute(backup_absolute, save_absolute)
-		push_warning("Échec du remplacement de la sauvegarde ; restauration du backup tentée.")
+	_save_io()._save_game()
 
-# V15.84 — lectures tolérantes : une clé au mauvais type retombe sur sa valeur par défaut,
-# sans erreur de script ; une sauvegarde saine se lit exactement comme avant.
 func _save_bool(parsed: Dictionary, key: String, default_value: bool) -> bool:
-	var value = parsed.get(key, default_value)
-	if value is bool:
-		return value
-	if value is int or value is float:
-		return value != 0
-	return default_value
+	return _save_io()._save_bool(parsed, key, default_value)
 
 func _save_dict(parsed: Dictionary, key: String) -> Dictionary:
-	var value = parsed.get(key, {})
-	return value if value is Dictionary else {}
+	return _save_io()._save_dict(parsed, key)
 
 func _load_game() -> void:
-	# V15.40 : user:// ne dépend plus de la version ; au premier lancement, on reprend
-	# la partie restée dans un ancien dossier versionné (copie, rien n'est effacé).
-	# Pas pendant les tests headless (-s), qui ne doivent pas lire la vraie partie.
-	if get_tree() != null and get_tree().get_script() == null:
-		var imported := SaveMigration.import_legacy(SAVE_PATH)
-		if imported != "":
-			print("Sauvegarde reprise depuis l'ancien dossier : " + imported)
-	var parsed: Dictionary = {}
-	var loaded_backup := false
-	for candidate_path in [SAVE_PATH, SAVE_PATH + ".bak"]:
-		if not FileAccess.file_exists(candidate_path):
-			continue
-		var candidate_file := FileAccess.open(candidate_path, FileAccess.READ)
-		if candidate_file == null:
-			continue
-		var candidate_data = JSON.parse_string(candidate_file.get_as_text())
-		candidate_file.close()
-		if typeof(candidate_data) == TYPE_DICTIONARY:
-			parsed = candidate_data
-			loaded_backup = candidate_path != SAVE_PATH
-			break
-	if parsed.is_empty():
-		last_boulder_z = boulder.global_position.z
-		boulder_peak_z = last_boulder_z
-		cycle_peak_z = last_boulder_z
-		return
-	if loaded_backup:
-		print("Sauvegarde principale invalide : restauration depuis le backup.")
-	quality_preset = clampi(int(parsed.get("quality_preset", 1)), 0, 2)
-	fps_cap = int(parsed.get("fps_cap", 120))
-	if not [0, 60, 120, 240].has(fps_cap):
-		fps_cap = 120
-	tutorial_seen = _save_bool(parsed, "tutorial_seen", false)
-	if is_instance_valid(rites):
-		rites.load_from(parsed.get("rites", {}))
-	if is_instance_valid(hazards):
-		hazards.load_from(parsed.get("path", {}))
-	if is_instance_valid(cry):
-		cry.load_from(parsed.get("cry", {}))
-	shadows_enabled = _save_bool(parsed, "shadows_enabled", true)
-	fullscreen_enabled = _save_bool(parsed, "fullscreen_enabled", false)
-	audio_volume_step = clampi(int(parsed.get("audio_volume_step", 2)), 0, 3)
-	heroic_burst_cooldown = clampf(float(parsed.get("heroic_burst_cooldown", 0.0)), 0.0, 35.0)
-	divine_pact = str(parsed.get("divine_pact", ""))
-	if divine_pact not in ["", "zeus", "athena", "hephaestus"]:
-		divine_pact = ""
-	specialization = str(parsed.get("specialization", "")) if parsed.get("specialization", "") is String else ""
-	if not specialization in ["", "champion", "engineer", "chronicler", "oracle"]:
-		specialization = ""
-	specialization_mastery = _save_bool(parsed, "specialization_mastery", false)
-	automation_doctrine = str(parsed.get("automation_doctrine", ""))
-	if automation_doctrine not in ["", "traction", "archive", "cooperative"]:
-		automation_doctrine = ""
-	distance_m = float(parsed.get("distance_m", 0.0))
-	# V15.9 : position dans le cycle (anciennes sauvegardes : au record, sommets déjà dépassés comptés).
-	var loaded_position := clampf(float(parsed.get("climb_position_m", distance_m)), 0.0, distance_m)
-	summit_count = maxi(0, int(parsed.get("summit_count", AscentCycle.summits_below(distance_m))))
-	furrow.load_from(parsed.get("furrow", null), distance_m)
-	furrow_dirty = true
-	ascent_phase = "climb"
-	effort = float(parsed.get("effort", 0.0))
-	knowledge = float(parsed.get("knowledge", 0.0))
-	divine_favor = int(parsed.get("divine_favor", 0))
-	divine_favor_spent = int(parsed.get("divine_favor_spent", 0))
-	ascension_count = maxi(0, int(parsed.get("ascension_count", 0)))
-	ascension_records.clear()
-	for record_variant in parsed.get("ascension_records", []):
-		if typeof(record_variant) == TYPE_DICTIONARY:
-			ascension_records.append(record_variant)
-	while ascension_records.size() > 12:
-		ascension_records.pop_back()
-	var saved_legacy: Dictionary = _save_dict(parsed, "ascension_legacy")
-	for legacy_key in ascension_legacy.keys():
-		ascension_legacy[legacy_key] = clampi(int(saved_legacy.get(legacy_key, 0)), 0, 10)
-	var saved_relics: Dictionary = _save_dict(parsed, "divine_relics")
-	for relic_key in divine_relics.keys():
-		divine_relics[relic_key] = clampi(int(saved_relics.get(relic_key, 0)), 0, 5)
-	divine_trials_claimed.clear()
-	for trial_key in parsed.get("divine_trials_claimed", []):
-		if str(trial_key) in ["titans", "athena", "hephaestus"]:
-			divine_trials_claimed.append(str(trial_key))
-	mountain_trials_claimed.clear()
-	for trial_key in parsed.get("mountain_trials_claimed", []):
-		if str(trial_key) in ["arms", "breath", "ember", "craft"]:
-			mountain_trials_claimed.append(str(trial_key))
-	guardian_trials_claimed.clear()
-	for guardian_key in parsed.get("guardian_trials_claimed", []):
-		if str(guardian_key) in ["atlas", "cerberus", "athena", "hades"]:
-			guardian_trials_claimed.append(str(guardian_key))
-	apotheosis_claimed = _save_bool(parsed, "apotheosis_claimed", false)
-	var saved_pantheon_devotion: Dictionary = _save_dict(parsed, "pantheon_devotion")
-	for god_key in ["zeus", "athena", "hephaestus"]:
-		pantheon_devotion[god_key] = clampi(int(saved_pantheon_devotion.get(god_key, 0)), 0, 20)
-	lifetime_knowledge_generated = maxf(0.0, float(parsed.get("lifetime_knowledge_generated", 0.0)))
-	upgrade_purchase_mode = str(parsed.get("upgrade_purchase_mode", "one"))
-	if not ["one", "five", "max"].has(upgrade_purchase_mode):
-		upgrade_purchase_mode = "one"
-	guardian_trial_baselines.clear()
-	var saved_guardian_baselines: Dictionary = _save_dict(parsed, "guardian_trial_baselines")
-	for baseline_key in ["atlas", "cerberus", "athena", "hades"]:
-		var baseline_value = saved_guardian_baselines.get(baseline_key, {})
-		if typeof(baseline_value) == TYPE_DICTIONARY:
-			guardian_trial_baselines[baseline_key] = baseline_value
-	lifetime_active_push_seconds = maxf(0.0, float(parsed.get("lifetime_active_push_seconds", 0.0)))
-	lifetime_stamina_recovered = maxf(0.0, float(parsed.get("lifetime_stamina_recovered", 0.0)))
-	lifetime_high_momentum_seconds = maxf(0.0, float(parsed.get("lifetime_high_momentum_seconds", 0.0)))
-	var saved_blessings: Dictionary = _save_dict(parsed, "divine_blessings")
-	for god in divine_blessings.keys():
-		divine_blessings[god] = int(saved_blessings.get(god, 0))
-	stone_fragments = int(parsed.get("stone_fragments", 0))
-	chronicle_entries.clear()
-	for entry in parsed.get("chronicle_entries", []):
-		chronicle_entries.append(str(entry))
-	next_fragment_distance = (floor(distance_m / 100.0) + 1.0) * 100.0
-	stamina = maxf(0.0, float(parsed.get("stamina", 100.0)))
-	push_momentum = clampf(float(parsed.get("push_momentum", 0.0)), 0.0, 100.0)
-	var saved_levels: Dictionary = _save_dict(parsed, "upgrade_levels")
-	for key in upgrade_levels.keys():
-		upgrade_levels[key] = clampi(int(saved_levels.get(key, 0)), 0, int(Progression.NODES[key].max) if Progression.NODES.has(key) else 1000)
-	stamina = clampf(stamina, 0.0, _max_stamina())
-	heroic.set_max(HeroicCharges.max_for(Progression.level_of(upgrade_levels, "rage")))
-	heroic.load_from(parsed.get("heroic_charges", 0))
-	var saved_tools: Dictionary = _save_dict(parsed, "tools")
-	for slot in tools.keys():
-		tools[slot] = clampi(int(saved_tools.get(slot, 0)), 0, Forge.MAX_TIER)
-	var saved_variants = parsed.get("tool_variants", null)
-	tool_variants = Forge.empty_variants()
-	if typeof(saved_variants) == TYPE_DICTIONARY:
-		for slot in tool_variants.keys():
-			tool_variants[slot] = Forge.variant_of(saved_variants, slot)
-	elif Forge.tier_of(tools, "mains") > 0:
-		# V15.46 — Sauvegarde d'avant la Forge par verbes : les mains donnaient +12 % de
-		# poussée par palier. Pour ne rien perdre, le même gain revient en rangs gratuits de
-		# Coup juste (+6 % par coup parfait et par rang : deux rangs par palier).
-		var free_ranks := 2 * Forge.tier_of(tools, "mains")
-		upgrade_levels["frappe"] = mini(int(Progression.NODES.frappe.max), int(upgrade_levels.get("frappe", 0)) + free_ranks)
-		chronicle_entries.append("La Forge a changé : tes mains forgées deviennent %d rang(s) gratuits de Coup juste." % free_ranks)
-	amulet = str(parsed.get("amulet", ""))
-	var saved_fates: Dictionary = _save_dict(parsed, "fate_ranks")
-	for god in fate_ranks.keys():
-		fate_ranks[god] = clampi(int(saved_fates.get(god, 0)), 0, Fates.MAX_RANK)
-	gods_bored = _save_bool(parsed, "gods_bored", false)
-	# Clé optionnelle (V15.59) : une partie déjà terminée sans elle verra la scène au sommet suivant.
-	own_fall = _save_bool(parsed, "own_fall", false) and gods_bored
-	construction_state = Constructions.sanitize(parsed.get("constructions", {}))
-	var construction_saved_at := int(parsed.get("saved_at", 0))
-	if construction_saved_at > 0:
-		_advance_construction_clocks(clampf(float(Time.get_unix_time_from_system() - construction_saved_at), 0.0, 86400.0))
-	if parsed.has("revolt"):
-		revolt = maxi(0, int(parsed.get("revolt", 0)))
-		revolt_spent = clampi(int(parsed.get("revolt_spent", 0)), 0, revolt)
-	else:
-		# Migration V15.9 : chaque ascension passée vaut 5 Révolte (pactes, reliques,
-		# spécialisations et doctrines ne sont plus proposés).
-		revolt = maxi(0, int(parsed.get("ascension_count", 0))) * 5
-		revolt_spent = 0
-	if not Forge.AMULETS.has(amulet):
-		amulet = ""
-	if parsed.has("push_power") and parsed.has("passive_power") and parsed.has("stamina_recovery"):
-		push_power = float(parsed.get("push_power", 2.4))
-		passive_power = float(parsed.get("passive_power", 0.18))
-		passive_knowledge = float(parsed.get("passive_knowledge", 0.04 + float(divine_favor) * 0.01))
-		stamina_recovery = float(parsed.get("stamina_recovery", 7.0))
-	else:
-		push_power = 2.4 + float(divine_favor) * 0.08 + float(upgrade_levels["arms"]) * 0.75 + float(divine_blessings["zeus"]) * 0.45
-		passive_power = 0.18 + float(divine_favor) * 0.12 + float(upgrade_levels["method"]) * 0.12 + float(upgrade_levels["stonework"]) * 0.18 + float(upgrade_levels["assistant"]) * 0.22 + float(upgrade_levels["winch"]) * 0.42 + float(divine_blessings["hephaestus"]) * 0.20
-		passive_knowledge = 0.04 + float(divine_favor) * 0.01 + float(upgrade_levels["scribe"]) * 0.12 + float(divine_blessings["athena"]) * 0.05
-		stamina_recovery = 7.0 + float(upgrade_levels["rest"]) * 2.5
-	_migrate_legacy_nodes()
-	milestone_claimed.clear()
-	for milestone_value in parsed.get("milestones_claimed", []):
-		milestone_claimed.append(int(milestone_value))
-	var saved_at := int(parsed.get("saved_at", 0))
-	if saved_at > 0:
-		var elapsed := clampf(float(Time.get_unix_time_from_system() - saved_at), 0.0, 28800.0)
-		heroic_burst_cooldown = maxf(0.0, heroic_burst_cooldown - elapsed)
-		if elapsed >= 60.0:
-			var previous_distance := distance_m
-			# V15.5 : même règle qu'en jeu (vitesse mesurée, raidillons infranchissables sans force suffisante).
-			# V15.9 : moitié du rythme en ligne, arrêt sous le sommet du cycle, Foi passive et savoir à 50 %.
-			var climbed := SlopeProfile.offline_distance(loaded_position, passive_power * _passive_force_multiplier(), elapsed, _offline_cap_m(loaded_position))
-			loaded_position += climbed
-			var offline_gain := maxf(0.0, loaded_position - distance_m)
-			var memory_meters := climbed - offline_gain
-			# V15.35 : la production de savoir est comptée dans la Foi sans pousser.
-			var offline_knowledge := passive_knowledge * _knowledge_multiplier() * elapsed * SlopeProfile.OFFLINE_RATE
-			distance_m += offline_gain
-			var offline_faith := (offline_gain + memory_meters * _memory_faith_rate()) * _faith_per_meter(0.0, false) + _passive_faith() * elapsed * SlopeProfile.OFFLINE_RATE
-			effort += offline_faith
-			lifetime_knowledge_generated += offline_knowledge
-			stone_fragments += maxi(0, int(floor(distance_m / 100.0)) - int(floor(previous_distance / 100.0)))
-			# Le palier suivant doit tenir compte des mètres déjà gagnés hors ligne,
-			# sinon le premier traitement en jeu attribue une seconde fois les mêmes éclats.
-			next_fragment_distance = (floor(distance_m / 100.0) + 1.0) * 100.0
-			offline_summary = "Hors ligne : +%.1f m gravis / +%s Foi" % [climbed, Progression.format_amount(offline_faith)]
-			absence_report = {"elapsed": elapsed, "capped": float(Time.get_unix_time_from_system() - saved_at) > 28800.0,
-				"climbed": climbed, "record_gain": offline_gain, "faith": offline_faith,
-				"fragments": maxi(0, int(floor(distance_m / 100.0)) - int(floor(previous_distance / 100.0))),
-				"stopped_at_summit": climbed > 0.0 and loaded_position >= _offline_cap_m(loaded_position - climbed) - 0.5,
-				"altar_full": bool(construction_state.altar) and float(construction_state.altar_fill) >= 1.0,
-				"reserve_full": bool(construction_state.reserve) and float(construction_state.reserve_fill) >= 1.0}
-	_process_milestones()
-	# V15.35 : le savoir d'une ancienne sauvegarde devient de la Foi (la clé reste lue).
-	_melt_knowledge()
-	_process_divine_trials()
-	_process_mountain_trials()
-	last_zone = int(distance_m / 500.0)
-	if is_instance_valid(events):
-		events.seen = _save_dict(parsed, "seen_events")
-	if is_instance_valid(zone):
-		zone.set_zone(last_zone)
-	var restored_z := -1.15 - distance_m * WORLD_Z_PER_METER
-	var position_z := -1.15 - clampf(loaded_position, 0.0, distance_m) * WORLD_Z_PER_METER
-	var restored_surface := 0.6 + (1.0 - position_z) * CLIMB_SLOPE
-	boulder.global_position = Vector3(0.15, restored_surface + 0.95, position_z)
-	boulder.linear_velocity = Vector3.ZERO
-	boulder.angular_velocity = Vector3.ZERO
-	last_boulder_z = position_z
-	cycle_peak_z = position_z
-	boulder_peak_z = restored_z
+	_save_io()._load_game()
