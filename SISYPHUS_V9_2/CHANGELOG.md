@@ -1,3 +1,9 @@
+# V16.21 — Test de charge de l'interface PC (stabilisation, réflexion n°3)
+
+- Nouveau test `tests/ui_stress_test.gd`, en CI : partie neuve puis les quatre anciennes sauvegardes (V15.25, V15.32, V15.42, V15.75) ; à chaque fois, touches K F C T I, Tab et outils 1-4 + E enchaînés, achats ×100, ×10, Max et ×1 sur tout l'arbre, clic sur chaque bouton d'achat (arbre, Forge, Fidèles, constructions), fenêtre 1600×900, 3440×1440 et 2560×1080 (21:9) et 1280×720.
+- Vérifie que la tablette reste collée au bord droit, que le bandeau couvre toute la largeur, que la barre d'outils reste dans le cadre sans passer sous la tablette, que C ne cale plus le rocher, que le Registre affiche ses statistiques dans les deux formats de nombres et que la clé `stats_book` est écrite puis relue.
+- Aucun défaut trouvé ; joueur simulé « humain » avec les outils actifs (`-- 9000 0.5 1 human gestes`) jusqu'à l'Ennui des dieux (7 499 s, 33 sommets) sans aucune erreur de script.
+
 # V16.19 — L'interface apparaît quand elle sert
 - Audit des 30 premières minutes (réflexion n°3 du superviseur, mode « soustraire ») : à 10 de Foi, le débutant voyait déjà toute la tablette avec ses onglets Forge, Fidèles et Fatalités, qui ne servent qu'entre 4 et 17 minutes plus tard. Le bandeau montrait la Révolte dès 100 m (elle se gagne au sommet) et le prochain gardien dès 15 m (Atlas est au 6e sommet). La barre d'outils montrait 4 cases grisées.
 - Bandeau : la Foi seule pendant la première montée. Record, sommet, éclats et Révolte apparaissent au 1er sommet. Le prochain gardien apparaît deux sommets avant sa porte.
