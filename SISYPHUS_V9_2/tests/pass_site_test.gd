@@ -17,6 +17,7 @@ var timer := 0.0
 var saw_chantier := false
 var saw_pickaxe_before_end := false
 var saw_worker := false
+var checked_night := false
 
 func _initialize() -> void:
 	for path in SAVE_FILES:
@@ -29,6 +30,21 @@ func _initialize() -> void:
 	if is_instance_valid(game.tutorial_panel):
 		game.tutorial_panel.visible = false
 	game.cadence_autoplay = true
+
+# La nuit au col (site_night.gd) : la lune suit Sisyphe, les repères et torches sont là.
+func _check_night() -> void:
+	var ps = game.pass_site
+	var night = game.divine_light.site_night
+	if checked_night or not ps.active or timer < 0.5 or game.divine_light.night_w < 0.9:
+		return
+	checked_night = true
+	_expect(night.moon.visible and night.moon.light_energy > 3.0, "la lune éclaire Sisyphe au col")
+	var flat: Vector3 = night.moon.global_position - ps.walker
+	_expect(Vector2(flat.x, flat.z).length() < 8.0, "la lune suit Sisyphe (%s)" % flat)
+	_expect(ps._depot.has_node("Torche0") and ps._depot.has_node("Torche1"), "le chantier porte deux torches")
+	for block in ps.blocks:
+		if not bool(block.broken):
+			_expect(block.node.has_node("NightHalo"), "un bloc à casser se voit de nuit")
 
 func _process(delta: float) -> bool:
 	timer += delta
@@ -59,7 +75,9 @@ func _process(delta: float) -> bool:
 				saw_pickaxe_before_end = true
 			if game.pass_site._worker != null and game.pass_site._worker.active:
 				saw_worker = true
+			_check_night()
 			if str(game.ascent_phase) == "climb":
+				_expect(checked_night, "le chantier d'après la chute commence de nuit, éclairé")
 				var ps = game.pass_site
 				_expect(ps.open_passes == 1, "le col n°1 doit être ouvert (%d)" % ps.open_passes)
 				_expect(saw_worker, "les gestes de Sisyphe (sisyphus_worker) mènent le chantier")

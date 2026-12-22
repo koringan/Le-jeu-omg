@@ -13,7 +13,8 @@ var failures: Array[String] = []
 
 func _initialize() -> void:
 	_expect(ProjectSettings.get_setting("application/config/use_custom_user_dir", false) == true, "user:// doit être un dossier fixe")
-	_expect(str(ProjectSettings.get_setting("application/config/custom_user_dir_name", "")) == "Sisyphus", "nom du dossier fixe : Sisyphus")
+	# PROTOTYPE chantier libre : dossier à part pour ne jamais toucher la vraie partie (à remettre à « Sisyphus » sur main).
+	_expect(str(ProjectSettings.get_setting("application/config/custom_user_dir_name", "")) == "Sisyphus_Chantier", "nom du dossier fixe du prototype : Sisyphus_Chantier")
 	_expect(not str(ProjectSettings.globalize_path("user://")).contains("V15"), "user:// ne contient plus de numéro de version")
 	_clean()
 	var root_abs := ProjectSettings.globalize_path(BASE + "/app_userdata")
