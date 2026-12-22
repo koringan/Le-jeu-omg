@@ -37,6 +37,8 @@ func _process(delta: float) -> bool:
 	match step:
 		0:
 			if timer > 0.5:
+				# Muet : un coup encore en lecture à la fermeture compterait comme une fuite.
+				game.push_feedback.set_volume_db(-80.0)
 				_expect(game.pass_site.open_passes == 0, "partie neuve : aucun col ouvert")
 				_expect(game.pass_site.blocks.size() == PassSite.BLOCKS_PER_PASS, "le col du 1er sommet est éboulé dès la montée (%d blocs)" % game.pass_site.blocks.size())
 				_place(590.0)
