@@ -349,6 +349,16 @@ jobs:
             exit 1
           fi
           grep -q "FORGE_VISUALS_TEST_OK" /tmp/sisyphus-forge-visuals.log
+      - name: Statues des gardiens (Atlas, Cerbère, Athéna, Hécate)
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/guardian_statues_test.gd 2>&1 | tee /tmp/sisyphus-guardian-statues.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-guardian-statues.log; then
+            echo "::error::Le test des statues des gardiens contient des erreurs."
+            exit 1
+          fi
+          grep -q "GUARDIAN_STATUES_TEST_OK" /tmp/sisyphus-guardian-statues.log
       - name: Langage des dieux (nuit, aube, éclair, rayon d'or)
         shell: bash
         run: |

@@ -34,6 +34,7 @@ var torch: Node3D
 var _hand := -1
 var _last := Vector3.ZERO
 var _speed := 0.0
+var _animated := true
 
 static var _libraries := {}
 ## Chiton par corps (géométrie, plis en couleurs de sommet), teint par matériau.
@@ -41,8 +42,10 @@ static var _chitons := {}
 static var _robe_materials := {}
 
 
-func _init(i: int = 0) -> void:
+## animated = false (V15.96) : corps vêtu sans animation, pour les statues des gardiens.
+func _init(i: int = 0, animated: bool = true) -> void:
 	index = i
+	_animated = animated
 	name = "Fidele%d" % i
 	# Une femme sur deux, et des deux côtés du chemin (main.gd range les Fidèles par paires).
 	female = (i + i / 2) % 2 == 1
@@ -56,20 +59,21 @@ func _build() -> void:
 	var height := 0.95 + 0.03 * float((index * 7) % 3)
 	body.transform = Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * height), Vector3(0.0, FOOT_OFFSET, 0.0))
 	skeleton = body.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
-	player = AnimationPlayer.new()
-	player.name = "AnimationPlayer"
-	body.add_child(player)
-	player.root_node = NodePath("..")
 	var kind := "female" if female else "male"
-	if not _libraries.has(kind):
-		_libraries[kind] = SisyphusRig.retarget_for(skeleton, ANIMS)
-	player.add_animation_library("", _libraries[kind])
-	for anim_name in ANIMS:
-		if player.has_animation(anim_name):
-			player.get_animation(anim_name).loop_mode = Animation.LOOP_LINEAR
-	player.play("Idle")
-	# Pas tous au même pas.
-	player.seek(fmod(float(index) * 0.37, 1.0), true)
+	if _animated:
+		player = AnimationPlayer.new()
+		player.name = "AnimationPlayer"
+		body.add_child(player)
+		player.root_node = NodePath("..")
+		if not _libraries.has(kind):
+			_libraries[kind] = SisyphusRig.retarget_for(skeleton, ANIMS)
+		player.add_animation_library("", _libraries[kind])
+		for anim_name in ANIMS:
+			if player.has_animation(anim_name):
+				player.get_animation(anim_name).loop_mode = Animation.LOOP_LINEAR
+		player.play("Idle")
+		# Pas tous au même pas.
+		player.seek(fmod(float(index) * 0.37, 1.0), true)
 	_dress()
 	_add_hair(kind)
 	_add_torch()
@@ -266,6 +270,8 @@ func _add_torch() -> void:
 
 
 func _process(delta: float) -> void:
+	if player == null:
+		return
 	# Marche quand la procession avance (main.gd la fait glisser derrière Sisyphe).
 	var moved := (global_position - _last).length() / maxf(delta, 0.0001)
 	_last = global_position

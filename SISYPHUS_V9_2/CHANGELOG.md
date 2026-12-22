@@ -1,3 +1,16 @@
+# V15.96 — Les gardiens deviennent des statues (DA)
+- Les quatre gardiens de la montagne (portes de 3, 6, 9 et 12 km) étaient des capsules, des sphères et des cylindres colorés posés sur un tore. Ce sont maintenant de vraies statues, deux fois grandeur humaine, sur un socle de pierre cerclé de leur couleur, tournées vers le chemin et vers ceux qui montent :
+  - Atlas, en bronze, campé jambes écartées, porte à bout de bras la sphère céleste, un globe d'or cerclé de bandes de bronze (équateur, méridien, écliptique) ;
+  - Cerbère, en basalte, chien de garde à trois têtes aux oreilles pointues, mâchoires entrouvertes, yeux de braise et queue de serpent ;
+  - la Sentinelle d'Athéna, en marbre, casque à cimier, lance de bronze plantée au sol, main posée sur un bouclier rond ;
+  - le Gardien du Tartare, une porteuse de torche en basalte (Hécate), cheveux longs, flamme bleue.
+- Les figures humaines sont les corps des Fidèles (chiton compris), mis en pose puis figés une fois pour toutes (`scripts/guardian_statues.gd`, calcul de la pose sur le processeur) ; Cerbère est sculpté en tubes lissés. Le vêtement a un ton à lui, distinct de la peau.
+- Les mouvements d'avant sont gardés : le globe d'Atlas pulse, les têtes de Cerbère grondent, la lance d'Athéna oscille, la flamme d'Hécate vacille. Une statue vaincue se ternit comme avant ; l'éclat tombé à ses pieds est une pierre taillée et plus une sphère.
+- Coût : environ 10 ms par statue au chargement, une seule fois ; la reconstruction à l'Ascension réutilise la géométrie (3 ms pour les quatre).
+- `scripts/follower_figure.gd` accepte un Fidèle sans animation (`FollowerFigure.new(index, false)`).
+- Aucun effet sur le jeu ni sur la sauvegarde : seul l'aspect change.
+- `tests/guardian_statues_test.gd` (en CI) vérifie l'absence de primitive, la taille, le volume sculpté, les parties animées, l'orientation vers le chemin, le globe au-dessus d'Atlas, la flamme d'Hécate, la statue vaincue ternie, et la reconstruction rapide et intacte.
+
 # V15.95 — Les outils de la Forge moulés sur le corps (DA)
 - Sur le corps du kit (V15.74), les outils forgés se voyaient encore comme des cylindres posés sur les pivots des bras et des jambes, et le harnais comme des boîtes. Ils sont maintenant moulés sur le corps, comme l'exomis : des coques skinnées qui suivent la poussée sans flotter.
 - Gantelets : sur les deux avant-bras, du poignet vers le coude, plus longs à chaque palier. Jambières : sur les tibias, de la cheville vers le genou. Harnais : deux sangles de cuir sombre croisées sur la poitrine et le dos, plus larges à chaque palier. Couleurs et métal du palier inchangés.
