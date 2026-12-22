@@ -24,30 +24,33 @@ const FULL_DRIFT := 0.5
 
 var origin_m := -1.0
 var ramp := -1.0
+var summit_m := -1.0
 var _image: Image
 var _texture: ImageTexture
 
 
 ## Force (0..1) et côté (-1 vallée, +1 paroi) du dévers à la position donnée.
-static func mark_at(position_m: float, summit_count: int) -> Vector2:
-	var drift := SlopeDevers.drift_at(position_m) * SlopeDevers.ramp(summit_count)
+static func mark_at(position_m: float, summit_count: int, band_summit_m: float = 0.0) -> Vector2:
+	# V15.9x : le côté suit les bascules par douzième de montée (slope_devers.band_side).
+	var drift := SlopeDevers.drift_at(position_m, band_summit_m) * SlopeDevers.ramp(summit_count)
 	return Vector2(clampf(absf(drift) / FULL_DRIFT, 0.0, 1.0), 1.0 if drift > 0.0 else -1.0)
 
 
 ## Refait la fenêtre si le rocher approche de sa fin ou si le rampage a changé.
 ## Renvoie true quand la texture a été refaite.
-func update(material: ShaderMaterial, position_m: float, summit_count: int) -> bool:
+func update(material: ShaderMaterial, position_m: float, summit_count: int, new_summit_m: float = 0.0) -> bool:
 	var new_ramp := SlopeDevers.ramp(summit_count)
 	var end_m := origin_m + SLICE_M * WINDOW
-	if origin_m >= 0.0 and is_equal_approx(new_ramp, ramp) and position_m >= origin_m + BEHIND_M * 0.5 and position_m <= end_m - REBUILD_AHEAD_M:
+	if origin_m >= 0.0 and is_equal_approx(new_ramp, ramp) and is_equal_approx(new_summit_m, summit_m) and position_m >= origin_m + BEHIND_M * 0.5 and position_m <= end_m - REBUILD_AHEAD_M:
 		return false
 	ramp = new_ramp
+	summit_m = new_summit_m
 	origin_m = maxf(0.0, floorf((position_m - BEHIND_M) / SLICE_M) * SLICE_M)
 	if _image == null:
 		_image = Image.create(WINDOW, 1, false, Image.FORMAT_RG8)
 	for k in WINDOW:
 		# Milieu de la tranche, pour ne pas mordre sur le tronçon voisin.
-		var mark := mark_at(origin_m + (float(k) + 0.5) * SLICE_M, summit_count)
+		var mark := mark_at(origin_m + (float(k) + 0.5) * SLICE_M, summit_count, summit_m)
 		_image.set_pixel(k, 0, Color(mark.x, 1.0 if mark.y > 0.0 else 0.0, 0.0))
 	if _texture == null:
 		_texture = ImageTexture.create_from_image(_image)

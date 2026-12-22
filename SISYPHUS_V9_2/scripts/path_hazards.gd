@@ -63,6 +63,9 @@ var slip_slide_left := 0.0
 var slip_slide_speed := 0.0
 var edge_lock := 0.0
 var devers_hint_shown := false
+# Côté retenu du dévers et temps depuis la dernière bascule (12 s mini, montée douce).
+var devers_side := 0.0
+var devers_side_since := 999.0
 # Joueur simulé : corrige-t-il le dévers ? (comparaison avec/sans correction)
 var autopilot_corrects_devers := true
 # Joueur simulé passif : ne touche jamais Q/D (mesure du pire cas).
@@ -111,7 +114,7 @@ func physics_step(delta: float, can_steer: bool) -> void:
 	x = _apply_devers(delta, can_steer, x, position_m, furrow_hold)
 	var zone = game.get("zone")
 	if zone != null and is_instance_valid(zone):
-		devers_marks.update(zone.get("terrain_material") as ShaderMaterial, position_m, int(game.summit_count))
+		devers_marks.update(zone.get("terrain_material") as ShaderMaterial, position_m, int(game.summit_count), float(game.current_summit_m()))
 	if not is_equal_approx(x, pos.x):
 		boulder.global_position = Vector3(x, pos.y, pos.z)
 	boulder.linear_velocity.x = 0.0
@@ -127,9 +130,19 @@ func _apply_devers(delta: float, can_steer: bool, x: float, position_m: float, f
 	edge_lock = maxf(0.0, edge_lock - delta)
 	if slip_slide_left > 0.0:
 		_slide_back(delta)
+	devers_side_since += delta
 	if not can_steer or game.get("encounter") != null:
 		return x
-	devers_drift = SlopeDevers.drift(position_m, float(game.physical_speed), int(game.summit_count), furrow_hold)
+	var raw := SlopeDevers.drift(position_m, float(game.physical_speed), int(game.summit_count), furrow_hold, float(game.current_summit_m()))
+	var wanted := signf(raw)
+	if wanted != 0.0 and wanted != devers_side and (devers_side == 0.0 or devers_side_since >= SlopeDevers.MIN_SWITCH_SECONDS):
+		devers_side = wanted
+		devers_side_since = 0.0
+	var settle := smoothstep(0.0, 1.0, clampf(devers_side_since / SlopeDevers.SWITCH_RAMP_SECONDS, 0.0, 1.0))
+	devers_drift = devers_side * absf(raw) * settle
+	# L'héroïque tient la ligne : ni dérive ni dérapage pendant la poussée héroïque.
+	if heroic_holds_line():
+		devers_drift = 0.0
 	if is_zero_approx(devers_drift):
 		return x
 	if not devers_hint_shown and game.has_method("_show_banner"):
@@ -171,6 +184,9 @@ func _slide_back(delta: float) -> void:
 	var uphill := Vector3(0.0, float(game.CLIMB_SLOPE), -1.0).normalized()
 	boulder.linear_velocity = -uphill * slip_slide_speed
 
+func heroic_holds_line() -> bool:
+	return float(game.get("heroic_burst_timer")) > 0.0
+
 # Pour l'affichage (fil graphismes) : dérive signée du moment, en m/s.
 func devers_now() -> float:
 	return devers_drift
@@ -199,7 +215,7 @@ func process_step(delta: float, climbing: bool) -> void:
 	var rock_x: float = game.boulder.global_position.x
 	var share: float = OFFERING_SHARE * (game.rites.offering_share_multiplier() if is_instance_valid(game.rites) else 1.0)
 	# Dévers du tronçon où tombera l'objet (0 sur un replat ou avant le 1er sommet).
-	var downhill := signf(SlopeDevers.drift_at(target_m) * SlopeDevers.ramp(int(game.summit_count)))
+	var downhill := signf(SlopeDevers.drift_at(target_m, float(game.current_summit_m())) * SlopeDevers.ramp(int(game.summit_count)))
 	if rng.randf() < minf(0.6, share):
 		# L'offrande est posée loin du rocher : il faut aller la chercher.
 		var side := LANE_MAX if rock_x < 0.15 else LANE_MIN
@@ -327,7 +343,7 @@ func edge_factor(x: float = NAN) -> float:
 
 func edge_faith_multiplier() -> float:
 	# Après un dérapage, le bord du ravin ne rapporte plus rien quelques secondes.
-	if edge_lock > 0.0:
+	if edge_lock > 0.0 and not heroic_holds_line():
 		return 1.0
 	return 1.0 + EDGE_FAITH_BONUS * edge_factor()
 
@@ -343,6 +359,8 @@ func on_climb_start() -> void:
 	hits_this_climb = 0
 	slips_this_climb = 0
 	slip_slide_left = 0.0
+	devers_side = 0.0
+	devers_side_since = 999.0
 	edge_lock = 0.0
 	spawned_this_climb = 0
 	spawn_timer = 3.0

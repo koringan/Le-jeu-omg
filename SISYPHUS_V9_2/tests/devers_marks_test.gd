@@ -47,7 +47,8 @@ func _process(_delta: float) -> bool:
 		_expect(material.get_shader_parameter("devers_tex") == marks.texture(), "le chemin reçoit la texture du Dévers")
 		_expect(is_equal_approx(float(material.get_shader_parameter("devers_origin_m")), marks.origin_m), "origine transmise au shader")
 	if f == 90:
-		var drift := SlopeDevers.drift_at(float(game.climb_position_m()))
+		# Dérive réelle du moment (côté retenu par les bascules du Dévers).
+		var drift: float = game.hazards.devers_drift
 		var lean: float = game.sisyphus.side_lean()
 		_expect(absf(drift) > 0.1, "le rocher est sur un tronçon en dévers (%.2f m/s)" % drift)
 		_expect(signf(lean) == signf(drift) and absf(lean) > 0.04, "Sisyphe penche du côté de la dérive (%.3f rad, dérive %.2f)" % [lean, drift])
