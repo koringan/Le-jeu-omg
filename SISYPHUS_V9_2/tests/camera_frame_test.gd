@@ -5,6 +5,8 @@ extends SceneTree
 # (retour de la partie réelle : « la caméra coupe Sisyphe au-delà de 4 m/s »).
 # On mesure la hauteur à l'écran des pieds et de la tête (fraction de la hauteur
 # de l'image ; la caméra garde la hauteur, donc vrai aussi en 16:9).
+# V15.80 : au passage chute → redescente (Sisyphe reparti du sommet, rocher en
+# bas), la caméra coupe net au lieu de traverser la montagne en une seconde.
 # Lancement : godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/camera_frame_test.gd
 
 const SAVE_PATH := "user://sisyphus_save.json"
@@ -17,6 +19,8 @@ var game
 var f := 0
 var stashed := {}
 var framing := {}
+var last_cam := Vector3.ZERO
+var max_step := 0.0
 
 func _process(_delta: float) -> bool:
 	f += 1
@@ -28,7 +32,7 @@ func _process(_delta: float) -> bool:
 		game.cadence_autoplay = true
 	if f == 10:
 		_place(300.0)
-	if f > 10:
+	if f > 10 and f < 1000:
 		game.stamina = 1e9
 		game.active_push = true
 		if game.event_panel.visible:
@@ -47,16 +51,40 @@ func _process(_delta: float) -> bool:
 	elif f > 800:
 		v = 2.5
 		lane = -2.4
-	if v > 0.0:
+	if v > 0.0 and f < 1000:
 		var b: RigidBody3D = game.boulder
 		b.linear_velocity = Vector3((lane - b.global_position.x) * 2.0, 0.0, -v)
-	if f > 30 and f % 5 == 0 and (f % 200) > 40:
+	if f > 30 and f < 1000 and f % 5 == 0 and (f % 200) > 40:
 		_measure("poussée" if f <= 200 else "%.1f m/s, x %.1f" % [v, lane])
 	if f == 1000:
 		for tag in framing.keys():
 			var r: Array = framing[tag]
 			_expect(r[0] <= FEET_LIMIT, "%s : pieds trop bas dans l'image (%.2f)" % [tag, r[0]])
 			_expect(r[1] >= HEAD_LIMIT, "%s : tête trop haut dans l'image (%.2f)" % [tag, r[1]])
+		# Chute depuis 2 km : le rocher a fini en bas, Sisyphe repart du sommet.
+		_place(2000.0)
+		game.summit_count = maxi(1, game.summit_count)
+		game.summit_z = game.boulder.global_position.z
+		game._begin_fall()
+	if f == 1005:
+		var bottom_z: float = game.BOULDER_START_Z - 2.0
+		game.boulder.global_position = Vector3(0.15, 0.6 + (1.0 - bottom_z) * game.CLIMB_SLOPE + 0.95, bottom_z)
+		game.boulder.linear_velocity = Vector3.ZERO
+		game.fall_impacted = true
+	if f > 1005 and f < 1080:
+		game.boulder.linear_velocity = Vector3.ZERO
+	if f == 1080:
+		game._begin_descent()
+		last_cam = game.follow_camera.global_position
+	if f > 1081 and f <= 1140:
+		var cam_pos: Vector3 = game.follow_camera.global_position
+		if f > 1082:
+			max_step = maxf(max_step, cam_pos.distance_to(last_cam))
+		last_cam = cam_pos
+	if f == 1140:
+		_expect(max_step < 0.6, "redescente : la caméra traverse la montagne (pas maximal %.1f m par image)" % max_step)
+		var s_pos: Vector3 = game.sisyphus.global_position
+		_expect(game.follow_camera.global_position.distance_to(s_pos) < 16.0, "redescente : la caméra est près de Sisyphe (%.1f m)" % game.follow_camera.global_position.distance_to(s_pos))
 		_restore_player_saves()
 		if failures.is_empty():
 			print("CAMERA_FRAME_TEST_OK")

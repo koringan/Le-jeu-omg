@@ -3,7 +3,7 @@ shader_type sky;
 // V15.28 — Ciel « Une journée d'Hellade » (DA style A).
 // Dégradé zénith/horizon, halo du soleil, chaînes de montagnes lointaines
 // étagées dans la brume (perspective aérienne de l'image de référence),
-// voile de nuages fins et étoiles pour la nuit. Aucun TIME : la radiance
+// nuages peints éclairés par le soleil (V15.80) et étoiles pour la nuit. Aucun TIME : la radiance
 // n'est recalculée que quand l'heure change (scripts/time_of_day.gd).
 
 uniform vec3 zenith_color : source_color = vec3(0.42, 0.6, 0.78);
@@ -94,14 +94,36 @@ void sky() {
 	float halo = pow(sun_dot, glow_size) * glow_strength + pow(sun_dot, glow_size * 12.0) * 0.6;
 	col += glow_color * halo * (1.0 - h * 0.5);
 
+	float cloud_alpha = 0.0;
 	if (!AT_CUBEMAP_PASS) {
-		// Voile de nuages fins, projetés sur un plafond.
+		// V15.80 : vrais nuages peints. Cumulus bas, plus nombreux vers l'horizon,
+		// éclairés par le soleil (face dorée, ventre gris mauve, liseré d'argent
+		// en contre-jour), puis voile de cirrus étirés en altitude.
 		if (dir.y > 0.0 && cloud_amount > 0.0) {
-			vec2 uv = dir.xz / (dir.y + 0.12) * 1.6;
-			float c = fbm2(uv * vec2(0.7, 2.2) + vec2(3.1, 0.0));
-			c = smoothstep(1.0 - cloud_amount, 1.05 - cloud_amount * 0.3, c);
-			float lit = 0.75 + 0.5 * pow(sun_dot, 4.0);
-			col = mix(col, cloud_color * lit, c * smoothstep(0.0, 0.18, dir.y) * 0.75);
+			vec2 uv = dir.xz / (dir.y + 0.09) * 0.55;
+			vec2 warp = vec2(fbm2(uv * 0.8 + vec2(5.2, 1.3)), fbm2(uv * 0.8 + vec2(8.3, 2.8)));
+			vec2 p = uv + warp * 0.9;
+			float d = fbm2(p * vec2(1.0, 1.6));
+			// fbm2 vaut ~0,48 ± 0,12 : 0,32 → un tiers du ciel couvert près de l'horizon.
+			float cover = 0.7 - cloud_amount * 0.55;
+			float shape = smoothstep(cover, cover + 0.14, d);
+			shape *= smoothstep(0.0, 0.05, dir.y) * (1.0 - smoothstep(0.35, 0.8, dir.y));
+			// Ombre propre : la densité un peu plus loin vers le soleil.
+			vec2 toward_sun = normalize(sun_dir.xz + vec2(0.0001, 0.0)) * 0.18;
+			float d_sun = fbm2((p + toward_sun) * vec2(1.0, 1.6));
+			float self_shadow = clamp((d_sun - d) * 5.0 + 0.5, 0.0, 1.0);
+			// Ventre chaud et voilé (pas de gris d'orage), face au soleil dorée.
+			vec3 shadow_col = mix(haze_color, range_color, 0.35) * 0.9;
+			vec3 lit_col = cloud_color * (1.05 + 0.45 * pow(sun_dot, 3.0)) + glow_color * 0.08;
+			vec3 ccol = mix(lit_col, shadow_col, self_shadow * 0.85);
+			float edge = shape * (1.0 - smoothstep(cover + 0.02, cover + 0.12, d));
+			ccol += glow_color * edge * pow(sun_dot, 6.0) * 1.6;
+			cloud_alpha = shape * 0.92;
+			col = mix(col, ccol, cloud_alpha);
+			vec2 uv2 = dir.xz / (dir.y + 0.25) * 1.4;
+			float c = fbm2(uv2 * vec2(0.5, 3.0) + vec2(3.1, 0.0));
+			c = smoothstep(1.0 - cloud_amount * 0.8, 1.1 - cloud_amount * 0.3, c) * smoothstep(0.08, 0.3, dir.y);
+			col = mix(col, cloud_color * (0.85 + 0.4 * pow(sun_dot, 4.0)), c * 0.45);
 		}
 		// Étoiles (nuit de la chute, heure bleue).
 		if (stars > 0.0 && dir.y > 0.02) {
@@ -146,7 +168,7 @@ void sky() {
 	// Disque solaire.
 	if (LIGHT0_ENABLED && sun_disk > 0.0) {
 		float disk = smoothstep(0.9993, 0.99965, dot(dir, sun_dir));
-		col += LIGHT0_COLOR * disk * sun_disk * 3.0;
+		col += LIGHT0_COLOR * disk * sun_disk * 3.0 * (1.0 - cloud_alpha);
 	}
 	COLOR = col * energy;
 }

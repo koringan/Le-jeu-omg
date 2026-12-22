@@ -74,6 +74,9 @@ func _check_air() -> void:
 	var env: Environment = game.world_environment
 	_expect(env.fog_density <= 0.0008, "brume de distance réduite (%.5f)" % env.fog_density)
 	_expect(env.volumetric_fog_density <= 0.0004, "brume volumétrique réduite (%.5f)" % env.volumetric_fog_density)
+	# V15.80 : brume volumétrique seulement en qualité élevée.
+	if int(game.quality_preset) < 2:
+		_expect(not env.volumetric_fog_enabled, "pas de brume volumétrique sous la qualité élevée")
 	_expect(env.ssao_intensity <= 1.2 and env.ssao_radius <= 1.1, "occlusion ambiante adoucie sous le rocher")
 	for i in TimeOfDay.KEYS.size():
 		var state: Dictionary = TimeOfDay.KEYS[i]

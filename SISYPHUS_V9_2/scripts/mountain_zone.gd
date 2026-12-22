@@ -207,7 +207,13 @@ func _ridge_base_y(x: float, world_z: float) -> float:
 		return _terrain_height_at(x, world_z) - 4.0
 	return 0.6 + (1.0 - world_z) * tan(deg_to_rad(8.0))
 
-func set_zone(index: int) -> void:
+## V15.80 : spread = true (changement de zone en pleine montée) répartit la
+## reconstruction du décor sur plusieurs images au lieu d'une seule (le PC
+## mesurait 13 FPS pendant 1 s à l'entrée de la zone 3). Le chargement, la
+## remise à zéro et les tests gardent la reconstruction immédiate.
+var _rebuild_generation := 0
+
+func set_zone(index: int, spread: bool = false) -> void:
 	var next_zone := clampi(index, 0, ZONES.size() - 1)
 	if next_zone == current_zone and landmark_root.get_child_count() > 0:
 		return
@@ -227,12 +233,6 @@ func set_zone(index: int) -> void:
 	terrain_detail_noise.fractal_gain = 0.42
 	shared_materials.clear()
 	decorative_lights.clear()
-	var surface_textures := TerrainSurface.get_textures(current_zone)
-	biome_texture = surface_textures.albedo
-	biome_normal_texture = surface_textures.normal
-	# La masse rocheuse sous la montagne partage le matériau des falaises.
-	if is_instance_valid(mountain_mass):
-		mountain_mass.material_override = TerrainSurface.create_material(current_zone, 1.0, false)
 	var z: Dictionary = ZONES[current_zone]
 	# V15.9 : chemin en terre caillouteuse photo (ambientCG, CC0), projeté en
 	# coordonnées monde ; la couleur du biome teinte la photo.
@@ -252,26 +252,67 @@ func set_zone(index: int) -> void:
 	terrain_material.set_shader_parameter("roughness_base", 0.78 if current_zone == 2 else 0.96)
 	terrain_material.set_shader_parameter("emission_color", Color("211019") if current_zone == 2 else Color.BLACK)
 	terrain_material.set_shader_parameter("emission_energy", 0.22 if current_zone == 2 else 0.0)
+	_rebuild_generation += 1
+	var steps: Array[Callable] = [_step_surfaces, _step_landmarks, _step_ridges, _rebuild_cliff_faces,
+			_rebuild_cliff_skirts, _rebuild_slope_rocks, _step_dressing, _step_roads, _step_stage]
+	if spread and is_inside_tree():
+		_run_steps(steps, _rebuild_generation)
+	else:
+		for step in steps:
+			step.call()
+	print("Zone atteinte : ", z.name, " — ", z.detail)
+
+
+func _run_steps(steps: Array[Callable], generation: int) -> void:
+	for step in steps:
+		# Une nouvelle zone (ou une remise à zéro) a pris la main entre-temps.
+		if generation != _rebuild_generation or not is_inside_tree():
+			return
+		step.call()
+		await get_tree().process_frame
+
+
+func _step_surfaces() -> void:
+	var surface_textures := TerrainSurface.get_textures(current_zone)
+	biome_texture = surface_textures.albedo
+	biome_normal_texture = surface_textures.normal
+	# La masse rocheuse sous la montagne partage le matériau des falaises.
+	if is_instance_valid(mountain_mass):
+		mountain_mass.material_override = TerrainSurface.create_material(current_zone, 1.0, false)
+
+
+func _step_landmarks() -> void:
 	# Reconstruit les repères avec la palette du biome courant.
 	for child in landmark_root.get_children():
 		landmark_root.remove_child(child)
 		child.queue_free()
 	for i in range(8):
 		_add_landmark(i)
+	# V15.30 : plus aucune primitive nue dans le décor (DA, lot 3).
+	_carve_primitives(landmark_root)
+
+
+func _step_ridges() -> void:
 	# V15.31 : le portique à sceau lumineux est retiré (absent de la DA).
 	_rebuild_distant_ridges()
-	_rebuild_cliff_faces()
-	_rebuild_cliff_skirts()
-	_rebuild_slope_rocks()
+	_carve_primitives(distant_ridge_root)
+
+
+func _step_dressing() -> void:
 	_rebuild_environment_dressing()
+	_carve_primitives(environment_dressing_root)
+
+
+func _step_roads() -> void:
 	_rebuild_road_details()
+	_carve_primitives(road_detail_root)
+	_carve_primitives(path_detail_root)
+
+
+func _step_stage() -> void:
 	if is_instance_valid(stage_root):
 		stage_root.rebuild()
-	# V15.30 : plus aucune primitive nue dans le décor (DA, lot 3).
-	for root in [landmark_root, distant_ridge_root, environment_dressing_root, road_detail_root, path_detail_root, stage_root]:
-		if is_instance_valid(root):
-			_carve_primitives(root)
-	print("Zone atteinte : ", z.name, " — ", z.detail)
+		_carve_primitives(stage_root)
 
 
 

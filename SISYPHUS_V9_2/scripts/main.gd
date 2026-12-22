@@ -310,6 +310,9 @@ var camera_clear_ratio := 1.0
 # la caméra glissait jusqu'à 5 m du rocher pendant la poussée.
 var camera_base_position := Vector3.ZERO
 var camera_base_ready := false
+## V15.80 : coupe franche au début de la redescente (le rocher est en bas, Sisyphe
+## repart du sommet) : la caméra ne traverse plus la montagne en une seconde.
+var camera_cut_pending := false
 var last_dust_amount := -1
 var last_dust_color := Color(-1.0, -1.0, -1.0)
 var last_dust_emitting := false
@@ -946,6 +949,7 @@ func _fall_impact() -> void:
 func _begin_descent() -> void:
 	ascent_phase = "descent"
 	phase_timer = 0.0
+	camera_cut_pending = true
 	descent_from_z = summit_z + 2.2
 	var full_world := maxf(0.0, (BOULDER_START_Z + 2.2) - descent_from_z)
 	descent_to_z = descent_from_z + AscentCycle.descent_world_distance(full_world)
@@ -1240,7 +1244,8 @@ func _process(delta: float) -> void:
 	var zone_index := int(distance_m / 500.0)
 	if zone_index != last_zone:
 		last_zone = zone_index
-		zone.set_zone(zone_index)
+		# V15.80 : en pleine montée, le décor de la zone se reconstruit sur plusieurs images.
+		zone.set_zone(zone_index, true)
 		_apply_zone_atmosphere(zone_index)
 		if zone_index > 0:
 			events.try_trigger(zone_index, self)
@@ -1985,6 +1990,8 @@ func _animate_climb(delta: float, speed: float) -> void:
 		var clear_ratio := 1.0
 		if not camera_hit.is_empty():
 			clear_ratio = clampf((camera_target.distance_to(camera_hit.position) - 0.45) / ray_length, 0.25, 1.0)
+		if camera_cut_pending:
+			camera_clear_ratio = clear_ratio
 		# Rentre vite devant un obstacle, ressort lentement : plus d'aller-retour contre le talus.
 		var clear_rate := 9.0 if clear_ratio < camera_clear_ratio else 1.6
 		camera_clear_ratio = move_toward(camera_clear_ratio, clear_ratio, delta * clear_rate)
@@ -2000,6 +2007,9 @@ func _animate_climb(delta: float, speed: float) -> void:
 			camera_base_position = follow_camera.global_position
 			camera_base_ready = true
 		camera_base_position = camera_base_position.lerp(camera_position, clampf(delta * follow_rate, 0.0, 1.0))
+		if camera_cut_pending:
+			camera_cut_pending = false
+			camera_base_position = camera_position
 		follow_camera.look_at_from_position(camera_base_position, camera_target, Vector3.UP)
 		if is_instance_valid(push_feedback):
 			# Vibration et poussée vers l'avant appliquées après le lissage, dans le repère caméra.
@@ -3195,11 +3205,13 @@ func _apply_display_settings() -> void:
 	if is_instance_valid(world_environment):
 		_apply_time_of_day(_climb_time_position())
 		# Faible : aucun effet coûteux.
-		# Équilibrée : occlusion, halo et brume volumétrique. Élevée : ombres plus lointaines.
+		# Équilibrée : occlusion et halo. Élevée : brume volumétrique, ombres plus lointaines.
+		# V15.80 : la brume volumétrique (déjà réduite à 25 % en V15.66) ne sert plus
+		# qu'en Élevée : elle coûtait du GPU pour un voile presque invisible.
 		var forward_plus := RenderingServer.get_current_rendering_method() == "forward_plus"
 		world_environment.ssao_enabled = forward_plus and quality_preset >= 1
 		world_environment.glow_enabled = forward_plus and quality_preset >= 1
-		world_environment.volumetric_fog_enabled = forward_plus and quality_preset >= 1
+		world_environment.volumetric_fog_enabled = forward_plus and quality_preset >= 2
 	if is_instance_valid(sun_light):
 		sun_light.directional_shadow_max_distance = [45.0, 65.0, 90.0][quality_preset]
 		sun_light.light_angular_distance = 0.0 if quality_preset == 0 else 0.8
