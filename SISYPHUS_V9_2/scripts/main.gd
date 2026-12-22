@@ -315,6 +315,7 @@ var camera_base_ready := false
 ## V15.80 : coupe franche au début de la redescente (le rocher est en bas, Sisyphe
 ## repart du sommet) : la caméra ne traverse plus la montagne en une seconde.
 var camera_cut_pending := false
+var descent_steles_prepared := false
 var last_dust_amount := -1
 var last_dust_color := Color(-1.0, -1.0, -1.0)
 var last_dust_emitting := false
@@ -787,6 +788,7 @@ func _begin_fall() -> void:
 	summit_reached.emit(summit_count, reached)
 	ascent_phase = "fall"
 	phase_timer = 0.0
+	descent_steles_prepared = false
 	encounter = null
 	fall_from_z = boulder.global_position.z
 	summit_z = fall_from_z
@@ -931,9 +933,9 @@ func _begin_descent() -> void:
 	ascent_phase = "descent"
 	phase_timer = 0.0
 	camera_cut_pending = true
-	descent_from_z = summit_z + 2.2
-	var full_world := maxf(0.0, (BOULDER_START_Z + 2.2) - descent_from_z)
-	descent_to_z = descent_from_z + AscentCycle.descent_world_distance(full_world)
+	var span := _descent_span()
+	descent_from_z = span.x
+	descent_to_z = span.y
 	descent_z = descent_from_z
 	descent_x = -1.25
 	descent_collected = 0
@@ -997,6 +999,24 @@ func _begin_descent() -> void:
 			descent_x = 0.15
 			_show_banner(steles.announce_text(), 4.5)
 
+# Début et fin (z monde) de la redescente qui suivra la chute en cours.
+func _descent_span() -> Vector2:
+	var from_z := summit_z + 2.2
+	var full_world := maxf(0.0, (BOULDER_START_Z + 2.2) - from_z)
+	return Vector2(from_z, from_z + AscentCycle.descent_world_distance(full_world))
+
+# V15.93 : pendant la chute, les stèles de la redescente se taillent, cachées, une par image
+# (vow_steles.prepare/prepare_step) ; _begin_descent n'a plus qu'à les montrer.
+func _prepare_descent_steles() -> void:
+	if not is_instance_valid(steles) or summit_count < 1:
+		return
+	if not descent_steles_prepared:
+		descent_steles_prepared = true
+		var span := _descent_span()
+		steles.prepare(AscentRites.Vows.offer(summit_count, Progression.vow_choices(upgrade_levels)), span.x, span.y, AscentCycle.DESCENT_LANE_MIN, AscentCycle.DESCENT_LANE_MAX)
+	else:
+		steles.prepare_step()
+
 func _clear_descent_shards() -> void:
 	for shard in descent_shards:
 		if is_instance_valid(shard):
@@ -1047,6 +1067,7 @@ func _physics_ascent_phase(delta: float) -> void:
 			# Personne ne pousse : le rocher reste au sommet, rien ne s'use, rien ne tombe.
 			pass
 		"fall":
+			_prepare_descent_steles()
 			var visual: Node3D = push_feedback.boulder_visual if is_instance_valid(push_feedback) else null
 			var teeter := AscentCycle.FALL_TEETER
 			if phase_timer < teeter:

@@ -1,3 +1,9 @@
+# V15.93 — Passage de la chute à la redescente sans à-coup (perf)
+- Le pic restant (35 ms au pire, dans frame_cost_test) venait des stèles des vœux. Elles étaient dressées d'un coup au début de la redescente, et leurs gravures en Label3D (police 96 px) coûtaient cher au moteur. Sans les stèles, la transition prenait 1 ms.
+- Les stèles se taillent désormais pendant la chute : cachées, une par image (`vow_steles.prepare` / `prepare_step`, appelés par `main._prepare_descent_steles`). `begin()` les montre si elles correspondent exactement à la redescente ; sinon il les reconstruit comme avant. Mêmes vœux, mêmes positions, même rendu.
+- Mesure locale : passage chute → redescente de 35 ms à 4-6 ms. La première stèle taillée en chute coûte environ 13 ms, une seule fois dans la partie (première utilisation de la police).
+- frame_cost_test : nouveau seuil de 15 ms pour ce passage. vow_steles_test vérifie que les stèles sont taillées cachées pendant la chute, puis réutilisées sans doublon.
+
 # V15.92 — Interface façon vase attique (DA)
 - L'interface (encre et liseré bronze) restait générique. Elle reprend maintenant le langage d'un vase à figures noires, sans aucun élément ajouté et sans toucher aux trois lignes de montée :
   - les panneaux ont le cadre d'un panneau réservé de céramique : filet de vernis noir, bande de terre cuite, filet noir, ligne incisée et petits points de terre cuite dans les angles ;

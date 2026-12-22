@@ -16,6 +16,7 @@ var stashed := {}
 var round := 0
 var target_key := ""
 
+var saw_prepared := false
 func _process(delta: float) -> bool:
 	match step:
 		0:
@@ -31,8 +32,18 @@ func _process(delta: float) -> bool:
 		1:
 			timer += delta
 			_push()
+			if game.ascent_phase == "fall" and not saw_prepared and game.steles._prep_nodes.size() == 3:
+				saw_prepared = true
+				_expect(not (game.steles._prep_nodes[0].node as Node3D).visible, "stèles taillées cachées pendant la chute")
 			if game.ascent_phase == "descent":
 				_expect(game.steles.active, "les stèles doivent se dresser à la redescente")
+				# V15.93 : les stèles taillées pendant la chute sont réutilisées, sans doublon.
+				_expect(saw_prepared, "stèles taillées pendant la chute")
+				var stele_nodes := 0
+				for child in game.get_children():
+					if str(child.name).begins_with("VowStele") and str(child.name) != "VowSteles" and not child.is_queued_for_deletion():
+						stele_nodes += 1
+				_expect(stele_nodes == 3 and game.steles.steles[0].node.visible, "trois stèles visibles, aucune en double (%d)" % stele_nodes)
 				_expect(game.steles.steles.size() == 3, "trois vœux, trois stèles (%d)" % game.steles.steles.size())
 				_expect(not game.steles.steles[2].label.visible, "libellé de la seconde paire caché au départ")
 				_expect(game.steles.steles[0].label.text.count("\n") == 1, "libellé : nom et une ligne courte")

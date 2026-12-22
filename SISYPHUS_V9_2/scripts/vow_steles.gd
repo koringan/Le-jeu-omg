@@ -53,13 +53,59 @@ static func slot(i: int) -> Dictionary:
 static func lane_x(side: float, lane_min: float, lane_max: float) -> float:
 	return lane_min + SIDE_INSET if side < 0.0 else lane_max - SIDE_INSET
 
+# V15.93 — Les stèles se taillent pendant la chute (prepare, puis prepare_step : une par image),
+# cachées ; begin() les montre. Dresser d'un coup leurs gravures (Label3D, police 96 px) coûtait
+# jusqu'à 35 ms à la première image de la redescente (tests/frame_cost_test.gd).
+var _prep_args: Array = []
+var _prep_nodes: Array[Dictionary] = []
+
+func prepare(keys: Array, from_z: float, to_z: float, lane_min: float, lane_max: float) -> void:
+	_discard_prepared()
+	_prep_args = [keys.duplicate(), from_z, to_z, lane_min, lane_max]
+
+func prepare_step() -> void:
+	if _prep_args.is_empty() or _prep_nodes.size() >= _stele_total(_prep_args[0], _prep_args[1], _prep_args[2]):
+		return
+	var stele := _build(_prep_nodes.size(), _prep_args[0], _prep_args[1], _prep_args[2], _prep_args[3], _prep_args[4])
+	(stele.node as Node3D).visible = false
+	_prep_nodes.append(stele)
+
+func _stele_total(keys: Array, from_z: float, to_z: float) -> int:
+	if keys.is_empty() or absf(to_z - from_z) < MIN_SPAN_WORLD:
+		return 0
+	return mini(keys.size(), PAIR_AT.size() * 2)
+
+func _discard_prepared() -> void:
+	for stele in _prep_nodes:
+		if is_instance_valid(stele.node):
+			stele.node.queue_free()
+	_prep_nodes.clear()
+	_prep_args = []
+
 # Dresse les stèles. Rend false (repli sur le panneau) si la redescente est trop courte.
 func begin(keys: Array, from_z: float, to_z: float, lane_min: float, lane_max: float) -> bool:
+	# Stèles taillées pendant la chute pour exactement cette redescente : on les garde.
+	var reuse: bool = _prep_args == [keys, from_z, to_z, lane_min, lane_max]
+	var ready_nodes: Array[Dictionary] = _prep_nodes.duplicate() if reuse else []
+	if reuse:
+		_prep_nodes.clear()
+		_prep_args = []
 	clear()
 	used = false
 	chosen = ""
-	if keys.is_empty() or absf(to_z - from_z) < MIN_SPAN_WORLD:
+	var total := _stele_total(keys, from_z, to_z)
+	if total == 0:
+		for stele in ready_nodes:
+			stele.node.queue_free()
 		return false
+	for i in range(total):
+		var stele: Dictionary = ready_nodes[i] if i < ready_nodes.size() else _build(i, keys, from_z, to_z, lane_min, lane_max)
+		(stele.node as Node3D).visible = true
+		steles.append(stele)
+	active = true
+	return true
+
+func _build(i: int, keys: Array, from_z: float, to_z: float, lane_min: float, lane_max: float) -> Dictionary:
 	if _mesh == null:
 		_mesh = RuinsKit.stele(0.62, 1.7, 0.24)
 		# Calcaire usé (même pierre photo et même teinte que les marches antiques),
@@ -72,34 +118,31 @@ func begin(keys: Array, from_z: float, to_z: float, lane_min: float, lane_max: f
 		_material.uv1_triplanar = true
 		_material.uv1_scale = Vector3(0.9, 0.9, 0.9)
 		_material.roughness = 0.9
-	for i in range(mini(keys.size(), PAIR_AT.size() * 2)):
-		var s := slot(i)
-		var z := lerpf(from_z, to_z, float(s.t))
-		var x := lane_x(float(s.side), lane_min, lane_max)
-		var root := Node3D.new()
-		root.name = "VowStele%d" % i
-		game.add_child(root)
-		root.global_position = Vector3(x, game._surface_y(z) + 0.85, z)
-		var body := MeshInstance3D.new()
-		body.mesh = _mesh
-		var material := _material.duplicate() as StandardMaterial3D
-		body.material_override = material
-		root.add_child(body)
-		_engrave(root, str(keys[i]))
-		var label := Label3D.new()
-		label.text = "%s\n%s" % [Vows.title(str(keys[i])), str(SHORT.get(str(keys[i]), ""))]
-		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		label.font_size = 40
-		label.pixel_size = 0.006
-		label.outline_size = 10
-		label.modulate = Color("f6dfaa")
-		label.position = Vector3(0.0, 1.45, 0.0)
-		root.add_child(label)
-		# La deuxième paire reste muette tant que la première n'est pas dépassée.
-		label.visible = i < 2
-		steles.append({"key": str(keys[i]), "x": x, "z": z, "node": root, "material": material, "label": label})
-	active = true
-	return true
+	var s := slot(i)
+	var z := lerpf(from_z, to_z, float(s.t))
+	var x := lane_x(float(s.side), lane_min, lane_max)
+	var root := Node3D.new()
+	root.name = "VowStele%d" % i
+	game.add_child(root)
+	root.global_position = Vector3(x, game._surface_y(z) + 0.85, z)
+	var body := MeshInstance3D.new()
+	body.mesh = _mesh
+	var material := _material.duplicate() as StandardMaterial3D
+	body.material_override = material
+	root.add_child(body)
+	_engrave(root, str(keys[i]))
+	var label := Label3D.new()
+	label.text = "%s\n%s" % [Vows.title(str(keys[i])), str(SHORT.get(str(keys[i]), ""))]
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.font_size = 40
+	label.pixel_size = 0.006
+	label.outline_size = 10
+	label.modulate = Color("f6dfaa")
+	label.position = Vector3(0.0, 1.45, 0.0)
+	root.add_child(label)
+	# La deuxième paire reste muette tant que la première n'est pas dépassée.
+	label.visible = i < 2
+	return {"key": str(keys[i]), "x": x, "z": z, "node": root, "material": material, "label": label}
 
 # Redescente : la stèle touchée prononce son vœu ; les autres s'éteignent.
 func update(descent_z: float, descent_x: float) -> void:
@@ -147,6 +190,7 @@ func finish() -> String:
 	return chosen
 
 func clear() -> void:
+	_discard_prepared()
 	for stele in steles:
 		if is_instance_valid(stele.node):
 			stele.node.queue_free()
