@@ -1,3 +1,12 @@
+# V16.21 — Un cycle jour-nuit complet : on pousse aussi la nuit
+- Demande de mARIUS : jours et nuits s'enchaînent maintenant aussi pendant la montée, et même à l'arrêt. Un jour complet dure 5 minutes à l'allure normale : 3 min 20 s de jour, 1 min 40 s de nuit. Avant, le soleil s'arrêtait avant la nuit tant que le sommet n'était pas atteint.
+- L'allure du temps s'ajuste à la vitesse de Sisyphe (entre 0,5 et 2,6 fois l'allure normale) : une montée régulière d'au moins trois minutes environ traverse une nuit et arrive au sommet dans l'or du soir. Si Sisyphe change de rythme, il peut arriver de nuit : la lumière d'or du sommet se lève alors quand même.
+- La nuit en montée reste lisible : un large rai de lune éclaire le chemin devant le rocher, pour voir à temps les éboulis, les offrandes et les rigoles du Dévers.
+- La chute mène toujours à minuit et la redescente à l'aube. Un sommet atteint en pleine nuit ne fait pas défiler une journée entière pendant la chute.
+- Budget GPU par qualité : 2, 3 ou 4 lumières de flammes au plus (Faible, Équilibrée, Élevée), jamais d'ombre ; nuages calculés plus simplement en Faible et Équilibrée ; ciel et lumière recalculés moins souvent en Faible.
+- Aucun effet sur la progression ni sur la sauvegarde.
+- `tests/day_cycle_test.gd` vérifie des montées de 200 s à 30 min (au moins une nuit, arrivée le soir), dix minutes à l'arrêt (deux nuits), et l'absence de bond du temps.
+
 # V16.20 — Budget graphique de la végétation et des effets par qualité
 - Qualité Équilibrée : trois touffes d'herbe sur dix en moins, herbe rase éclaircie, herbes visibles jusqu'à 62 m au lieu d'environ 110. Un rayon de soleil sur deux, une seule nappe de brume dans la vallée, impacts moins chargés en poussière. Faible descend encore ; Élevée garde toute l'herbe et tous les effets.
 - En Faible et en Équilibrée, les herbes rapetissent en arrivant à leur portée au lieu de disparaître par blocs. Les buissons font de même dans les trois qualités.

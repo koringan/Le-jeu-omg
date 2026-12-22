@@ -28,17 +28,19 @@ func _process(_delta: float) -> bool:
 		return false
 	_run(0.0, 60, 1)
 	_expect(_lit() == 0, "de jour, aucune lumière de flamme (%d)" % _lit())
-	_run(1.0, 60, 1)
-	_expect(_lit() == NightLamps.LAMPS, "la nuit, %d lumières pour 30 flammes (%d)" % [NightLamps.LAMPS, _lit()])
+	# Budget GPU : jamais plus de lumières que prévu, et sans ombre.
+	for quality in [2, 1, 0]:
+		_run(1.0, 90, quality)
+		_expect(_lit() == NightLamps.LAMPS_BY_QUALITY[quality], "la nuit, qualité %d : %d lumières pour 30 flammes (%d)" % [quality, NightLamps.LAMPS_BY_QUALITY[quality], _lit()])
+	for lamp in lamps.lamps:
+		_expect(not lamp.shadow_enabled, "une lumière de flamme ne porte pas d'ombre")
 	var nearest: Array = lamps.nearest_flames(Vector3(0.0, 0.0, -9.0), 1)
 	_expect(nearest[0] == flames[2], "la flamme la plus proche passe d'abord")
-	_run(1.0, 90, 0)
-	_expect(_lit() == NightLamps.LAMPS_LOW, "qualité faible : %d lumières (%d)" % [NightLamps.LAMPS_LOW, _lit()])
 	# Une lumière ne saute pas d'une flamme à l'autre pendant qu'elle éclaire.
 	var before := {}
 	for z in range(0, 60):
 		camera.global_position = Vector3(0.0, 0.0, -float(z))
-		lamps.update(1.0 / 60.0, 1.0, camera, 1)
+		lamps.update(1.0 / 60.0, 1.0, camera, 2)
 		for lamp in lamps.lamps:
 			if lamp.visible and lamp.light_energy > 0.4 and before.has(lamp):
 				_expect(lamp.global_position.distance_to(before[lamp]) < 0.01, "une lumière allumée a sauté")

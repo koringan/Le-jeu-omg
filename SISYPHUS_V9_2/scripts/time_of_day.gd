@@ -293,6 +293,7 @@ static func apply(state: Dictionary, env: Environment, sun: DirectionalLight3D, 
 		sky_material.set_shader_parameter("moon_direction", toward(float(state.get("moon_elevation", 20.0)), float(state.get("moon_yaw", -150.0))))
 		sky_material.set_shader_parameter("star_turn", state.get("star_turn", 0.0))
 		sky_material.set_shader_parameter("cloud_drift", state.get("cloud_drift", 0.0))
+		sky_material.set_shader_parameter("octaves", state.get("cloud_octaves", 5))
 
 # Direction de la caméra vers un astre.
 static func toward(elevation: float, yaw: float) -> Vector3:

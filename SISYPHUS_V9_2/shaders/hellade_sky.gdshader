@@ -25,6 +25,8 @@ uniform vec3 moon_direction = vec3(0.0, 0.4, -0.9);
 uniform float moon = 0.0;
 uniform float star_turn = 0.0;
 uniform float cloud_drift = 0.0;
+// Budget GPU : octaves du bruit (3 en Faible, 5 en Élevée).
+uniform int octaves = 5;
 
 float hash11(float p) {
 	p = fract(p * 0.1031);
@@ -75,12 +77,13 @@ float ridge(float x, float seed) {
 float fbm2(vec2 p) {
 	float v = 0.0;
 	float a = 0.5;
-	for (int i = 0; i < 5; i++) {
+	for (int i = 0; i < octaves; i++) {
 		v += noise2(p) * a;
 		p = p * 2.03 + vec2(1.7, 9.2);
 		a *= 0.5;
 	}
-	return v;
+	// Moyenne des octaves absentes : même couverture nuageuse à toutes les qualités.
+	return v + a - 0.015625;
 }
 
 void sky() {

@@ -54,6 +54,7 @@ var _cloud_drift := 0.0
 var _bolts: Array = []
 var _rays: Array = []
 var _moon_spot: SpotLight3D
+var _path_moon: SpotLight3D
 var _flash_light: OmniLight3D
 var _ray_light: OmniLight3D
 var _bounce: OmniLight3D
@@ -82,6 +83,20 @@ func setup(main_node: Node, ui_root: Control) -> void:
 	_moon_spot.shadow_enabled = false
 	_moon_spot.visible = false
 	game.add_child(_moon_spot)
+
+	# V16.21 : on pousse aussi la nuit. Un second rai, large et doux, glisse sur le
+	# chemin devant le rocher : éboulis, offrandes et rigoles se lisent à temps.
+	_path_moon = SpotLight3D.new()
+	_path_moon.name = "MoonOnPath"
+	_path_moon.light_color = COLD
+	_path_moon.light_specular = 0.2
+	_path_moon.spot_range = 34.0
+	_path_moon.spot_angle = 30.0
+	_path_moon.spot_angle_attenuation = 1.6
+	_path_moon.spot_attenuation = 0.5
+	_path_moon.shadow_enabled = false
+	_path_moon.visible = false
+	game.add_child(_path_moon)
 
 	_flash_light = OmniLight3D.new()
 	_flash_light.name = "FateFlash"
@@ -135,12 +150,15 @@ func setup(main_node: Node, ui_root: Control) -> void:
 
 # --- L'heure du monde -----------------------------------------------------------
 
-# Écart d'heure (en heures) au-delà duquel la lumière est recalculée : environ dix
-# fois par seconde à l'allure normale, assez fin pour que les ombres glissent.
-const HOUR_STEP := 0.004
+# Écart d'heure (en heures) au-delà duquel ciel et lumière sont recalculés, par
+# préréglage : dix fois par seconde à l'allure normale, assez fin pour que les ombres
+# glissent ; en Faible, sans ombres, deux à trois fois suffisent.
+const HOUR_STEPS := [0.03, 0.0075, 0.0075]
+# Finesse du bruit des nuages (octaves) par préréglage.
+const CLOUD_OCTAVES := [3, 4, 5]
 # L'or du soir où le rocher attend au sommet (V15.60).
 const GOLDEN_HOUR := 18.0
-# Après une chute poussée par Sisyphe, la reprise se fait au matin (ni nuit, ni aube).
+# Après une chute poussée par Sisyphe, la reprise se fait au matin ; le cycle repart ensuite.
 const OWN_MORNING := 8.0
 
 func _update_clock(delta: float) -> void:
@@ -204,13 +222,13 @@ func _process(delta: float) -> void:
 	_update_rock_glow()
 	_update_night_marks()
 	# L'aube pâlit les flammes peu à peu ; de jour, plus aucune de ces lumières.
-	night_lamps.update(delta, night_w, game.get("follow_camera"), int(game.get("quality_preset")))
+	night_lamps.update(delta, night_w, game.get("follow_camera"), _quality())
 	# Rayons de soleil et brume de vallée (world_effects.gd) suivent la même heure.
 	var feedback = game.get("push_feedback")
 	if is_instance_valid(feedback) and is_instance_valid(feedback.effects):
 		feedback.effects.set_light(1.0 - night_w)
 	var active := cloud_w > 0.001 or flash > 0.001 or ray_glow > 0.001 or day_w > 0.001
-	var moved := absf(clock.hour - _applied_hour) > HOUR_STEP
+	var moved := absf(clock.hour - _applied_hour) > float(HOUR_STEPS[_quality()])
 	if active or _was_active or moved or absf(_calm - _ennui()) > 0.0005:
 		_reapply()
 	_was_active = active
@@ -225,6 +243,9 @@ func _day_target() -> float:
 		return 1.0
 	return 0.0
 
+func _quality() -> int:
+	return clampi(int(game.get("quality_preset")), 0, 2)
+
 func _reapply() -> void:
 	if game.has_method("_apply_time_of_day"):
 		game._apply_time_of_day()
@@ -235,6 +256,7 @@ func shape(state: Dictionary) -> Dictionary:
 	var s := state
 	s.star_turn = (float(clock.day) + clock.hour / 24.0) * TAU
 	s.cloud_drift = _cloud_drift
+	s.cloud_octaves = CLOUD_OCTAVES[_quality()]
 	if day_w > 0.001:
 		s = TimeOfDay.blend(s, TimeOfDay.sample(1.0), day_w)
 	# Le ciel se calme : moins de voiles, un halo plus doux.
@@ -277,6 +299,11 @@ func _update_lights() -> void:
 		# Rai de lune venu d'au-dessus de la caméra : il éclaire la face du rocher qu'on voit.
 		var top := rock + Vector3(1.2, 9.0, 6.5)
 		_moon_spot.look_at_from_position(top, rock, Vector3.FORWARD)
+	_path_moon.visible = moon > 0.01 and str(game.get("ascent_phase")) == "climb"
+	if _path_moon.visible:
+		_path_moon.light_energy = 3.2 * moon
+		var ahead := rock + Vector3(-0.2, 1.2, -13.0)
+		_path_moon.look_at_from_position(ahead + Vector3(1.0, 13.0, 7.0), ahead, Vector3.FORWARD)
 	_flash_light.visible = flash > 0.01
 	if _flash_light.visible:
 		_flash_light.light_energy = 9.0 * minf(1.0, flash)

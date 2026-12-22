@@ -8,7 +8,8 @@ extends Node3D
 
 const FLAMES := preload("res://scripts/ruins_kit.gd").FLAMES
 const LAMPS := 4
-const LAMPS_LOW := 2
+# Budget GPU : lumières de flammes par préréglage (Faible, Équilibrée, Élevée), sans ombre.
+const LAMPS_BY_QUALITY := [2, 3, 4]
 const ENERGY := 2.1
 const RANGE := 8.5
 const REACH := 34.0 # au-delà, une flamme n'est plus éclairante à l'écran
@@ -51,7 +52,7 @@ func update(delta: float, night: float, camera: Camera3D, quality: int) -> void:
 	_pick_timer -= delta
 	if _pick_timer <= 0.0 and is_instance_valid(camera) and camera.is_inside_tree():
 		_pick_timer = PICK_EVERY
-		_wanted = nearest_flames(camera.global_position - camera.global_basis.z * LOOK_AHEAD, LAMPS_LOW if quality <= 0 else LAMPS)
+		_wanted = nearest_flames(camera.global_position - camera.global_basis.z * LOOK_AHEAD, LAMPS_BY_QUALITY[clampi(quality, 0, 2)])
 	for i in range(LAMPS):
 		var alive := _burning(_hosts[i])
 		var kept: bool = alive and _wanted.has(_hosts[i])

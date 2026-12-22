@@ -1,8 +1,9 @@
 extends SceneTree
 
-# Test headless du cycle jour-nuit (V16.07) : le temps coule en continu, une montée
-# est une journée qui finit dans l'or du soir quelle que soit sa durée, la chute va à
-# minuit, la redescente à l'aube, et la lumière n'a jamais de saut.
+# Test headless du cycle jour-nuit (V16.07, complet en V16.21) : le temps coule en
+# continu, jours et nuits s'enchaînent en montée comme à l'arrêt, une montée régulière
+# arrive dans l'or du soir, la chute va à minuit, la redescente à l'aube, et la lumière
+# n'a jamais de saut.
 # Lancement : godot --headless --path SISYPHUS_V9_2 -s res://tests/day_cycle_test.gd
 
 const DayCycle = preload("res://scripts/day_cycle.gd")
@@ -23,40 +24,54 @@ func _init() -> void:
 			printerr("DAY_CYCLE_TEST_FAIL: " + failure)
 		quit(1)
 
+func _climb_steadily(clock, seconds: float) -> int:
+	var nights := 0
+	var dark: bool = DayCycle.is_night(clock.hour)
+	var t := 0.0
+	while t < seconds:
+		t += 0.05
+		var before: float = clock.day * 24.0 + clock.hour
+		clock.climb(0.05, t / seconds)
+		var step: float = clock.day * 24.0 + clock.hour - before
+		_expect(step > 0.0 and step < 0.02, "montée de %d s : le temps avance sans bond (%.4f h)" % [seconds, step])
+		if DayCycle.is_night(clock.hour) and not dark:
+			nights += 1
+		dark = DayCycle.is_night(clock.hour)
+	return nights
+
 func _check_climbs() -> void:
-	# De l'aube, des montées de 90 s à 30 min arrivent toutes vers 18 h 20.
-	for seconds in [90.0, 186.0, 480.0, 1800.0]:
-		var clock := DayCycle.new()
-		clock.set_hour(DayCycle.DAWN_HOUR)
-		var last: float = clock.hour
-		var t := 0.0
-		while t < seconds:
-			t += 0.05
-			clock.climb(0.05, t / seconds)
-			_expect(clock.hour >= last and clock.hour <= DayCycle.EVENING_LIMIT, "montée de %d s : l'heure avance sans dépasser le soir (%.2f)" % [seconds, clock.hour])
-			last = clock.hour
-		_expect(clock.hour > 17.5, "montée de %d s : le sommet arrive dans l'or du soir (%.2f h)" % [seconds, clock.hour])
-	# Première partie : 16 h au pied.
-	var first := DayCycle.new()
-	_expect(first.hour == 16.0, "une partie s'ouvre à 16 h")
-	for i in range(3720):
-		first.climb(0.05, float(i) / 3720.0)
-	_expect(first.hour > 17.7 and first.hour <= DayCycle.EVENING_LIMIT, "la première montée finit dans l'or (%.2f h)" % first.hour)
+	# À vitesse régulière, le sommet arrive dans l'or du soir, après au moins une nuit
+	# dès que la montée dure trois minutes.
+	for start in [DayCycle.START_HOUR, DayCycle.DAWN_HOUR]:
+		for seconds in [200.0, 330.0, 480.0, 900.0, 1800.0]:
+			var clock := DayCycle.new()
+			clock.set_hour(start)
+			var nights := _climb_steadily(clock, seconds)
+			_expect(nights >= 1, "montée de %d s depuis %d h : la nuit doit tomber en route" % [seconds, start])
+			_expect(clock.hour > 17.0 and clock.hour < 19.6, "montée de %d s depuis %d h : le sommet arrive le soir (%.2f h)" % [seconds, start, clock.hour])
+			_expect(clock.pace >= DayCycle.MIN_PACE and clock.pace <= DayCycle.MAX_PACE, "allure bornée (%.2f)" % clock.pace)
+	# Une montée très courte ne fait pas courir le soleil.
+	var quick := DayCycle.new()
+	quick.set_hour(DayCycle.DAWN_HOUR)
+	_climb_steadily(quick, 40.0)
+	_expect(quick.hour < 16.0, "montée de 40 s : le soleil garde une allure naturelle (%.2f h)" % quick.hour)
 
 func _check_idle() -> void:
+	# À l'arrêt aussi, jour et nuit s'enchaînent : dix minutes, deux jours.
 	var clock := DayCycle.new()
-	clock.set_hour(9.0)
-	for i in range(1200):
+	var nights := 0
+	var dark := false
+	for i in range(12000):
 		clock.climb(0.05, 0.3)
-	_expect(clock.hour > 9.5, "le temps coule même à l'arrêt (%.2f h)" % clock.hour)
-	var before := 0.0
-	for i in range(72000):
-		before = clock.hour
-		clock.climb(0.05, 0.3)
-	_expect(clock.hour >= before and clock.hour <= DayCycle.EVENING_LIMIT, "une heure à l'arrêt : le soir tient sans tomber dans la nuit (%.3f h)" % clock.hour)
+		if DayCycle.is_night(clock.hour) and not dark:
+			nights += 1
+		dark = DayCycle.is_night(clock.hour)
+	_expect(nights == 2 and absf(clock.hour - 16.0) < 0.2, "dix minutes à l'arrêt : deux nuits (%d, %.2f h)" % [nights, clock.hour])
 	clock.held = true
+	var before: float = clock.hour
 	clock.climb(10.0, 0.5)
-	_expect(clock.hour >= before and clock.day == 0, "l'heure figée ne bouge pas")
+	_expect(clock.hour == before, "l'heure figée ne bouge pas")
+	_expect(absf(DayCycle.seconds_between(5.0, 20.0) - 200.0) < 0.01 and absf(DayCycle.seconds_between(20.0, 5.0) - 100.0) < 0.01, "durées du jour et de la nuit")
 
 func _check_fall_and_descent() -> void:
 	var clock := DayCycle.new()
@@ -70,6 +85,12 @@ func _check_fall_and_descent() -> void:
 	_expect(clock.hour == at, "le temps ne recule pas si Sisyphe remonte")
 	clock.travel("descent", DayCycle.DAWN_HOUR, 1.0)
 	_expect(absf(clock.hour - 5.9) < 0.01, "la redescente finit à l'aube (%.2f h)" % clock.hour)
+
+	# Sommet atteint en pleine nuit : la chute reste dans la nuit.
+	var late := DayCycle.new()
+	late.set_hour(2.0)
+	late.travel("fall", DayCycle.MIDNIGHT, 1.0)
+	_expect(late.hour == 2.0, "une chute de nuit ne fait pas défiler une journée")
 
 func _check_light() -> void:
 	# Toutes les clés de lumière, tout le tour du cadran, sans saut.
