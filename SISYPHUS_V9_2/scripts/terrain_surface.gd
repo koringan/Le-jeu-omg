@@ -51,6 +51,28 @@ static var _cache: Dictionary = {}
 static func get_textures(zone_index: int) -> Dictionary:
 	if _cache.has(zone_index):
 		return _cache[zone_index]
+	return store_images(zone_index, build_images(zone_index))
+
+
+static func has_textures(zone_index: int) -> bool:
+	return _cache.has(zone_index)
+
+
+## V15.91 : textures du biome à partir des images de build_images (fil principal).
+static func store_images(zone_index: int, images: Dictionary) -> Dictionary:
+	if _cache.has(zone_index):
+		return _cache[zone_index]
+	var result := {
+		"detail": ImageTexture.create_from_image(images.detail),
+		"albedo": ImageTexture.create_from_image(images.albedo),
+		"normal": ImageTexture.create_from_image(images.normal)
+	}
+	_cache[zone_index] = result
+	return result
+
+
+## V15.91 : images du biome, sans ressource de rendu : appelable depuis un fil.
+static func build_images(zone_index: int) -> Dictionary:
 	var seed_base := 110700 + zone_index * 7919
 	var soil := _seamless_channel(_noise(seed_base, FastNoiseLite.TYPE_SIMPLEX, 0.03, 4))
 	var crack_noise := _noise(seed_base + 11, FastNoiseLite.TYPE_CELLULAR, 0.028, 1)
@@ -93,13 +115,7 @@ static func get_textures(zone_index: int) -> Dictionary:
 	gray_image.generate_mipmaps()
 	var normal_image := _normal_from_heights(heights, 5.5)
 	normal_image.generate_mipmaps(true)
-	var result := {
-		"detail": ImageTexture.create_from_image(detail_image),
-		"albedo": ImageTexture.create_from_image(gray_image),
-		"normal": ImageTexture.create_from_image(normal_image)
-	}
-	_cache[zone_index] = result
-	return result
+	return {"detail": detail_image, "albedo": gray_image, "normal": normal_image}
 
 static func create_material(zone_index: int, rock_bias: float, use_vertex_tint: bool) -> ShaderMaterial:
 	var textures := get_textures(zone_index)

@@ -13,10 +13,12 @@ const MAX_FRAME_MS := 8.0
 const MAX_OVER_SHARE := 0.003
 const MAX_SPIKE_MS := 60.0
 const TARGET_SUMMITS := 10
-# Les 12 images qui suivent un changement de zone : mountain_zone reconstruit le décor en 9 étapes (une par image).
-# Connu et plus lourd (falaises, habillage) : jugé à part, sous MAX_ZONE_REBUILD_MS (garde-fou contre une régression).
-const ZONE_REBUILD_FRAMES := 12
-const MAX_ZONE_REBUILD_MS := 600.0
+# Les images d'un changement de zone : depuis V15.91, mountain_zone calcule le terrain, ses jupes et les
+# textures du biome sur un fil de travail et construit rochers et habillage par tranches de 4 ms
+# (zone.rebuilding reste vrai jusqu'au bout, environ 300 images). Jugées à part, sous MAX_ZONE_REBUILD_MS
+# (avant V15.91 : 600 ms ; une image y montait à 280-550 ms).
+const ZONE_REBUILD_FRAMES := 2
+const MAX_ZONE_REBUILD_MS := 40.0
 var since_zone_change := 999
 var rebuild_flags: Array = []
 var samples_proc: Array = []
@@ -62,7 +64,8 @@ func _process(delta: float) -> bool:
 	since_zone_change += 1
 	if zone_i != prev_zone and prev_zone >= 0:
 		since_zone_change = 0
-	if since_zone_change < ZONE_REBUILD_FRAMES:
+	var rebuilding: bool = since_zone_change < ZONE_REBUILD_FRAMES or bool(game.zone.get("rebuilding"))
+	if rebuilding:
 		ctx = "reconstruction de zone"
 	elif phase != prev_phase and prev_phase != "":
 		ctx = "%s→%s" % [prev_phase, phase]
@@ -70,7 +73,7 @@ func _process(delta: float) -> bool:
 	# l'image d'avant le changement de zone, pour ne pas dépendre de l'ordre d'exécution du moteur.
 	if since_zone_change == 0 and rebuild_flags.size() > 0:
 		rebuild_flags[rebuild_flags.size() - 1] = true
-	rebuild_flags.append(since_zone_change < ZONE_REBUILD_FRAMES)
+	rebuild_flags.append(rebuilding)
 	prev_phase = phase
 	prev_zone = zone_i
 	var cur: Array = by_ctx.get(ctx, [0, 0.0, 0.0])
@@ -110,7 +113,7 @@ func _finish() -> void:
 		print("FRAME_WORST %.2f ms %s zone %d sommet %d image %d" % [w[0], w[3], w[4], w[5], w[6]])
 	# Fonctions suspectes, chronométrées une à une (meilleur de 5 appels).
 	var z: int = int(game.last_zone)
-	# Changement de zone : mountain_zone.set_zone étale 9 étapes sur 9 images (_run_steps) ; chacune est chronométrée.
+	# Changement de zone : chaque étape de mountain_zone.set_zone, appelée d'un bloc (sans fil ni tranches).
 	for step in ["_step_surfaces", "_step_landmarks", "_step_ridges", "_rebuild_cliff_faces", "_rebuild_cliff_skirts",
 			"_rebuild_slope_rocks", "_step_dressing", "_step_roads", "_step_stage"]:
 		print("FUNC zone.%s %.2f ms" % [step, _time_call(Callable(game.zone, step), 3)])

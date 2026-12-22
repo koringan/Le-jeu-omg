@@ -36,10 +36,17 @@ func _process(_delta: float) -> bool:
 		var terrain_after = game.zone.cliff_root.get_child(0) if game.zone.cliff_root.get_child_count() > 0 else null
 		_expect(terrain_before == terrain_after, "le terrain n'est pas reconstruit dans la même image que le changement de zone")
 		print("ZONE_SPREAD first frame %.0f ms" % first_ms)
-	if f == 50:
+	if f > 30 and f < 3000 and last_tick > 0:
+		slowest = maxf(slowest, (Time.get_ticks_usec() - last_tick) / 1000.0)
+	last_tick = Time.get_ticks_usec()
+	# V15.91 : le terrain se calcule sur un fil et l'habillage par tranches : on
+	# attend la fin (zone.rebuilding), au plus 3 000 images.
+	if f > 31 and (not game.zone.rebuilding or f == 3000):
+		_expect(not game.zone.rebuilding, "le changement de zone réparti se termine")
+		print("ZONE_SPREAD rebuilt in %d frames, slowest %.1f ms" % [f - 30, slowest])
 		var spread := _snapshot()
 		for key in immediate.keys():
-			_expect(spread.get(key, -1) == immediate[key], "décor réparti identique (%s : %s au lieu de %s)" % [key, str(spread.get(key, -1)), str(immediate[key])])
+			_expect(str(spread.get(key, "absent")) == str(immediate[key]), "décor réparti identique (%s : %s au lieu de %s)" % [key, str(spread.get(key, "absent")), str(immediate[key])])
 		_expect(game.zone.current_zone == 3, "la zone 3 est atteinte")
 		_restore_player_saves()
 		if failures.is_empty():
@@ -62,6 +69,21 @@ func _snapshot() -> Dictionary:
 				if not child.is_queued_for_deletion():
 					meshes += 1
 			out[root_name] = meshes
+	# V15.91 : même nappe de terrain (sommets, emprise) et même nombre de plantes.
+	# Les noms ne servent pas : un nœud ajouté à côté d'un ancien en attente de
+	# suppression est renommé (@MeshInstance3D@…).
+	var parts: Array[String] = []
+	for child in z.cliff_root.get_children():
+		var part := child as MeshInstance3D
+		if part != null and part.mesh != null and not part.is_queued_for_deletion():
+			parts.append("%d %s" % [part.mesh.surface_get_array_len(0), str(part.mesh.get_aabb())])
+	parts.sort()
+	out["cliff_meshes"] = ", ".join(parts)
+	var plants := 0
+	if is_instance_valid(z.environment_dressing_root):
+		for mm in z.environment_dressing_root.find_children("*", "MultiMeshInstance3D", true, false):
+			plants += (mm as MultiMeshInstance3D).multimesh.instance_count
+	out["dressing_instances"] = plants
 	return out
 
 func _expect(condition: bool, message: String) -> void:

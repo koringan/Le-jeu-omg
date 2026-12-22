@@ -1,3 +1,10 @@
+# V15.91 — Changement de zone sans à-coup (perf)
+- Le changement de zone en pleine montée coûtait une image de 280 à 550 ms de calcul (mesure de `tests/frame_cost_test.gd`) : c'était sans doute le creux à 13 FPS vu sur le PC à l'entrée de la zone 3.
+- Le terrain (70 000 sommets bruités et leurs normales), les jupes rocheuses et, à la première visite d'une zone, ses textures de biome sont maintenant calculés sur un fil de travail. Rochers scannés et habillage (végétation, ruines, temples, foyers) se construisent dans une racine cachée, par tranches de 4 ms au plus par image. L'ancien décor reste affiché jusqu'à l'échange, qui se fait d'un coup.
+- Le résultat est identique : mêmes graines, même ordre de tirage, mêmes maillages. `tests/zone_spread_test.gd` attend la fin de la reconstruction et compare au décor construit d'un bloc : sommets et emprise du terrain et des jupes, nombre de maillages et de plantes.
+- `tests/frame_cost_test.gd` juge toute la reconstruction (`zone.rebuilding`) sous 40 ms par image au lieu de 600 ms. En headless, la pire image de reconstruction est passée à environ 10-25 ms. Le rendu n'est pas mesuré.
+- Sans effet sur la sauvegarde.
+
 # V15.90 — Le Dévers se lit sur le chemin et sur Sisyphe (DA)
 - Depuis le Dévers, pentes et raidillons penchent d'un côté, mais rien ne le montrait : on découvrait la dérive en la subissant. Comme sur un vrai sentier de montagne, des rigoles d'orage traversent maintenant le chemin en biais et descendent vers le côté bas ; la terre y est lavée et le gravier s'amasse le long de ce bord. Le côté haut est un peu plus clair.
 - On voit à l'avance de quel côté penche le tronçon suivant, et de combien (un raidillon est plus marqué qu'une pente). Rien sur les replats, rien avant le premier sommet, et la marque grandit avec le dévers sur les quatre premiers sommets.

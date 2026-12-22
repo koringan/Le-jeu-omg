@@ -40,6 +40,15 @@ var cliff_root: Node3D
 var slope_rock_root: Node3D
 var road_detail_root: Node3D
 var environment_dressing_root: Node3D
+## V15.91 : habillage et rochers en construction, cachés jusqu'à l'échange.
+var _dressing_build: Node3D
+var _rock_build: Node3D
+## V15.91 : changement de zone réparti (frame_cost_test.gd) : au plus
+## SLICE_BUDGET_MS de construction par image ; rebuilding reste vrai jusqu'au bout.
+const SLICE_BUDGET_MS := 4.0
+var rebuilding := false
+var _slice_start_us := 0
+var _terrain_tasks: Array[int] = []
 var path_detail_root: Node3D
 var stage_root: Node3D
 var cliff_material: StandardMaterial3D
@@ -176,6 +185,10 @@ func reset_landmarks(player_z: float) -> void:
 func _carve_primitives(node: Node) -> void:
 	for child in node.get_children():
 		_carve_primitives(child)
+	_carve_one(node)
+
+
+func _carve_one(node: Node) -> void:
 	if node is MeshInstance3D and (node as MeshInstance3D).mesh is PrimitiveMesh:
 		var instance := node as MeshInstance3D
 		var primitive := instance.mesh as PrimitiveMesh
@@ -253,26 +266,69 @@ func set_zone(index: int, spread: bool = false) -> void:
 	terrain_material.set_shader_parameter("emission_color", Color("211019") if current_zone == 2 else Color.BLACK)
 	terrain_material.set_shader_parameter("emission_energy", 0.22 if current_zone == 2 else 0.0)
 	_rebuild_generation += 1
-	var steps: Array[Callable] = [_step_surfaces, _step_landmarks, _step_ridges, _rebuild_cliff_faces,
-			_rebuild_cliff_skirts, _rebuild_slope_rocks, _step_dressing, _step_roads, _step_stage]
-	if spread and is_inside_tree():
+	var sliced := spread and is_inside_tree()
+	# V15.91 : en montée, le terrain se calcule sur un fil de travail et
+	# l'habillage se construit hors de la scène par tranches de SLICE_BUDGET_MS ;
+	# l'ancien décor reste affiché jusqu'à l'échange. Résultat identique.
+	var steps: Array[Callable] = [_step_surfaces.bind(sliced), _step_landmarks, _step_ridges, _rebuild_cliff_faces.bind(sliced),
+			_rebuild_cliff_skirts.bind(sliced), _rebuild_slope_rocks.bind(sliced), _step_dressing.bind(sliced), _step_roads, _step_stage]
+	if sliced:
 		_run_steps(steps, _rebuild_generation)
 	else:
+		rebuilding = false
 		for step in steps:
 			step.call()
 	print("Zone atteinte : ", z.name, " — ", z.detail)
 
 
 func _run_steps(steps: Array[Callable], generation: int) -> void:
+	rebuilding = true
 	for step in steps:
 		# Une nouvelle zone (ou une remise à zéro) a pris la main entre-temps.
 		if generation != _rebuild_generation or not is_inside_tree():
 			return
-		step.call()
+		_slice_start_us = Time.get_ticks_usec()
+		await step.call()
+		if generation != _rebuild_generation or not is_inside_tree():
+			return
 		await get_tree().process_frame
+	rebuilding = false
 
 
-func _step_surfaces() -> void:
+## V15.91 : vrai quand la tranche de reconstruction en cours a épuisé son budget.
+func _slice_due(sliced: bool) -> bool:
+	return sliced and Time.get_ticks_usec() - _slice_start_us > int(SLICE_BUDGET_MS * 1000.0)
+
+
+func _next_slice() -> void:
+	await get_tree().process_frame
+	_slice_start_us = Time.get_ticks_usec()
+
+
+func _exit_tree() -> void:
+	# Le calcul du terrain lit ce nœud depuis un fil de travail : l'attendre.
+	for task in _terrain_tasks:
+		WorkerThreadPool.wait_for_task_completion(task)
+	_terrain_tasks.clear()
+
+
+func _step_surfaces(sliced := false) -> void:
+	# V15.91 : la première visite d'une zone calcule ses textures de biome
+	# (95 ms) : les images se font sur un fil de travail, les textures ici.
+	if sliced and not TerrainSurface.has_textures(current_zone):
+		var generation := _rebuild_generation
+		var zone_index := current_zone
+		var result: Array = []
+		var task := WorkerThreadPool.add_task(func() -> void: result.append(TerrainSurface.build_images(zone_index)))
+		_terrain_tasks.append(task)
+		while not WorkerThreadPool.is_task_completed(task):
+			await get_tree().process_frame
+		WorkerThreadPool.wait_for_task_completion(task)
+		_terrain_tasks.erase(task)
+		if generation != _rebuild_generation:
+			return
+		TerrainSurface.store_images(zone_index, result[0])
+		_slice_start_us = Time.get_ticks_usec()
 	var surface_textures := TerrainSurface.get_textures(current_zone)
 	biome_texture = surface_textures.albedo
 	biome_normal_texture = surface_textures.normal
@@ -298,9 +354,60 @@ func _step_ridges() -> void:
 	_carve_primitives(distant_ridge_root)
 
 
-func _step_dressing() -> void:
-	_rebuild_environment_dressing()
-	_carve_primitives(environment_dressing_root)
+func _step_dressing(sliced := false) -> void:
+	var generation := _rebuild_generation
+	var root := Node3D.new()
+	root.name = "BiomeDressing"
+	# Caché jusqu'à l'échange : les nœuds entrent dans la scène au fil des tranches.
+	root.visible = false
+	add_child(root)
+	_dressing_build = root
+	await _rebuild_environment_dressing(sliced)
+	if generation != _rebuild_generation:
+		_drop_build(root)
+		return
+	await _carve_tree(root, sliced)
+	if generation != _rebuild_generation:
+		_drop_build(root)
+		return
+	# Échange : l'ancien habillage part dans la même image où le nouveau apparaît.
+	if is_instance_valid(environment_dressing_root):
+		for light in decorative_lights.duplicate():
+			if is_instance_valid(light) and environment_dressing_root.is_ancestor_of(light):
+				decorative_lights.erase(light)
+		environment_dressing_root.queue_free()
+	environment_dressing_root = root
+	_dressing_build = null
+	root.visible = true
+
+
+## Habillage abandonné (une autre zone a pris la main) : ses lumières avec lui.
+func _drop_build(root: Node3D) -> void:
+	for light in decorative_lights.duplicate():
+		if is_instance_valid(light) and root.is_ancestor_of(light):
+			decorative_lights.erase(light)
+	if _dressing_build == root:
+		_dressing_build = null
+	root.queue_free()
+
+
+## Même travail que _carve_primitives, nœud par nœud, coupé en tranches.
+func _carve_tree(node: Node, sliced: bool) -> void:
+	var order: Array[Node] = []
+	_post_order(node, order)
+	var generation := _rebuild_generation
+	for item in order:
+		_carve_one(item)
+		if _slice_due(sliced):
+			await _next_slice()
+			if generation != _rebuild_generation:
+				return
+
+
+func _post_order(node: Node, order: Array[Node]) -> void:
+	for child in node.get_children():
+		_post_order(child, order)
+	order.append(node)
 
 
 func _step_roads() -> void:
@@ -855,9 +962,45 @@ func _terrain_column_x(side: float, u: float) -> float:
 		return -(PATH_EDGE - 0.08 + (VALLEY_WIDTH + 1.36) * pow(u, 1.65))
 	return PATH_EDGE - 0.08 + u * 32.86
 
-func _rebuild_cliff_faces() -> void:
+func _rebuild_cliff_faces(sliced := false) -> void:
+	var arrays: Array
+	if sliced:
+		# V15.91 : 70 000 sommets bruités et leurs normales (280 ms) calculés sur un
+		# fil de travail ; l'ancien terrain reste affiché jusqu'à l'échange.
+		var generation := _rebuild_generation
+		var result: Array = []
+		var task := WorkerThreadPool.add_task(_cliff_face_arrays_into.bind(terrain_shape_noise, terrain_detail_noise, result))
+		_terrain_tasks.append(task)
+		while not WorkerThreadPool.is_task_completed(task):
+			await get_tree().process_frame
+		WorkerThreadPool.wait_for_task_completion(task)
+		_terrain_tasks.erase(task)
+		if generation != _rebuild_generation or result.is_empty():
+			return
+		arrays = result[0]
+		_slice_start_us = Time.get_ticks_usec()
+	else:
+		arrays = _cliff_face_arrays(terrain_shape_noise, terrain_detail_noise)
 	for child in cliff_root.get_children():
 		child.queue_free()
+	var terrain_surface_material := TerrainSurface.create_material(current_zone, 0.0, true)
+	var terrain_mesh := MeshInstance3D.new()
+	terrain_mesh.name = "ContinuousSmoothedMountainTerrain"
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	terrain_mesh.mesh = mesh
+	terrain_mesh.material_override = terrain_surface_material
+	terrain_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	terrain_mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	cliff_root.add_child(terrain_mesh)
+
+
+func _cliff_face_arrays_into(shape_noise: FastNoiseLite, detail_noise: FastNoiseLite, result: Array) -> void:
+	result.append(_cliff_face_arrays(shape_noise, detail_noise))
+
+
+## Nappe de terrain des deux côtés du chemin (sans nœud : appelable depuis un fil).
+func _cliff_face_arrays(shape_noise: FastNoiseLite, detail_noise: FastNoiseLite) -> Array:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	# V15.29 : maillage deux fois plus fin le long du chemin (12 unités) ;
@@ -872,7 +1015,7 @@ func _rebuild_cliff_faces() -> void:
 			for xi in range(x_steps + 1):
 				var u := float(xi) / float(x_steps)
 				var x := _terrain_column_x(side, u)
-				var point := Vector3(x, _terrain_vertex_height(x, world_z, side, terrain_shape_noise, terrain_detail_noise), world_z)
+				var point := Vector3(x, _terrain_vertex_height(x, world_z, side, shape_noise, detail_noise), world_z)
 				# La couleur vient du shader de biome ; le sommet ne porte qu'une
 				# occlusion douce vers les crêtes extérieures.
 				var occlusion := 1.0 - (maxf(0.0, u - 0.72) / 0.28 * 0.22 if side > 0.0 else 0.0)
@@ -902,21 +1045,49 @@ func _rebuild_cliff_faces() -> void:
 					surface.add_index(i11)
 		vertex_base += (z_steps + 1) * (x_steps + 1)
 	surface.generate_normals()
-	var terrain_surface_material := TerrainSurface.create_material(current_zone, 0.0, true)
-	var terrain_mesh := MeshInstance3D.new()
-	terrain_mesh.name = "ContinuousSmoothedMountainTerrain"
-	terrain_mesh.mesh = surface.commit()
-	terrain_mesh.material_override = terrain_surface_material
-	terrain_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	terrain_mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-	cliff_root.add_child(terrain_mesh)
+	return surface.commit_to_arrays()
 
-func _rebuild_cliff_skirts() -> void:
+func _rebuild_cliff_skirts(sliced := false) -> void:
 	# Ferme les bords de la nappe de terrain et les raccorde à la masse rocheuse
 	# située sous la montagne. La géométrie suit le même profil que le plateau.
+	# V15.91 : en montée, la géométrie se calcule sur un fil de travail.
+	var arrays: Array
+	if sliced:
+		var generation := _rebuild_generation
+		var result: Array = []
+		var task := WorkerThreadPool.add_task(_cliff_skirt_arrays_into.bind(terrain_shape_noise, terrain_detail_noise, result))
+		_terrain_tasks.append(task)
+		while not WorkerThreadPool.is_task_completed(task):
+			await get_tree().process_frame
+		WorkerThreadPool.wait_for_task_completion(task)
+		_terrain_tasks.erase(task)
+		if generation != _rebuild_generation or result.is_empty():
+			return
+		arrays = result[0]
+		_slice_start_us = Time.get_ticks_usec()
+	else:
+		arrays = _cliff_skirt_arrays(terrain_shape_noise, terrain_detail_noise)
 	for child in cliff_root.get_children():
 		if child.name == "RockyCliffSkirts":
 			child.queue_free()
+	var skirt_material := TerrainSurface.create_material(current_zone, 1.0, true)
+	var skirts := MeshInstance3D.new()
+	skirts.name = "RockyCliffSkirts"
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	skirts.mesh = mesh
+	skirts.material_override = skirt_material
+	skirts.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	skirts.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	cliff_root.add_child(skirts)
+
+
+func _cliff_skirt_arrays_into(shape_noise: FastNoiseLite, detail_noise: FastNoiseLite, result: Array) -> void:
+	result.append(_cliff_skirt_arrays(shape_noise, detail_noise))
+
+
+## Jupes rocheuses des deux bords (sans nœud : appelable depuis un fil).
+func _cliff_skirt_arrays(shape_noise: FastNoiseLite, detail_noise: FastNoiseLite) -> Array:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var z_steps := 1010
@@ -928,7 +1099,7 @@ func _rebuild_cliff_skirts() -> void:
 		for zi in range(z_steps + 1):
 			var world_z := 120.0 - float(zi) * 12.0
 			var edge_x := _terrain_column_x(side, 1.0)
-			var edge_y := _terrain_vertex_height(edge_x, world_z, side, terrain_shape_noise, terrain_detail_noise)
+			var edge_y := _terrain_vertex_height(edge_x, world_z, side, shape_noise, detail_noise)
 			var base_y := minf(edge_y, _surface_height(world_z)) - 25.0
 			for depth_index in range(depth_steps + 1):
 				var u := float(depth_index) / float(depth_steps)
@@ -961,15 +1132,7 @@ func _rebuild_cliff_skirts() -> void:
 					surface.add_index(i01)
 					surface.add_index(i11)
 	surface.generate_normals()
-	var skirt_material := TerrainSurface.create_material(current_zone, 1.0, true)
-	var skirts := MeshInstance3D.new()
-	skirts.name = "RockyCliffSkirts"
-	skirts.mesh = surface.commit()
-	skirts.material_override = skirt_material
-	skirts.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	skirts.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-	cliff_root.add_child(skirts)
-
+	return surface.commit_to_arrays()
 
 func _create_slope_rock_mesh() -> ArrayMesh:
 	# Icosaèdre subdivisé une fois, déformé par sommet et à normales plates :
@@ -1030,13 +1193,23 @@ func _distort_slope_rock_vertex(direction: Vector3) -> Vector3:
 	return direction.normalized() * 0.72 * (1.0 + primary + secondary + vertical_bias)
 
 
-func _rebuild_slope_rocks() -> void:
+func _rebuild_slope_rocks(sliced := false) -> void:
 	# V15.17 : rochers et parois scannés (Poly Haven, CC0, allégés à 3 500–6 000
 	# triangles). Répartis par tronçons de 400 m : chaque tronçon est un
 	# MultiMesh séparé, donc les tronçons hors champ ou au-delà de 230 m ne sont
 	# pas dessinés.
-	for child in slope_rock_root.get_children():
-		child.queue_free()
+	# V15.91 : en montée, tronçon par tronçon dans une racine cachée, échangée à la fin.
+	var generation := _rebuild_generation
+	var target := slope_rock_root
+	if sliced:
+		target = Node3D.new()
+		target.name = "InstancedSlopeRocks"
+		target.visible = false
+		add_child(target)
+	else:
+		for child in slope_rock_root.get_children():
+			child.queue_free()
+	_rock_build = target
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 110066 + current_zone * 7919
 	var boulder_models := ["namaqualand_boulder_02", "namaqualand_boulder_04"]
@@ -1105,6 +1278,18 @@ func _rebuild_slope_rocks() -> void:
 			edge_z -= rng.randf_range(2.5, 6.0)
 		_add_cliff_chunk(chunk, chunk_start, chunk_length)
 		_emit_rock_bins(transforms, "ScannedRocks", chunk, chunk_start, 230.0, true)
+		if _slice_due(sliced):
+			await _next_slice()
+			if generation != _rebuild_generation:
+				if _rock_build == target:
+					_rock_build = null
+				target.queue_free()
+				return
+	_rock_build = null
+	if sliced:
+		slope_rock_root.queue_free()
+		slope_rock_root = target
+		target.visible = true
 
 # V15.66 — Vraies falaises (retour de mARIUS : « pas de falaises ») : les deux
 # ressauts du versant (x ≈ 10 m et x ≈ 24 m, 10 à 12 m de haut) sont couverts
@@ -1149,7 +1334,7 @@ func _emit_rock_bins(lists: Dictionary, prefix: String, chunk: int, chunk_start:
 			rocks.material_override = _scanned_rock_material(model)
 			rocks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			rocks.visibility_range_end = visible_range
-			slope_rock_root.add_child(rocks)
+			(_rock_build if is_instance_valid(_rock_build) else slope_rock_root).add_child(rocks)
 
 ## Positions des parois et des aiguilles d'un tronçon (séparé pour les tests).
 func cliff_transforms(chunk: int, chunk_start: float, chunk_length: float) -> Dictionary:
@@ -1273,7 +1458,8 @@ func _scanned_rock_material(model: String) -> ShaderMaterial:
 	shared_materials[key] = material
 	return material
 
-func _add_chunked_vegetation(rng: RandomNumberGenerator) -> void:
+func _add_chunked_vegetation(rng: RandomNumberGenerator, sliced := false) -> void:
+	var generation := _rebuild_generation
 	# V15.22 : oliviers (ou cyprès, arbres brûlés selon le biome), arbustes et
 	# herbes sèches en cartes de feuillage. Tronçons courts pour que seuls les
 	# abords de la caméra soient dessinés (herbes : 80 m, arbres : 400 m).
@@ -1326,6 +1512,10 @@ func _add_chunked_vegetation(rng: RandomNumberGenerator) -> void:
 				var basis := Basis.IDENTITY.rotated(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.7, 1.45))
 				shrubs.append(Transform3D(basis, Vector3(mx, _terrain_height_at(mx, mz) - 0.08, mz)))
 		_add_vegetation_multimesh(shrub_mesh, shrubs, "Shrubs_%02d" % chunk, 160.0, false)
+		if _slice_due(sliced):
+			await _next_slice()
+			if generation != _rebuild_generation:
+				return
 	# V15.32 (DA, lot 5) : l'herbe pousse en touffes groupées, serrées le long du
 	# chemin et au pied des pierres, au lieu d'un semis régulier ; une touffe sur
 	# trois est plus verte (couleur par instance).
@@ -1373,6 +1563,10 @@ func _add_chunked_vegetation(rng: RandomNumberGenerator) -> void:
 				tufts.append(Transform3D(basis, Vector3(tx, maxf(_terrain_height_at(tx, tz), _surface_height(tz)) - 0.04, tz)))
 				tints.append(edge_tint)
 		_add_vegetation_multimesh(grass_mesh, tufts, "Grass_%03d" % chunk, 110.0, false, tints)
+		if _slice_due(sliced):
+			await _next_slice()
+			if generation != _rebuild_generation:
+				return
 
 func _add_vegetation_multimesh(mesh: Mesh, transforms: Array, node_name: String, visible_range: float, shadows: bool, colors: Array = []) -> void:
 	if transforms.is_empty():
@@ -1393,7 +1587,7 @@ func _add_vegetation_multimesh(mesh: Mesh, transforms: Array, node_name: String,
 	instance.visibility_range_end_margin = 12.0
 	instance.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	environment_dressing_root.add_child(instance)
+	_dressing_build.add_child(instance)
 
 func _build_olive_canopy_mesh() -> Mesh:
 	# Couronne d'olivier composée de bouquets asymétriques, instanciable en MultiMesh.
@@ -1428,17 +1622,11 @@ func _build_dry_shrub_mesh() -> Mesh:
 	return surface.commit()
 
 
-func _rebuild_environment_dressing() -> void:
+func _rebuild_environment_dressing(sliced := false) -> void:
 	# La végétation et les vestiges sont instanciés : des centaines de silhouettes
 	# pour quelques appels de rendu, sans créer des milliers de Nodes.
-	if is_instance_valid(environment_dressing_root):
-		for light in decorative_lights.duplicate():
-			if is_instance_valid(light) and environment_dressing_root.is_ancestor_of(light):
-				decorative_lights.erase(light)
-		environment_dressing_root.queue_free()
-	environment_dressing_root = Node3D.new()
-	environment_dressing_root.name = "BiomeDressing"
-	add_child(environment_dressing_root)
+	# V15.91 : construit dans _dressing_build (caché), échangé par _step_dressing.
+	var generation := _rebuild_generation
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 713000 + current_zone * 7919
 
@@ -1494,9 +1682,11 @@ func _rebuild_environment_dressing() -> void:
 		var dressing_material := (entry.material as StandardMaterial3D).duplicate() as StandardMaterial3D
 		dressing_material.vertex_color_use_as_albedo = true
 		instance.material_override = dressing_material
-		environment_dressing_root.add_child(instance)
+		_dressing_build.add_child(instance)
 
-	_add_chunked_vegetation(rng)
+	await _add_chunked_vegetation(rng, sliced)
+	if generation != _rebuild_generation:
+		return
 
 	# Temples en ruine : de vrais points focaux architecturaux, pas seulement des stèles.
 	for temple_index in range(6):
@@ -1508,8 +1698,12 @@ func _rebuild_environment_dressing() -> void:
 		temple.name = "RuinedSanctuary_%02d" % temple_index
 		temple.position = Vector3(temple_x, _terrain_height_at(temple_x, temple_z), temple_z)
 		temple.rotation.y = deg_to_rad(90.0 if temple_side < 0.0 else -90.0)
-		environment_dressing_root.add_child(temple)
+		_dressing_build.add_child(temple)
 		_add_ruined_temple(temple, rng, temple_index)
+		if _slice_due(sliced):
+			await _next_slice()
+			if generation != _rebuild_generation:
+				return
 
 	# Des foyers espacés ponctuent la route sans multiplier les sources lumineuses.
 	for fire_index in range(12):
@@ -1519,7 +1713,7 @@ func _rebuild_environment_dressing() -> void:
 		var fire := Node3D.new()
 		fire.name = "RoadsideBrazier_%02d" % fire_index
 		fire.position = Vector3(x, _terrain_height_at(x, world_z), world_z)
-		environment_dressing_root.add_child(fire)
+		_dressing_build.add_child(fire)
 		_add_brazier(fire, Vector3.ZERO)
 
 
