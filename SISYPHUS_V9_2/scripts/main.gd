@@ -508,11 +508,16 @@ func _physics_process(delta: float) -> void:
 	var position_m := maxf(0.0, (BOULDER_START_Z - boulder.global_position.z) / WORLD_Z_PER_METER)
 	current_slope_kind = SlopeProfile.kind_at(position_m)
 	var slope_resistance := SlopeProfile.resistance_at(position_m) * Constructions.resistance_multiplier(construction_state, position_m, Progression.marche_factor(upgrade_levels))
+	# V16.29 : sur la route pavée au chantier, le raidillon résiste moins et le rocher roule mieux.
+	if is_instance_valid(pass_site) and pass_site.road != null:
+		slope_resistance = pass_site.road.resistance(slope_resistance, position_m)
 	var driving_force := holding_force + passive_power * _passive_force_multiplier() + active_force * 1.44 - slope_resistance
 	# Mémoire du chemin : sous le record, la montée va trois fois plus vite.
 	memory_active = position_m < distance_m - 0.5
 	if memory_active and driving_force > holding_force:
 		driving_force = holding_force + (driving_force - holding_force) * _memory_force_multiplier()
+	elif is_instance_valid(pass_site) and pass_site.road != null and driving_force > holding_force:
+		driving_force = holding_force + (driving_force - holding_force) * pass_site.road.speed_multiplier(position_m)
 	# Gardiens : le rocher s'arrête devant la porte tant que l'épreuve n'est pas gagnée.
 	var gate_info := Guardians.next_gate(guardian_trials_claimed, position_m)
 	if not gate_info.is_empty():

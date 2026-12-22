@@ -1,3 +1,10 @@
+# V16.30 — Le muret devient la route
+- Idée validée par mARIUS (« Ok pour les 3 », 22/12) : les pierres posées au chantier d'un col pavent la route qui part de ce col vers le suivant, 20 m par pierre.
+- Sur le pavé, le raidillon ne garde que 40 % de sa résistance et le rocher roule 1,6 fois plus vite au-delà du record. Mesure headless : les 200 premiers mètres après le col 1 en 29,8 s au lieu de 35,2 s.
+- Les dalles se voient au sol autour du rocher (roche scannée du biome) ; un bandeau annonce les mètres pavés au début de la montée.
+- Sauvegarde : liste « paved » dans la clé optionnelle « chantier ». Une ancienne partie n'a pas de route et garde tout le reste (cales et marches comprises).
+- `pass_site_test` vérifie la route, sa sauvegarde et la relecture d'entrées abîmées. Rien n'a été regardé à l'écran ici.
+
 # V16.29 — Un vrai col éboulé autour du chantier
 - Le col n'est plus fait de boîtes : les blocs à casser sont des rochers scannés, serrés en barrière sur le chemin, en rangées de cinq qui s'approfondissent avec les cols. Une coulée de rochers descend du talus côté montagne, l'éboulis et le gravier couvrent le col (en instances).
 - Sisyphe marche aussi hors du chemin, sur les talus du col : il contourne les blocs encore debout et les gros éboulis. Les pierres tombent toujours là où l'on peut marcher.

@@ -8,6 +8,7 @@ extends SceneTree
 const SAVE_PATH := "user://sisyphus_save.json"
 const SAVE_FILES := [SAVE_PATH, SAVE_PATH + ".bak", SAVE_PATH + ".tmp"]
 const PassSite = preload("res://scripts/pass_site.gd")
+const PavedRoad = preload("res://scripts/paved_road.gd")
 
 var failures: Array[String] = []
 var stashed := {}
@@ -88,6 +89,14 @@ func _process(delta: float) -> bool:
 				_expect(ps.strikes < PassSite.BLOCKS_PER_PASS * PassSite.HAND_HITS, "la pioche raccourcit le travail (%d coups)" % ps.strikes)
 				_expect(ps.blocks.size() == PassSite.PassPlan.blocks(2), "le col n°2 est éboulé pour la montée suivante")
 				_expect(int(game.summit_count) == 1, "un seul sommet compté (%d)" % game.summit_count)
+				# V16.29 : le muret devient la route au-delà du col 1.
+				var road = ps.road
+				_expect(road.paved.size() == 1 and is_equal_approx(float(road.paved[0][0]), 600.0), "la route pavée part du col 1 (%s)" % str(road.paved))
+				_expect(is_equal_approx(float(road.paved[0][1]), 600.0 + PavedRoad.PAVE_M_PER_STONE * float(ps.deposited)) or is_equal_approx(float(road.paved[0][1]), 1000.0), "longueur = pierres posées × %d m" % int(PavedRoad.PAVE_M_PER_STONE))
+				_expect(road.resistance(1.1, 610.0) < 1.1 * 0.5 and road.resistance(0.0, 610.0) < 0.0, "sur le pavé : raidillon adouci, roulement aidé")
+				_expect(is_equal_approx(road.resistance(1.1, 590.0), 1.1), "sous le col : pente inchangée")
+				_expect(road.speed_multiplier(610.0) > 1.0 and is_equal_approx(road.speed_multiplier(590.0), 1.0), "le rocher roule plus vite sur le pavé")
+				_expect(ps.to_save().paved.size() == 1, "la route est sauvegardée")
 				print("PASS_SITE chantier en %.1f s, %d coups, %d pierres" % [timer, ps.strikes, ps.deposited])
 				step = 9
 			elif timer > 240.0:
@@ -100,6 +109,12 @@ func _process(delta: float) -> bool:
 
 func _check_legacy() -> void:
 	var ps = PassSite.new()
+	var road := PavedRoad.new()
+	road.load_from([[600.0, 800.0], "abîmé", [1.0], [900.0, 850.0], [1000.0, 1080.5]])
+	_expect(road.paved.size() == 2 and road.is_paved(700.0) and not road.is_paved(880.0), "route relue, entrées abîmées ignorées")
+	road.load_from(null)
+	_expect(road.paved.is_empty(), "ancienne partie : pas de route, rien d'autre ne change")
+	road.free()
 	ps.load_from({"summit_count": 7})
 	_expect(ps.open_passes == 7 and ps.has_pickaxe, "ancienne partie : cols ouverts jusqu'au record, pioche acquise")
 	ps.load_from({"summit_count": 1, "pass_state": {"open": 0}})
