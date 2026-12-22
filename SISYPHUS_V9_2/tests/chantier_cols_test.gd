@@ -110,8 +110,8 @@ func _start_col() -> void:
 	# Deux Fidèles à partir du col 3 (5 rangs de Témoins).
 	game.upgrade_levels["temoins"] = maxi(int(game.upgrade_levels.get("temoins", 0)), 5)
 	game.effort = maxf(float(game.effort), 50000.0)
-	# Le harnais demande l'Atelier des Fidèles (arbre) : rang 1 acheté.
-	game.upgrade_levels["atelier"] = maxi(int(game.upgrade_levels.get("atelier", 0)), 1)
+	# Chantier : le harnais ne dépend que du col (pas de rang d'Atelier).
+	game.upgrade_levels["atelier"] = 0
 	var target: float = float(game.current_summit_m()) - 8.0
 	var z: float = game.BOULDER_START_Z - target * game.WORLD_Z_PER_METER
 	game.boulder.global_position = Vector3(0.15, game._surface_y(z) + 0.95, z)

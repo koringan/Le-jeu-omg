@@ -110,6 +110,9 @@ static func lock_reason(levels: Dictionary, slot: String) -> String:
 			if col_gate < need:
 				return "Prérequis : col n°%d" % need
 	var requires: Dictionary = SLOTS[slot].requires
+	# Chantier libre : le harnais (panier, charrette) ne dépend que du col, pas de l'Atelier.
+	if col_gate > 0 and slot == "harnais":
+		requires = {}
 	for key in requires.keys():
 		if int(levels.get(key, 0)) < int(requires[key]):
 			return "Prérequis : " + str(SLOTS[slot].lock)
