@@ -12,7 +12,10 @@ const MAX_FRAME_MS := 8.0
 # Échec si plus de MAX_OVER_SHARE des images dépassent MAX_FRAME_MS, ou si une seule dépasse MAX_SPIKE_MS.
 const MAX_OVER_SHARE := 0.003
 const MAX_SPIKE_MS := 60.0
-const TARGET_SUMMITS := 10
+# V15.92 : passage de la chute à la redescente (stèles taillées pendant la chute) ; ~5 ms mesurés, 35 ms avant.
+const MAX_FALL_TO_DESCENT_MS := 15.0
+# FC_SUMMITS=<n> (variable d'environnement) : moins de sommets, pour un essai rapide hors CI.
+var TARGET_SUMMITS := int(OS.get_environment("FC_SUMMITS")) if OS.get_environment("FC_SUMMITS") != "" else 10
 # Les images d'un changement de zone : depuis V15.91, mountain_zone calcule le terrain, ses jupes et les
 # textures du biome sur un fil de travail et construit rochers et habillage par tranches de 4 ms
 # (zone.rebuilding reste vrai jusqu'au bout, environ 300 images). Jugées à part, sous MAX_ZONE_REBUILD_MS
@@ -142,6 +145,9 @@ func _finish() -> void:
 	if rebuild_hits > 0:
 		fail = true
 		print("FRAME_COST_TEST_FAIL: %d image(s) de reconstruction de zone au-delà de %.0f ms" % [rebuild_hits, MAX_ZONE_REBUILD_MS])
+	if by_ctx.has("fall→descent") and float(by_ctx["fall→descent"][2]) > MAX_FALL_TO_DESCENT_MS:
+		fail = true
+		print("FRAME_COST_TEST_FAIL: passage chute → redescente à %.1f ms (seuil %.0f ms)" % [float(by_ctx["fall→descent"][2]), MAX_FALL_TO_DESCENT_MS])
 	if not fail:
 		print("FRAME_COST_TEST_OK")
 	game.set_process(false)

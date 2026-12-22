@@ -1,3 +1,9 @@
+# V15.92 — Passage de la chute à la redescente sans à-coup (perf)
+- Le pic restant (35 ms au pire, dans frame_cost_test) venait des stèles des vœux. Elles étaient dressées d'un coup au début de la redescente, et leurs gravures en Label3D (police 96 px) coûtaient cher au moteur. Sans les stèles, la transition prenait 1 ms.
+- Les stèles se taillent désormais pendant la chute : cachées, une par image (`vow_steles.prepare` / `prepare_step`, appelés par `main._prepare_descent_steles`). `begin()` les montre si elles correspondent exactement à la redescente ; sinon il les reconstruit comme avant. Mêmes vœux, mêmes positions, même rendu.
+- Mesure locale : passage chute → redescente de 35 ms à 4-6 ms. La première stèle taillée en chute coûte environ 13 ms, une seule fois dans la partie (première utilisation de la police).
+- frame_cost_test : nouveau seuil de 15 ms pour ce passage. vow_steles_test vérifie que les stèles sont taillées cachées pendant la chute, puis réutilisées sans doublon.
+
 # V15.91 — Changement de zone sans à-coup (perf)
 - Le changement de zone en pleine montée coûtait une image de 280 à 550 ms de calcul (mesure de `tests/frame_cost_test.gd`) : c'était sans doute le creux à 13 FPS vu sur le PC à l'entrée de la zone 3.
 - Le terrain (70 000 sommets bruités et leurs normales), les jupes rocheuses et, à la première visite d'une zone, ses textures de biome sont maintenant calculés sur un fil de travail. Rochers scannés et habillage (végétation, ruines, temples, foyers) se construisent dans une racine cachée, par tranches de 4 ms au plus par image. L'ancien décor reste affiché jusqu'à l'échange, qui se fait d'un coup.
