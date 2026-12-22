@@ -11,6 +11,8 @@ extends Node3D
 # tous les cols jusqu'au nombre de sommets atteints sont ouverts.
 
 const StrikeEffects = preload("res://scripts/strike_effects.gd")
+# Décor du col (fil terrain) : éboulis, blocs, muret à bâtir, dépôt, marche hors du chemin.
+const PassScenery = preload("res://scripts/pass_scenery.gd")
 const PROTO_PASSES := 2          # cols jouables dans le prototype (les suivants s'ouvrent seuls)
 const BLOCKS_PER_PASS := 5
 const STONES_PER_BLOCK := 2
@@ -63,6 +65,7 @@ var _worker: RefCounted
 var _holding := false
 var _lifting: Node3D
 var _laid: Array[Node3D] = []
+var _scenery: Node3D
 
 # Fil gameplay : contenu des cols 1 à 6 (pass_plan.gd), gros rochers au levier
 # (site_boulder.gd), Fidèles au travail (site_crew.gd), Forge liée aux cols.
@@ -91,6 +94,8 @@ func setup(main_node: Node) -> void:
 	economy = ChantierEconomy.new()
 	economy.setup(self)
 	add_child(economy)
+	_scenery = PassScenery.new()
+	add_child(_scenery)
 	_block_mesh = BoxMesh.new()
 	_block_mesh.size = Vector3(1.0, 0.85, 0.9)
 	_stone_mesh = BoxMesh.new()
@@ -171,24 +176,10 @@ func on_climb_start() -> void:
 
 func _build_blocks(z0: float, col: int) -> void:
 	col_z = z0
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 4243 + int(game.summit_count) * 97
-	# Rangées de 5 blocs en travers du chemin, de plus en plus profondes avec les cols.
-	var count := PassPlan.blocks(col)
-	for i in range(count):
-		var x := lerpf(-LANE + 0.6, LANE - 0.6, float(i % 5) / 4.0) + rng.randf_range(-0.25, 0.25)
-		var z := z0 - 1.6 - 1.5 * float(i / 5) - rng.randf_range(0.0, 1.0)
-		# Variante 1 seulement : l'autre scan est un tas de petites pierres, pas un bloc.
-		var node := _rock_node(1.15, 1)
-		var s := rng.randf_range(0.85, 1.25)
-		node.scale *= Vector3(s, s * rng.randf_range(0.8, 1.15), s)
-		node.rotation = Vector3(rng.randf_range(-0.2, 0.2), rng.randf_range(-0.8, 0.8), rng.randf_range(-0.2, 0.2))
-		add_child(node)
-		node.global_position = Vector3(x, float(game._surface_y(z)) + 0.35 * s, z)
-		# Posé au sol, un peu enfoncé, quel que soit le centre du scan.
-		var foot := (node.global_transform * node.get_aabb()).position.y
-		node.global_position.y += float(game._surface_y(z)) - 0.12 - foot
-		blocks.append({"node": node, "hp": PassPlan.block_hits(col, false, 0), "broken": false, "base": node.global_position})
+	# Le décor du col (pass_scenery.gd) pose les blocs en rangées, l'éboulis, le muret et le dépôt.
+	_scenery.build(game.zone, z0, 4243 + int(game.summit_count) * 97, PassPlan.blocks(col), PassPlan.depot_offset(col))
+	for i in range(_scenery.block_count()):
+		blocks.append({"node": _scenery.block_node(i), "hp": PassPlan.block_hits(col, false, 0), "broken": false, "base": _scenery.block_position(i)})
 	boulders.build(col, z0, LANE)
 
 # --- Chantier -----------------------------------------------------------------------------
@@ -232,36 +223,9 @@ func _get_worker() -> RefCounted:
 	return w
 
 func _build_depot() -> void:
-	if is_instance_valid(_depot):
-		_depot.queue_free()
-	_depot = Node3D.new()
-	_depot.name = "Chantier"
-	# Palette et poteaux en bois : maquette du prototype (le fil graphismes habillera le chantier).
-	_depot.set_meta("primitive_ok", true)
-	add_child(_depot)
-	var dz := col_z + PassPlan.depot_offset(pass_index)
-	_depot.global_position = Vector3(2.4, float(game._surface_y(dz)), dz)
-	var pallet := MeshInstance3D.new()
-	var pm := BoxMesh.new()
-	pm.size = Vector3(1.6, 0.12, 1.2)
-	pallet.mesh = pm
-	var wood := StandardMaterial3D.new()
-	wood.albedo_color = Color("6b4a2e")
-	pallet.material_override = wood
-	pallet.position = Vector3(0.0, 0.06, 0.0)
-	_depot.add_child(pallet)
-	for side in [-1.0, 1.0]:
-		var post := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = 0.05
-		cm.bottom_radius = 0.06
-		cm.height = 1.8
-		post.mesh = cm
-		post.material_override = wood
-		post.position = Vector3(side * 0.9, 0.9, -0.7)
-		_depot.add_child(post)
-	_wall = Node3D.new()
-	_depot.add_child(_wall)
+	# Dépôt et muret : posés par pass_scenery.gd avec le col (poteaux pour les torches).
+	_depot = _scenery.depot_node()
+	_wall = null
 
 func _process(delta: float) -> void:
 	if game == null:
@@ -286,12 +250,14 @@ func _process(delta: float) -> void:
 		walker += Vector3(move.x, 0.0, move.y) * speed * delta
 		heading = atan2(-move.x, -move.y)
 		_walk_around_blocks()
-	walker.x = clampf(walker.x, -LANE, LANE)
-	walker.z = clampf(walker.z, col_z - 4.0 - 1.5 * float(PassPlan.blocks(pass_index) / 5), col_z + PassPlan.depot_offset(pass_index) + 2.5)
-	walker.y = float(game._surface_y(walker.z)) + 0.95
+	# Marche libre autour du chemin : talus compris, blocs et gros éboulis contournés.
+	var ground: Vector3 = _scenery.clamp_walk(walker)
+	walker.x = ground.x
+	walker.z = ground.z
+	walker.y = ground.y + 0.95
 	if _worker != null:
 		_worker.has_pickaxe = has_pickaxe
-		_worker.stand(Vector3(walker.x, float(game._surface_y(walker.z)), walker.z), heading)
+		_worker.stand(Vector3(walker.x, ground.y, walker.z), heading)
 	if (autopilot or _holding) and _strike_cooldown <= 0.0 and carried == 0 and _lifting == null and _nearest_block(REACH) >= 0:
 		strike()
 	_pick_and_drop()
@@ -468,31 +434,32 @@ func _damage_block(i: int, kind: String, point: Vector3) -> void:
 		return
 	strike_effects.shatter(b.node, kind)
 	b.broken = true
+	_scenery.break_block(i)   # éclats au sol, passage libéré
 	(b.node as Node3D).queue_free()
 	for k in range(STONES_PER_BLOCK):
 		_spawn_stone(target + Vector3(0.45 * (float(k) - 0.5), 0.0, 0.35))
 	game.guardian_impact_timer = maxf(float(game.guardian_impact_timer), 0.25)
 
-# Roche scannée du biome (même maillage que les éboulis du décor), ramenée à `size` mètres.
-func _rock_node(size: float, variant: int) -> MeshInstance3D:
+# Pierre brute du col (pass_scenery.gd), d'environ `size` mètres.
+func _rock_node(size: float, _variant: int) -> MeshInstance3D:
+	# Pierres à porter et à bâtir : moellons taillés du décor du col.
+	if size <= 0.6 or game == null or game.zone == null or not game.zone.has_method("_scanned_rock_mesh"):
+		return _scenery.stone_node(minf(size, 0.6))
+	# Gros rochers (levier) : roche scannée d'un seul bloc (l'autre scan fait tas de cailloux).
 	var node := MeshInstance3D.new()
-	var zone = game.zone if game != null else null
-	if zone != null and zone.has_method("_scanned_rock_mesh"):
-		var model := "namaqualand_boulder_02" if variant % 2 == 0 else "namaqualand_boulder_04"
-		node.mesh = zone._scanned_rock_mesh(model)
-		node.material_override = zone._scanned_rock_material(model)
-		var aabb: AABB = node.mesh.get_aabb()
-		var longest := maxf(0.001, aabb.get_longest_axis_size())
-		node.scale = Vector3.ONE * (size / longest)
-	else:
-		node.mesh = _block_mesh if size > 0.6 else _stone_mesh
-		node.material_override = _rock_material if size > 0.6 else _stone_material
+	var model := "namaqualand_boulder_04"
+	node.mesh = game.zone._scanned_rock_mesh(model)
+	node.material_override = game.zone._scanned_rock_material(model)
+	var longest := maxf(0.001, node.mesh.get_aabb().get_longest_axis_size())
+	node.scale = Vector3.ONE * (size / longest)
 	return node
 
 func _spawn_stone(at: Vector3) -> void:
 	var node := _rock_node(0.4, stones.size())
 	add_child(node)
-	node.global_position = Vector3(at.x, float(game._surface_y(at.z)) + 0.15, at.z)
+	# Toujours là où l'on peut marcher (hors des gros éboulis du col).
+	var spot: Vector3 = _scenery.clamp_walk(at)
+	node.global_position = Vector3(spot.x, spot.y + 0.15, spot.z)
 	node.rotation.y = randf() * TAU
 	stones.append({"node": node})
 
@@ -539,18 +506,12 @@ func _deposit_one(build_mesh: bool) -> void:
 		done_timer = 2.5
 		_banner("LE COL EST OUVERT — la prochaine montée ira plus haut", 3.0)
 
-# Place de la n-ième pierre sur le muret du chantier (monde).
+# Place de la n-ième pierre du muret de soutènement (monde), par assises.
 func _wall_slot(n: int) -> Vector3:
-	var row := n / 3
-	var col := n % 3
-	return _wall.global_position + Vector3(-0.45 + 0.45 * float(col), 0.2 + 0.27 * float(row), 0.0)
+	return _scenery.wall_slot(n)
 
 func _lay_stone(n: int) -> void:
-	var node := _rock_node(0.42, n)
-	var row := n / 3
-	var col := n % 3
-	node.position = Vector3(-0.45 + 0.45 * float(col), 0.25 + 0.27 * float(row), 0.0)
-	_wall.add_child(node)
+	_laid.append(_scenery.lay_stone(n))
 
 func _ensure_carry_node() -> void:
 	if is_instance_valid(_carry_node):
@@ -608,6 +569,8 @@ func _clear() -> void:
 		_lifting.queue_free()
 	_lifting = null
 	carried = 0
+	if is_instance_valid(_scenery):
+		_scenery.clear()
 
 func _update_label() -> void:
 	if not active:

@@ -1,3 +1,10 @@
+# V16.29 — Un vrai col éboulé autour du chantier
+- Le col n'est plus fait de boîtes : les blocs à casser sont des rochers scannés, serrés en barrière sur le chemin, en rangées de cinq qui s'approfondissent avec les cols. Une coulée de rochers descend du talus côté montagne, l'éboulis et le gravier couvrent le col (en instances).
+- Sisyphe marche aussi hors du chemin, sur les talus du col : il contourne les blocs encore debout et les gros éboulis. Les pierres tombent toujours là où l'on peut marcher.
+- Les pierres livrées montent en muret de soutènement au bord du chemin, par assises décalées, le long d'un cordeau tendu entre deux piquets, juste avant le dépôt. Le dépôt du chantier (poutres, panier, pierres triées) garde ses deux poteaux pour les torches de nuit et recule avec les cols.
+- Pierres à porter et à bâtir en moellons taillés, gros rochers du levier en roche scannée d'un seul bloc.
+- Sauvegarde inchangée. Tests : `pass_scenery_test` (cols 1 et 6) ; `pass_site_test`, `chantier_cols_test` et `legacy_saves_test` restent verts, durées des cols inchangées. Captures logicielles seulement : à juger sur PC.
+
 # V16.28 — Le chantier libre : Sisyphe ouvre lui-même les cols
 - Demande de mARIUS (« Pousse la modif », 22/12) : la direction « incrémental PC à la Steam » arrive dans le jeu. Chaque sommet est un col éboulé : le rocher y bute, les dieux le font choir, puis Sisyphe reste au col.
 - Au col : marche libre (ZQSD, Maj pour courir, caméra au clic droit), coups au clic ou à E (gardés enfoncés, ils s'enchaînent), pierres ramassées en passant et portées au chantier des Fidèles. Mains nues d'abord, la pioche à la 3e pierre posée. Col ouvert : Sisyphe redescend, la montée suivante mène au col d'après.

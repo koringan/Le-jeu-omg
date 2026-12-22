@@ -191,6 +191,16 @@ jobs:
             exit 1
           fi
           grep -q "CHANTIER_COLS_TEST_OK" /tmp/sisyphus-chantier-cols.log
+      - name: Col éboulé du chantier (décor, marche, muret à bâtir)
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/pass_scenery_test.gd 2>&1 | tee /tmp/sisyphus-pass-scenery.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-pass-scenery.log; then
+            echo "::error::Le test du col éboulé contient des erreurs."
+            exit 1
+          fi
+          grep -q "PASS_SCENERY_TEST_OK" /tmp/sisyphus-pass-scenery.log
       - name: Push cadence
         shell: bash
         run: |
