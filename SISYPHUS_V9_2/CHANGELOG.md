@@ -1,3 +1,12 @@
+# V16.11 — La nuit, les flammes éclairent vraiment
+- Pendant la chute et la redescente, les braseros, l'autel et les torches des Fidèles jettent une vraie lumière chaude et vacillante sur le chemin, les rochers et les marcheurs. Avant, les flammes brillaient presque sans rien éclairer.
+- Quatre lumières au plus (deux en qualité faible) se posent sur les flammes les plus proches (`scripts/night_lamps.gd`). Le coût ne dépend donc pas du nombre de flammes. Une lumière s'éteint avant de changer de flamme : rien ne saute à l'écran. De jour, elles sont toutes éteintes.
+- Les rayons de soleil s'éteignent la nuit et la brume de vallée suit l'heure.
+- Les lampes votives des stèles des vœux portent un peu plus loin.
+- L'aube de la reprise dure plus longtemps ; le sommet arrive toujours dans l'or du soir.
+- Aucun effet sur la progression ni sur la sauvegarde.
+- `tests/night_lamps_test.gd` (en CI) vérifie le nombre de lumières, le jour sans lumière, l'absence de saut, et les flammes retirées de la scène.
+
 # V16.10 — Les gestes de Sisyphe au sommet et pendant la chute (DA)
 - **Le rocher ne lui roule plus au travers.** Au sommet, Sisyphe restait planté, bras ballants, pendant que le rocher traversait son corps. Il le retient maintenant des deux mains, cède, s'écarte d'un pas, bras en garde, se tourne quand la pierre passe, tend le bras derrière elle, puis se prend la tête et reste là, les épaules basses.
 - **L'attente au sommet.** Une fois les dieux partis, il disparaissait à l'intérieur du rocher. Il marche désormais jusqu'à son flanc, souffle, mains sur les genoux, se redresse, pose une main sur la pierre et regarde la vallée ; de temps en temps il s'essuie le front.
@@ -18,6 +27,7 @@
 - Corrigé : un disque noir pouvait flotter en l'air au-dessus du chemin (grain figé de l'ancien nuage de poussières).
 - Qualité Faible : pas de rayons, de feuilles ni de grains, une seule nappe de brume. Aucun effet sur le jeu ni sur la sauvegarde.
 - Vérifié sur captures logicielles (Forward+ et repli Compatibility) ; les FPS ne sont pas mesurés. `tests/world_effects_test.gd` (en CI) : poussière, impacts, brume sous le chemin, rayons éteints sans soleil, qualité Faible.
+
 # V16.08 — Interface PC : un seul cartouche à la fois, tablette plus lisible, achats ×10 et ×100
 - Bandeaux : un seul cartouche à la fois, centré sous le bandeau des ressources (police 21, une ou deux lignes, 720 px). Le bandeau des dieux a la priorité ; les bandeaux du HUD (paliers, records…) attendent dans une file (hud_reveal). Les Chants passent sous le cartouche.
 - Tablette : « Tab : replier la tablette » a sa propre ligne sous le titre, qui peut passer à la ligne. Les onglets passent en police 13 (78 px de large), avec la touche entre crochets.
@@ -27,6 +37,7 @@
 - Point d'accroche pour les outils actifs (fil idées) : `hud_reveal.tablet.pages["forge"]`, un VBoxContainer qui accueille la case « confier aux Fidèles ». Le bas de l'écran, au centre, reste libre.
 
 # V16.06 — Interface PC, étape 1 : bandeau des ressources et tablette à droite
+
 # V16.07 — Le cycle jour-nuit : le temps coule en continu
 - Le monde a maintenant une horloge (`scripts/day_cycle.gd`). Le soleil, la lune, les ombres, les nuages et les étoiles avancent sans arrêt, même quand Sisyphe ne pousse pas. Avant, l'heure ne changeait qu'avec l'altitude.
 - Une montée est une journée : lever du soleil au départ, matin, midi, après-midi, or du soir au sommet. L'allure du temps se règle sur la vitesse de Sisyphe pour arriver au sommet vers 18 h 20. Tant que le sommet n'est pas atteint, le soleil ralentit sans dépasser 18 h 30.

@@ -19,6 +19,7 @@ signal divine_sign(kind: String)
 
 const TimeOfDay = preload("res://scripts/time_of_day.gd")
 const AscentCycle = preload("res://scripts/ascent_cycle.gd")
+const NightLamps = preload("res://scripts/night_lamps.gd")
 const DayCycle = preload("res://scripts/day_cycle.gd")
 const Fates = preload("res://scripts/fates.gd")
 
@@ -32,6 +33,7 @@ const RAY_LIFE := 1.9
 
 var game: Node
 var clock := DayCycle.new()
+var night_lamps := NightLamps.new()
 # Parts de nuit et d'aube, tirées de l'heure.
 var night_w := 0.0
 var dawn_w := 0.0
@@ -68,6 +70,7 @@ func setup(main_node: Node, ui_root: Control) -> void:
 	if game.has_signal("fate_broken"):
 		game.fate_broken.connect(_on_fate_broken)
 	_calm = _ennui()
+	game.add_child(night_lamps)
 
 	_moon_spot = SpotLight3D.new()
 	_moon_spot.name = "MoonOnRock"
@@ -200,6 +203,12 @@ func _process(delta: float) -> void:
 	_update_lights()
 	_update_rock_glow()
 	_update_night_marks()
+	# L'aube pâlit les flammes peu à peu ; de jour, plus aucune de ces lumières.
+	night_lamps.update(delta, night_w, game.get("follow_camera"), int(game.get("quality_preset")))
+	# Rayons de soleil et brume de vallée (world_effects.gd) suivent la même heure.
+	var feedback = game.get("push_feedback")
+	if is_instance_valid(feedback) and is_instance_valid(feedback.effects):
+		feedback.effects.set_light(1.0 - night_w)
 	var active := cloud_w > 0.001 or flash > 0.001 or ray_glow > 0.001 or day_w > 0.001
 	var moved := absf(clock.hour - _applied_hour) > HOUR_STEP
 	if active or _was_active or moved or absf(_calm - _ennui()) > 0.0005:
@@ -352,8 +361,8 @@ func _update_night_marks() -> void:
 				var lamp := OmniLight3D.new()
 				lamp.name = "VotiveLamp"
 				lamp.light_color = Color("ffc978")
-				lamp.omni_range = 3.6
-				lamp.light_energy = 1.1
+				lamp.omni_range = 4.2
+				lamp.light_energy = 1.6
 				lamp.shadow_enabled = false
 				lamp.position = Vector3(0.0, 0.2, 0.9)
 				root.add_child(lamp)

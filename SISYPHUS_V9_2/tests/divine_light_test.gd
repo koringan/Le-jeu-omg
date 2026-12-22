@@ -62,6 +62,7 @@ func _process(delta: float) -> bool:
 			elif game.ascent_phase == "descent":
 				_expect(max_night_fall > 0.8, "la chute doit tomber dans la nuit (%.2f)" % max_night_fall)
 				_expect(dl._moon_spot.visible, "la nuit, le rocher reçoit seul un rai de lune")
+				_expect(game.push_feedback.effects.day < 0.2, "la nuit éteint les rayons de soleil (%.2f)" % game.push_feedback.effects.day)
 				timer = 0.0
 				step = 3
 			elif timer > 12.0:

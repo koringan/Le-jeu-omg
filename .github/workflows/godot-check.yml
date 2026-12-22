@@ -510,6 +510,16 @@ jobs:
             exit 1
           fi
           grep -q "DAY_CYCLE_TEST_OK" /tmp/sisyphus-day-cycle.log
+      - name: Night lamps (flames light the path at night)
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --fixed-fps 60 --path SISYPHUS_V9_2 -s res://tests/night_lamps_test.gd 2>&1 | tee /tmp/sisyphus-night-lamps.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/sisyphus-night-lamps.log; then
+            echo "::error::Le test des flammes de nuit contient des erreurs."
+            exit 1
+          fi
+          grep -q "NIGHT_LAMPS_TEST_OK" /tmp/sisyphus-night-lamps.log
       - name: Chants de Corinthe (lore)
         shell: bash
         run: |

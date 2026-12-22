@@ -21,6 +21,9 @@ const HOURS_PER_SECOND := 12.5 / 480.0
 const MIN_PACE := 0.12
 const MAX_PACE := 6.0
 const REST_PACE := 0.5 # Sisyphe à l'arrêt : le temps coule plus doucement
+# L'aube de la reprise s'attarde : jusqu'à DAWN_END, le temps coule à DAWN_PACE.
+const DAWN_END := 7.2
+const DAWN_PACE := 0.6
 const SPEED_MEMORY := 6.0
 
 var hour := START_HOUR # 0 à 24
@@ -53,7 +56,8 @@ func climb(delta: float, fraction: float) -> void:
 	_last_fraction = fraction
 	pace = lerpf(pace, _wanted_pace(fraction), 1.0 - exp(-delta / 1.5))
 	var left := fposmod(EVENING_LIMIT - hour, 24.0)
-	advance(minf(HOURS_PER_SECOND * pace * clampf(left / SLOWING, 0.0, 1.0) * delta, left * 0.5))
+	var linger := DAWN_PACE if hour < DAWN_END else 1.0
+	advance(minf(HOURS_PER_SECOND * linger * pace * clampf(left / SLOWING, 0.0, 1.0) * delta, left * 0.5))
 
 func _wanted_pace(fraction: float) -> float:
 	if _speed < 0.0002:

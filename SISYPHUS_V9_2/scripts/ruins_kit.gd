@@ -273,7 +273,10 @@ static func replace_primitive(mesh: Mesh, seed: int = 0) -> Mesh:
 	return null
 
 # Flamme vivante : une carte additive tournée vers la caméra (shaders/flame.gdshader).
-# Base au point d'origine, la flamme monte de `height`.
+# Base au point d'origine, la flamme monte de `height`. Le groupe FLAMES sert à
+# night_lamps.gd, qui pose des lumières sur les flammes proches la nuit.
+const FLAMES := "flammes"
+
 static func flame(width: float, height: float, seed: float = 0.0, intensity: float = 1.5) -> MeshInstance3D:
 	var key := "flame:%.3f:%.3f" % [width, height]
 	if not _cache.has(key):
@@ -295,6 +298,7 @@ static func flame(width: float, height: float, seed: float = 0.0, intensity: flo
 	material.set_shader_parameter("intensity", intensity)
 	var card := MeshInstance3D.new()
 	card.name = "FlameCard"
+	card.add_to_group(FLAMES)
 	card.mesh = _cache[key]
 	card.material_override = material
 	card.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
