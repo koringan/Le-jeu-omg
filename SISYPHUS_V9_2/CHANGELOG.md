@@ -1,3 +1,9 @@
+# V15.82 — Joueur simulé « humain » et sauvegarde V15.75 figée
+- Le joueur simulé a deux profils : expert (achète tout dès que possible, cales, héroïque sur les raidillons) et `human` (4e argument) qui tient Z jusqu'à l'épuisement, achète 2 fois toutes les 20 s, Cri à 50 %, ne pose pas de cales, ne lâche l'héroïque que face aux gardiens. Journaux ECON (attente avant le nœud de Foi le moins cher, et lequel) et CYCLE.
+- Mesures (main V15.78) — expert : sommets 1/3/6/10/20 à 109/251/460/756/1972 s, Ennui des dieux à 54 min ; humain : 195/466/987/1706/4464 s, Ennui au-delà de 1 h 55.
+- `tests/fixtures/save_v15_75.json` (2 452 m, 3 sommets, arbre, Forge, charge héroïque, Fatalité) produite par la V15.75 elle-même ; legacy_saves_test vérifie qu'elle se charge sans conversion, rangs, variantes et charges gardés.
+- Aucun changement de règle.
+
 # V15.81 — Un HUD de montée en 3 lignes
 Suite de l'audit de surcharge (fil « Une idée », validé par le superviseur ; mARIUS : interface « moins présente »). Affichage seulement : aucune règle ni sauvegarde ne change.
 - **En montée**, le bloc de stats tient en deux lignes, position/record et Foi + Foi/s (plus l'invite de poussée héroïque quand elle est prête), et la ligne OBJECTIF donne le but stable. Vitesse, éclats et Révolte sortent de l'écran pendant la montée ; éclats et Révolte reviennent à la chute, à la redescente et au pied.
