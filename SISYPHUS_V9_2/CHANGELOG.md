@@ -1,3 +1,11 @@
+# V16.06 — Interface PC, étape 1 : bandeau des ressources et tablette à droite
+- Maquette validée par mARIUS (« c'est déjà mieux »). Nouveau `scripts/tablet.gd`, construit par ui_builder.gd.
+- En haut, un bandeau fin : Foi et Foi/s, éclats, Révolte, record, sommet, prochain gardien, PAUSE. Chaque chiffre apparaît quand le HUD le dévoile. Le panneau des gardiens en haut à droite et le bouton REGISTRE disparaissent.
+- À droite, une tablette fixe (26 % de la largeur, au bon ratio en 21:9) remplace la colonne PROGRESSION et la fenêtre plein écran de l'arbre. Onglets : Arbre (K), Forge (F), Fidèles et constructions (C), Fatalités (T), Registre (I). Tab la replie ; une touche d'onglet la rouvre ; la même touche, sur l'onglet ouvert, la replie. Elle est ouverte par défaut. Les boutons existants y sont déplacés tels quels, avec leurs infobulles ; les rangées trop larges passent en grilles.
+- Le HUD de montée passe en bas à gauche, avec le but en dernière ligne. Les bandeaux centrés se placent au centre de la scène visible.
+- C ne cale plus le rocher (S le fait depuis la V15.63) : C ouvre l'onglet Fidèles. Achats ×1, ×5 et Max pour l'instant ; ×10 et ×100 viendront avec la version suivante. Aucun texte de jeu ni aucune sauvegarde ne change.
+- hud_presence_test réécrit pour la tablette (ouverte au départ, touches, Tab, contenus déplacés, bandeau).
+
 # V16.05 — Un sentier antique : trace de pas, gravier, restes de dallage (DA)
 - Le chemin était une bande de terre uniforme. Sur l'image de référence, c'est un vieux sentier : une trace claire tassée par les pas, du gravier sur les côtés, et par endroits des dalles antiques à moitié enterrées.
 - Le shader du chemin (`shaders/path_ground.gdshader`) dessine maintenant une trace de pas plus claire qui serpente doucement au milieu, du gravier plus grossier vers les bords, de grandes taches de terre plus ou moins sombres, et des plaques de dallage en opus incertum (dalles irrégulières, joints sombres, terre tassée sur leurs bords), qui couvrent environ un quart du sentier et apparaissent dès le pied de la montagne.

@@ -14,6 +14,7 @@ const HudReveal = preload("res://scripts/hud_reveal.gd")
 const PathHazards = preload("res://scripts/path_hazards.gd")
 const RevoltCry = preload("res://scripts/revolt_cry.gd")
 const VowSteles = preload("res://scripts/vow_steles.gd")
+const Tablet = preload("res://scripts/tablet.gd")
 
 var game
 
@@ -49,6 +50,7 @@ func _build_skill_tree(layer: Control) -> void:
 	var trunk_row = HBoxContainer.new()
 	trunk_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	root.add_child(trunk_row)
+	trunk_row.set_meta("tablet_page", "arbre")
 	var trunk_button = _make_tree_node_button("obstination")
 	trunk_button.custom_minimum_size = Vector2(420, 120)
 	trunk_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -76,6 +78,7 @@ func _build_skill_tree(layer: Control) -> void:
 	forge_heading.add_theme_font_size_override("font_size", 16)
 	forge_heading.add_theme_color_override("font_color", Color("e8a25c"))
 	root.add_child(forge_heading)
+	forge_heading.set_meta("tablet_page", "forge")
 	var forge_row = HBoxContainer.new()
 	forge_row.add_theme_constant_override("separation", 8)
 	root.add_child(forge_row)
@@ -100,6 +103,7 @@ func _build_skill_tree(layer: Control) -> void:
 	mountain_heading.add_theme_font_size_override("font_size", 16)
 	mountain_heading.add_theme_color_override("font_color", Color("e8a25c"))
 	root.add_child(mountain_heading)
+	mountain_heading.set_meta("tablet_page", "fideles")
 	var mountain_row = HBoxContainer.new()
 	mountain_row.add_theme_constant_override("separation", 8)
 	root.add_child(mountain_row)
@@ -117,6 +121,7 @@ func _build_skill_tree(layer: Control) -> void:
 	amulet_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	amulet_heading.add_theme_color_override("font_color", Color("e0c18f"))
 	root.add_child(amulet_heading)
+	amulet_heading.set_meta("tablet_page", "forge")
 	var amulet_row = HBoxContainer.new()
 	amulet_row.add_theme_constant_override("separation", 8)
 	root.add_child(amulet_row)
@@ -134,6 +139,7 @@ func _build_skill_tree(layer: Control) -> void:
 	fates_heading.add_theme_font_size_override("font_size", 16)
 	fates_heading.add_theme_color_override("font_color", Color("e07a5c"))
 	root.add_child(fates_heading)
+	fates_heading.set_meta("tablet_page", "fates")
 	var fates_row = HBoxContainer.new()
 	fates_row.add_theme_constant_override("separation", 8)
 	root.add_child(fates_row)
@@ -280,6 +286,8 @@ func _build_skill_tree(layer: Control) -> void:
 	game.skill_tree_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	game.skill_tree_status.add_theme_font_size_override("font_size", 12)
 	root.add_child(game.skill_tree_status)
+	# Interface PC (tablet.gd) : ce qui suit reste dans l'ancienne fenêtre, cachée.
+	game.skill_tree_status.set_meta("tablet_page", "")
 	var close_button = Button.new()
 	close_button.text = "FERMER L’ARBRE"
 	close_button.pressed.connect(game._toggle_skill_tree)
@@ -539,7 +547,7 @@ func _build_ui() -> void:
 	ui_root.add_child(hint_panel)
 	game.controls_hint_panel = hint_panel
 	var hint = Label.new()
-	hint.text = "Z (TENIR) : POUSSER   ·   S : RETENIR   ·   Q/D : DIRIGER   ·   E : HÉROÏQUE   ·   K : COMPÉTENCES   ·   TAB : PROGRESSION   ·   I : REGISTRE   ·   CLIC DROIT : ORBITE   ·   MOLETTE : ZOOM   ·   R : RECENTRER   ·   F3 : FPS   ·   ÉCHAP : PAUSE"
+	hint.text = "Z (TENIR) : POUSSER   ·   S : RETENIR   ·   Q/D : DIRIGER   ·   E : HÉROÏQUE   ·   K F C T I : TABLETTE   ·   TAB : REPLIER   ·   CLIC DROIT : ORBITE   ·   MOLETTE : ZOOM   ·   R : RECENTRER   ·   F3 : FPS   ·   ÉCHAP : PAUSE"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	hint.add_theme_font_size_override("font_size", 10)
@@ -810,6 +818,11 @@ func _build_ui() -> void:
 	game.hud_reveal.name = "HudReveal"
 	game.add_child(game.hud_reveal)
 	game.hud_reveal.setup(game, ui_root)
+	# Interface PC (tablet.gd, V16.06) : bandeau des ressources, tablette à droite, HUD de montée en bas à gauche.
+	var tablet = Tablet.new()
+	ui_root.add_child(tablet)
+	game.hud_reveal.tablet = tablet
+	tablet.setup(game, ui_root)
 	# Présages, vœux, exploits et course contre l'ombre (ascent_rites.gd, V15.32).
 	game.rites = AscentRites.new()
 	game.rites.name = "AscentRites"
