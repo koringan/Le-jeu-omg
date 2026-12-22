@@ -86,14 +86,17 @@ func _check(name: String) -> void:
 	for key in Progression.LEGACY_NODES.keys():
 		_expect(int(game.upgrade_levels[key]) == 0, tag + "%s doit être converti" % key)
 	_expect(int(game.upgrade_levels.atelier) > 0 and int(game.upgrade_levels.machinerie) > 0, tag + "nœuds fusionnés rachetés")
+	# Rangs gardés (jamais perdus). L'Obstination peut monter : les Fidèles (V15.72) la rachètent
+	# avec la Foi gagnée hors ligne depuis la création de la fixture.
 	for key in ["obstination", "arms", "priere"]:
-		_expect(int(game.upgrade_levels[key]) == int(old.upgrade_levels.get(key, 0)), tag + "rang de %s changé" % key)
+		var kept: bool = int(game.upgrade_levels[key]) >= int(old.upgrade_levels.get(key, 0)) if key == "obstination" else int(game.upgrade_levels[key]) == int(old.upgrade_levels.get(key, 0))
+		_expect(kept, tag + "rang de %s changé" % key)
 	for slot in old.tools.keys():
 		_expect(int(game.tools[slot]) == int(old.tools[slot]), tag + "palier de %s perdu" % slot)
 	if old.has("tool_variants"):
 		# Sauvegarde récente (V15.75) : aucune conversion, tous les rangs, variantes et charges gardés à l'identique.
 		for key in old.upgrade_levels.keys():
-			if Progression.NODES.has(key):
+			if Progression.NODES.has(key) and key != "obstination":
 				_expect(int(game.upgrade_levels[key]) == int(old.upgrade_levels[key]), tag + "rang de %s changé" % key)
 		for slot in old.tool_variants.keys():
 			_expect(str(game.tool_variants[slot]) == str(old.tool_variants[slot]), tag + "variante de %s changée" % slot)

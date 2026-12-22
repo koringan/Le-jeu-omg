@@ -1,3 +1,8 @@
+# V15.88 — main.gd allégé (3) : toute la construction de l'interface vit dans ui_builder.gd
+- Partie 2 sur 2 : `_build_ui` (467 lignes : HUD, panneaux, onglets, branchement des modules d'interface) passe dans `scripts/ui_builder.gd`. main.gd garde un relais au même nom. main.gd : 4 385 → 3921 lignes.
+- Aucun changement d'interface : textes, tailles, couleurs identiques. Arbre complet des nœuds d'interface (2 767 nœuds) comparé avant/après : identique.
+- legacy_saves_test : l'Obstination de la fixture V15.75 peut désormais monter au chargement (les Fidèles, V15.72, la rachètent avec la Foi gagnée hors ligne depuis la création de la fixture ; le test échouait selon la date). Elle ne doit jamais baisser.
+
 # V15.87 — main.gd allégé (2) : l'arbre de compétences se construit dans ui_builder.gd
 - Suite du chantier main.gd (partie 1 sur 2 pour l'interface) : `_build_skill_tree`, `_make_tree_node_button`, `_add_revolt_branch` et `_add_skill_branch` passent dans `scripts/ui_builder.gd` (369 lignes). main.gd garde des relais aux mêmes noms. main.gd : 4 720 → 4385 lignes.
 - Aucun changement d'interface : textes, tailles, couleurs identiques. Vérifié en comparant l'arbre complet des nœuds d'interface (2 767 nœuds : type, visibilité, taille minimale, textes) avant et après : identique. Tous les tests verts.
